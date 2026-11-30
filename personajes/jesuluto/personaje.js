@@ -22,7 +22,8 @@
     ],
     ult: { n: 'Pantalla Azul', d: 'Se cuelga con una Pantalla Azul de la Muerte que lanza una onda y llena todo de errores. Al despertar se cura del todo, Clippy crece y sus habilidades se vuelven puro caos de Windows.', k: 'serious', o: {}, r: [0, 12] },
     intro: [[0, 'idle', 500], [.5, 'castUp', 700], [1.0, 'point', 500], [1.4, 'idle', 400]],
-    cine: [[0, 'charge', 400], [.7, 'castUp', 600], [1.2, 'jump', 500]],
+    cine: [[0, 'idle'], [4.80, 'idle'], [4.86, 'jJlGlitchRise'], [5.26, 'jJlGlitchHero'], [5.58, 'jJlGlitchStand']],
+    cineDur: 5.75, cineNoBB: true,
     // Habilidades que reemplazan a las normales al despertar (ulti)
     awk: [
     { n: 'Lluvia de Errores', d: 'Marca una zona y le llueven ventanas de error del cielo: cada una explota al caer.', k: 'jlRain', cd: 11, o: { dmg: 3.6 }, r: [3, 24], tags: 'aoe' },

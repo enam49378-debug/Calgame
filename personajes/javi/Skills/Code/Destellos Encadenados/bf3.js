@@ -11,7 +11,7 @@ CF.mover('bf3', function (f, o) {
         const press = bfInput(f, o.slot);
         beats.forEach((T, i) => {
           const s = st[i]; if (s.done) return;
-          if (t >= T - .16 && !s.open) { s.open = true; if (f.isPlayer) popText(chestOf(f), '¡DESTELLO!', '#ff4a5a', 26 + i * 3); ringAt(front(f, 1.1, 1.3), '#ffffff', 2.4, .2); sfx('zap', f.pos, .6); }
+          if (t >= T - .16 && !s.open) { s.open = true; if (f.isPlayer) popText(chestOf(f), '¡DESTELLO!', '#ff4a5a', 26 + i * 3); ringAt(front(f, 1.1, 1.3), '#ffffff', 2.4, .2); sfx('an_zap', f.pos, .6); }
           const active = t >= T - .16 && t <= T + .12 && (i === 0 || st[i - 1].done);
           if (press && active) s.in = true; else if (press && t < T - .16 && t > (i ? beats[i - 1] + .1 : 0)) s.early = true;
           if (!f.isPlayer && t >= T - .05 && s.ok) s.in = true;

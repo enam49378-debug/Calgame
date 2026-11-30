@@ -16,58 +16,137 @@
     const rd = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
     const wr = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
 
-    // ---------------------------------------------------------------- catálogo de emotes
-    // seq: [[segundo, pose], ...] (poses con los mismos canales que POSE: ix cuerpo, tx torso, hx/hy cabeza, alx/arx brazos, llx/lrx piernas, by altura...)
+    // ---------------------------------------------------------------- catálogo de emotes desde carpetas (emotes/<nombre>/)
+    // Cada carpeta emotes/<nombre>/emote.js se compila en js/emote_list.js (CF_EMOTE_MODULES) y su animacion.json en js/emote_clips.js.
     const kf = (dur, step, fn) => { const out = []; for (let t = step, i = 0; t < dur; t += step, i++) out.push([+t.toFixed(3), fn(i)]); return out; };
     const REST = { ix: .04, tx: .08, ty: .3, hy: -.25, alx: -1.05, alz: -.35, aly: .2, arx: -.75, arz: .3, ary: -.2, llx: -.3, llz: .08, lrx: .25, lrz: -.1, by: -.6 };
-    const EM = [
-      { id: 0, n: 'Saludo', ico: '', k: 0, dur: 2.6, seq: [[.25, { hy: .25, alx: -.3, alz: .3, arx: -2.55, arz: -.5, llx: -.1, lrx: .1, by: -.6 }], ...kf(2.3, .28, i => ({ hy: .25, alx: -.3, alz: .3, arx: -2.55, arz: i % 2 ? -.95 : -.15, llx: -.1, lrx: .1, by: -.6 })), [2.6, REST]] },
-      { id: 1, n: 'Baile', ico: '', k: 0, dur: 3.4, seq: kf(3.4, .4, i => { const s = i % 2 ? 1 : -1; return { ix: .08, tx: .1 * s, ty: .55 * s, hy: -.3 * s, hx: .1, by: i % 2 ? -3 : -1.2, alx: s > 0 ? -2.7 : -.5, alz: .4, arx: s > 0 ? -.5 : -2.7, arz: -.4, llx: s > 0 ? -.5 : .1, lrx: s > 0 ? .1 : -.5, llz: .2 * s, lrz: .2 * s }; }).concat([[3.4, REST]]) },
-      { id: 2, n: 'Risa', ico: '', k: 0, dur: 2.4, seq: kf(2.2, .14, i => ({ ix: -.18, tx: -.28, hx: -.55, by: i % 2 ? -2.4 : -1, alx: -1.0, alz: -.5, arx: -1.0, arz: .5, llx: -.15, lrx: .15 })).concat([[2.4, REST]]) },
-      { id: 3, n: 'Flexión de poder', ico: '', k: 3, dur: 2.8, seq: [[.35, { by: -2, tx: -.15, alx: -.9, alz: 1.1, arx: -.9, arz: -1.1, llz: .3, lrz: -.3 }], ...kf(2.5, .3, i => ({ by: i % 2 ? -3 : -2, tx: -.15, ix: .05, alx: -.9, alz: 1.1, arx: -.9, arz: -1.1, llz: .3, lrz: -.3, hx: .05 })), [2.8, REST]] },
-      { id: 4, n: 'Reverencia', ico: '', k: 5, dur: 2.4, seq: [[.55, { ix: 1.15, tx: .5, hx: .25, by: -3, alx: .3, alz: .2, arx: .3, arz: -.2, llx: -.2, lrx: -.2 }], [1.7, { ix: 1.15, tx: .5, hx: .25, by: -3, alx: .3, alz: .2, arx: .3, arz: -.2, llx: -.2, lrx: -.2 }], [2.4, REST]] },
-      { id: 5, n: 'Meditar', ico: '', k: 8, dur: 3.8, seq: [[.7, { by: -9, ix: .1, tx: .05, hx: .05, alx: -.9, alz: .95, arx: -.9, arz: -.95, llx: -1.5, lrx: -1.5, llz: .55, lrz: -.55 }], ...kf(3.4, .8, i => ({ by: i % 2 ? -9.6 : -9, ix: .1, tx: .05, hx: .05, alx: -.9, alz: .95, arx: -.9, arz: -.95, llx: -1.5, lrx: -1.5, llz: .55, lrz: -.55 })), [3.8, REST]], fx: 'aura' },
-      { id: 6, n: 'Karate', ico: '', k: 12, dur: 3.2, seq: kf(3.0, .3, i => ({ by: -4, ix: .1, tx: .15, ty: i % 2 ? .5 : -.5, hy: i % 2 ? -.4 : .4, alx: i % 2 ? -1.57 : -.9, alz: .1, arx: i % 2 ? -.9 : -1.57, arz: -.1, llx: -.7, lrx: .5, llz: .35, lrz: -.35 })).concat([[3.2, REST]]) },
-      { id: 7, n: 'Sentadillas', ico: '', k: 16, dur: 3.2, seq: kf(3.0, .4, i => i % 2 ? { by: -1, llx: -.2, lrx: -.2, alx: -1.5, arx: -1.5, alz: .1, arz: -.1 } : { by: -8, tx: .35, ix: .1, hx: -.3, llx: -1.5, lrx: -1.5, llz: .3, lrz: -.3, alx: -1.55, arx: -1.55, alz: .1, arz: -.1 }).concat([[3.2, REST]]) },
-      { id: 8, n: 'Breakdance', ico: '', k: 22, dur: 3.4, spin: 6, seq: kf(3.2, .3, i => ({ by: -9, ix: .9, tx: .3, hx: -.5, llx: i % 2 ? -1.4 : 1.0, lrx: i % 2 ? 1.0 : -1.4, llz: .8, lrz: -.8, alx: -.4, alz: 1.2, arx: -.4, arz: -1.2 })).concat([[3.4, REST]]) },
-      { id: 9, n: 'Facepalm', ico: '', k: 28, dur: 2.6, seq: [[.35, { ix: .08, tx: .1, hx: .55, by: -1, arx: -2.5, arz: -.1, alx: -.5, alz: .2, llx: -.1, lrx: .1 }], ...kf(2.2, .26, i => ({ ix: .08, tx: .1, hx: .55, hy: i % 2 ? .35 : -.35, by: -1, arx: -2.5, arz: -.1, alx: -.5, alz: .2, llx: -.1, lrx: .1 })), [2.6, REST]] },
-      { id: 10, n: 'Victoria', ico: '', k: 35, dur: 3.0, seq: kf(2.8, .3, i => ({ by: i % 2 ? -.5 : -3, hx: -.2, alx: -2.95, alz: .5, arx: -2.95, arz: -.5, llx: i % 2 ? -.1 : -.5, lrx: i % 2 ? -.1 : -.5 })).concat([[3.0, REST]]), fx: 'confetti' },
-      { id: 11, n: 'Moonwalk', ico: '', k: 45, dur: 3.0, moon: true, seq: kf(2.8, .22, i => ({ ix: -.05, tx: -.1, by: -1, alx: i % 2 ? -.6 : -1.2, arx: i % 2 ? -1.2 : -.6, alz: .3, arz: -.3, llx: i % 2 ? .35 : -.35, lrx: i % 2 ? -.35 : .35 })).concat([[3.0, REST]]) },
-      { id: 12, n: 'Llorar', ico: '', k: 60, dur: 3.0, seq: [[.3, { ix: .15, tx: .3, hx: .8, by: -2, alx: -2.35, alz: .35, arx: -2.35, arz: -.35, llx: -.2, lrx: .1 }], ...kf(2.7, .12, i => ({ ix: .15, tx: i % 2 ? .36 : .26, hx: .8, by: i % 2 ? -2.5 : -1.7, alx: -2.35, alz: .35, arx: -2.35, arz: -.35, llx: -.2, lrx: .1 })), [3.0, REST]] },
-      { id: 13, n: 'Pose final', ico: '', k: 80, dur: 3.4, seq: [[.3, { ix: -.12, tx: -.25, hx: -.3, ty: .5, hy: -.5, by: -2, alx: -2.9, alz: .1, arx: .4, arz: -.9, llx: -.4, lrx: .3, llz: .3, lrz: -.1 }], [3.0, { ix: -.12, tx: -.25, hx: -.3, ty: .5, hy: -.5, by: -2.4, alx: -2.9, alz: .1, arx: .4, arz: -.9, llx: -.4, lrx: .3, llz: .3, lrz: -.1 }], [3.4, REST]], fx: 'fire' },
-      { id: 14, n: 'Leyenda', ico: '', k: 120, dur: 3.6, seq: [[.4, { ix: -.05, tx: -.1, hx: -.28, by: -1, alx: -1.4, alz: -.8, arx: -1.4, arz: .8, llx: -.1, lrx: .15 }], [3.2, { ix: -.05, tx: -.1, hx: -.28, by: -1.4, alx: -1.4, alz: -.8, arx: -1.4, arz: .8, llx: -.1, lrx: .15 }], [3.6, REST]], fx: 'gold' },
-    ];
-    // emotes del JEFE (Kraken del abismo): solo se consiguen derrotándolo (ver grantBoss)
-    EM.push(
-      { id: 200, n: 'Furia del Kraken', ico: '', k: 1e9, boss: 'Kraken', dur: 3.4, fx: 'abyss', seq: [[.3, { ix: -.15, tx: -.3, hx: -.5, alx: -2.9, alz: .9, arx: -2.9, arz: -.9, llx: -.5, lrx: .3, by: -3 }], ...kf(3.0, .18, i => ({ ix: -.15, tx: -.3, hx: -.5 + (i % 2) * .12, alx: -2.9, alz: .9 + (i % 2) * .15, arx: -2.9, arz: -.9 - (i % 2) * .15, llx: -.5, lrx: .3, by: -3 - (i % 2) * .6 })), [3.4, REST]] },
-      { id: 201, n: 'Tentáculos', ico: '', k: 1e9, boss: 'Kraken', dur: 3.6, fx: 'abyss', seq: kf(3.4, .22, i => ({ ix: .05, tx: .1 * Math.sin(i), ty: .5 * Math.sin(i * 1.3), hy: -.3 * Math.sin(i), by: -1.5, alx: -1.6 + Math.sin(i * 1.1) * 1.1, alz: .5 + Math.cos(i) * .4, arx: -1.6 - Math.sin(i * 1.1) * 1.1, arz: -.5 - Math.cos(i) * .4, llx: Math.sin(i) * .25, lrx: -Math.sin(i) * .25 })).concat([[3.6, REST]]) },
-      { id: 202, n: 'Rey del abismo', ico: '', k: 1e9, boss: 'Kraken', dur: 3.8, fx: 'abyss', seq: [[.5, { ix: -.08, tx: -.15, hx: -.3, by: -1, alx: -1.4, alz: -.8, arx: -1.4, arz: .8, llx: -.2, lrx: .25 }], [3.4, { ix: -.08, tx: -.15, hx: -.3, by: -1.4, alx: -1.4, alz: -.8, arx: -1.4, arz: .8, llx: -.2, lrx: .25 }], [3.8, REST]] },
-    );
-    // emotes de animación (Blockbench): nombre, icono, kills y duración salen de js/emote_list.js
-    for (const e of (window.CF_EMOTE_LIST || [])) EM.push({ id: e.id, n: e.n, ico: e.ico, k: e.k, clip: e.clip, len: e.len, loop: e.loop, dur: e.loop ? e.len * Math.max(1, Math.ceil(6 / e.len)) : e.len + .25 });
+    const EM = [];
+    function registerFolderEmote(def, meta) {
+      if (!def || def.id == null) return null;
+      const clipName = def.clip || undefined;
+      const len = def.len || (def.dur || 2.0);
+      const loop = def.loop !== false;
+      const dur = def.dur != null ? def.dur : (clipName ? (loop ? len * Math.max(1, Math.ceil(6 / len)) : len + .25) : 3.0);
+      const folderSound = meta && meta.audio ? meta.audio : undefined;
+      const sound = def.sound || def.audio || def.music || folderSound || undefined;
+      const entry = Object.assign({}, def, { clip: clipName, len, loop, dur, sound });
+      const idx = EM.findIndex(x => x.id === entry.id);
+      if (idx >= 0) EM[idx] = entry; else EM.push(entry);
+      return entry;
+    }
+    const EM_ENV = Object.assign({}, A, { _REG_EMOTE: registerFolderEmote, kf, REST });
+    for (const mod of (window.CF_EMOTE_MODULES || [])) try { mod(EM_ENV); } catch (err) { console.warn('emote module', err); }
+    for (const e of (window.CF_EMOTE_LIST || [])) registerFolderEmote(e);
     delete window.CF_EMOTE_LIST;
+    // emotes de Roblox (importados en vivo / localStorage por js/roblox_emotes.js)
+    const rbxClips = {};
+    function registerRobloxEmote(rec) {
+      if (!rec || !rec.clip) return null;
+      const clipName = rec.clipName || ('rbx_' + rec.id);
+      rbxClips[clipName] = rec.clip;
+      delete tracks[clipName];
+      const len = rec.clip.length || 1.5, loop = rec.clip.loop !== false;
+      const entry = { id: rec.id, n: rec.n, ico: rec.ico || '🕺', k: 0, clip: clipName, rbx: true, len, loop, dur: loop ? len * Math.max(1, Math.ceil(6 / len)) : len + .25 };
+      const idx = EM.findIndex(x => x.id === entry.id);
+      if (idx >= 0) EM[idx] = entry; else EM.push(entry);
+      return entry;
+    }
     const byId = id => EM.find(e => e.id === id);
 
-    // los clips (1.4 MB) se bajan solo cuando se abre la rueda o se usa un emote de animación
+    // los clips se bajan solo cuando se abre la rueda o se usa un emote de animación
     let clipsState = 0; const clipsWait = [];
     function loadClips(cb) {
+      if (typeof emoteMusicPreload === 'function') {
+        for (const em of EM) if (em.sound) emoteMusicPreload(em.sound);
+      }
       if (window.CF_EMOTE_CLIPS) { cb && cb(); return; }
       if (cb) clipsWait.push(cb);
       if (clipsState) return; clipsState = 1;
-      const s = document.createElement('script'); s.src = 'js/emote_clips.js?v=1';
+      const s = document.createElement('script'); s.src = 'js/emote_clips.js?v=3';
       s.onload = () => { clipsState = 2; while (clipsWait.length) { try { clipsWait.shift()(); } catch (e) { console.warn(e); } } };
       s.onerror = () => { clipsState = 0; clipsWait.length = 0; };
       document.head.appendChild(s);
     }
     const tracks = {};
+    const getClip = name => rbxClips[name] || (window.CF_EMOTE_CLIPS && window.CF_EMOTE_CLIPS[name]) || null;
+    if (window.CF_ROBLOX_EMOTES) for (const r of window.CF_ROBLOX_EMOTES.getAll()) registerRobloxEmote(r);
     function clipTrack(name) {
-      const clip = window.CF_EMOTE_CLIPS && window.CF_EMOTE_CLIPS[name]; if (!clip) return null;
+      const clip = getClip(name); if (!clip) return null;
       if (!tracks[name]) {
         const t = clip.samples.map(r => ({ t: r[0], p: Object.fromEntries(clip.channels.map((k, i) => [k, r[i + 1]])) }));
         t.cinematic = true; t.contacts = []; t.loopLen = clip.loop ? clip.length : 0; tracks[name] = t;
       }
       return tracks[name];
     }
+    function sampleExactClip(clip, t, outX, outV) {
+      const rows = clip && clip.samples, chs = clip && clip.channels;
+      if (!rows || !rows.length || !chs) return false;
+      for (const j of JOINTS) outX[j] = JDEF[j] || 0;
+      const n = rows.length;
+      let a = rows[0], b = rows[0], u = 0;
+      if (t >= rows[n - 1][0]) { a = b = rows[n - 1]; }
+      else if (t > rows[0][0]) {
+        let lo = 0, hi = n - 1;
+        while (lo + 1 < hi) { const mid = (lo + hi) >> 1; if (rows[mid][0] <= t) lo = mid; else hi = mid; }
+        a = rows[lo]; b = rows[lo + 1];
+        const span = b[0] - a[0];
+        u = span > 1e-6 ? (t - a[0]) / span : 0;
+      }
+      for (let i = 0; i < chs.length; i++) {
+        const k = chs[i], v0 = a[i + 1], v1 = b[i + 1];
+        outX[k] = v0 + (v1 - v0) * u;
+        if (outV) outV[k] = 0;
+      }
+      return true;
+    }
+    function sampleRoute(route, t) {
+      const n = route.length;
+      if (!n) return [0, 0, 0];
+      if (n === 1 || t <= route[0][0]) return [route[0][1], route[0][2], route[0][3]];
+      if (t >= route[n - 1][0]) { const q = route[n - 1]; return [q[1], q[2], q[3]]; }
+      let lo = 0, hi = n - 1;
+      while (lo + 1 < hi) { const mid = (lo + hi) >> 1; if (route[mid][0] <= t) lo = mid; else hi = mid; }
+      const a = route[lo], b = route[lo + 1], span = b[0] - a[0], u = span > 1e-6 ? (t - a[0]) / span : 0;
+      return [a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u];
+    }
+    function applyClipRoute(f, a, t) {
+      const clip = getClip(a.emoteClip); if (!clip || !clip.route || !clip.route.length) return;
+      const len = clip.length || 1, lt = clip.loop ? (t % len) : Math.min(len, t);
+      const cur = sampleRoute(clip.route, lt);
+      if (!a.emRouteInit) {
+        a.emRouteInit = true;
+        a.emRoutePrev = sampleRoute(clip.route, 0);
+        a.emLastLt = 0;
+        a.emBaseY = groundAt(f.pos.x, f.pos.z, f.pos.y + .4);
+      }
+      const prev = a.emRoutePrev;
+      let dr, df;
+      if (clip.loop && lt < a.emLastLt) {
+        const endP = sampleRoute(clip.route, len), startP = sampleRoute(clip.route, 0);
+        dr = (endP[0] - prev[0]) + (cur[0] - startP[0]);
+        df = (endP[2] - prev[2]) + (cur[2] - startP[2]);
+      } else {
+        dr = cur[0] - prev[0];
+        df = cur[2] - prev[2];
+      }
+      const F = fwd(f.yaw), R = rightOf(f.yaw);
+      f.pos.x += R.x * dr + F.x * df;
+      f.pos.z += R.z * dr + F.z * df;
+      const gy = groundAt(f.pos.x, f.pos.z, Math.max(f.pos.y, a.emBaseY) + .4);
+      a.emBaseY = gy;
+      if (cur[1] > .01) {
+        f.pos.y = gy + cur[1];
+        f.vel.y = 0;
+        f.onGround = false;
+      } else if (prev[1] > .01 || f.pos.y <= gy + .35) {
+        f.pos.y = gy;
+        f.vel.y = 0;
+        f.onGround = true;
+      }
+      a.emRoutePrev = cur;
+      a.emLastLt = lt;
+    }
+    const routeHelpers = { sampleRoute, applyClipRoute };
 
     // ---------------------------------------------------------------- estado (kills públicas y slots)
     let kills = Math.max(0, rd(KEY_KILLS, 0) | 0), slots = rd(KEY_SLOTS, null);
@@ -89,16 +168,32 @@
       const e = byId(id); if (!e || !f || !f.alive || f.ragdoll > 0) return false;
       if (!fromNet && !unlocked(e)) { popText(chestOf(f), e.boss ? 'Derrota al jefe ' + e.boss : 'Aún no lo tienes (premio al azar cada 50 kills)', '#ff8a80', 18); return false; }
       if (f.action && !f.action.isEmote) return false;            // no corta un ataque
-      if (e.clip && !window.CF_EMOTE_CLIPS) { loadClips(() => play(f, id, fromNet)); return true; }
+      if (e.clip && !getClip(e.clip)) { loadClips(() => play(f, id, fromNet)); return true; }
+      const clipInit = e.clip ? getClip(e.clip) : null;
       startAction(f, {
-        name: 'emote', emote: id, isEmote: true, dur: e.dur, speedMul: 0, spin: e.spin || 0, eyes: false,
+        name: 'emote', emote: id, isEmote: true, noBB: true, dur: e.dur, speedMul: 0, spin: e.spin || 0, eyes: false,
         anim: e.seq || undefined, emoteClip: e.clip || undefined,
+        start: (a) => {
+          f._jlEmote = null;
+          f.bbPrevState = f.bbState; f.bbState = 'emote:' + id; f.bbStateTime = 0;
+          if (typeof stopEmoteMusic === 'function') stopEmoteMusic(f, true);
+          const emSnd = e.sound || (clipInit && clipInit.sound);
+          const audible = !!(f.isPlayer || !camera || !f.pos || camera.position.distanceTo(f.pos) <= 30);
+          if (emSnd && audible && typeof emoteMusic === 'function') emoteMusic(f, id, emSnd, !!e.loop);
+          if (e.onStart) e.onStart(f, a, clipInit);
+        },
         tick: (a, t, dt) => {
           const busy = f.stun > 0 || f.hurtT > 0 || f.ragdoll > 0 || f.frozen > 0 || f.grabbed || !f.alive;
           let move = false;
           if (f.isPlayer && !f.remote) { const c = playerCtl(); move = !!(c.mx || c.mz || c.jump || c.dash || c.m1 || c.block || c.skill >= 0 || c.ult); }
           else if (f.remote) move = Math.hypot(f.vel.x, f.vel.z) > 2.2;
           if ((busy || move) && t > .15) { endAction(f); return; }
+          if (e.onTick) e.onTick(f, a, t, dt, routeHelpers);
+          // Respaldo de ojos/cara en jugadores remotos usando Jesuluto cuando el tick corre sin playClip local
+          if (f.remote && e.clip && f.ch && f.ch.id === 'jesuluto' && f.model && f.model.jlRig) {
+            const c2 = getClip(e.clip);
+            if (c2 && (c2.jlBbs || c2.jlEyes)) f._jlEmote = { action: a, time: c2.loop ? t % c2.length : Math.min(c2.length, t), clip: c2, blend: clamp(t / .22, 0, 1) };
+          }
           if (e.moon) { const F = fwd(f.yaw); f.vel.x = -F.x * 1.7; f.vel.z = -F.z * 1.7; }
           const fx = e.fx;
           if (fx && Math.floor(t * 3) !== Math.floor((t - dt) * 3)) {
@@ -110,7 +205,14 @@
             else if (fx === 'confetti') { for (const c of ['#ff5f8a', '#ffd23f', '#4fd0c9', '#c46bff']) burst(new V3(P.x, P.y + .8, P.z), 5, c, 4, .1, 1.1, .6); }
           }
         },
-        onEnd: () => { f.vel.x *= .2; f.vel.z *= .2; },
+        onEnd: (a) => {
+          f._jlEmote = null;
+          f.bbPrevState = f.bbState; f.bbState = 'emote_end:' + id; f.bbStateTime = 0; f.bbFrom = f.anim ? Object.assign({}, f.anim.x) : null;
+          if (typeof stopEmoteMusic === 'function') stopEmoteMusic(f);
+          if (e.onEnd) e.onEnd(f, a);
+          if (f.model && f.model.jlBirdFace) f.model.jlBirdFace.visible = false;
+          f.vel.x *= .2; f.vel.z *= .2;
+        },
       });
       if (!f.action || !f.action.isEmote) return false;
       popText(chestOf(f).add(new V3(0, .7, 0)), e.ico + ' ' + e.n, f.ch.color, 20);
@@ -120,23 +222,33 @@
     }
     // lo llama animate() de game.js mientras dura un emote de animación: pone la pose del clip
     function playClip(f, a, dt) {
-      const clip = window.CF_EMOTE_CLIPS && window.CF_EMOTE_CLIPS[a.emoteClip], tr = clipTrack(a.emoteClip); if (!clip || !tr) return false;
+      const clip = getClip(a.emoteClip); if (!clip) return false;
       if (!a.from) a.from = Object.assign({}, f.anim.x);
       const time = clip.loop ? a.t % clip.length : Math.min(clip.length, a.t);
-      f.anim.bbR6 = true; f.anim.play(tr, time, dt, true);
-      const u = clamp(a.t / .25, 0, 1), w = u * u * (3 - 2 * u);               // entrada suave desde la pose anterior
+      f.anim.bbR6 = true;
+      if (clip.exact) {
+        sampleExactClip(clip, time, f.anim.x, f.anim.v);
+      } else {
+        const tr = clipTrack(a.emoteClip); if (!tr) return false;
+        f.anim.play(tr, time, dt, true);
+      }
+      const u = clamp(a.t / .22, 0, 1), w = u * u * (3 - 2 * u);               // entrada suave desde la pose anterior
       if (w < 1) for (const j in f.anim.x) if (typeof a.from[j] === 'number') f.anim.x[j] = a.from[j] + (f.anim.x[j] - a.from[j]) * w;
+      // Ojos animados e imagen facial exclusivos para Jesuluto; otros personajes solo reproducen el baile R6.
+      f._jlEmote = (f.ch && f.ch.id === 'jesuluto' && f.model && f.model.jlRig && (clip.jlBbs || clip.jlEyes))
+        ? { action: a, time, clip, blend: w } : null;
       f.anim.apply(); return true;
     }
 
     // ---------------------------------------------------------------- premios al azar cada 50 kills públicas
-    function rollReward() {
+    function rollReward(titulo = '¡PREMIO POR KILLS!') {   // devuelve true si dio algo
       const pool = EM.filter(e => !e.boss && e.k > 0 && !loot.e.includes(e.id)).map(e => ({ t: 'e', id: e.id })).concat(window.CF_COS && CF_COS.lockedPool ? CF_COS.lockedPool() : []);
-      if (!pool.length) { addFeedText('50 kills públicas, pero ya tienes todo lo que se gana por kills', '#ffd54f'); return; }
+      if (!pool.length) { if (titulo === '¡PREMIO POR KILLS!') addFeedText('50 kills públicas, pero ya tienes todo lo que se gana por kills', '#ffd54f'); return false; }
       const w = pool[Math.random() * pool.length | 0];
-      if (w.t === 'e') { const e = byId(w.id); loot.e.push(e.id); saveLoot(); const free = slots.indexOf(null); if (free >= 0 && !slots.includes(e.id)) { slots[free] = e.id; saveSlots(); } showBanner('¡PREMIO POR KILLS!', '#ffd54f', 'Emote «' + e.n + '»'); addFeedText('Premio por 50 kills públicas: emote «' + e.n + '»', '#ffd54f'); }
-      else if (window.CF_COS) { const n = CF_COS.unlock(w.id); showBanner('¡PREMIO POR KILLS!', '#ffd54f', 'Cosmético «' + n + '»'); addFeedText('Premio por 50 kills públicas: cosmético «' + n + '»', '#ffd54f'); }
+      if (w.t === 'e') { const e = byId(w.id); loot.e.push(e.id); saveLoot(); const free = slots.indexOf(null); if (free >= 0 && !slots.includes(e.id)) { slots[free] = e.id; saveSlots(); } window.CF_LAST_REWARD = 'el emote «' + e.n + '»'; showBanner(titulo, '#ffd54f', 'Emote «' + e.n + '»'); addFeedText((titulo === '¡PREMIO POR KILLS!' ? 'Premio por 50 kills públicas: ' : 'Premio por apoyar: ') + 'emote «' + e.n + '»', '#ffd54f'); }
+      else if (window.CF_COS) { const n = CF_COS.unlock(w.id); window.CF_LAST_REWARD = 'el cosmético «' + n + '»'; showBanner(titulo, '#ffd54f', 'Cosmético «' + n + '»'); addFeedText((titulo === '¡PREMIO POR KILLS!' ? 'Premio por 50 kills públicas: ' : 'Premio por apoyar: ') + 'cosmético «' + n + '»', '#ffd54f'); }
     }
+    window.CF_REWARD = titulo => rollReward(titulo) !== false;   // premio por apoyar (js/ui/anuncios.js)
     function checkRolls() { let rolls = Math.max(0, rd('bsb_loot_rolls', 0) | 0); const due = Math.floor(kills / 50); while (rolls < due) { rolls++; rollReward(); } wr('bsb_loot_rolls', rolls); }
     setTimeout(() => { try { checkRolls(); } catch (e) { } }, 2500);
 
@@ -221,10 +333,14 @@
         const [x, y] = place(i, 178), cx = 220 + x, cy = 220 + y, S = 92;
         rr.setViewport(cx - S / 2, 440 - (cy + S / 2), S, S); rr.setScissor(cx - S / 2, 440 - (cy + S / 2), S, S); rr.clear();
         if (!e) continue;
-        const tr = e.clip ? clipTrack(e.clip) : null; if (e.clip && !tr) continue;
+        const clipObj = e.clip ? getClip(e.clip) : null;
+        const tr = (e.clip && !(clipObj && clipObj.exact)) ? clipTrack(e.clip) : null;
+        if (e.clip && !clipObj) continue;
         if (PV.cur[i] !== e.id) { PV.cur[i] = e.id; an.reset(); if (!e.clip) PV.cur['t' + i] = buildTrack(e.seq, Object.assign({}, REST), 0); }
         const len = e.clip ? e.len : e.dur, tm = (T + i * .13) % (len + .4), t = Math.min(tm, len - 1e-3);
-        if (e.clip) { an.bbR6 = true; an.play(tr, e.loop ? tm % len : t, dt, true); } else { an.bbR6 = false; an.play(PV.cur['t' + i], t, dt, false); }
+        if (clipObj && clipObj.exact) { an.bbR6 = true; sampleExactClip(clipObj, e.loop ? tm % len : t, an.x, an.v); an.apply(); }
+        else if (e.clip && tr) { an.bbR6 = true; an.play(tr, e.loop ? tm % len : t, dt, true); }
+        else { an.bbR6 = false; an.play(PV.cur['t' + i], t, dt, false); }
         m.root.visible = true; rr.render(PV.scene, PV.cam);
       }
       PV.raf = requestAnimationFrame(pvFrame);
@@ -287,6 +403,44 @@
       };
       const clr = document.createElement('button'); clr.type = 'button'; clr.className = 'x'; clr.style.gridColumn = '1/-1'; clr.textContent = 'Dejar vacío';
       clr.addEventListener('click', ev => { ev.stopPropagation(); slots[i] = null; saveSlots(); PV.cur[i] = null; closeList(); paintWheel(); }); gr.appendChild(clr);
+      if (window.CF_ROBLOX_EMOTES) {
+        const applyRbxImport = (txt, fallbackName) => {
+          try {
+            const { name, clip } = window.CF_ROBLOX_EMOTES.importFromText(txt, fallbackName);
+            const rec = window.CF_ROBLOX_EMOTES.saveCustomEmote(name, clip, '🕺');
+            const entry = registerRobloxEmote(rec);
+            if (entry) {
+              const old = slots.indexOf(entry.id); if (old >= 0 && old !== i) slots[old] = slots[i];
+              slots[i] = entry.id; saveSlots(); PV.cur[i] = null; if (old >= 0) PV.cur[old] = null;
+              closeList(); paintWheel();
+              if (G.player) { closeWheel(false); play(G.player, entry.id); }
+            }
+          } catch (err) {
+            alert('Error leyendo animación de Roblox: ' + (err && err.message ? err.message : err));
+          }
+        };
+        const btnFile = document.createElement('button'); btnFile.type = 'button'; btnFile.style.background = '#193554'; btnFile.style.borderColor = '#4fd0c9'; btnFile.textContent = '📁 Roblox .rbxmx/.json';
+        btnFile.title = 'Importar archivo .rbxmx de Roblox Studio o .json de exportar_emote_roblox.lua';
+        btnFile.addEventListener('click', ev => {
+          ev.stopPropagation();
+          const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.rbxmx,.xml,.json,.txt';
+          inp.onchange = () => {
+            const f = inp.files && inp.files[0]; if (!f) return;
+            const rdFile = new FileReader();
+            rdFile.onload = () => applyRbxImport(String(rdFile.result || ''), f.name.replace(/\.[^.]+$/, ''));
+            rdFile.readAsText(f);
+          };
+          inp.click();
+        });
+        const btnPaste = document.createElement('button'); btnPaste.type = 'button'; btnPaste.style.background = '#193554'; btnPaste.style.borderColor = '#4fd0c9'; btnPaste.textContent = '📋 Pegar Studio';
+        btnPaste.title = 'Pegar salida JSON de tools/exportar_emote_roblox.lua';
+        btnPaste.addEventListener('click', ev => {
+          ev.stopPropagation();
+          const txt = prompt('Pega el JSON exportado desde Roblox Studio (exportar_emote_roblox.lua):');
+          if (txt && txt.trim()) applyRbxImport(txt, 'Baile Roblox');
+        });
+        gr.appendChild(btnFile); gr.appendChild(btnPaste);
+      }
       for (const e of sorted) gr.appendChild(mk(e));
       list.classList.add('on'); list.scrollTop = 0; paintWheel();
     }

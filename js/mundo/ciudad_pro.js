@@ -6,7 +6,8 @@ window.CF_MUNDO.crearCiudadPro = function crearCiudadPro(D) {
   'use strict';
   const {
     V3, TAU, rand, clamp, scene, camera, CITY, CITY_PLAN, groundAt, pixTex,
-    cityAnimeMaterial, addPropCull, emit, burst, sfx, G
+    cityAnimeMaterial, addPropCull, emit, burst, sfx, G, COL,
+    fwd, applyHit, chestOf, enemiesOf, popText, ringAt
   } = D;
 
   const PROPS = [];
@@ -135,6 +136,12 @@ window.CF_MUNDO.crearCiudadPro = function crearCiudadPro(D) {
     const grp = new THREE.Group();
     grp.position.set(x, y, z);
     grp.rotation.y = ry;
+    const VS = 1.4;   // proporción acorde al peleador (2 m)
+    const inner = new THREE.Group(); inner.scale.setScalar(VS); grp.add(inner);
+    const innerAdd = grp.add.bind(grp);
+    grp.add = obj => inner.add(obj);
+    COL.push({ x, z, hx: (Math.abs(Math.cos(ry)) * 1.05 + Math.abs(Math.sin(ry)) * 0.72) * VS * 0.5, hz: (Math.abs(Math.sin(ry)) * 1.05 + Math.abs(Math.cos(ry)) * 0.72) * VS * 0.5, h: y + 1.95 * VS, y0: 0, nocam: true });
+    if (window.colMarkDirty) window.colMarkDirty();
     makeBox(grp, 1.05, 1.95, 0.72, bodyCol, 0, 0.975, 0, { shadow: true });
     // Vitrina iluminada con botellitas de colores
     const tex = pixTex(48, 64, g => {
@@ -156,8 +163,9 @@ window.CF_MUNDO.crearCiudadPro = function crearCiudadPro(D) {
     grp.add(vit);
     // Ranura de retiro
     makeBox(grp, 0.72, 0.32, 0.06, '#1f2833', 0, 0.38, 0.35);
+    grp.add = innerAdd;
     scene.add(grp);
-    addPropCull(grp, x, y + 1, z, 2.2, 0.85);
+    addPropCull(grp, x, y + 1.4, z, 3.0, 0.85);
   }
 
   function addTrafficLight(x, z, ry) {
@@ -216,62 +224,21 @@ window.CF_MUNDO.crearCiudadPro = function crearCiudadPro(D) {
   }
 
   function decorateArchitecture() {
-    // 1. Azoteas y detalles en cada edificio de CITY_PLAN
-    const neonSpec = {
-      'CAFÉ LUNA':   ['CAFÉ',    '#1c2c38', '#ffe9a8', '#52d1dc'],
-      'ARCADE':      ['ARCADE',  '#261233', '#ff70d9', '#4de8ff'],
-      'MERCADO':     ['MARKET',  '#14332a', '#baffc9', '#4fe3a5'],
-      'RAMEN':       ['RAMEN',   '#381414', '#ffe0a3', '#ff5b45'],
-      'LIBROS':      ['LIBROS',  '#241d38', '#e8d7ff', '#a882ff'],
-      'TALLER':      ['TALLER',  '#1f2b1e', '#d9ff8f', '#89e048'],
-      'GIMNASIO':    ['GYM',     '#361920', '#ffd1dc', '#ff647f'],
-      'MUSEO':       ['MUSEO',   '#222c38', '#fff0c2', '#e0b85c'],
-      'CASINO AURORA': ['CASINO', '#2c112e', '#ffe478', '#ff5cc8']
-    };
-
-    CITY_PLAN.forEach((b, idx) => {
+    // 1. Balizas rojas solo en torres altas reales (ej. Torre Aurora)
+    CITY_PLAN.forEach(b => {
       if (!b || !b.h) return;
-      const face = b.z < 0 ? 1 : -1;
-      const topY = b.h + 0.04;
-
-      // Los .bbmodel ya traen sus azoteas rediseñadas (pérgolas, cúpulas, tanques, AC);
-      // aquí solo ponemos balizas parpadeantes en torres altas y neones verticales laterales.
       if (b.label === 'TORRE AURORA') {
         addRoofAntenna(b.x - b.w * 0.36, b.h + 0.2, b.z - b.d * 0.34, 6.2);
         addRoofAntenna(b.x + b.w * 0.36, b.h + 0.2, b.z - b.d * 0.34, 6.2);
-      } else if (b.h >= 16) {
-        addRoofAntenna(b.x + (idx % 2 === 0 ? 1 : -1) * Math.max(1.0, b.w * 0.25), topY, b.z - face * Math.max(1.0, b.d * 0.25), 3.8);
-      }
-
-      // Carteles neón verticales en locales con nombre
-      const ns = b.label && neonSpec[b.label];
-      if (ns) {
-        const sx = b.x + (b.x <= 0 ? 1 : -1) * (b.w * 0.5 + 0.65);
-        const sz = b.z + face * (b.d * 0.34);
-        const sy = Math.min(b.h - 1.4, 4.6);
-        makeNeonSign(ns[0], ns[1], ns[2], ns[3], sx, sy, sz, face > 0 ? 0 : Math.PI, 0.95, 2.9);
       }
     });
 
-    // 2. Semáforos animados en las 4 esquinas del cruce central
-    addTrafficLight(-4.6, -5.2, 0);
-    addTrafficLight(4.6, 5.2, Math.PI);
-    addTrafficLight(5.2, -4.6, -Math.PI / 2);
-    addTrafficLight(-5.2, 4.6, Math.PI / 2);
-
-    // 3. Guirnaldas de luces cálidas cruzando las calles de la plaza central (altas: y=6.3m)
-    addStringLights(-5.5, 6.2, -9.5, 5.5, 6.2, -9.5, 8);
-    addStringLights(-5.5, 6.2, 9.5, 5.5, 6.2, 9.5, 8);
-    addStringLights(-9.5, 6.1, -5.5, -9.5, 6.1, 5.5, 7);
-    addStringLights(9.5, 6.1, -5.5, 9.5, 6.1, 5.5, 7);
-
-    // 4. Máquinas expendedoras iluminadas en veredas seguras (pegadas a paredes)
+    // 2. Máquinas expendedoras junto a la Torre Aurora y el Paseo Marítimo (plaza central totalmente despejada)
     const vendSpots = [
-      [-5.1, -13.5, Math.PI / 2, '#d94854', '#b8f2ff'],     // costado Café Luna
-      [5.1, -13.5, -Math.PI / 2, '#3b82d6', '#ffd6f5'],     // costado Arcade
-      [-5.1, 13.5, Math.PI / 2, '#3ba87a', '#d4ffea'],      // costado Mercado
-      [24.5, 13.2, -Math.PI / 2, '#e07a3d', '#fff0c2'],     // cerca de Ramen
-      [14.2, 53.5, Math.PI, '#4f6fd6', '#cceeff']           // costado Centro Comercial
+      [-12.2, -48.5, 0, '#d94854', '#b8f2ff'],
+      [12.2,  -48.5, 0, '#3b82d6', '#ffd6f5'],
+      [-16.0, 62.5,  Math.PI, '#3ba87a', '#d4ffea'],
+      [16.0,  62.5,  Math.PI, '#4f6fd6', '#cceeff']
     ];
     for (const [vx, vz, ry, col, glow] of vendSpots) {
       if (!insideAnyBuilding(vx, vz, 0.35)) addVendingMachine(vx, groundAt(vx, vz), vz, ry, col, glow);
@@ -281,7 +248,18 @@ window.CF_MUNDO.crearCiudadPro = function crearCiudadPro(D) {
   // =========================================================================
   // 2. PROPS URBANOS CON FÍSICA 3D INTERACTIVA
   // =========================================================================
+  // Proporciones: el peleador mide 2 m (32 px de 1/16 m) y 1 m de hombros; los props se agrandan para que se vean acordes
+  const PROP_SCALE = { hydrant: 2.1, cone: 2.2, trash: 2.2, crate: 2.4, pot: 2.1, cafe_chair: 2.1 };   // v1.15: a la altura del jugador (antes eran de juguete)
   function buildPropMesh(kind) {
+    const outer = new THREE.Group();
+    const inner = buildPropMeshRaw(kind);
+    const k = PROP_SCALE[kind] || 1.5;
+    inner.scale.setScalar(k);
+    outer.add(inner);
+    return outer;
+  }
+
+  function buildPropMeshRaw(kind) {
     const g = new THREE.Group();
     if (kind === 'hydrant') {
       // Hidrante rojo detallado
@@ -349,7 +327,8 @@ window.CF_MUNDO.crearCiudadPro = function crearCiudadPro(D) {
     mesh.rotation.y = ry;
     scene.add(mesh);
     addPropCull(mesh, x, y0 + 0.5, z, 1.5, 0.85);
-    const meta = PROP_META[kind] || PROP_META.crate;
+    const meta0 = PROP_META[kind] || PROP_META.crate, ps = PROP_SCALE[kind] || 1.5;
+    const meta = Object.assign({}, meta0, { r: meta0.r * ps });
     const p = {
       kind, mesh,
       homeX: x, homeY: y0, homeZ: z, homeRy: ry,
@@ -363,52 +342,50 @@ window.CF_MUNDO.crearCiudadPro = function crearCiudadPro(D) {
       geyserSpawned: false,
       respawnAnim: 1
     };
+    p.solid = { x, z, hx: meta.r, hz: meta.r, h: meta.r * 2.6, y0: 0, ceiling: false, nocam: false };
+    COL.push(p.solid);
     PROPS.push(p);
     return p;
   }
+  // el prop es macizo mientras esta en su lugar; si lo lanzan, deja de bloquear hasta que vuelve
+  function propSolidOff(p) { if (!p.solid) return; const i = COL.indexOf(p.solid); if (i >= 0) COL.splice(i, 1); }
+  function propSolidOn(p) { if (!p.solid) return; if (COL.indexOf(p.solid) < 0) COL.push(p.solid); }
 
   function spawnAllProps() {
-    // Hidrantes en esquinas clave de las avenidas
+    // v1.15: ubicaciones nuevas (libres de arcos, obeliscos, bancos y farolas de la plaza)
     const hydrants = [
-      [-5.3, -5.6], [5.3, 5.6], [-5.3, 18.8], [5.3, -18.8],
-      [-19.2, -4.8], [19.2, 4.8], [-5.2, 34.5], [5.2, -34.5]
+      [-30, -17], [30, 17], [-30, 17], [30, -17],
+      [-17, -30], [17, 30], [-17, 30], [17, -30]
     ];
     hydrants.forEach(([x, z], i) => spawnProp('hydrant', x, z, (i % 4) * Math.PI * 0.5));
 
-    // Tachos de basura junto a veredas y plazas
     const trashes = [
-      [-6.0, -7.8], [6.0, -7.8], [-6.0, 7.8], [6.0, 7.8],
-      [-18.8, 5.4], [18.8, -5.4], [-4.8, 28.2], [4.8, -28.2],
-      [-14.5, 45.2], [14.5, 45.2]
+      [-20, -28.8], [20, -28.8], [-20, 28.8], [20, 28.8],
+      [-28.8, -20], [28.8, 20], [-28.8, 20], [28.8, -20]
     ];
     trashes.forEach(([x, z]) => spawnProp('trash', x, z));
 
-    // Conos de tránsito cerca del Taller y avenidas
     const cones = [
-      [4.9, 25.0], [5.8, 26.2], [6.6, 25.4],
-      [-4.9, -24.5], [-5.7, -25.8],
-      [21.5, 4.9], [22.8, 4.9], [-21.5, -4.9]
+      [-10.5, -44], [10.5, -44], [-10.5, 44], [10.5, 44],
+      [44, -10.5], [-44, 10.5], [44, 10.5], [-44, -10.5]
     ];
     cones.forEach(([x, z]) => spawnProp('cone', x, z));
 
-    // Cajas de madera frente al Mercado y Taller
     const crates = [
-      [-17.2, 5.2], [-18.0, 5.2], [-17.6, 4.4],
-      [19.6, 28.5], [20.4, 28.5], [20.0, 27.7]
+      [-47.2, -17.5], [-47.2, -19.4], [-45.2, -18.4],
+      [47.2, 17.5], [47.2, 19.4], [45.2, 18.4]
     ];
     crates.forEach(([x, z], i) => spawnProp('crate', x, z, (i % 3) * 0.25));
 
-    // Sillitas de terraza cerca del Café Luna y Ramen
     const chairs = [
-      [-9.2, -4.6, 0.3], [-10.4, -4.6, -0.2], [-14.2, -4.6, 0.15],
-      [28.2, 4.6, 2.9], [29.5, 4.6, 3.2]
+      [-35, -12.5, 0.3], [-35, -10.6, -0.2],
+      [35, 12.5, 2.9], [35, 10.6, 3.2]
     ];
     chairs.forEach(([x, z, ry]) => spawnProp('cafe_chair', x, z, ry));
 
-    // Macetas con flores en entradas y esquinas de la plaza
     const pots = [
-      [-6.8, -4.8], [6.8, -4.8], [-6.8, 4.8], [6.8, 4.8],
-      [-24.2, -4.8], [24.2, 4.8]
+      [-4.6, -31.8], [4.6, -31.8], [-4.6, 31.8], [4.6, 31.8],
+      [-12.2, -45.8], [12.2, -45.8]
     ];
     pots.forEach(([x, z]) => spawnProp('pot', x, z));
   }
@@ -423,6 +400,7 @@ window.CF_MUNDO.crearCiudadPro = function crearCiudadPro(D) {
     p.sleeping = false;
     p.displaced = true;
     p.restoreT = 22;
+    propSolidOff(p);
     if (p.kind === 'hydrant' && !p.geyserSpawned) {
       p.geyserSpawned = true;
       GEYSERS.push({ x: p.homeX, y: p.homeY, z: p.homeZ, t: 7.5, emitT: 0 });
@@ -531,6 +509,48 @@ window.CF_MUNDO.crearCiudadPro = function crearCiudadPro(D) {
         p.mesh.scale.set(s, s, s);
       }
 
+      // Tacho agarrado sobre la cabeza por un peleador (estilo TSB!)
+      if (p.holder) {
+        const h = p.holder;
+        if (!h.alive || h.stun > 0 || h.ragdoll > 0 || h.grabbed || G.state !== 'play') {
+          p.holder = null;
+          h.heldTrash = null;
+          p.sleeping = false;
+          p.vel.set(rand(-2, 2), 4, rand(-2, 2));
+          p.restoreT = 10;
+        } else {
+          const F = fwd(h.yaw);
+          p.pos.set(h.pos.x + F.x * 0.55, h.pos.y + 2.35, h.pos.z + F.z * 0.55);
+          p.mesh.position.copy(p.pos);
+          p.mesh.rotation.set(0.35, h.yaw, 0);
+          continue;
+        }
+      }
+
+      // Tacho arrojado volando: detecta impacto directo contra enemigos (16 daño + ragdoll 2s!)
+      if (p.thrownBy) {
+        p.thrownT = (p.thrownT || 0) - dt;
+        for (let j = 0; j < F.length; j++) {
+          const g = F[j];
+          if (!g || !g.alive || g === p.thrownBy || g.iframes > 0) continue;
+          const gc = chestOf(g);
+          if (gc.distanceTo(p.pos) < 1.55) {
+            const dir = p.vel.clone(); dir.y = 0;
+            if (dir.lengthSq() < 1e-4) dir.copy(fwd(p.thrownBy.yaw)); else dir.normalize();
+            applyHit(p.thrownBy, g, { dmg: 16, kb: 16, up: 7, ragdoll: 2.0, dir, color: '#ffd54f', hitstop: 0.09, shake: 0.45, guardBreak: true, sound: 'heavy' });
+            popText(gc, '¡BASURAZO!', '#ffd54f', 24);
+            burst(p.pos.clone(), 18, '#b0bec5', 9, 0.2, 0.5, 0.2);
+            ringAt(p.pos.clone(), '#ffd54f', 3.0, 0.32);
+            p.thrownBy = null;
+            p.vel.multiplyScalar(-0.35);
+            p.vel.y = 6;
+            p.restoreT = 10;
+            break;
+          }
+        }
+        if (p.thrownT <= 0) p.thrownBy = null;
+      }
+
       // Colisión rápida con peleadores cercanos
       for (let j = 0; j < F.length; j++) {
         const f = F[j];
@@ -540,7 +560,7 @@ window.CF_MUNDO.crearCiudadPro = function crearCiudadPro(D) {
         const d2 = dx * dx + dz * dz;
         if (d2 < minR * minR && d2 > 1e-5) {
           const sp = Math.hypot(f.vel.x, f.vel.z);
-          if (sp > 2.2 || f.dashT > 0 || f.action) {
+          if (f.action) {   // v1.15: pasar caminando/corriendo no los lanza (son macizos); solo los ataques
             const d = Math.sqrt(d2);
             const boost = f.dashT > 0 ? 15 : Math.max(5.5, sp * 1.15);
             kickProp(p, (dx / d) * boost + f.vel.x * 0.35, 3.2 + Math.min(5, boost * 0.35), (dz / d) * boost + f.vel.z * 0.35, 9);
@@ -559,6 +579,7 @@ window.CF_MUNDO.crearCiudadPro = function crearCiudadPro(D) {
           p.mesh.rotation.set(0, p.homeRy, 0);
           p.sleeping = true;
           p.displaced = false;
+          propSolidOn(p);
           p.geyserSpawned = false;
           p.respawnAnim = 0.05;
           p.mesh.scale.set(0.05, 0.05, 0.05);
@@ -617,10 +638,64 @@ window.CF_MUNDO.crearCiudadPro = function crearCiudadPro(D) {
     }
   }
 
+  // Agarrar y lanzar tachos de basura con M1 (como en The Strongest Battlegrounds!)
+  function tryTrashAction(f) {
+    if (!f || !f.alive || f.remote || f.abyss) return false;
+    // 1. Si ya lleva un tacho: lanzarlo hacia donde mira
+    if (f.heldTrash) {
+      const p = f.heldTrash;
+      f.heldTrash = null;
+      p.holder = null;
+      const F = fwd(f.yaw);
+      p.pos.set(f.pos.x + F.x * 1.1, f.pos.y + 1.65, f.pos.z + F.z * 1.1);
+      p.vel.set(F.x * 34, 6.5, F.z * 34);
+      p.ang.set(14, rand(-5, 5), rand(-5, 5));
+      p.sleeping = false;
+      p.displaced = true;
+      p.restoreT = 10;
+      p.thrownBy = f;
+      p.thrownT = 1.6;
+      f.m1cd = 0.45;
+      sfx('swing', f.pos, 0.95);
+      burst(p.pos.clone(), 8, '#d8e0e6', 5, 0.14, 0.3, 0.1);
+      if (f.isPlayer) popText(chestOf(f), '¡LANZADO!', '#ffd54f', 16);
+      return true;
+    }
+    // 2. Si NO hay enemigos cerca en rango de golpe, buscar un tacho de basura a < 2.2 m para levantarlo
+    if (enemiesOf) {
+      for (const g of enemiesOf(f)) {
+        if (g.alive && Math.hypot(g.pos.x - f.pos.x, g.pos.z - f.pos.z) < 2.7 && Math.abs(g.pos.y - f.pos.y) < 2.0) return false;
+      }
+    }
+    let best = null, bestD = 2.2;
+    for (let i = 0; i < PROPS.length; i++) {
+      const p = PROPS[i];
+      if (p.kind !== 'trash' || p.holder || p.thrownBy) continue;
+      const d = Math.hypot(p.pos.x - f.pos.x, p.pos.z - f.pos.z);
+      if (d < bestD && Math.abs(p.pos.y - f.pos.y) < 1.5) { bestD = d; best = p; }
+    }
+    if (!best) return false;
+    best.holder = f;
+    best.sleeping = true;
+    best.displaced = true;
+    propSolidOff(best);
+    best.restoreT = 15;
+    f.heldTrash = best;
+    f.m1cd = 0.35;
+    sfx('hit', f.pos, 0.65);
+    if (f.isPlayer) popText(chestOf(f), 'TACHO AGARRADO · CLIC PARA LANZAR', '#7df9ff', 15);
+    return true;
+  }
+
   function initCiudadPro() {
+    if (/[?&]test=1\b/i.test(location.search)) {
+      // Tachos metálicos en el perímetro de Plaza Battlegrounds (mantiene mecánica interactiva sin estética arcade)
+      [[-21, -15], [21, -15], [-21, 15], [21, 15]].forEach(([x, z]) => spawnProp('trash', x, z));
+      return;
+    }
     decorateArchitecture();
     spawnAllProps();
   }
 
-  return { CITY_PROPS: PROPS, initCiudadPro, updateCityPro, cityPropsImpulse };
+  return { CITY_PROPS: PROPS, initCiudadPro, updateCityPro, cityPropsImpulse, tryTrashAction };
 };

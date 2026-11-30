@@ -5,7 +5,7 @@ CF.mover('shoulderDash', function (f, o) {
     const set = new Set();
     startAction(f, {
       name: 'shdash', dur: .75, aim: true, noControl: true, lockYaw: true, ghost: true, anim: [[0, 'charge', 800], [.1, 'mega', 1100]],
-      start: () => { sfx('dash', f.pos); sfx('swing', f.pos); },
+      start: () => { sfx('an_swing_heavy', f.pos); sfx('an_swing', f.pos); },
       tick: (a, t) => {
         const F = fwd(f.yaw);
         if (t < .42) {

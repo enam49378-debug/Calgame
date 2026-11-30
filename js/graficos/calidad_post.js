@@ -28,7 +28,7 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
     if (THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass) {
       composer = new THREE.EffectComposer(renderer);
       renderPass = new THREE.RenderPass(scene, camera);
-      bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(Math.min(512, Math.floor(innerWidth / 2)), Math.min(512, Math.floor(innerHeight / 2))), .14, .20, .94);
+      bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(Math.min(512, Math.floor(innerWidth / 2)), Math.min(512, Math.floor(innerHeight / 2))), .10, .18, .96);
       composer.addPass(renderPass); composer.addPass(bloomPass);
       if (THREE.ShaderPass) {
         caPass = new THREE.ShaderPass({
@@ -70,27 +70,26 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
               float l = dot(c, vec3(.299, .587, .114));
               if (uZzz > .5) {
                 if (uBeta > .5) {
-                  // Zenless Urbano Paso 3: shadow-lift nocturno/crepúsculo, protección de altas luces y vibrancia selectiva sin ensuciar el asfalto
-                  vec3 zShDay = vec3(.93, .95, 1.06), zShSun = vec3(.91, .88, 1.09), zShNight = vec3(.81, .88, 1.06);
-                  vec3 zHiDay = vec3(1.05, 1.02, .95), zHiSun = vec3(1.09, .99, .91), zHiNight = vec3(.92, .99, 1.06);
+                  // Gradación Battlegrounds limpia: sombras naturales, sin vibrancia arcade ni contraste cómic
+                  vec3 zShDay = vec3(.96, .97, 1.03), zShSun = vec3(.93, .90, 1.07), zShNight = vec3(.83, .89, 1.05);
+                  vec3 zHiDay = vec3(1.02, 1.01, .98), zHiSun = vec3(1.07, .99, .93), zHiNight = vec3(.93, .99, 1.05);
                   vec3 zSh = mix(mix(zShDay, zShSun, uSunset * .85), zShNight, uNight * .85);
                   vec3 zHi = mix(mix(zHiDay, zHiSun, uSunset * .85), zHiNight, uNight * .70);
                   c = mix(c * zSh, c * zHi, smoothstep(.18, .82, l));
-                  c = mix(c, c / (c * .14 + .88), smoothstep(.62, 1., l) * .55);
+                  c = mix(c, c / (c * .12 + .90), smoothstep(.62, 1., l) * .50);
                   c = clamp(c, 0., 1.);
-                  c = mix(c, c * c * (3.0 - 2.0 * c), .15);
-                  c += vec3(.006, .009, .018) * (1. - smoothstep(.04, .34, l)) * (.55 + uNight * .12);
+                  c = mix(c, c * c * (3.0 - 2.0 * c), .07);
+                  c += vec3(.004, .006, .010) * (1. - smoothstep(.04, .34, l)) * (.45 + uNight * .12);
                   float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = mx - mn;
-                  float vib = 1.0 + smoothstep(.04, .22, sat) * (1.0 - smoothstep(.26, .80, sat)) * .22;
+                  float vib = 1.0 + smoothstep(.04, .22, sat) * (1.0 - smoothstep(.26, .80, sat)) * .06;
                   float g = dot(c, vec3(.299, .587, .114));
                   c = max(vec3(0.), mix(vec3(g), c, vib));
                 } else {
-                  // Zenless Urbano público: sombras índigo sutiles, luces limpias y vibrancia selectiva sin azular el asfalto
-                  c = mix(c * vec3(.93, .95, 1.06), c * vec3(1.05, 1.02, .95), smoothstep(.20, .80, l));
+                  c = mix(c * vec3(.96, .97, 1.03), c * vec3(1.02, 1.01, .98), smoothstep(.20, .80, l));
                   c = clamp(c, 0., 1.);
-                  c = mix(c, c * c * (3.0 - 2.0 * c), .18);
+                  c = mix(c, c * c * (3.0 - 2.0 * c), .08);
                   float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = mx - mn;
-                  float vib = 1.10 + (1.0 - smoothstep(.15, .75, sat)) * .16;
+                  float vib = 1.02 + (1.0 - smoothstep(.15, .75, sat)) * .06;
                   float g = dot(c, vec3(.299, .587, .114));
                   c = max(vec3(0.), mix(vec3(g), c, vib));
                 }
@@ -122,7 +121,7 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
                 c = mix(vec3(g), c, 1.12);
               }
               vec2 d = (vUv - .5) * vec2(1.12, 1.);
-              c *= 1. - smoothstep(.42, .98, length(d)) * (uZzz > .5 ? .22 + uNight * .06 : .18);
+              c *= 1. - smoothstep(.46, .99, length(d)) * (uZzz > .5 ? .14 + uNight * .06 : .12);
               gl_FragColor = vec4(clamp(c, 0., 1.), 1.);
             }`,
         });

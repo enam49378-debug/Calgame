@@ -46,7 +46,7 @@
       + '#mwarp::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,transparent 12%,var(--mc,#fff) 130%)}'
       + '#mwarp::after{content:"";position:absolute;inset:-30%;background:conic-gradient(from 0deg,transparent,var(--mc,#fff),transparent 22%,rgba(255,255,255,.5),transparent 48%,var(--mc,#fff),transparent 74%);opacity:.6;animation:mwspin 1.3s linear infinite;-webkit-mask:radial-gradient(circle,transparent 16%,#000 78%);mask:radial-gradient(circle,transparent 16%,#000 78%)}'
       + '@keyframes mwspin{to{transform:rotate(360deg)}}'
-      + '#mchip{position:fixed;left:50%;top:38px;transform:translateX(-50%);z-index:30;display:none;pointer-events:none;padding:4px 14px;border-radius:999px;background:rgba(10,16,26,.62);border:1px solid var(--mc,#fff);color:#fff;font:600 12px "Chakra Petch",system-ui,sans-serif;letter-spacing:.08em;white-space:nowrap}'
+      + '#mchip{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:30;display:none;pointer-events:none;padding:3px 11px;border-radius:5px;background:rgba(12,15,20,.52);border:1px solid rgba(255,255,255,.14);color:#e2e8f0;font:600 10px var(--body,system-ui),sans-serif;letter-spacing:.06em;white-space:nowrap}'
       + '#mchip.on{display:block}#mchip.hot{animation:mchot .6s ease-in-out infinite alternate}@keyframes mchot{to{background:rgba(120,30,40,.8)}}';
     document.head.appendChild(css);
     const V = document.createElement('div'); V.id = 'mviaje';
@@ -332,7 +332,8 @@
     // ---------- bucle ----------
     function updateChip(dt) {
       R.chipT -= dt; if (R.chipT > 0) return; R.chipT = .25;
-      const on = worldBig() && G.state === 'play' && !TRAVEL.on && !G.over; CH.classList.toggle('on', on); if (!on) return;
+      const isPlaza = /[?&]test=1\b/i.test(location.search);
+      const on = !isPlaza && worldBig() && G.state === 'play' && !TRAVEL.on && !G.over; CH.classList.toggle('on', on); if (!on) return;
       const rem = EVERY - R.t; CH.style.setProperty('--mc', MAPS[MAPCUR.id].col);
       CH.textContent = MAPS[MAPCUR.id].short + (R.ev ? '  ·  ' + R.ev.e.n.toUpperCase() : '') + (R.off ? '  ·  PORTAL PAUSADO' : '  ·  PORTAL EN ' + fmt(rem)); CH.classList.toggle('hot', !R.off && rem <= 10);
     }

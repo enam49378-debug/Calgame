@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="es" style="background:#07080d;color:#f3f4f8">
 <head>
 <meta charset="utf-8">
@@ -10,7 +10,10 @@
 <link rel="icon" type="image/png" href="assets/calfight_icon.png">
 <meta name="description" content="CalFight: peleas anime en una ciudad de bloques. Juega gratis en el navegador, solo o con amigos.">
 <meta name="theme-color" content="#10131e">
-<script>if(!/^(localhost|127\.|\[::1\])/.test(location.hostname)||/[?&]csp=1/.test(location.search))document.write("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://lh3.googleusercontent.com; media-src 'self' blob: data:; connect-src 'self' https://163-176-41-73.sslip.io https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://www.gstatic.com wss: ws: blob: data:; frame-src 'self' https://calgame.firebaseapp.com https://accounts.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests\">");</script>
+<!-- Google AdSense: verificacion del sitio y anuncios para juegos (adBreak). Los anuncios automaticos quedan APAGADOS en AdSense: los lugares los decide js/ui/anuncios.js -->
+<script async data-ad-frequency-hint="60s" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3852843220372937" crossorigin="anonymous"></script>
+<script>window.adsbygoogle=window.adsbygoogle||[];window.adBreak=window.adConfig=function(o){adsbygoogle.push(o);};</script>
+<script>if(!/^(localhost|127\.|\[::1\])/.test(location.hostname)||/[?&]csp=1/.test(location.search))document.write("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com https://www.gstatic.com https://apis.google.com https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.google.com https://*.doubleclick.net https://*.googleadservices.com https://*.adtrafficquality.google https://fundingchoicesmessages.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: data: https:; connect-src 'self' https://163-176-41-73.sslip.io https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://www.gstatic.com https://*.googlesyndication.com https://*.google.com https://*.doubleclick.net https://*.adtrafficquality.google https://fundingchoicesmessages.google.com wss: ws: blob: data:; frame-src 'self' https://calgame.firebaseapp.com https://accounts.google.com https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://fundingchoicesmessages.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests\">");</script>
 <meta name="referrer" content="no-referrer">
 <meta property="og:type" content="website"><meta property="og:site_name" content="CalFight"><meta property="og:title" content="CalFight">
 <meta property="og:description" content="Peleas anime en una ciudad de bloques. Elige tu peleador, rompe la ciudad y juega con tus amigos. Gratis, en el navegador.">
@@ -22,10 +25,11 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Bungee&family=Chakra+Petch:wght@400;600;700&display=swap">
 
 <!-- Estilos modulares del juego -->
-<link rel="stylesheet" href="css/style.css?v=7.4">
+<link rel="stylesheet" href="css/style.css?v=7.7">
 <link rel="stylesheet" href="css/mobile.css?v=6.8">
 <link rel="stylesheet" href="css/cuentas.css?v=2">
 <link rel="stylesheet" href="css/perfil.css?v=2">
+<link rel="stylesheet" href="css/zzz_menu.css?v=2">
 
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -158,11 +162,14 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
     <div class="vbody">
       <div id="pname"></div>
       <div class="bar hp"><i id="hpbar"></i><span id="hptxt"></span></div>
-      <div class="bar ult" id="ultwrap"><i id="ultbar"></i><span id="ulttxt"></span></div>
     </div>
   </div>
   <div id="seqhud" class="hidden"><div class="st"></div><div class="sb"><i></i></div></div>
-  <div id="skills"></div>
+  <div id="bg-dock">
+    <div id="bg-ult-head"><span id="ulttitle">Despertar</span></div>
+    <div class="bar ult" id="ultwrap"><i id="ultbar"></i><span id="ulttxt"></span></div>
+    <div id="skills"></div>
+  </div>
   <div id="sekza-special" class="hidden"><b></b><small></small></div>
   <div id="banner"></div>
   <div id="death" class="hidden"><h2>K.O.</h2><p id="deathby"></p><p id="deatht"></p></div>
@@ -237,75 +244,163 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
     <div class="tm-row"><button type="button" class="tm-sec" id="ld-no">Cancelar</button><button type="button" class="tm-go ld-go" id="ld-yes">Abandonar</button></div></div>
 </div>
 
-<div id="menu">
+<div id="menu" data-view="roster" data-tab="sel">
+  <div id="zzz-film" aria-hidden="true"></div>
   <header class="mtop">
-    <h1 class="logo"><img src="assets/calfight_logo.png" alt="CalFight"></h1>
-    <button type="button" id="menuback" aria-label="Volver al menú principal" title="Volver al menú principal">←</button>
-    <nav class="tabs"><button type="button" class="on" data-tab="sel">PELEADOR</button><button type="button" data-tab="cfg" class="hidden">PARTIDA</button></nav>
-    <button type="button" id="invbtn" class="hidden">INVITAR ▸</button>
-    <button type="button" id="acctbtn2">👤 CUENTA</button>
-    <div id="devtools" class="devonly">
-      <button type="button" id="devtoggle" class="devbtn" aria-haspopup="true" aria-expanded="false">🛠 HERRAMIENTAS ▾</button>
-      <div id="devpop" class="hidden" role="menu">
-        <button type="button" id="viewbtn" role="menuitem">SALA DE CINEMÁTICAS ▸</button>
-        <button type="button" id="feb" role="menuitem">EDITOR DE EXPRESIONES ▸</button>
-        <button type="button" id="animedbtn" role="menuitem">EDITOR DE ANIMACIONES ▸</button>
-        <button type="button" id="mapedbtn" role="menuitem">EDITOR DE MAPA ▸</button>
-        <button type="button" id="audedbtn" role="menuitem">EDITOR DE AUDIO ▸</button>
-        <button type="button" id="devstat" role="menuitem">ESTADÍSTICAS ▸</button>
-        <button type="button" id="devoff" role="menuitem">SALIR DEL MODO DESARROLLADOR</button>
+    <div class="zzz-top-left">
+      <button type="button" id="menuback" aria-label="Volver" title="Volver">↩</button>
+      <h1 class="logo"><img src="assets/calfight_logo.png" alt="CalFight"></h1>
+      <nav class="tabs" aria-label="Menú">
+        <button type="button" class="on" data-tab="sel">AGENTES</button>
+        <button type="button" data-tab="cfg">SKIN Y SALA</button>
+      </nav>
+      <button type="button" id="invbtn" class="hidden">INVITAR ▸</button>
+      <button type="button" id="acctbtn2">👤 CUENTA</button>
+      <div id="devtools" class="devonly">
+        <button type="button" id="devtoggle" class="devbtn" aria-haspopup="true" aria-expanded="false">🛠 HERRAMIENTAS ▾</button>
+        <div id="devpop" class="hidden" role="menu">
+          <button type="button" id="viewbtn" role="menuitem">SALA DE CINEMÁTICAS ▸</button>
+          <button type="button" id="feb" role="menuitem">EDITOR DE EXPRESIONES ▸</button>
+          <button type="button" id="animedbtn" role="menuitem">EDITOR DE ANIMACIONES ▸</button>
+          <button type="button" id="mapedbtn" role="menuitem">EDITOR DE MAPA ▸</button>
+          <button type="button" id="audedbtn" role="menuitem">EDITOR DE AUDIO ▸</button>
+          <button type="button" id="devstat" role="menuitem">ESTADÍSTICAS ▸</button>
+          <button type="button" id="devoff" role="menuitem">SALIR DEL MODO DESARROLLADOR</button>
+        </div>
+      </div>
+      <button type="button" id="setbtn">⚙ AJUSTES</button>
+    </div>
+    <div class="zzz-top-right">
+      <div id="zzz-topstrip" aria-label="Cambio rápido de personaje">
+        <button type="button" class="zzz-strip-arr" id="zzz-strip-prev" aria-label="Anterior">‹</button>
+        <div class="zzz-strip-list" id="zzz-strip-list"></div>
+        <button type="button" class="zzz-strip-arr" id="zzz-strip-next" aria-label="Siguiente">›</button>
       </div>
     </div>
-    <button type="button" id="setbtn">⚙ AJUSTES</button>
   </header>
-  <section class="mpanel" id="tab-sel">
-    <div id="cinfo" style="display:flex;flex-direction:column;gap:10px">
-      <span id="crole"></span>
+
+  <div id="zzz-stage">
+    <div id="zzz-dragzone" aria-label="Arrastrar para girar al personaje"></div>
+    <div class="zzz-stage-tools">
+      <span class="zzz-hint-chip">↻ Arrastra 360°</span>
+      <button type="button" id="zzz-posebtn" title="Reproducir animación de entrada">✨ Pose</button>
+    </div>
+    <div id="zzz-hero">
+      <div id="zzz-roster-pills" role="navigation" aria-label="Abrir detalles">
+        <button type="button" class="zzz-mode-pill" data-open="base"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 13h4v8H3v-8zm7-6h4v14h-4V7zm7-4h4v18h-4V3z"/></svg>Base</button>
+        <button type="button" class="zzz-mode-pill" data-open="skills"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2l2.4 7.4h7.6l-6.1 4.5 2.3 7.4L12 16.8l-6.2 4.5 2.3-7.4L2 9.4h7.6z"/></svg>Habilidades</button>
+        <button type="button" class="zzz-mode-pill" data-open="skin"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 12c2.7 0 5-2.3 5-5s-2.3-5-5-5-5 2.3-5 5 2.3 5 5 5zm0 2c-3.3 0-10 1.7-10 5v3h20v-3c0-3.3-6.7-5-10-5z"/></svg>Skin y Sala</button>
+      </div>
+      <div class="zzz-id-row">
+        <i id="crank">S</i>
+        <span id="crole"></span>
+      </div>
       <h2 id="cname"></h2>
       <div id="ctitle"></div>
-      <p id="cdesc"></p>
     </div>
-    <div id="cstats"></div>
-    <ul id="cskills"></ul>
-  </section>
-  <section class="mpanel hidden" id="tab-cfg">
-    <p id="touchnote" class="hidden">En celular: usá el joystick y arrastrá la pantalla para mirar. Recomendamos jugar en horizontal.</p>
-    <div class="field"><label for="pname-in">Tu nombre</label><input id="pname-in" type="text" maxlength="16" value="Jugador"></div>
-    <div class="field">
-      <span class="flabel">Tu skin de Minecraft</span>
-      <div class="skinrow">
-        <canvas id="skinprev" class="px" width="8" height="8"></canvas>
-        <button class="btn" id="skinbtn" type="button">Subir skin PNG</button>
-        <button class="btn hidden" id="skinreset" type="button">Quitar</button>
-        <input id="skinfile" type="file" accept="image/png" class="hidden">
-        <small id="skinmsg">PNG de 64×64 o 64×32. Se pone sobre el peleador elegido.</small>
+  </div>
+
+  <div id="zzz-right">
+    <div id="zzz-roster-head">
+      <div class="zzz-filters" role="group" aria-label="Filtrar por rango">
+        <button type="button" class="on" data-rf="all">TODOS</button>
+        <button type="button" data-rf="S">RANGO S</button>
+        <button type="button" data-rf="A">RANGO A</button>
       </div>
+      <span class="zzz-count" id="zzz-rcount">12 AGENTES</span>
+      <button type="button" class="zzz-ghost-btn" id="zzz-inspect-btn">Ver Ficha ▸</button>
     </div>
-    <div class="field"><span class="flabel">Modo</span><div class="seg2" id="modesel"><button type="button" class="on" data-mode="bots">CONTRA BOTS</button><button type="button" data-mode="mp">CON AMIGOS</button></div></div>
-    <div class="field hidden" id="mpbox">
-      <label for="roomcode">Código de sala</label>
-      <div class="row2"><input id="roomcode" type="text" maxlength="24" value="amigos"><button class="btn" id="joinbtn" type="button">Entrar</button></div>
-      <p id="netstat">Buscando conexión…</p>
-      <div class="row2 hidden" id="inviterow"><input id="invitelink" type="text" readonly aria-label="Link de invitación"><button class="btn" id="copylink" type="button">Copiar link</button></div>
-      <ul id="mplist"></ul>
+
+    <div id="roster" aria-label="Lista de peleadores"></div>
+
+    <section class="mpanel" id="tab-sel" data-mode="base">
+      <div id="zzz-base-view">
+        <div class="zzz-panel-card" style="margin-bottom:10px">
+          <div class="zzz-card-kicker"><span>PERFIL DE COMBATE</span><span id="zzz-base-rank">RANGO S</span></div>
+          <p id="cdesc"></p>
+        </div>
+        <div class="zzz-panel-card" style="margin-bottom:10px">
+          <div class="zzz-card-kicker"><span>ATRIBUTOS BASE</span><span>ESCALA 1–5</span></div>
+          <div id="cstats"></div>
+        </div>
+        <div class="zzz-panel-card">
+          <div class="zzz-base-quick">
+            <div class="zq-txt">
+              <strong id="zzz-mode-summary">Contra Bots · 5 rivales · Meta 10 K.O.</strong>
+              <small>Personaliza tu skin PNG, tu apodo o arma una sala en línea.</small>
+            </div>
+            <button type="button" class="zzz-ghost-btn" id="zzz-go-skin">Skin y Sala ▸</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="zzz-skills-view">
+        <div class="zzz-skill-var" id="zzz-skill-var" role="tablist" aria-label="Modo de habilidades"></div>
+        <div id="zzz-skill-discs" role="listbox" aria-label="Habilidades"></div>
+        <div class="zzz-panel-card" id="zzz-skill-card"></div>
+      </div>
+      <ul id="cskills" class="hidden" aria-hidden="true"></ul>
+    </section>
+
+    <section class="mpanel hidden" id="tab-cfg">
+      <p id="touchnote" class="hidden">En celular: usá el joystick y arrastrá la pantalla para mirar. Recomendamos jugar en horizontal.</p>
+      <div class="zzz-panel-card">
+        <div class="zzz-card-kicker"><span>APARIENCIA Y JUGADOR</span><span>MINECRAFT SKIN</span></div>
+        <div class="field"><label for="pname-in">Tu nombre</label><input id="pname-in" type="text" maxlength="16" value="Jugador"></div>
+        <div class="field" style="margin-top:6px">
+          <span class="flabel">Tu skin de Minecraft</span>
+          <div class="skinrow">
+            <canvas id="skinprev" class="px" width="8" height="8"></canvas>
+            <button class="btn" id="skinbtn" type="button">Subir skin PNG</button>
+            <button class="btn hidden" id="skinreset" type="button">Quitar</button>
+            <input id="skinfile" type="file" accept="image/png" class="hidden">
+            <small id="skinmsg">PNG de 64×64 o 64×32. Se pone sobre el peleador elegido.</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="zzz-panel-card">
+        <div class="zzz-card-kicker"><span>MODO DE PARTIDA</span><span id="zzz-cfg-badge">ARENA</span></div>
+        <div class="field"><span class="flabel">Modo</span><div class="seg2" id="modesel"><button type="button" class="on" data-mode="bots">CONTRA BOTS</button><button type="button" data-mode="mp">CON AMIGOS</button></div></div>
+        <div class="field"><span class="flabel">Escenario</span><div class="seg2" id="arenasel"><button type="button" class="on" data-arena="plaza">PLAZA BATTLEGROUNDS</button><button type="button" data-arena="city">CIUDAD AURORA</button></div></div>
+        <div class="field hidden" id="mpbox" style="margin-top:8px">
+          <label for="roomcode">Código de sala</label>
+          <div class="row2"><input id="roomcode" type="text" maxlength="24" value="amigos"><button class="btn" id="joinbtn" type="button">Entrar</button></div>
+          <p id="netstat">Buscando conexión…</p>
+          <div class="row2 hidden" id="inviterow"><input id="invitelink" type="text" readonly aria-label="Link de invitación"><button class="btn" id="copylink" type="button">Copiar link</button></div>
+          <ul id="mplist"></ul>
+        </div>
+        <div id="botopts" style="margin-top:8px">
+          <div class="field"><label for="nbots">Rivales <output id="nbots-o">5</output></label><input id="nbots" type="range" min="1" max="9" value="5"></div>
+          <div class="field"><label for="lvl">Nivel de los bots <output id="lvl-o">5 · Peleador</output></label><input id="lvl" type="range" min="1" max="10" step="1" value="5"></div>
+          <label class="chk"><input id="auto" type="checkbox" checked><span>Auto-equilibrio<small>Si vas ganando muy fácil los bots suben de nivel; si perdés seguido, bajan (hasta 3 niveles).</small></span></label>
+          <div class="field"><label>Calidad gráfica (si va lento, bájala)</label><select class="gfxsel" aria-label="Calidad gráfica"><option value="auto">Auto (recomendado)</option><option value="0">Alta</option><option value="1">Media</option><option value="2">Baja</option><option value="3">Mínima</option><option value="4">Ultra baja (PC muy modesta)</option><option value="custom">Personalizada</option></select></div>
+          <div class="field"><label for="goalsel">Meta de K.O.</label><select id="goalsel"><option>5</option><option selected>10</option><option>20</option></select></div>
+        </div>
+      </div>
+
+      <div class="zzz-panel-card">
+        <details class="zzz-ctrl-summary">
+          <summary>⌨ Controles de Combate y Mecánicas TSB</summary>
+          <div class="keys" id="cfg-keys">
+            <span><kbd data-bind-lbl="move">WASD</kbd>moverse</span><span><kbd>MOUSE</kbd>cámara</span>
+            <span><kbd>CLIC</kbd>combo de 4</span><span><kbd data-bind-lbl="jump">ESPACIO</kbd>saltar</span>
+            <span><kbd data-bind-lbl="block">F</kbd>bloquear</span><span><kbd data-bind-lbl="dash">Q</kbd>esquive</span>
+            <span><kbd data-bind-lbl="skills">1-4</kbd>habilidades</span><span><kbd data-bind-lbl="ult">G</kbd>ulti</span>
+            <span><kbd>3 golpes + ESPACIO + clic</kbd>uppercut (puño hacia arriba)</span><span><kbd>3 golpes, aire cayendo + clic</kbd>downslam</span><span><kbd>F justo antes del golpe</kbd>bloqueo perfecto → Black Flash</span><span><kbd>Q + rival en pared</kbd>Wall Combo</span><span><kbd>Q + habilidad</kbd>dash cancel</span><span><kbd>Q + A/D/S</kbd>evasive (ragdoll cancel)</span>
+          </div>
+        </details>
+        <button class="btn" id="cfg-open-binds" type="button" style="width:100%">⌨ Cambiar controles y pantalla…</button>
+      </div>
+    </section>
+
+    <div id="zzz-bottom-tabs" role="tablist" aria-label="Secciones de agente">
+      <button type="button" class="on" data-ztab="base" role="tab">Base</button>
+      <button type="button" data-ztab="skills" role="tab">Habilidades</button>
+      <button type="button" data-ztab="skin" role="tab">Skin y Sala</button>
     </div>
-    <div id="botopts">
-      <div class="field"><label for="nbots">Rivales <output id="nbots-o">5</output></label><input id="nbots" type="range" min="1" max="9" value="5"></div>
-      <div class="field"><label for="lvl">Nivel de los bots <output id="lvl-o">5 · Peleador</output></label><input id="lvl" type="range" min="1" max="10" step="1" value="5"></div>
-      <label class="chk"><input id="auto" type="checkbox" checked><span>Auto-equilibrio<small>Si vas ganando muy fácil los bots suben de nivel; si perdés seguido, bajan (hasta 3 niveles).</small></span></label>
-      <div class="field"><label>Calidad gráfica (si va lento, bájala)</label><select class="gfxsel" aria-label="Calidad gráfica"><option value="auto">Auto (recomendado)</option><option value="0">Alta</option><option value="1">Media</option><option value="2">Baja</option><option value="3">Mínima</option><option value="4">Ultra baja (PC muy modesta)</option><option value="custom">Personalizada</option></select></div>
-      <div class="field"><label for="goalsel">Meta de K.O.</label><select id="goalsel"><option>5</option><option selected>10</option><option>20</option></select></div>
-    </div>
-    <div class="keys" id="cfg-keys">
-      <span><kbd data-bind-lbl="move">WASD</kbd>moverse</span><span><kbd>MOUSE</kbd>cámara</span>
-      <span><kbd>CLIC</kbd>combo de 4</span><span><kbd data-bind-lbl="jump">ESPACIO</kbd>saltar</span>
-      <span><kbd data-bind-lbl="block">F</kbd>bloquear</span><span><kbd data-bind-lbl="dash">Q</kbd>esquive</span>
-      <span><kbd data-bind-lbl="skills">1-4</kbd>habilidades</span><span><kbd data-bind-lbl="ult">G</kbd>ulti</span>
-      <span><kbd>3 golpes + ESPACIO + clic</kbd>uppercut (puño hacia arriba)</span><span><kbd>3 golpes, en el aire cayendo + clic</kbd>downslam (patada hacia abajo)</span><span><kbd>F justo antes del golpe</kbd>bloqueo perfecto → Black Flash</span><span><kbd>Q hacia adelante</kbd>embestida: daña y arrastra</span><span><kbd>Q+habilidad</kbd>dash cancel</span><span><kbd>Q+A/D/S</kbd>ragdoll cancel (tirado, 1 vez cada 30 s)</span>
-    </div>
-    <button class="btn" id="cfg-open-binds" type="button" style="margin-top:8px;width:100%">⌨ Cambiar controles y pantalla…</button>
-  </section>
-  <div id="roster"></div>
+  </div>
+
   <button id="play" type="button">PELEAR ▸</button>
 </div>
 
@@ -506,7 +601,17 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
         </div>
       </section>
       <section data-cat="ctl" class="hidden" aria-labelledby="ctl-title">
-        <h3 id="ctl-title">PERSONALIZAR CONTROLES</h3>
+        <h3 id="ctl-title">CÁMARA Y CONTROLES ESTILO ROBLOX</h3>
+        <div class="field">
+          <label for="cam-sens">Sensibilidad de cámara <output id="cam-sens-o">1.0×</output></label>
+          <input id="cam-sens" type="range" min="0.3" max="2.5" step="0.1" value="1">
+        </div>
+        <label class="chk" style="margin-bottom:10px">
+          <input id="opt-autorun" type="checkbox" checked>
+          <span>Auto-Run al avanzar (estilo Battlegrounds)
+            <small>Al ir de frente o diagonal corres rápido; de costado o atrás caminas táctico.</small>
+          </span>
+        </label>
         <p class="set-note" style="margin:0 0 10px">Hacé clic en una acción y presioná la nueva tecla que quieras usar (Esc para cancelar).</p>
         <div id="binds-list" class="binds-grid"></div>
         <div class="audio-actions" style="margin-top:10px">
@@ -602,28 +707,29 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
 <!-- ==================================================================== -->
 <!-- Módulos de gráficos y renderizado 3D (js/graficos/)                  -->
 <!-- ==================================================================== -->
-<script defer src="js/graficos/motor_escena.js?v=6"></script>
-<script defer src="js/graficos/materiales_peleador.js?v=1"></script>
+<script defer src="js/graficos/motor_escena.js?v=7"></script>
+<script defer src="js/graficos/materiales_peleador.js?v=3"></script>
 <script defer src="js/graficos/escenario_ulti.js?v=2"></script>
-<script defer src="js/graficos/efectos_combate.js?v=3"></script>
-<script defer src="js/graficos/calidad_post.js?v=8"></script>
+<script defer src="js/graficos/efectos_combate.js?v=24"></script>
+<script defer src="js/graficos/calidad_post.js?v=9"></script>
 
 <!-- ==================================================================== -->
 <!-- Scripts modulares del juego                                          -->
 <!-- ==================================================================== -->
 <script defer src="js/physics.js?v=6.9"></script>
 <script defer src="js/destruction.js?v=7.0"></script>
-<script defer src="js/animations.js?v=6.8"></script>
-<script defer src="js/personajes.js?v=7.0"></script>
-<script defer src="js/habilidades.js?v=7.2"></script>
+<script defer src="js/animations.js?v=7.36"></script>
+<script defer src="js/personajes.js?v=8.10"></script>
+<script defer src="js/habilidades.js?v=7.35"></script>
 <script defer src="personajes/soru/personaje.js?v=3"></script>
 <script defer src="personajes/soru/habilidades.js?v=4"></script>
 <script defer src="personajes/frann/personaje.js?v=3"></script>
 <script defer src="personajes/frann/habilidades.js?v=4"></script>
 <script defer src="personajes/berpol/personaje.js?v=2"></script>
 <script defer src="personajes/berpol/habilidades.js?v=2"></script>
-<script defer src="js/emote_list.js?v=1"></script>
-<script defer src="js/emotes.js?v=4"></script>
+<script defer src="js/emote_list.js?v=4"></script>
+<script defer src="js/roblox_emotes.js?v=4"></script>
+<script defer src="js/emotes.js?v=10"></script>
 <script defer src="js/cosmetics.js?v=3"></script>
 <script defer src="js/bbmodelos.js?v=5"></script>
 <script defer src="js/sonidos.js?v=1"></script>
@@ -631,42 +737,50 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
 <script defer src="js/muelle.js?v=7"></script>
 <script defer src="js/abismo.js?v=16"></script>
 <script defer src="js/ranking.js?v=1"></script>
-<script defer src="js/owner.js?v=3"></script>
+<script defer src="js/owner.js?v=4"></script>
 <script defer src="js/disco.js?v=7"></script>
-<script defer src="js/mapas.js?v=4"></script>
+<script defer src="js/mapas.js?v=5"></script>
 <script defer src="personajes/javi/Accesorios/capucha/capucha.js?v=1"></script>
 <script defer src="js/capucha.js?v=5"></script>
 <script defer src="js/titulo.js?v=6"></script>
-<script defer src="js/carga_partida.js?v=1"></script>
+<script defer src="js/carga_partida.js?v=2"></script>
 <script defer src="config/servidor.js?v=3"></script>
+<script defer src="config/anuncios.js?v=2"></script>
+<script defer src="js/ui/anuncios.js?v=2"></script>
 <script defer src="js/ambiente.js?v=1"></script>
 <!-- partes del juego separadas de game.js (cada una es una fábrica que game.js crea en su lugar) -->
 <script defer src="js/ui/ventanitas.js?v=1"></script>
-<script defer src="js/ui/minimapa.js?v=3"></script>
-<script defer src="js/editores/editor_mapa.js?v=1"></script>
-<script defer src="js/editores/editor_audio.js?v=1"></script>
+<script defer src="js/ui/minimapa.js?v=4"></script>
+<script defer src="js/editores/editor_mapa.js?v=2"></script>
+<script defer src="js/editores/editor_audio.js?v=4"></script>
 <script defer src="js/modos/voley.js?v=1"></script>
 <script defer src="js/editores/editor_animaciones.js?v=2"></script>
 <script defer src="js/editores/editor_expresiones.js?v=1"></script>
-<script defer src="js/graficos/armas.js?v=1"></script>
-<script defer src="js/graficos/jesuluto_fx.js?v=1"></script>
+<script defer src="js/graficos/armas.js?v=2"></script>
+<script defer src="js/graficos/jesuluto_ulti_clip.js?v=2"></script>
+<script defer src="js/graficos/jesuluto_glitch.js?v=1"></script>
+<script defer src="js/graficos/jesuluto_fx.js?v=7"></script>
 <script defer src="js/graficos/despertar_fx.js?v=1"></script>
 <script defer src="js/graficos/expresiones.js?v=1"></script>
-<script defer src="js/clima/atmosfera.js?v=1"></script>
-<script defer src="js/combate/destello_negro.js?v=1"></script>
-<script defer src="js/combate/secuencias.js?v=1"></script>
-<script defer src="js/combate/intro_entrada.js?v=2"></script>
+<script defer src="js/clima/atmosfera.js?v=4"></script>
+<script defer src="js/combate/destello_negro.js?v=3"></script>
+<script defer src="js/combate/secuencias.js?v=14"></script>
+<script defer src="js/combate/intro_entrada.js?v=3"></script>
 <script defer src="js/mundo/vida_marina.js?v=1"></script>
-<script defer src="js/mundo/cartel_mall.js?v=1"></script>
-<script defer src="js/mundo/ciudad_pro.js?v=2"></script>
+<script defer src="js/mundo/cartel_mall.js?v=2"></script>
+<script defer src="js/mundo/ciudad_pro.js?v=8"></script>
+<script defer src="js/mundo/ciudad_aurora_bg.js?v=15"></script>
+<script defer src="js/mundo/arena_pruebas.js?v=4"></script>
 <script defer src="js/mundo/cameos_playa.js?v=1"></script>
 <script defer src="js/red/cuentas_social.js?v=1"></script>
-<script defer src="js/ui/musica_ambiente.js?v=1"></script>
-<script defer src="js/ui/selector.js?v=1"></script>
+<script defer src="js/ui/musica_ambiente.js?v=6"></script>
+<script defer src="js/ui/selector.js?v=2"></script>
 <script defer src="js/ui/visor_cinematicas.js?v=1"></script>
 <script defer src="js/ui/libro_habilidades.js?v=1"></script>
-<script defer src="js/game.js?v=14.17"></script>
+<script defer src="js/audio/sfx_anime.js?v=3"></script>
+<script defer src="js/game.js?v=14.82"></script>
 
-<div id="gamever" aria-hidden="true">v1.14.0</div>
+<div id="gamever" aria-hidden="true">v1.15.0</div>
 </body>
 </html>
+

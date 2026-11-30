@@ -80,8 +80,8 @@ CF.habilidad('javiParry', function () {
   return function (f, o) {
     const WINDOW = (o && o.window) || 1.8;
     prepWeapon(f);
-    sfx('draw', f.pos);
-    sfx('block', f.pos);
+    sfx('an_shing', f.pos);
+    sfx('an_elec_charge', f.pos, .45);
     startTwirl(f, 1, .10);
     for (const k in WIND) if (f.anim && f.anim.x && k in f.anim.x) f.anim.x[k] = WIND[k] * .65;
     const sparkTip = () => {
@@ -109,7 +109,7 @@ CF.habilidad('javiParry', function () {
             arcSlash(f, '#4fc3f7', { tilt: .42, r: 1.85, len: 2.7, dir: 1, w: .62, dur: .22 });
             ringAt(new V3(f.pos.x, f.pos.y + .1, f.pos.z), '#4fc3f7', 2.4, .28);
             burst(front(f, 1.0, 1.25), 12, '#ffd54f', 4.5, .11, .32, 0);
-            sfx('swing', f.pos, .75);
+            sfx('an_swing', f.pos, .75);
             popText(chestOf(f), '¡GUARDIA DRAGÓN!', '#4fc3f7', 20);
           }
         },
@@ -131,8 +131,8 @@ CF.habilidad('javiParry', function () {
         ringAt(new V3(f.pos.x, f.pos.y + .1, f.pos.z), '#ffd54f', 3.4, .32);
         burst(clash, 24, '#ffd54f', 9, .15, .38, .1);
         burst(clash, 18, '#4fc3f7', 8, .14, .36, 0);
-        sfx('block', clash, 1.0);
-        sfx('counter', f.pos);
+        sfx('an_shing', clash, 1.0);
+        sfx('counter', f.pos); sfx('an_zap', f.pos, .8);
         popText(chestOf(f), '¡PARRY DEL DRAGÓN!', '#4fc3f7', 24);
         runChore(f, att, CHORE.javiParry);
       },

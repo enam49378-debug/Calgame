@@ -18,8 +18,8 @@ window.CF_GRAFICOS.crearMotorEscena = function crearMotorEscena(dep = {}) {
   // Tonos: 'ninguno' deja los colores de las texturas como se ven en Blockbench (más contraste y brillo); 'aces' es el filtro de cine de antes (más apagado).
   // Se cambia en la consola (F12):  tonos('aces')  o  tonos('ninguno')  y se guarda en tu navegador.
   const TONOS = { aces: THREE.ACESFilmicToneMapping, ninguno: THREE.NoToneMapping };
-  renderer.toneMapping = TONOS[(() => { try { return localStorage.getItem('bsb_tonos'); } catch (e) { return null; } })()] ?? TONOS.ninguno;
-  renderer.toneMappingExposure = 0.92;
+  renderer.toneMapping = TONOS[(() => { try { return localStorage.getItem('bsb_tonos'); } catch (e) { return null; } })()] ?? TONOS.aces;
+  renderer.toneMappingExposure = 0.96;
   window.tonos = modo => { if (!(modo in TONOS)) return 'usa tonos("ninguno") o tonos("aces")'; renderer.toneMapping = TONOS[modo]; try { localStorage.setItem('bsb_tonos', modo); } catch (e) { } scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; ms.forEach(m => { m.needsUpdate = true; }); }); return modo; };
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, (typeof WEAK_PC !== 'undefined' && (WEAK_PC || LOW_PC)) ? 1.0 : 1.5));
   renderer.setSize(innerWidth, innerHeight);
@@ -28,9 +28,9 @@ window.CF_GRAFICOS.crearMotorEscena = function crearMotorEscena(dep = {}) {
   $('wrap').appendChild(renderer.domElement);
   const scene = new THREE.Scene();
   window.scene = scene;
-  const SKY = 0x5da8ea;
+  const SKY = 0x9cb1c4;
   scene.background = new THREE.Color(SKY);
-  scene.fog = new THREE.Fog(0x82bcf2, 80, 240);
+  scene.fog = new THREE.Fog(0xa8bacb, 42, 175);
   const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 400);
 
   // Iluminación cel-shaded equilibrada (evita quemar los edificios blancos)
@@ -90,16 +90,16 @@ window.CF_GRAFICOS.crearMotorEscena = function crearMotorEscena(dep = {}) {
     sun.updateMatrixWorld();
   }
 
-  // Cúpula celeste anime con gradiente vertical (Zenit índigo Shinkai -> Horizonte cálido)
+  // Cúpula celeste Battlegrounds con bruma atmosférica suave en el horizonte
   const ANIME_SKY_TEX = (() => {
     const c = document.createElement('canvas'); c.width = 128; c.height = 512;
     const g = c.getContext('2d', { willReadFrequently: true });
     const gr = g.createLinearGradient(0, 0, 0, 512);
-    gr.addColorStop(0.00, '#153c78'); // Zenit: índigo profundo
-    gr.addColorStop(0.32, '#2872cb'); // Cielo superior: azul anime vibrante
-    gr.addColorStop(0.65, '#56a2e6'); // Medio cielo: celeste luminoso
-    gr.addColorStop(0.86, '#94cef6'); // Atmósfera baja
-    gr.addColorStop(1.00, '#ffd8b5'); // Resplandor dorado de horizonte
+    gr.addColorStop(0.00, '#3e6a96'); // Zenit azul pizarra limpio
+    gr.addColorStop(0.32, '#5c88b2'); // Cielo superior natural
+    gr.addColorStop(0.65, '#83a4c2'); // Medio cielo sereno
+    gr.addColorStop(0.86, '#a5bacd'); // Bruma atmosférica
+    gr.addColorStop(1.00, '#bcc9d5'); // Horizonte difuso
     g.fillStyle = gr; g.fillRect(0, 0, 128, 512);
     const t = new THREE.CanvasTexture(c);
     t.magFilter = t.minFilter = THREE.LinearFilter;
@@ -253,57 +253,57 @@ window.CF_GRAFICOS.crearMotorEscena = function crearMotorEscena(dep = {}) {
       if(cut)shader.fragmentShader=shader.fragmentShader.replace('void main() {','void main() {\n'+CUT_GLSL);
       shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`
         float cityLuma=max(.001,dot(gl_FragColor.rgb,vec3(.299,.587,.114)));
-        float cityBand=floor(cityLuma*3.5+.35)/3.5;
-        gl_FragColor.rgb*=mix(1.,max(.22,cityBand)/cityLuma,${toon?'.12':'.32'});
-        vec3 cShTint=mix(vec3(.26,.29,.44),uZzzShadow*mix(1.,.36,uZzzNight),uZzz);
-        gl_FragColor.rgb=max(gl_FragColor.rgb,diffuseColor.rgb*cShTint);   // sombras anime con tinte índigo urbano
+        float cityBand=floor(cityLuma*4.0+.35)/4.0;
+        gl_FragColor.rgb*=mix(1.,max(.25,cityBand)/cityLuma,${toon?'.04':'.08'});
+        vec3 cShTint=mix(vec3(.24,.27,.34),uZzzShadow*mix(1.,.38,uZzzNight),uZzz*.65);
+        gl_FragColor.rgb=max(gl_FragColor.rgb,diffuseColor.rgb*cShTint);   // sombras urbanas limpias sin saturar
         if(uZzz>.5){
           float zzzWall=1.-smoothstep(.65,.90,abs(vZzzWNorm.y));
           float zzzBase=smoothstep(-.08,.02,vCutPos.y)*(1.-smoothstep(0.,1.35,vCutPos.y));
-          gl_FragColor.rgb*=mix(vec3(1.),vec3(.65,.69,.85),zzzWall*zzzBase*.62);
+          gl_FragColor.rgb*=mix(vec3(1.),vec3(.74,.77,.84),zzzWall*zzzBase*.48);
           vec3 zzzV=normalize(cameraPosition-vCutPos);
-          float zzzFres=pow(1.-clamp(zzzV.y,0.,1.),4.6);
+          float zzzFres=pow(1.-clamp(zzzV.y,0.,1.),4.8);
           float zzzRoad=smoothstep(.85,.97,vZzzWNorm.y)*(1.-smoothstep(.05,.13,abs(vCutPos.y)));
           float rGray=dot(gl_FragColor.rgb,vec3(.299,.587,.114));
-          vec3 roadGraphite=mix(vec3(rGray)*.92,gl_FragColor.rgb,.48);
-          gl_FragColor.rgb=mix(gl_FragColor.rgb,roadGraphite,zzzRoad*.55);
-          vec3 zzzSkyMix=mix(uZzzSky*.75,vec3(.18,.32,.56),uZzzNight*.72);
+          vec3 roadGraphite=mix(vec3(rGray)*.96,gl_FragColor.rgb,.45);
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,roadGraphite,zzzRoad*.42);
+          vec3 zzzSkyMix=mix(uZzzSky*.75,vec3(.18,.30,.50),uZzzNight*.72);
           if(uZzzBeta>.5){
             float zDamp=smoothstep(-.18,.58,sin(vCutPos.x*.28+sin(vCutPos.z*.21))*cos(vCutPos.z*.31));
             float zRainDamp=uZzzWet*(.42+.68*zDamp);
             gl_FragColor.rgb*=mix(1.,.74,zzzRoad*zRainDamp);
             vec3 zNeonBand=mix(zzzSkyMix,mix(uZzzRim,uZzzWarm,.38+.28*sin(vCutPos.x*.42+vCutPos.z*.37)),clamp(uZzzNight*.85+uZzzSunset*.45,0.,1.));
-            float zRoadShine=zzzRoad*zzzFres*(.22+zRainDamp*(.68+uZzzNight*.45));
-            gl_FragColor.rgb=mix(gl_FragColor.rgb,gl_FragColor.rgb*.86+zNeonBand*.44,clamp(zRoadShine,0.,.82));
+            float zRoadShine=zzzRoad*zzzFres*(.10+zRainDamp*(.62+uZzzNight*.45));
+            gl_FragColor.rgb=mix(gl_FragColor.rgb,gl_FragColor.rgb*.88+zNeonBand*.32,clamp(zRoadShine,0.,.72));
           }else{
-            gl_FragColor.rgb=mix(gl_FragColor.rgb,gl_FragColor.rgb*.9+zzzSkyMix*.34,zzzRoad*zzzFres*(.28+uZzzWet*.55));
+            gl_FragColor.rgb=mix(gl_FragColor.rgb,gl_FragColor.rgb*.92+zzzSkyMix*.24,zzzRoad*zzzFres*(.16+uZzzWet*.55));
           }
         }
-        ${phong?`float cityRim=pow(1.-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.),uZzz>.5?2.5:2.8);
-        vec3 cRimC=mix(vec3(.55,.76,1.),mix(uZzzRim,uZzzWarm,.35),uZzz);
-        gl_FragColor.rgb+=cRimC*cityRim*(uZzz>.5?.26:.22)*clamp(cityLuma+.25,0.,1.);`:''}
-        gl_FragColor.rgb=mix(gl_FragColor.rgb*vec3(.92,.96,1.08),gl_FragColor.rgb*vec3(1.04,1.01,.95),smoothstep(.25,.82,cityLuma));
-        gl_FragColor.rgb=(gl_FragColor.rgb-.5)*(uZzz>.5?1.08:1.06)+.5;
+        ${phong?`float cityRim=pow(1.-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.),uZzz>.5?2.8:3.0);
+        vec3 cRimC=mix(vec3(.58,.72,.88),mix(uZzzRim,uZzzWarm,.35),uZzz*.5);
+        gl_FragColor.rgb+=cRimC*cityRim*(uZzz>.5?.14:.12)*clamp(cityLuma+.25,0.,1.);`:''}
+        gl_FragColor.rgb=mix(gl_FragColor.rgb*vec3(.96,.98,1.03),gl_FragColor.rgb*vec3(1.02,1.01,.98),smoothstep(.25,.82,cityLuma));
+        gl_FragColor.rgb=(gl_FragColor.rgb-.5)*(uZzz>.5?1.03:1.02)+.5;
         float cityGray=dot(gl_FragColor.rgb,vec3(.299,.587,.114));
-        gl_FragColor.rgb=max(vec3(0.),mix(vec3(cityGray),gl_FragColor.rgb,uZzz>.5?1.18:1.15));
+        gl_FragColor.rgb=max(vec3(0.),mix(vec3(cityGray),gl_FragColor.rgb,uZzz>.5?1.04:1.02));
         if(uZzz>.5&&uZzzBeta>.5){
           float zDist=length(cameraPosition-vCutPos);
-          float zDistK=smoothstep(28.,128.,zDist);
-          float zHeightK=mix(.36,1.,exp(-max(0.,vCutPos.y+.4)*.052));
-          float zFogK=zDistK*zHeightK*mix(.34,.44,uZzzNight);
-          vec3 zDayHaze=mix(uZzzSky,vec3(.74,.90,1.05),.36);
-          vec3 zSunHaze=mix(vec3(1.,.58,.46),vec3(.76,.46,.78),.34);
-          vec3 zNightHaze=mix(vec3(.04,.08,.19),vec3(.09,.19,.38),.38);
+          float zDistK=smoothstep(24.,125.,zDist);
+          float zHeightK=mix(.46,1.,exp(-max(0.,vCutPos.y+.4)*.038));
+          float zFogK=zDistK*zHeightK*mix(.48,.56,uZzzNight);
+          vec3 zDayHaze=mix(uZzzSky,vec3(.68,.76,.83),.44);
+          vec3 zSunHaze=mix(vec3(.94,.62,.52),vec3(.74,.52,.72),.36);
+          vec3 zNightHaze=mix(vec3(.04,.08,.18),vec3(.09,.18,.34),.38);
           vec3 zHazeCol=mix(zDayHaze,zSunHaze,uZzzSunset*.88);
           zHazeCol=mix(zHazeCol,zNightHaze,uZzzNight);
           float zMidLum=dot(gl_FragColor.rgb,vec3(.299,.587,.114));
-          gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(vec3(zMidLum),gl_FragColor.rgb,.84),zDistK*.24);
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(vec3(zMidLum),gl_FragColor.rgb,.78),zDistK*.30);
           gl_FragColor.rgb=mix(gl_FragColor.rgb,zHazeCol,zFogK);
         }
         #include <fog_fragment>
       `);
     };
-    material.customProgramCacheKey=()=> 'zenless-city-v8'+(cut?'-cut':'')+(toon?'-t':phong?'-p':'');return material;
+    material.customProgramCacheKey=()=> 'zenless-city-v9'+(cut?'-cut':'')+(toon?'-t':phong?'-p':'');return material;
   }
 
   const HEMI = scene.children.find(o => o.isHemisphereLight);

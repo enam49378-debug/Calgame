@@ -55,17 +55,26 @@ function mmBackground(W) {
   }
   if (worldBig() && CITY.mmExtra) CITY.mmExtra(g, (x, z, w, d) => g.fillRect(mmX(x - w / 2, W), mmZ(z - d / 2, W), w * k, d * k));
   if (!mmB) {
-  // centro pavimentado y calles
-  g.fillStyle = '#4c545e'; g.beginPath(); g.arc(mmX(0, W), mmZ(0, W), CITY.core * k, 0, TAU); g.fill();
-  g.fillStyle = '#2c3138';
-  const road = (x, z, w, d) => g.fillRect(mmX(x - w / 2, W), mmZ(z - d / 2, W), w * k, d * k);
-  road(0, 0, 8, 2 * CITY.core); road(0, 0, 2 * CITY.core, 8);
-  for (const a of [-22, 22, -44, 44]) { const L = 2 * Math.floor(Math.sqrt(CITY.core * CITY.core - a * a) - 1.5); road(a, 0, 5, L); road(0, a, L, 5); }
-  g.fillStyle = '#6e9a62'; for (const pk of CITY.parks) road(pk.x, pk.z, pk.w, pk.d);
-  // edificios: más claros los más altos, con borde para que se lean como bloques
+  // Base verde de parques Battlegrounds, pasarelas y gran Plaza Central despejada
+  g.fillStyle = '#3d7d44'; g.beginPath(); g.arc(mmX(0, W), mmZ(0, W), CITY.core * k, 0, TAU); g.fill();
+  const rect = (x, z, w, d) => g.fillRect(mmX(x - w / 2, W), mmZ(z - d / 2, W), w * k, d * k);
+  g.fillStyle = '#53a24c'; for (const pk of CITY.parks) rect(pk.x, pk.z, pk.w, pk.d);
+  // Explanada exterior, pasarelas cardinales y Plaza de Combate 50x50
+  g.fillStyle = '#9aa6b2';
+  rect(0, 0, 62.4, 62.4);
+  rect(0, -46.5, 12, 31); rect(0, 46.5, 12, 31);
+  rect(-46.5, 0, 31, 12); rect(46.5, 0, 31, 12);
+  rect(0, -54, 28, 16);
+  g.fillStyle = '#cfd7df'; rect(0, 0, 50, 50);
+  g.strokeStyle = '#3f4854'; g.lineWidth = Math.max(1, 1.4 * k);
+  g.strokeRect(mmX(-25, W), mmZ(-25, W), 50 * k, 50 * k);
+  // Emblema sutil del centro de la plaza
+  g.strokeStyle = '#5caee0'; g.lineWidth = Math.max(1, k * 0.8);
+  g.beginPath(); g.arc(mmX(0, W), mmZ(0, W), 4.6 * k, 0, TAU); g.stroke();
+  // Torre Aurora y muros/monolitos perimetrales
   for (const b of CITY.buildings) {
-    const l = clamp(58 + (b.h || 8) * 1.1, 60, 86);
-    g.fillStyle = `hsl(220 10% ${l}%)`; road(b.x, b.z, b.w, b.d);
+    const l = b.arenaWall ? 52 : clamp(58 + (b.h || 8) * 1.1, 60, 86);
+    g.fillStyle = `hsl(216 14% ${l}%)`; rect(b.x, b.z, b.w, b.d);
     g.strokeStyle = '#0009'; g.lineWidth = 1; g.strokeRect(mmX(b.x - b.w / 2, W) + .5, mmZ(b.z - b.d / 2, W) + .5, b.w * k - 1, b.d * k - 1);
   }
   g.strokeStyle = '#ffffff22'; g.lineWidth = 2; g.beginPath(); g.arc(mmX(0, W), mmZ(0, W), CITY.bounds * k, 0, TAU); g.stroke();

@@ -117,17 +117,18 @@ class Chan:
 
 
 # ======================= lectura de pistas =======================
-DEF = {'r': 0.0, 't': 0.0, 's': 1.0, 'p': 0.0}
+DEF = {'r': 0.0, 'r2': 0.0, 't': 0.0, 's': 1.0, 'p': 0.0}
+IS_FAKE_BBMODEL = (src == 'fake') or ('--bbmodel' in extra)
 
 
 def comp_chans(prop, bone=None):
-    """canales por componente de una pista: {('r',0): Chan, ...} y 'fix'"""
+    """canales por componente de una pista: {('r',0): Chan, ('r2',0): Chan, ...} y 'fix'"""
     kfs = prop['keyframes']; out_ = {}
 
     def val(kf):
         v = kf.get('value') or {}
         return ((v.get('pose') or {}).get(bone) or {}) if bone is not None else v
-    for field in 'rtsp':
+    for field in ('r', 'r2', 't', 's', 'p'):
         for i in range(3):
             keys = []
             for kf in kfs:
@@ -151,35 +152,48 @@ pose_props = sorted([n for n, p in props.items() if n.startswith('pose') and not
 tr_props = sorted([n for n, p in props.items() if n.startswith('transform') and not n.split('/')[0].isdigit() and p['keyframes']], key=order_key)
 BONES = ['head', 'low_body', 'left_arm', 'right_arm', 'left_leg', 'right_leg']
 bone_tracks = {b: [] for b in BONES}      # en orden: base y luego overlays
-anchor_tracks = []                        # hueso `anchor` (raíz de todo el modelo): pistas sueltas "pose.bones.anchor", "pose_overlay0.bones.anchor"…
+anchor_tracks = []                        # hueso `anchor` (raíz de todo el modelo)
+low_anchor_tracks = []                    # hueso `low_anchor` (bajo `anchor`)
 for n in pose_props:
     if '.bones.' in n:
-        if n.split('.bones.')[1] == 'anchor': anchor_tracks.append(comp_chans(props[n]))
+        sub_b = n.split('.bones.')[1]
+        if sub_b == 'anchor': anchor_tracks.append((n, comp_chans(props[n])))
+        elif sub_b == 'low_anchor': low_anchor_tracks.append((n, comp_chans(props[n])))
+        elif sub_b in bone_tracks: bone_tracks[sub_b].append((n, comp_chans(props[n])))
         else: warn.append('pista %s no soportada' % n)
         continue
     used = {bo for kf in props[n]['keyframes'] for bo in ((kf.get('value') or {}).get('pose') or {})}
     for bo in used:
-        if bo not in bone_tracks:
-            warn.append('hueso "%s" (pista %s) no existe en el juego: se ignora' % (bo, n)); continue
-        bone_tracks[bo].append(comp_chans(props[n], bo))
-root_tracks = [comp_chans(props[n]) for n in tr_props]
+        if bo == 'anchor': anchor_tracks.append((n, comp_chans(props[n], bo)))
+        elif bo == 'low_anchor': low_anchor_tracks.append((n, comp_chans(props[n], bo)))
+        elif bo in bone_tracks: bone_tracks[bo].append((n, comp_chans(props[n], bo)))
+        else: warn.append('hueso "%s" (pista %s) no existe en el juego: se ignora' % (bo, n))
+root_tracks = [(n, comp_chans(props[n])) for n in tr_props]
 last_tick = max([kf['tick'] for n in pose_props + tr_props for kf in props[n]['keyframes']] + [0])
 LEN = last_tick / TPS - DESDE / TPS
 
 
-def combine(chs, tick):
-    """suma las capas de una lista de pistas en el orden de BBS: devuelve (t, s, r, p)"""
-    t = np.zeros(3); s = np.ones(3); r = np.zeros(3); p = np.zeros(3)
-    for k, ch in enumerate(chs):
-        ot = np.array([ch[('t', i)].sample(tick) for i in range(3)]); os_ = np.array([ch[('s', i)].sample(tick) for i in range(3)])
-        orr = np.array([ch[('r', i)].sample(tick) for i in range(3)]); op = np.array([ch[('p', i)].sample(tick) for i in range(3)])
-        fix = ch['fix'].sample(tick) if k > 0 else 0.0
-        if fix != 0:                                          # capa con `fix`: reemplaza mezclando
-            t = t + (ot - t) * fix; s = s + (os_ - s) * fix; r = r + (orr - r) * fix
+def combine(chs, tick, overlay_pivot=False):
+    """suma las capas de una lista de pistas en el orden de BBS: devuelve (t, s, r, r2, p)"""
+    t = np.zeros(3); s = np.ones(3); r = np.zeros(3); r2 = np.zeros(3); p = np.zeros(3)
+    for k, item in enumerate(chs):
+        if isinstance(item, tuple):
+            pname, ch = item
+            is_ov = '_overlay' in pname.split('.bones.')[0]
         else:
-            t = t + ot; s = s + os_ - 1; r = r + orr
-        p = p + op
-    return t, s, r, p
+            ch = item
+            is_ov = k > 0
+        ot = np.array([ch[('t', i)].sample(tick) for i in range(3)]); os_ = np.array([ch[('s', i)].sample(tick) for i in range(3)])
+        orr = np.array([ch[('r', i)].sample(tick) for i in range(3)]); or2 = np.array([ch[('r2', i)].sample(tick) for i in range(3)])
+        op = np.array([ch[('p', i)].sample(tick) for i in range(3)])
+        fix = ch['fix'].sample(tick) if is_ov else 0.0
+        if fix != 0:                                          # capa con `fix`: reemplaza mezclando
+            t = t + (ot - t) * fix; s = s + (os_ - s) * fix; r = r + (orr - r) * fix; r2 = r2 + (or2 - r2) * fix
+            if not is_ov or overlay_pivot: p = p + (op - p) * fix
+        else:
+            t = t + ot; s = s + os_ - 1; r = r + orr; r2 = r2 + or2
+            if not is_ov or overlay_pivot: p = p + op
+    return t, s, r, r2, p
 
 
 def rot_zyx(r):                                           # BBS: toQuaternionZYXRadians -> matriz Rz·Ry·Rx
@@ -271,31 +285,39 @@ for tm in times:
     # ---- cuerpo entero (espacio de la entidad: frente +Z, sin conjugar). M = T(t)·T(p)·R·S·T(-p), en píxeles (1 bloque = 16)
     M_root = np.eye(4)
     if root_tracks:
-        rt, rs, rr, rpv = combine(root_tracks, tick)
+        rt, rs, rr, rr2, rpv = combine(root_tracks, tick, overlay_pivot=True)
         if np.any(np.abs(rs - 1) > 1e-6): warn.append('escala del cuerpo entero ignorada')
         t_px = rt * 16.0 * (0.0 if RUTA else 1.0); p_px = rpv * 16.0
         if RUTA: ruta_rows.append([round(tm, 4), round(float(-rt[0]), 4), round(float(rt[1]), 4), round(float(rt[2]), 4)])
-        M_root[:3, :3] = rot_zyx(rr) @ np.diag(rs); M_root[:3, 3] = t_px + p_px - M_root[:3, :3] @ p_px
+        R_tr = rot_zyx(rr) @ rot_zyx(rr2)
+        M_root[:3, :3] = R_tr @ np.diag(rs); M_root[:3, 3] = t_px + p_px - M_root[:3, :3] @ p_px
+    Cc = np.eye(4); Cc[:3, :3] = C                           # al espacio del juego (frente +Z)
+    x_bbs = (lambda tv: tv if IS_FAKE_BBMODEL else np.array([-tv[0], tv[1], tv[2]]))
     M_anc = np.eye(4)
-    if anchor_tracks:                                      # hueso anchor: gira/mueve TODO el modelo alrededor de su origen (0, 16, 0) en el espacio del modelo (frente -Z)
-        ta, sa, ra, pa = combine(anchor_tracks, tick)
+    if anchor_tracks:                                      # hueso anchor: gira/mueve TODO el modelo alrededor de (0, 16, 0)
+        ta, sa, ra, ra2, pa = combine(anchor_tracks, tick, overlay_pivot=False)
         if np.any(np.abs(sa - 1) > 1e-6): warn.append('escala del hueso anchor ignorada')
-        La = rot_zyx(ra) @ np.diag(sa); a0 = np.array([0.0, 16.0, 0.0])
-        Mb = np.eye(4); Mb[:3, :3] = La; Mb[:3, 3] = a0 + ta + pa - La @ (a0 + pa)
-        Cc = np.eye(4); Cc[:3, :3] = C                       # al espacio del juego (frente +Z)
+        La = (rot_zyx(ra) @ rot_zyx(ra2)) @ np.diag(sa); a0 = np.array([0.0, 16.0, 0.0])
+        Mb = np.eye(4); Mb[:3, :3] = La; Mb[:3, 3] = a0 + x_bbs(ta) + pa - La @ (a0 + pa)
         M_anc = Cc @ Mb @ Cc
-    M_tot = M_root @ M_anc
+    M_la = np.eye(4)
+    if low_anchor_tracks:
+        tl, sl, rl, rl2, pl = combine(low_anchor_tracks, tick, overlay_pivot=False)
+        Ll = (rot_zyx(rl) @ rot_zyx(rl2)) @ np.diag(sl); l0 = np.array([0.0, 0.0, 0.0])
+        Ml = np.eye(4); Ml[:3, :3] = Ll; Ml[:3, 3] = l0 + x_bbs(tl) + pl - Ll @ (l0 + pl)
+        M_la = Cc @ Ml @ Cc
+    M_tot = M_root @ M_anc @ M_la
     R_root = M_tot[:3, :3]
     hip0 = np.array([0.0, HIP, 0.0])
     d_root = M_tot[:3, :3] @ hip0 + M_tot[:3, 3] - hip0     # cuánto se mueve la cintura (x lateral, y altura, z adelante)
     d_root[2] -= (rt[2] * 16.0) if (root_tracks and not RUTA) else 0.0          # el avance lo hace el luchador de verdad (ver RECORRIDO): queda solo el adelanto de la cintura por inclinarse
     for b in BONES:
         chs = bone_tracks[b]
-        if chs: t, s, r, p = combine(chs, tick)
-        else: t = np.zeros(3); s = np.ones(3); r = np.zeros(3); p = np.zeros(3)
-        Rb = rot_zyx(r)
+        if chs: t, s, r, r2, p = combine(chs, tick, overlay_pivot=False)
+        else: t = np.zeros(3); s = np.ones(3); r = np.zeros(3); r2 = np.zeros(3); p = np.zeros(3)
+        Rb = rot_zyx(r) @ rot_zyx(r2)
         Rg = C @ Rb @ C                                     # rotación del hueso, ya en ejes del juego
-        o_bbs = t + p - Rb @ (np.diag(s) @ p)               # donde queda el origen del hueso: t + p - R·S·p
+        o_bbs = x_bbs(t) + p - Rb @ (np.diag(s) @ p)        # ICubicRenderer.translateGroup: (-t.x, +t.y, +t.z) antes de rotateY(PI)
         o_g = C @ o_bbs
         # (en BBS las piernas NO cuelgan de low_body sino de anchor_low: low_body mueve solo torso, cabeza y brazos = el `torso` del juego,
         #  cuyo origen está en la cadera a 12 px = pivote de low_body. El cuerpo entero (inner) lleva solo la transformación de la entidad.)
@@ -366,7 +388,7 @@ if rp.get('actions') not in (None, '[]', []): extra_info.append('hay acciones/so
 for m in sorted(set(warn)) + extra_info: print('AVISO:', m)
 if root_tracks and not RUTA:
     zs = sorted({round(kf['tick'] / TPS, 3) for n in tr_props for kf in props[n]['keyframes']})
-    prof = [[z, round(sum(ch[('t', 2)].sample(z * TPS) for ch in root_tracks), 3)] for z in zs]
+    prof = [[z, round(float(combine(root_tracks, z * TPS, overlay_pivot=True)[0][2]), 3)] for z in zs]
     print('RECORRIDO (segundos, metros hacia adelante):', json.dumps(prof))
 if __name__ == '__main__' and '--suelo' in sys.argv:
     for r_ in rows[::6]:

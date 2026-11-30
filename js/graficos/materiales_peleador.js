@@ -94,9 +94,9 @@ window.CF_GRAFICOS.crearMaterialesPeleador = function crearMaterialesPeleador(de
 
   // ================= Modelo del jugador (1px = 1/16) =================
   const PX = 1 / 16;
-  // sombreado toon de 4 tonos y contorno cómic dinámico por distancia para los personajes
-  const TOON_GRAD = (() => { const t = new THREE.DataTexture(new Uint8Array([55, 128, 208, 255]), 4, 1, THREE.LuminanceFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; })();
-  const OUTLINE_MAT = new THREE.MeshBasicMaterial({ color: 0x0c0e1c, side: THREE.BackSide });
+  // sombreado suave y contorno ultrafino casi imperceptible estilo Battlegrounds (cero borde grueso cómic)
+  const TOON_GRAD = (() => { const t = new THREE.DataTexture(new Uint8Array([92, 152, 212, 255]), 4, 1, THREE.LuminanceFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; })();
+  const OUTLINE_MAT = new THREE.MeshBasicMaterial({ color: 0x10131a, side: THREE.BackSide });
   OUTLINE_MAT.onBeforeCompile = shader => {
     shader.uniforms.uZzz = ZZZ_U.on;
     shader.uniforms.uBeta = ZZZ_U.beta;
@@ -109,13 +109,13 @@ window.CF_GRAFICOS.crearMaterialesPeleador = function crearMaterialesPeleador(de
         #endif
         olBase = modelViewMatrix * olBase;
         float olDist = max(0.4, -olBase.z);
-        float olBetaGain = mix(0.76, 1.38, smoothstep(1.8, 12.0, olDist)) * mix(1.0, 0.94, uZzz);
-        float olGain = mix(1.42, olBetaGain, uBeta);
+        float olBetaGain = mix(0.20, 0.34, smoothstep(1.8, 12.0, olDist));
+        float olGain = mix(0.28, olBetaGain, uBeta);
         transformed += aOutlineOffset * olGain;
         #include <project_vertex>
       `);
   };
-  OUTLINE_MAT.customProgramCacheKey = () => 'cf-outline-zzz-v2';
+  OUTLINE_MAT.customProgramCacheKey = () => 'cf-outline-bg-v3';
 
   function addOutlineOffset(geo, offset) {
     const posAttr = geo.attributes.position, nrmAttr = geo.attributes.normal;
@@ -319,6 +319,7 @@ uniform float uZzzSpec;`)
     if (m.eyes) m.eyes.material.dispose();
     if (m.decal) m.decal.material.dispose();
     if (m.screen) { m.screen.mat.dispose(); m.screen.tex.dispose(); }
+    if (m.glitch && m.glitch.mats) m.glitch.mats.forEach(x => x.dispose());
   }
   // Datos de modelo BBS cargados desde js/animations.js
   const JESULUTO_BBS = window.JESULUTO_BBS;
@@ -361,7 +362,7 @@ uniform float uZzzSpec;`)
     geo.computeVertexNormals();
     return geo;
   }
-  function buildJesulutoModel(skin, parent) {
+  function buildJesulutoModel(skin, parent, opts) {
     const tex = jlTextureFilter(new THREE.CanvasTexture(skin));
     jlEyesTexture ||= jlTextureFilter(new THREE.TextureLoader().load(JESULUTO_BBS.eyes));
     const bodyMat = fighterToonMaterial(tex, 0.5, THREE.FrontSide, { spec: 0.26 }), eyeMat = fighterToonMaterial(jlEyesTexture, 0.5, THREE.FrontSide, { spec: 0.45 });
@@ -388,12 +389,12 @@ uniform float uZzzSpec;`)
     const parts = {torso:groups.body, head:groups.head, armL:groups.left_arm, armR:groups.right_arm, legL:groups.left_leg, legR:groups.right_leg};
     const bind = Object.fromEntries(Object.entries(parts).map(([name, g]) => [name,g.position.clone()]));
     const rest = Object.fromEntries(Object.entries(groups).map(([name, g]) => [name,g.position.clone()]));
-    const animatedExtras = ['film_root','low_body','torso','eyes_anchor','eyes_pupil_l','eyes_pupil_r'];
+    const animatedExtras = ['film_root','low_anchor','low_body','torso','headwear','Cordones-Anchor','Cord-izq','Cord-der','eyes_anchor','eyes_pupil_l','eyes_pupil_r'];
     parent.add(root);
-    return {root, inner:groups.anchor, ...parts, bind, tex, mats:[bodyMat,eyeMat], parent, jlRig:{groups, rest, animatedExtras}};
+    return {root, inner:groups.anchor, ...parts, bind, tex, mats:[bodyMat,eyeMat], parent, jlGlitch: !!(opts && opts.glitch), jlRig:{groups, rest, animatedExtras}};
   }
-  function buildFighterModel(ch, skin, custom, slim, parent) {
-    return ch.screenHead && !custom ? buildJesulutoModel(skin, parent) : buildModel(skin, slim, parent);
+  function buildFighterModel(ch, skin, custom, slim, parent, opts) {
+    return ch.screenHead && (!custom || (opts && opts.glitch)) ? buildJesulutoModel(skin, parent, opts) : buildModel(skin, slim, parent);
   }
 
   return {

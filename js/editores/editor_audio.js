@@ -7,7 +7,9 @@ window.CF_EDITORES.crearEditorAudio = function crearEditorAudio(D) {
   const { $, AUDIO_CFG, CHARACTER_VOICE_KEYS, CHARS, CHAR_IDS, SND_LIST, VOICE_PACKS, charSkin, charSoundDirs, charSoundRel, headPortrait, initAudio, sfx, uiAlert, uiConfirm, ultMusicRel, voiceRel } = D;
 
 // Lo que se edita queda en config/audio.json (y los audios nuevos en sonidos/ y musica/): el juego lo lee al cargar y vale para todos los jugadores.
-const SFX_NAMES = ['swing', 'hit', 'heavy', 'boom', 'block', 'break', 'dash', 'tp', 'zap', 'beam', 'slash', 'jump', 'select'];
+const SFX_NAMES = ['swing', 'hit', 'heavy', 'boom', 'block', 'break', 'dash', 'tp', 'zap', 'beam', 'slash', 'jump', 'select',
+  'an_swing', 'an_swing_heavy', 'an_shing', 'an_pierce', 'an_hit_light', 'an_hit_mid', 'an_hit_heavy', 'an_elec_charge', 'an_zap', 'an_thunder', 'an_jump_air', 'an_meteor', 'an_explosion', 'an_return', 'an_spear_fall', 'an_drag', 'an_body_fall', 'an_grab', 'an_step', 'an_debris',
+  'rl_block', 'rl_block_heavy', 'rl_guard_break', 'rl_counter', 'rl_dash', 'rl_dash_side', 'rl_dash_back', 'rl_ko', 'rl_ult', 'rl_tp', 'rl_beam', 'rl_fire', 'rl_ice'];   // an_*: sonidos anime (js/audio/sfx_anime.js)
 const AE_ACTIONS = [
   ['Combate', [['ev_m1_1', 'Golpe 1 del combo'], ['ev_m1_2', 'Golpe 2 del combo'], ['ev_m1_3', 'Golpe 3 del combo'], ['ev_m1_4', 'Remate (golpe 4)'], ['ev_hit_land', 'Al conectar un golpe o habilidad'],
     ['ev_block', 'Al empezar a bloquear'], ['ev_block_hit', 'Al recibir un golpe bloqueado'], ['ev_dash', 'Al esquivar'], ['ev_jump', 'Al saltar'], ['ev_land', 'Al caer de golpe'],

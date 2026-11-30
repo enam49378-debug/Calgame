@@ -216,6 +216,12 @@ def main():
     open(SHA_FILE, 'w').write(sha(ANIM_JS))
     escribir_si_cambia(os.path.join(ROOT, 'js', 'personajes.js'), generar_personajes())
     escribir_si_cambia(os.path.join(ROOT, 'js', 'habilidades.js'), generar_habilidades())
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import actualizar_emotes
+        actualizar_emotes.generar_todo()
+    except Exception as exc:
+        print('AVISO emotes:', exc)
     return 0
 
 

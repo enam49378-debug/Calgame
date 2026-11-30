@@ -36,6 +36,7 @@
       const t0 = performance.now();
       el.querySelector('#ld2-tip').innerHTML = TIPS[Math.random() * TIPS.length | 0];
       set(0, 'Guardando la ciudad...'); el.classList.remove('out'); el.classList.add('on'); await frame(); await frame();
+      try { if (window.CF_ANUNCIOS) await CF_ANUNCIOS.entrePartidas(); } catch (e) { }   // anuncio saltable (no en la primera de la sesion; ver config/anuncios.js)
       try {
         // 1) liberar memoria de dibujo que dejo el inicio
         set(20, 'Liberando memoria del inicio...');

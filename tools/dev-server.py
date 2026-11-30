@@ -50,13 +50,14 @@ class H(http.server.SimpleHTTPRequestHandler):
 
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
-        if u.path == '/js/animations.js':   # las animaciones viven en personajes/<id>/**/Animation: se vuelven a juntar al pedirlas
+        if u.path in ('/js/animations.js', '/js/emote_list.js', '/js/emote_clips.js'):   # se vuelven a juntar al pedirlas
             try:
                 import importlib.util
-                sp = importlib.util.spec_from_file_location('actualizar_personajes', os.path.join(ROOT, 'tools', 'actualizar_personajes.py'))
+                mod_name = 'actualizar_emotes' if 'emote' in u.path else 'actualizar_personajes'
+                sp = importlib.util.spec_from_file_location(mod_name, os.path.join(ROOT, 'tools', mod_name + '.py'))
                 mod = importlib.util.module_from_spec(sp); sp.loader.exec_module(mod); mod.main()
             except Exception as e:
-                sys.stderr.write('  (no se pudieron juntar las animaciones: %s)' % e + chr(10))
+                sys.stderr.write('  (no se pudieron juntar los archivos: %s)' % e + chr(10))
         if u.path == '/ping':
             b = b'calfight-dev'; self.send_response(200); self.send_header('Content-Type', 'text/plain'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b); return
         if u.path == '/ls':

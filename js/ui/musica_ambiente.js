@@ -16,7 +16,7 @@ const MUS = {
 };
 try { MUS.on = localStorage.getItem('bsb_music') !== '0'; const v = parseFloat(localStorage.getItem('bsb_music_vol')); if (v >= 0 && v <= 1) MUS.vol = v; } catch (e) { }
 // Ganancias de las pistas incluidas, medidas con FFmpeg y referidas a -16 LUFS.
-const MUSIC_TRIM = {"musica/calfight_arcade.mp3":0.977,"musica/calfight_nocturno.mp3":0.966,"musica/green_room.mp3":0.87,"personajes/sunn/Skills/Ulti/Sound/ulti.mp3":0.841,"personajes/capitan/Skills/Ulti/Sound/ulti.mp3":0.813,"musica/calfight_intro.mp3":1.123,"musica/hypnotic_choques_arcade.mp3":1.0,"musica/hypnotic_choques_identico.mp3":1.0,"musica/hypnotic_choques_intermedio.mp3":1.0,"musica/hypnotic_data_arcade.mp3":1.0,"musica/hypnotic_data_intermedio.mp3":1.0,"musica/hypnotic_data_original.mp3":1.0,"musica/menu.mp3":0.989,"musica/pelea1.mp3":0.989,"musica/pelea2.mp3":1.002,"musica/pelea3.mp3":1.038,"musica/she_bugging_game.mp3":1.0,"musica/she_bugging_loop.mp3":1.0,"personajes/gato/Skills/Ulti/Sound/ulti.mp3":0.998,"personajes/javi/Skills/Ulti/Sound/ulti.mp3":0.845,"personajes/jesuluto/Skills/Ulti/Sound/ulti.mp3":0.844,"personajes/mattux/Skills/Ulti/Sound/ulti.mp3":0.846,"personajes/randi/Skills/Ulti/Sound/ulti.mp3":0.845,"personajes/redbird/Skills/Ulti/Sound/ulti.mp3":0.846,"personajes/rocket/Skills/Ulti/Sound/ulti.mp3":0.847,"personajes/sebolla/Skills/Ulti/Sound/ulti.mp3":0.536,"personajes/sekza/Skills/Ulti/Sound/ulti.mp3":0.844,"personajes/ukyo/Skills/Ulti/Sound/ulti.mp3":0.845};
+const MUSIC_TRIM = {"musica/calfight_arcade.mp3":0.977,"musica/calfight_nocturno.mp3":0.966,"musica/green_room.mp3":0.87,"personajes/sunn/Skills/Ulti/Sound/ulti.mp3":0.841,"personajes/capitan/Skills/Ulti/Sound/ulti.mp3":0.813,"musica/calfight_intro.mp3":1.123,"musica/hypnotic_choques_arcade.mp3":1.0,"musica/hypnotic_choques_identico.mp3":1.0,"musica/hypnotic_choques_intermedio.mp3":1.0,"musica/hypnotic_data_arcade.mp3":1.0,"musica/hypnotic_data_intermedio.mp3":1.0,"musica/hypnotic_data_original.mp3":1.0,"musica/menu.mp3":0.989,"musica/pelea1.mp3":0.989,"musica/pelea2.mp3":1.002,"musica/pelea3.mp3":1.038,"musica/she_bugging_game.mp3":1.0,"musica/she_bugging_loop.mp3":1.0,"emotes/teto_birdbrain/assets/cancion.ogg":0.84,"emotes/teto_birdbrain/assets/cancion.mp3":1.0,"personajes/gato/Skills/Ulti/Sound/ulti.mp3":0.998,"personajes/javi/Skills/Ulti/Sound/ulti.mp3":0.845,"personajes/jesuluto/Skills/Ulti/Sound/ulti.mp3":0.844,"personajes/mattux/Skills/Ulti/Sound/ulti.mp3":0.846,"personajes/randi/Skills/Ulti/Sound/ulti.mp3":0.845,"personajes/redbird/Skills/Ulti/Sound/ulti.mp3":0.846,"personajes/rocket/Skills/Ulti/Sound/ulti.mp3":0.847,"personajes/sebolla/Skills/Ulti/Sound/ulti.mp3":0.536,"personajes/sekza/Skills/Ulti/Sound/ulti.mp3":0.844,"personajes/ukyo/Skills/Ulti/Sound/ulti.mp3":0.845};
 function musicTrim(src,id){return (MUSIC_TRIM[src]??1)*(AUDIO_CFG.music[id]?.vol??1);}
 function makeMusicTrack(src,id,loop,preloaded){
   const el=preloaded||new Audio(src);
@@ -86,15 +86,130 @@ function updateMusic(dt){
       if(ULT_MUS.fade&&ultimate.base<.003){releaseHtmlAudio(ultimate);ULT_MUS.track=null;}
     }
   }
-  const scoring=ULT_MUS.track&&!ULT_MUS.fade&&!ULT_MUS.track.el.paused;
-  const sceneGain=scoring?0:(G.cine||STAGE.on)?.47:1;   // durante la ulti la cancion de la pelea se calla del todo
+  const ultScoring=ULT_MUS.track&&!ULT_MUS.fade&&!ULT_MUS.track.el.paused;
+  const emoteRec=EMOTE_MUS.track;
+  const emoteNode=EMOTE_MUS.node;
+  if(emoteRec||emoteNode){
+    const own=EMOTE_MUS.owner;
+    const endedOrStopped=!own||!own.alive||!G.fighters?.includes?.(own)||!own.action||!own.action.isEmote||own.action.emote!==EMOTE_MUS.emoteId;
+    if(emoteRec&&!HTML_AUDIO_LEVELS.has(emoteRec)){EMOTE_MUS.track=null;EMOTE_MUS.owner=null;EMOTE_MUS.emoteId=null;}
+    else{
+      const htmlDone=emoteRec&&!emoteRec.el.loop&&emoteRec.el.ended;
+      if(G.state!=='play'||G.over||!MUS.on||endedOrStopped||htmlDone)EMOTE_MUS.fade=true;
+      let dg=1;
+      if(own&&!own.isPlayer&&camera&&own.pos){dg=clamp(1-Math.max(0,camera.position.distanceTo(own.pos)-6)/24,0,1);}
+      EMOTE_MUS.distGain=dg;
+      const trim=EMOTE_MUS.trim||1;
+      const tgt=(EMOTE_MUS.fade||ultScoring)?0:MUS.vol*trim*1.15*pause*(.4+.6*MUS.duck)*dg;
+      if(emoteNode&&EMOTE_MUS.gainNode){
+        const k=1-Math.exp(-dt/(tgt>EMOTE_MUS.base?.08:.18));
+        EMOTE_MUS.base+=(tgt-EMOTE_MUS.base)*k;
+        const gVal=clamp(EMOTE_MUS.base*(AUDIO_LEVELS.music/100),0,1.5);
+        try{if(D.AC)EMOTE_MUS.gainNode.gain.setTargetAtTime(gVal,D.AC.currentTime,.02);}catch(e){}
+        if(EMOTE_MUS.fade&&EMOTE_MUS.base<.003)releaseEmoteNode();
+      }
+      if(emoteRec){
+        fadeAudioTrack(emoteRec,tgt,dt,.08,.18);
+        if(EMOTE_MUS.fade&&emoteRec.base<.003){releaseHtmlAudio(emoteRec);EMOTE_MUS.track=null;EMOTE_MUS.owner=null;EMOTE_MUS.emoteId=null;}
+      }
+    }
+  }
+  const emoteHtmlPlaying=!!(EMOTE_MUS.track&&!EMOTE_MUS.track.el.paused);
+  const emoteNodePlaying=!!(EMOTE_MUS.node);
+  const emoteScoring=!!((emoteHtmlPlaying||emoteNodePlaying)&&!EMOTE_MUS.fade&&EMOTE_MUS.distGain>.08);
+  const scoring=!!(ultScoring||emoteScoring);
+  const sceneGain=scoring?0:(G.cine||STAGE.on)?.47:1;   // durante la ulti o cancion de emote la cancion de la pelea se calla del todo
   if(MUS.track)fadeAudioTrack(MUS.track,MUS.vol*MUS.track.trim*pause*sceneGain*MUS.duck,dt,scoring?.25:.6,scoring?.12:.17);
   if(MUS.old){fadeAudioTrack(MUS.old,0,dt,.25,.20);if(MUS.old.base<.003){releaseHtmlAudio(MUS.old);MUS.old=null;}}
-  // red de seguridad: nunca debe sonar más de una música a la vez (se apaga cualquier pista suelta que no sea la actual, la anterior en fundido, la de ulti o la del título)
-  if((MUS.sweepT=(MUS.sweepT||0)-dt)<=0){MUS.sweepT=.5;const keep=new Set([MUS.track,MUS.old,ULT_MUS.track,D.TITLE.mus]);for(const r of [...HTML_AUDIO_LEVELS])if(r.category==='music'&&!keep.has(r))releaseHtmlAudio(r);
+  // red de seguridad: nunca debe sonar más de una música a la vez (se apaga cualquier pista suelta que no sea la actual, la anterior en fundido, la de ulti, emote o título)
+  if((MUS.sweepT=(MUS.sweepT||0)-dt)<=0){MUS.sweepT=.5;const keep=new Set([MUS.track,MUS.old,ULT_MUS.track,EMOTE_MUS.track,D.TITLE.mus]);for(const r of [...HTML_AUDIO_LEVELS])if(r.category==='music'&&!keep.has(r))releaseHtmlAudio(r);
     if(G.state==='play'&&D.TITLE.mus&&!D.TITLE.on)releaseHtmlAudio(D.TITLE.mus),D.TITLE.mus=null;}
 }
 const ULT_MUS = {track:null,pre:null,fade:false};
+const EMOTE_MUS = {track:null,node:null,gainNode:null,pre:{},bufs:{},loading:{},fade:false,owner:null,emoteId:null,distGain:1,base:0,trim:1,token:0};
+function releaseEmoteNode(){
+  if(EMOTE_MUS.node){try{EMOTE_MUS.node.onended=null;EMOTE_MUS.node.stop();}catch(e){}try{EMOTE_MUS.node.disconnect();}catch(e){}EMOTE_MUS.node=null;}
+  if(EMOTE_MUS.gainNode){try{EMOTE_MUS.gainNode.disconnect();}catch(e){}EMOTE_MUS.gainNode=null;}
+  if(!EMOTE_MUS.track){EMOTE_MUS.owner=null;EMOTE_MUS.emoteId=null;EMOTE_MUS.base=0;}
+}
+function loadEmoteBuffer(src){
+  if(!src||location.protocol==='file:'||typeof fetch!=='function')return Promise.resolve(null);
+  if(EMOTE_MUS.bufs[src])return Promise.resolve(EMOTE_MUS.bufs[src]);
+  if(EMOTE_MUS.loading[src])return EMOTE_MUS.loading[src];
+  const p=fetch(src).then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(ab=>{
+    if(!D.AC)initAudio();
+    return D.AC?D.AC.decodeAudioData(ab):Promise.reject();
+  }).then(buf=>{EMOTE_MUS.bufs[src]=buf;return buf;}).catch(()=>null).finally(()=>{delete EMOTE_MUS.loading[src];});
+  EMOTE_MUS.loading[src]=p;
+  return p;
+}
+function emoteMusicPreload(src){
+  if(!src)return;
+  if(location.protocol!=='file:')loadEmoteBuffer(src);
+  if(!EMOTE_MUS.pre[src]){try{const el=new Audio(src);el.preload='auto';EMOTE_MUS.pre[src]=el;}catch(e){}}
+}
+function startEmoteBufferNode(f,id,buf,loop){
+  if(!D.AC||!D.master||!buf)return false;
+  if(D.AC.state==='suspended'||D.AC.state==='interrupted'){try{D.AC.resume();}catch(e){}}
+  {const own=EMOTE_MUS.owner,eid=EMOTE_MUS.emoteId;releaseEmoteNode();EMOTE_MUS.owner=own;EMOTE_MUS.emoteId=eid;}   // releaseEmoteNode borraba el dueño: al cuadro siguiente se daba el emote por terminado y la cancion se apagaba
+  const srcNode=D.AC.createBufferSource(), g=D.AC.createGain();
+  srcNode.buffer=buf;
+  srcNode.loop=!!loop;
+  if(loop){srcNode.loopStart=0;srcNode.loopEnd=buf.duration;}
+  EMOTE_MUS.base=MUS.vol*(EMOTE_MUS.trim||1);
+  g.gain.setValueAtTime(clamp(EMOTE_MUS.base*(AUDIO_LEVELS.music/100),0,1.5),D.AC.currentTime);
+  srcNode.connect(g); g.connect(D.master);
+  const act=f&&f.action;
+  const off=(act&&act.isEmote&&act.emote===id&&buf.duration>0)?((act.t||0)%buf.duration):0;
+  srcNode.onended=()=>{if(EMOTE_MUS.node===srcNode&&!srcNode.loop)releaseEmoteNode();};
+  srcNode.start(0,off);
+  EMOTE_MUS.node=srcNode;
+  EMOTE_MUS.gainNode=g;
+  return true;
+}
+function emoteMusic(f,id,src,loop=true){
+  if(!MUS.on||!src)return;
+  if(EMOTE_MUS.track)releaseHtmlAudio(EMOTE_MUS.track);
+  EMOTE_MUS.track=null;
+  releaseEmoteNode();
+  const tok=++EMOTE_MUS.token;
+  EMOTE_MUS.owner=f||null;
+  EMOTE_MUS.emoteId=id;
+  EMOTE_MUS.fade=false;
+  EMOTE_MUS.distGain=1;
+  EMOTE_MUS.base=0;
+  EMOTE_MUS.trim=musicTrim(src,'emote_'+id);
+  if(!D.AC)initAudio();
+  if(D.AC&&location.protocol!=='file:'){
+    if(EMOTE_MUS.bufs[src]&&startEmoteBufferNode(f,id,EMOTE_MUS.bufs[src],loop))return;
+    loadEmoteBuffer(src).then(buf=>{
+      if(EMOTE_MUS.token!==tok||EMOTE_MUS.fade||!MUS.on)return;
+      if(!f||!f.alive||!f.action||!f.action.isEmote||f.action.emote!==id)return;
+      if(buf&&startEmoteBufferNode(f,id,buf,loop))return;
+      const pre=EMOTE_MUS.pre[src]||null;if(pre){try{pre.currentTime=0;}catch(e){}}EMOTE_MUS.pre[src]=null;
+      EMOTE_MUS.track=makeMusicTrack(src,'emote_'+id,!!loop,pre);
+    });
+    return;
+  }
+  const pre=EMOTE_MUS.pre[src]||null;
+  if(pre){try{pre.currentTime=0;}catch(e){}}
+  EMOTE_MUS.pre[src]=null;
+  EMOTE_MUS.track=makeMusicTrack(src,'emote_'+id,!!loop,pre);
+  try{EMOTE_MUS.track.el.currentTime=0;}catch(e){}
+  emoteMusicPreload(src);
+}
+function stopEmoteMusic(f,immediate=false){
+  if(!EMOTE_MUS.track&&!EMOTE_MUS.node&&!EMOTE_MUS.owner)return;
+  if(f&&EMOTE_MUS.owner&&EMOTE_MUS.owner!==f)return;
+  ++EMOTE_MUS.token;
+  if(immediate){
+    if(EMOTE_MUS.track){releaseHtmlAudio(EMOTE_MUS.track);EMOTE_MUS.track=null;}
+    releaseEmoteNode();
+    EMOTE_MUS.owner=null;EMOTE_MUS.emoteId=null;EMOTE_MUS.fade=false;
+  } else {
+    EMOTE_MUS.fade=true;
+  }
+}
 function ultMusicPreload(id){
   try{const el=new Audio(musFile('ult_'+id,ultMusicRel(id)));el.preload='auto';ULT_MUS.pre={id,el};}catch(e){}
 }
@@ -109,21 +224,24 @@ function ultMusic(id){
 }
 function musicKick(){
   if(D.AC&&(D.AC.state==='suspended'||D.AC.state==='interrupted'))initAudio();
-  if(MUS.on)for(const record of [MUS.track,ULT_MUS.track,D.TITLE.mus])if(record?.el.paused)playTrackedAudio(record,true);
+  if(MUS.on)for(const record of [MUS.track,ULT_MUS.track,EMOTE_MUS.track,D.TITLE.mus])if(record?.el.paused)playTrackedAudio(record,true);
   for(const record of D.TITLE.amb)if(record.el.paused)playTrackedAudio(record,true);
   if(AMB.ready)for(const layer of AMB.L)if(layer.record?.el.paused)playTrackedAudio(layer.record,true);
 }
 addEventListener('pointerdown',musicKick,true);addEventListener('keydown',musicKick,true);
-document.addEventListener('visibilitychange',()=>{   // pestaña oculta: todo en pausa; al volver se reanuda una sola vez
+function audioEnPausa(on){   // pestaña oculta o anuncio en pantalla: todo en pausa; al volver se reanuda una sola vez
   const recs=[...HTML_AUDIO_LEVELS];
-  if(document.hidden){for(const r of recs)if(!r.el.paused){r.hid=true;r.el.pause();}if(D.AC&&D.AC.state==='running')D.AC.suspend().catch(()=>{});}
+  if(on){for(const r of recs)if(!r.el.paused){r.hid=true;r.el.pause();}if(D.AC&&D.AC.state==='running')D.AC.suspend().catch(()=>{});}
   else{if(D.AC&&D.AC.state==='suspended')D.AC.resume().catch(()=>{});for(const r of recs)if(r.hid){r.hid=false;playTrackedAudio(r,true);}}
-});
+}
+let AD_ON=false;
+document.addEventListener('visibilitychange',()=>audioEnPausa(document.hidden||AD_ON));
+document.addEventListener('cf-anuncio',e=>{AD_ON=!!e.detail;audioEnPausa(AD_ON||document.hidden);});   // js/ui/anuncios.js
 function toggleMusic(){
   MUS.on=!MUS.on;
   try{localStorage.setItem('bsb_music',MUS.on?'1':'0');}catch(e){}
   if(MUS.on)musicKick();
-  else for(const record of [MUS.track,MUS.old,ULT_MUS.track,D.TITLE.mus])record?.el.pause();
+  else {for(const record of [MUS.track,MUS.old,ULT_MUS.track,EMOTE_MUS.track,D.TITLE.mus])record?.el.pause();stopEmoteMusic(null,true);}
   syncAudioControls();refreshHtmlAudio();
   if(G.state==='play')D.addFeedText(MUS.on?'Música activada':'Música desactivada','#9fd3ff');
 }
@@ -229,7 +347,7 @@ function updateBeach(dt) {
   }
   const maxGullSq = (D.CULL.range * 0.95 + 8) ** 2;
   for (const g of BEACH.gulls) {
-    if (outCity) { g.g.visible = false; continue; }
+    if (outCity || BEACH.off) { g.g.visible = false; continue; }
     const a = g.ph + t * g.sp;
     const gx = g.cx + Math.cos(a) * g.r, gy = g.h + Math.sin(t * .6 + g.ph) * 1.5, gz = g.cz + Math.sin(a) * g.r;
     const dx = cp.x - gx, dy = cp.y - gy, dz = cp.z - gz, dSq = dx * dx + dy * dy + dz * dz;
@@ -289,5 +407,5 @@ function updateAmbience(dt) {
   }
 }
 
-  return { AMB, AMB_KIND, AMB_LAYERS, MUS, MUSIC_TRIM, SND, SND_LIST, ULT_MUS, dialogueAudible, fadeAudioTrack, initAmbience, lazyLoadVoice, loadSounds, makeMusicTrack, musicKick, musicNextFight, musicPlay, musicTrim, playSnd, preloadSounds, toggleMusic, ultMusic, ultMusicPreload, updateAmbience, updateBeach, updateMusic };
+  return { AMB, AMB_KIND, AMB_LAYERS, MUS, MUSIC_TRIM, SND, SND_LIST, ULT_MUS, EMOTE_MUS, dialogueAudible, emoteMusic, emoteMusicPreload, fadeAudioTrack, initAmbience, lazyLoadVoice, loadSounds, makeMusicTrack, musicKick, musicNextFight, musicPlay, musicTrim, playSnd, preloadSounds, stopEmoteMusic, toggleMusic, ultMusic, ultMusicPreload, updateAmbience, updateBeach, updateMusic };
 };

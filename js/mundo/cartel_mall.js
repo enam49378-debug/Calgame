@@ -69,9 +69,9 @@ function initMallBillboard() {
     im.src = sl.src;
   });
 
-  // Estructura 3D en el techo del Centro Comercial (x: 0, z: 53.5, y: 9.5)
+  // Estructura 3D montada sobre el muro perimetral noroeste de la Plaza Battlegrounds (x: -26, y: 5.2, z: -52)
   const root = new THREE.Group();
-  root.position.set(0, 9.5, 53.5);
+  root.position.set(-26, 5.2, -52);
   MALL_BB.root = root;
   scene.add(root);
 
@@ -159,8 +159,8 @@ function initMallBillboard() {
   screenB.rotation.y = 0;
   root.add(screenB);
 
-  // Colisión para permitir caminar sobre la pasarela o el marco
-  COL.push({ x: 0, z: 53.5, hx: 7.8, hz: 1.6, y0: 9.5, h: 21.2 });
+  // Colisión para permitir caminar sobre la pasarela o el marco encima del muro noroeste
+  COL.push({ x: -26, z: -52, hx: 7.8, hz: 1.6, y0: 5.2, h: 16.9 });
 }
 
 function drawMallSlideImage(ctx, slide, x, y, w, h) {

@@ -1,0 +1,1306 @@
+/* ==========================================================================
+   CalFight · Selector de Personajes estilo Zenless Zone Zero (ZZZ)
+   Vista 1 (roster): escenario 3D despejado + placa inferior + grilla 3-col ZZZ
+   Vista 2 (detail): filmstrip + selector superior + fichas Base / Habilidades (discos) / Skin & Sala
+   ========================================================================== */
+
+#menu {
+  --zzz-bg: rgba(12, 14, 21, 0.88);
+  --zzz-card: rgba(19, 22, 32, 0.94);
+  --zzz-card-2: rgba(28, 32, 46, 0.92);
+  --zzz-lime: #d7ff2f;
+  --zzz-border: rgba(255, 255, 255, 0.12);
+  --zzz-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(320px, 1fr) minmax(380px, 560px) 78px;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px 16px;
+  padding: max(12px, env(safe-area-inset-top, 0px)) 0 max(12px, env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px));
+  pointer-events: none;
+  overflow: hidden;
+  user-select: none;
+  z-index: 4;
+}
+
+#menu.hidden {
+  display: none !important;
+}
+
+#menu > * {
+  pointer-events: auto;
+}
+
+/* Viñeta sutil y diagonal anime detrás del menú sin ensuciar el modelo 3D */
+#menu::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 56% 78% at 30% 52%, transparent 0%, rgba(7, 8, 13, 0.25) 60%, rgba(5, 6, 11, 0.86) 100%),
+    linear-gradient(90deg, rgba(6, 7, 12, 0.56) 0%, transparent 40%, rgba(7, 8, 13, 0.72) 100%);
+}
+
+#menu::after {
+  content: '';
+  position: fixed;
+  inset: -60px;
+  z-index: -1;
+  pointer-events: none;
+  background: repeating-linear-gradient(118deg, rgba(255, 255, 255, 0.025) 0 2px, transparent 2px 54px);
+  animation: zzzBgDrift 26s linear infinite;
+}
+
+@keyframes zzzBgDrift {
+  to { transform: translate(-61px, 28px); }
+}
+
+/* Tira vertical animada de película ZZZ (exacta de Captura 1 a la izquierda) */
+#zzz-film {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left, 0px));
+  top: 72px;
+  bottom: 18px;
+  width: 48px;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 8px;
+  border: 2px solid color-mix(in srgb, var(--c) 55%, #000);
+  background:
+    repeating-linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.92) 0 11px,
+      transparent 11px 21px
+    ) 5px 0 / 7px 21px repeat-y,
+    repeating-linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.92) 0 11px,
+      transparent 11px 21px
+    ) calc(100% - 5px) 0 / 7px 21px repeat-y,
+    linear-gradient(180deg, color-mix(in srgb, var(--c) 88%, #000), color-mix(in srgb, var(--c) 62%, #0a0c12));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 24px color-mix(in srgb, var(--c) 24%, transparent);
+  opacity: 0;
+  transform: translateX(-36px) skewX(-3deg);
+  transition: opacity 0.35s var(--zzz-ease), transform 0.4s var(--zzz-ease);
+  overflow: hidden;
+}
+
+#menu[data-view='detail'] #zzz-film {
+  opacity: 0.92;
+  transform: translateX(0) skewX(-3deg);
+}
+
+#zzz-film::after {
+  content: 'CALFIGHT // CINEMA // AGENT PROFILE // 01';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(-90deg);
+  white-space: nowrap;
+  font: 900 11px/1 var(--display, 'Chakra Petch', sans-serif);
+  letter-spacing: 0.24em;
+  color: rgba(8, 10, 14, 0.72);
+}
+
+/* ================= BARRA SUPERIOR ================= */
+#menu .mtop {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-right: max(18px, env(safe-area-inset-right, 0px));
+  z-index: 6;
+  animation: zzzTopIn 0.45s var(--zzz-ease) backwards;
+}
+
+@keyframes zzzTopIn {
+  from { opacity: 0; transform: translateY(-18px); }
+}
+
+.zzz-top-left,
+.zzz-top-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+#menuback {
+  width: 46px;
+  height: 36px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font: 900 20px/1 var(--display);
+  background: rgba(20, 22, 32, 0.92);
+  color: #ff5b4d;
+  border: 2px solid #000;
+  border-radius: 999px;
+  box-shadow: 0 2px 0 #000, inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  clip-path: none;
+  cursor: pointer;
+  transition: transform 0.15s var(--zzz-ease), background 0.15s, color 0.15s;
+}
+
+#menuback:hover {
+  background: #ff5b4d;
+  color: #0b0c10;
+  transform: translateX(-2px) scale(1.04);
+}
+
+#menu .logo {
+  display: flex;
+  align-items: center;
+  margin-right: 4px;
+}
+
+#menu .logo img {
+  height: 44px;
+  width: auto;
+  image-rendering: pixelated;
+  filter: drop-shadow(2px 2px 0 #000);
+}
+
+#menu .tabs {
+  display: flex;
+  gap: 4px;
+  background: rgba(14, 16, 24, 0.9);
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--zzz-border);
+}
+
+#menu .tabs button {
+  font: italic 700 14px/1 var(--display);
+  letter-spacing: 0.08em;
+  padding: 7px 16px;
+  border: 0;
+  border-radius: 999px;
+  clip-path: none;
+  background: transparent;
+  color: #9ba3bc;
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s;
+}
+
+#menu .tabs button.on {
+  background: var(--zzz-lime);
+  color: #0b0c10;
+}
+
+#acctbtn2,
+#setbtn,
+#invbtn,
+#menu .devbtn {
+  font: 700 13px/1 var(--display);
+  letter-spacing: 0.06em;
+  padding: 8px 14px;
+  border-radius: 999px;
+  clip-path: none;
+  border: 1px solid var(--zzz-border);
+  background: rgba(18, 21, 31, 0.9);
+  color: #e8ecf8;
+  cursor: pointer;
+  transition: transform 0.14s, background 0.14s, color 0.14s, border-color 0.14s;
+}
+
+#acctbtn2:hover,
+#setbtn:hover {
+  background: var(--zzz-lime);
+  color: #000;
+  border-color: var(--zzz-lime);
+  transform: translateY(-1px);
+}
+
+#invbtn {
+  border-color: rgba(62, 224, 122, 0.6);
+  color: #9dffb6;
+}
+
+#invbtn:hover {
+  background: #3ee07a;
+  color: #000;
+}
+
+#menu .devbtn {
+  border-color: rgba(255, 176, 32, 0.6);
+  color: #ffc55a;
+}
+
+#menu .devbtn:hover {
+  background: #ffb020;
+  color: #000;
+}
+
+/* Strip horizontal superior de avatares en Vista Detalle (exacta de Captura 1 arriba a la derecha) */
+#zzz-topstrip {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  background: rgba(14, 16, 24, 0.92);
+  border: 2px solid #000;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  padding: 4px 8px;
+  max-width: min(560px, 52vw);
+}
+
+#menu[data-view='detail'] #zzz-topstrip {
+  display: flex;
+  animation: zzzFadeSlideL 0.35s var(--zzz-ease) backwards;
+}
+
+.zzz-strip-arr {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font: 900 16px/1 var(--display);
+  cursor: pointer;
+  flex: none;
+  display: grid;
+  place-items: center;
+  transition: background 0.15s, color 0.15s;
+}
+
+.zzz-strip-arr:hover {
+  background: var(--zzz-lime);
+  color: #000;
+}
+
+.zzz-strip-list {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 2px;
+}
+
+.zzz-strip-list::-webkit-scrollbar {
+  display: none;
+}
+
+.zzz-mini {
+  flex: none;
+  width: 36px;
+  height: 30px;
+  padding: 0;
+  border-radius: 6px;
+  transform: skewX(-10deg);
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--rcc) 55%, #111), #0b0c12);
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.16s var(--zzz-ease), border-color 0.16s, filter 0.16s;
+  filter: saturate(0.75) brightness(0.8);
+}
+
+.zzz-mini canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  transform: skewX(10deg) scale(1.1);
+}
+
+.zzz-mini:hover {
+  filter: none;
+  transform: skewX(-10deg) translateY(-2px);
+}
+
+.zzz-mini.sel {
+  border-color: var(--zzz-lime);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--zzz-lime) 70%, transparent);
+  filter: none;
+  transform: skewX(-10deg) scale(1.12);
+}
+
+/* ================= ESCENARIO 3D IZQUIERDO (LIBRE Y ROTABLE) ================= */
+#zzz-stage {
+  grid-column: 1;
+  grid-row: 2;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 12px 16px 18px 8px;
+  pointer-events: auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+#zzz-dragzone {
+  position: absolute;
+  inset: 0 0 180px 0;
+  cursor: grab;
+  z-index: 1;
+}
+
+#zzz-dragzone:active {
+  cursor: grabbing;
+}
+
+.zzz-stage-tools {
+  position: absolute;
+  top: 10px;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 3;
+  transition: left 0.35s var(--zzz-ease);
+}
+
+#menu[data-view='detail'] .zzz-stage-tools {
+  left: 62px;
+}
+
+.zzz-hint-chip,
+#zzz-posebtn {
+  font: 700 11px/1 var(--body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(10, 12, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #c8d0e8;
+}
+
+#zzz-posebtn {
+  cursor: pointer;
+  color: #fff;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+#zzz-posebtn:hover {
+  background: var(--c);
+  color: #000;
+  border-color: var(--c);
+}
+
+/* Placa limpia abajo a la izquierda en el escenario (en ambos modos, sin tapar al luchador) */
+#zzz-hero {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 440px;
+  transition: transform 0.38s var(--zzz-ease);
+}
+
+#menu[data-view='detail'] #zzz-hero {
+  transform: translateX(58px);
+}
+
+/* Pastillas estilo ZZZ (Captura 2 abajo-izquierda del personaje!) solo en vista Roster */
+#zzz-roster-pills {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#menu[data-view='detail'] #zzz-roster-pills {
+  display: none;
+}
+
+.zzz-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: italic 700 15px/1 var(--display);
+  letter-spacing: 0.06em;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: rgba(12, 14, 21, 0.88);
+  color: #f2f5ff;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  transform: skewX(-8deg);
+  cursor: pointer;
+  transition: transform 0.16s var(--zzz-ease), background 0.16s, color 0.16s, border-color 0.16s;
+}
+
+.zzz-mode-pill svg {
+  width: 15px;
+  height: 15px;
+  transform: skewX(8deg);
+  opacity: 0.85;
+}
+
+.zzz-mode-pill:hover {
+  background: var(--zzz-lime);
+  color: #0b0c10;
+  border-color: var(--zzz-lime);
+  transform: skewX(-8deg) translateY(-3px);
+}
+
+.zzz-id-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#crank {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  font: italic 900 16px/1 var(--display);
+  color: #0b0c10;
+  background: linear-gradient(155deg, #ffd859, #ff8f1f);
+  clip-path: polygon(50% 0, 65% 22%, 92% 14%, 82% 40%, 100% 56%, 76% 72%, 82% 96%, 50% 82%, 18% 96%, 24% 72%, 0 56%, 18% 40%, 8% 14%, 35% 22%);
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.8));
+}
+
+#crank.rankA {
+  background: linear-gradient(155deg, #deb4ff, #8c52ff);
+  color: #16092b;
+}
+
+#crole {
+  display: inline-block;
+  background: var(--c);
+  color: #06070c;
+  font: 800 11px/1 var(--body);
+  letter-spacing: 0.2em;
+  padding: 5px 12px;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  text-transform: uppercase;
+}
+
+#cname {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(44px, 5vw, 72px);
+  line-height: 0.88;
+  color: #fff;
+  text-shadow: 0 4px 0 #000, 0 0 26px color-mix(in srgb, var(--c) 45%, transparent);
+  font-style: italic;
+  letter-spacing: 0.02em;
+}
+
+#cname.long {
+  font-size: clamp(34px, 3.8vw, 54px);
+}
+
+#ctitle {
+  font-family: var(--display);
+  font-size: 16px;
+  letter-spacing: 0.14em;
+  color: color-mix(in srgb, var(--c) 75%, #fff);
+  text-shadow: 0 2px 0 #000;
+  margin-top: -4px;
+}
+
+#zzz-hero.swap #cname {
+  animation: zzzNamePop 0.42s var(--zzz-ease) backwards;
+}
+
+#zzz-hero.swap .zzz-id-row,
+#zzz-hero.swap #ctitle {
+  animation: zzzFadeUp 0.36s var(--zzz-ease) 0.06s backwards;
+}
+
+@keyframes zzzNamePop {
+  from { opacity: 0; transform: translateX(-34px) skewX(6deg); }
+}
+
+@keyframes zzzFadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+}
+
+@keyframes zzzFadeSlideL {
+  from { opacity: 0; transform: translateX(26px); }
+}
+
+/* ================= COLUMNA DERECHA PRINCIPAL ================= */
+#zzz-right {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 4px 4px 10px 0;
+  gap: 10px;
+}
+
+/* Barra superior sobre grilla en Vista Roster */
+#zzz-roster-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 6px;
+}
+
+#menu[data-view='detail'] #zzz-roster-head,
+#menu[data-view='detail'] #roster {
+  display: none !important;
+}
+
+.zzz-filters {
+  display: flex;
+  gap: 5px;
+}
+
+.zzz-filters button {
+  font: 700 12px/1 var(--display);
+  letter-spacing: 0.08em;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--zzz-border);
+  background: rgba(16, 18, 28, 0.85);
+  color: #9ba3bc;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.zzz-filters button.on {
+  background: var(--zzz-lime);
+  color: #0b0c10;
+  border-color: var(--zzz-lime);
+}
+
+.zzz-count {
+  font: 700 12px/1 var(--display);
+  letter-spacing: 0.12em;
+  color: #9ba3bc;
+}
+
+/* GRILLA ZZZ DE 3 COLUMNAS ESCALONADAS (Capturas 2 y 3!) */
+#roster {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 12px;
+  align-content: start;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 6px 12px 18px 8px;
+  min-height: 0;
+  flex: 1;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+#roster .rc {
+  position: relative;
+  width: auto;
+  height: clamp(92px, 14.8vh, 134px);
+  padding: 0;
+  border: 2.5px solid #090b10;
+  border-radius: 8px;
+  background:
+    radial-gradient(circle at 55% 28%, color-mix(in srgb, var(--rcc) 52%, transparent), transparent 72%),
+    linear-gradient(165deg, color-mix(in srgb, var(--rcc) 38%, #1a1d2b), #0b0d15 84%);
+  overflow: hidden;
+  clip-path: none;
+  display: block;
+  transform: skewX(-8deg);
+  transition: transform 0.18s var(--zzz-ease), border-color 0.18s, box-shadow 0.18s, filter 0.18s;
+  filter: brightness(0.84) saturate(0.92);
+  cursor: pointer;
+  animation: zzzCardIn 0.45s var(--zzz-ease) backwards;
+  animation-delay: calc(var(--i, 0) * 35ms);
+}
+
+/* Columna central suavemente escalonada igual que Zenless Zone Zero */
+#roster .rc:nth-child(3n+2) {
+  transform: skewX(-8deg) translateY(10px);
+}
+
+#roster .rc.fhide {
+  display: none;
+}
+
+@keyframes zzzCardIn {
+  from { opacity: 0; transform: translateX(48px) skewX(-8deg) scale(0.94); }
+}
+
+#roster .rc canvas {
+  position: absolute;
+  left: -10%;
+  top: 2%;
+  width: 120%;
+  height: 98%;
+  border: 0;
+  background: none;
+  object-fit: cover;
+  object-position: 50% 10%;
+  image-rendering: pixelated;
+  transform: skewX(8deg);
+  transition: transform 0.25s var(--zzz-ease);
+}
+
+#roster .rc::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 44%;
+  background: linear-gradient(0deg, rgba(6, 7, 12, 0.94), rgba(6, 7, 12, 0.5) 55%, transparent);
+  pointer-events: none;
+}
+
+#roster .rc .rk {
+  position: absolute;
+  left: 6px;
+  bottom: 5px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  font: italic 900 14px/1 var(--display);
+  color: #0b0c10;
+  background: linear-gradient(160deg, #ffd757, #ff8b1f);
+  clip-path: polygon(50% 0, 65% 22%, 92% 14%, 82% 40%, 100% 56%, 76% 72%, 82% 96%, 50% 82%, 18% 96%, 24% 72%, 0 56%, 18% 40%, 8% 14%, 35% 22%);
+  transform: skewX(8deg);
+  z-index: 2;
+}
+
+#roster .rc.rankA .rk {
+  background: linear-gradient(160deg, #d9adff, #884cff);
+  color: #16092c;
+}
+
+#roster .rc .rn {
+  position: absolute;
+  left: 36px;
+  right: 26px;
+  bottom: 6px;
+  font: italic 700 12px/1 var(--display);
+  letter-spacing: 0.04em;
+  color: #fff;
+  text-shadow: 0 2px 0 #000;
+  transform: skewX(8deg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  z-index: 2;
+}
+
+#roster .rc .rl {
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  font: 700 10px/1 var(--display);
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.8);
+  background: rgba(0, 0, 0, 0.6);
+  padding: 2px 5px;
+  border-radius: 3px;
+  transform: skewX(8deg);
+  z-index: 2;
+}
+
+#roster .rc .re {
+  position: absolute;
+  right: 6px;
+  bottom: 7px;
+  width: 13px;
+  height: 13px;
+  border: 2px solid #000;
+  border-radius: 50%;
+  box-shadow: 0 0 8px var(--rcc);
+  z-index: 2;
+}
+
+#roster .rc:hover {
+  filter: brightness(1.08);
+  border-color: rgba(255, 255, 255, 0.55);
+  transform: skewX(-8deg) translateY(-4px);
+  z-index: 3;
+}
+
+#roster .rc:nth-child(3n+2):hover {
+  transform: skewX(-8deg) translateY(6px);
+}
+
+#roster .rc:hover canvas {
+  transform: skewX(8deg) scale(1.06);
+}
+
+#roster .rc.sel {
+  border-color: var(--zzz-lime);
+  filter: none;
+  box-shadow: 0 0 0 2px #000, 0 0 22px rgba(215, 255, 47, 0.55);
+  z-index: 4;
+}
+
+#roster .rc.sel::before {
+  content: '';
+  position: absolute;
+  top: -10%;
+  bottom: -10%;
+  width: 34%;
+  left: -60%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+  transform: skewX(-14deg);
+  animation: zzzShine 3.8s ease-in-out infinite;
+  z-index: 3;
+  pointer-events: none;
+}
+
+@keyframes zzzShine {
+  0%, 55% { left: -60%; }
+  100% { left: 135%; }
+}
+
+/* ================= VISTA DETALLE (CAPTURA 1!) ================= */
+#menu[data-view='roster'] #tab-sel,
+#menu[data-view='roster'] #tab-cfg,
+#menu[data-view='roster'] #zzz-bottom-tabs {
+  display: none !important;
+}
+
+#menu[data-view='detail'] #tab-sel:not(.hidden),
+#menu[data-view='detail'] #tab-cfg:not(.hidden) {
+  grid-column: auto;
+  grid-row: auto;
+  align-self: stretch;
+  flex: 1;
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: none;
+  clip-path: none;
+  padding: 4px 6px 4px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  scrollbar-width: thin;
+  animation: zzzFadeSlideL 0.34s var(--zzz-ease) backwards;
+}
+
+.zzz-panel-card {
+  background: var(--zzz-bg);
+  border: 1px solid var(--zzz-border);
+  border-left: 4px solid var(--c);
+  border-radius: 10px;
+  padding: 14px 16px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.zzz-card-kicker {
+  font: 700 11px/1 var(--display);
+  letter-spacing: 0.2em;
+  color: var(--zzz-lime);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+#cdesc {
+  margin: 0;
+  color: #d6dcf0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+/* Barras de atributos ZZZ limpias */
+#cstats {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+  width: 100%;
+}
+
+.zzz-stat-row {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) 34px;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+}
+
+.zzz-stat-row span {
+  font: 700 12px/1 var(--display);
+  letter-spacing: 0.12em;
+  color: #aeb6d0;
+  text-transform: uppercase;
+}
+
+.zzz-stat-row b {
+  font: 700 12px/1 var(--display);
+  color: #fff;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.seg {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+.seg i {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 11px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transform: skewX(-16deg);
+  transition: background 0.22s var(--zzz-ease), box-shadow 0.22s, border-color 0.22s;
+}
+
+.seg i.on {
+  background: var(--c, #d7ff2f);
+  background: linear-gradient(90deg, var(--c), color-mix(in srgb, var(--c) 58%, #ffffff));
+  border-color: rgba(255, 255, 255, 0.45);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--c) 60%, transparent);
+}
+
+/* Resumen rápido en Base Tab */
+.zzz-base-quick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.zzz-base-quick .zq-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.zzz-base-quick .zq-txt strong {
+  font: 700 14px/1.2 var(--display);
+  color: #fff;
+  letter-spacing: 0.06em;
+}
+
+.zzz-base-quick .zq-txt small {
+  font-size: 12px;
+  color: #9ba3bc;
+}
+
+.zzz-ghost-btn {
+  font: 700 12px/1 var(--display);
+  letter-spacing: 0.08em;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--zzz-lime);
+  background: rgba(215, 255, 47, 0.1);
+  color: var(--zzz-lime);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.zzz-ghost-btn:hover {
+  background: var(--zzz-lime);
+  color: #000;
+}
+
+/* ================= PESTAÑA HABILIDADES ESTILO ZZZ (DISCOS DE CAPTURA 1) ================= */
+#tab-sel[data-mode='base'] #zzz-skills-view { display: none; }
+#tab-sel[data-mode='skills'] #zzz-base-view { display: none; }
+
+#zzz-skills-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.zzz-skill-var {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.zzz-skill-var button {
+  font: italic 700 13px/1 var(--display);
+  letter-spacing: 0.08em;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--zzz-border);
+  background: rgba(15, 18, 27, 0.9);
+  color: #9ba3bc;
+  cursor: pointer;
+  transition: background 0.16s, color 0.16s, border-color 0.16s;
+}
+
+.zzz-skill-var button.on {
+  background: var(--c);
+  color: #06070c;
+  border-color: var(--c);
+}
+
+#zzz-skill-discs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(74px, 1fr));
+  gap: 10px;
+}
+
+.zzz-disc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 6px 8px;
+  border-radius: 26px;
+  border: 2px solid #000;
+  background: linear-gradient(180deg, #252834, #14161e);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 14px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  transition: transform 0.18s var(--zzz-ease), border-color 0.18s, box-shadow 0.18s;
+  animation: zzzDiscIn 0.35s var(--zzz-ease) backwards;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+
+@keyframes zzzDiscIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.92); }
+}
+
+.zzz-disc:hover {
+  transform: translateY(-4px);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.zzz-disc.on {
+  border-color: var(--dc, var(--zzz-lime));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 18px color-mix(in srgb, var(--dc, var(--zzz-lime)) 45%, transparent);
+  transform: translateY(-4px) scale(1.03);
+}
+
+.zzz-disc-orb {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 32% 30%, #2b3042, #0b0c12 76%);
+  border: 3px solid var(--dc, #8ea2c8);
+  color: var(--dc, #fff);
+  box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.8), 0 0 10px color-mix(in srgb, var(--dc, #8ea2c8) 32%, transparent);
+  transition: transform 0.2s var(--zzz-ease);
+}
+
+.zzz-disc.on .zzz-disc-orb {
+  transform: scale(1.06) rotate(-4deg);
+}
+
+.zzz-disc-orb svg {
+  width: 24px;
+  height: 24px;
+}
+
+.zzz-disc-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: #0a0b10;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font: 700 11px/1.2 var(--display);
+  letter-spacing: 0.06em;
+  color: #e6ebfa;
+}
+
+.zzz-disc-meta b {
+  color: var(--dc, var(--zzz-lime));
+}
+
+/* Tarjeta inspectora de la habilidad elegida */
+#zzz-skill-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 156px;
+}
+
+.zzz-sk-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.zzz-sk-title {
+  margin: 0;
+  font: italic 700 22px/1.1 var(--display);
+  color: #fff;
+  letter-spacing: 0.03em;
+}
+
+.zzz-sk-key {
+  font: 900 12px/1 var(--display);
+  background: var(--dc, var(--zzz-lime));
+  color: #090b10;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.zzz-sk-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.zzz-sk-tags span {
+  font: 700 10px/1 var(--body);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #d7e0fa;
+}
+
+.zzz-sk-tags span.fact {
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #a9f4ff;
+}
+
+.zzz-sk-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #d8dff2;
+}
+
+.zzz-sk-tip {
+  background: rgba(215, 255, 47, 0.08);
+  border-left: 3px solid var(--zzz-lime);
+  padding: 7px 10px;
+  border-radius: 4px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #eef9ba;
+}
+
+.zzz-sk-tip b {
+  color: var(--zzz-lime);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-right: 4px;
+}
+
+/* ================= PESTAÑA SKIN & SALA (#tab-cfg LIMPIO) ================= */
+#tab-cfg {
+  grid-column: auto !important;
+  grid-row: auto !important;
+  justify-self: stretch !important;
+  width: auto !important;
+  gap: 10px;
+}
+
+#tab-cfg .zzz-panel-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.zzz-ctrl-summary summary {
+  cursor: pointer;
+  font: 700 12px/1.2 var(--display);
+  letter-spacing: 0.14em;
+  color: #cfd6f0;
+  text-transform: uppercase;
+}
+
+.zzz-ctrl-summary .keys {
+  margin-top: 10px;
+}
+
+/* Barra pill inferior derecha (exacta de Captura 1: Base / Habilidades / Skin & Sala) */
+#zzz-bottom-tabs {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: 4px;
+  padding: 4px;
+  background: rgba(12, 14, 21, 0.94);
+  border: 2px solid #000;
+  border-radius: 999px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  margin-top: auto;
+}
+
+#zzz-bottom-tabs button {
+  font: italic 700 14px/1 var(--display);
+  letter-spacing: 0.06em;
+  padding: 9px 22px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: #a6aec9;
+  cursor: pointer;
+  transition: background 0.18s var(--zzz-ease), color 0.18s, transform 0.14s;
+}
+
+#zzz-bottom-tabs button:hover {
+  color: #fff;
+}
+
+#zzz-bottom-tabs button.on {
+  background: var(--zzz-lime);
+  color: #090b10;
+  box-shadow: 0 0 16px rgba(215, 255, 47, 0.45);
+}
+
+/* ================= BOTÓN VERTICAL PELEAR ================= */
+#play {
+  grid-column: 3;
+  grid-row: 2;
+  align-self: stretch;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  font: italic 900 clamp(26px, 3.6vh, 40px)/1 var(--display);
+  letter-spacing: 0.18em;
+  padding: 20px 14px;
+  margin: 4px 0 10px;
+  background: linear-gradient(180deg, #ebedf5, #b4b9c8);
+  color: #090b10;
+  border: 0;
+  clip-path: polygon(0 6%, 100% 0, 100% 100%, 0 94%);
+  cursor: pointer;
+  transition: background 0.18s var(--zzz-ease), transform 0.18s var(--zzz-ease), box-shadow 0.18s;
+  animation: zzzPlayIn 0.5s var(--zzz-ease) 0.15s backwards;
+}
+
+@keyframes zzzPlayIn {
+  from { opacity: 0; transform: translateX(60px); }
+}
+
+#play:hover {
+  background: var(--zzz-lime);
+  transform: translateX(-5px);
+  box-shadow: -8px 0 26px rgba(215, 255, 47, 0.4);
+}
+
+#play:active {
+  transform: translateX(-2px) scale(0.98);
+}
+
+/* ================= RESPONSIVE MÓVIL Y PANTALLAS ESTRECHAS ================= */
+@media (max-width: 960px) {
+  #menu {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(150px, 28vh) minmax(0, 1fr) auto;
+    padding: max(8px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+    gap: 8px;
+    overflow-y: auto;
+  }
+
+  #zzz-film {
+    display: none;
+  }
+
+  #zzz-stage {
+    grid-column: 1;
+    grid-row: 2;
+    padding: 4px 8px;
+  }
+
+  #menu[data-view='detail'] #zzz-hero {
+    transform: none;
+  }
+
+  #menu[data-view='detail'] .zzz-stage-tools {
+    left: 6px;
+  }
+
+  #cname {
+    font-size: clamp(28px, 6vw, 44px);
+  }
+
+  #zzz-right {
+    grid-column: 1;
+    grid-row: 3;
+    padding: 0;
+    min-height: 0;
+  }
+
+  #roster {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 4px;
+    max-height: 36dvh;
+  }
+
+  #roster .rc {
+    height: clamp(78px, 12vh, 104px);
+  }
+
+  #roster .rc:nth-child(3n+2) {
+    transform: skewX(-8deg);
+  }
+
+  #zzz-topstrip {
+    max-width: 100%;
+    order: 3;
+  }
+
+  #play {
+    grid-column: 1;
+    grid-row: 4;
+    writing-mode: horizontal-tb;
+    clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+    padding: 12px 24px;
+    margin: 0;
+    font-size: 26px;
+    letter-spacing: 0.1em;
+    min-height: 46px;
+  }
+}
+
+@media (pointer: coarse) {
+  html body #menu {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(140px, 26dvh) minmax(0, 1fr) auto;
+    padding: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+    overflow-y: auto;
+  }
+
+  html body #menu #play {
+    writing-mode: horizontal-tb;
+    min-height: 46px;
+    position: sticky;
+    bottom: 0;
+    z-index: 6;
+  }
+
+  html body #menu #roster {
+    grid-column: 1;
+    grid-row: auto;
+    max-height: 38dvh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #menu::after,
+  #roster .rc.sel::before,
+  #roster .rc,
+  #play,
+  .zzz-disc,
+  #zzz-film {
+    animation: none !important;
+    transition: none !important;
+  }
+}

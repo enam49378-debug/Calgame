@@ -283,11 +283,13 @@ function setCityWeather(mode){if(mode!=='auto'&&!WX_PRESETS[mode])return;if(atmo
   }
   for(let i=0;i<4;i++){const light=new THREE.PointLight(0xffc584,0,12,2);scene.add(light);WX.lampLights.push(light);}
   // Chorros de agua de la fuente; permanecen dentro de su base de colisión.
-  const jetMat=new THREE.MeshPhongMaterial({color:0xa9dfed,transparent:true,opacity:.62,shininess:95,emissive:0x1c3540});
-  for(let i=0;i<6;i++){
-    const angle=i/6*TAU,points=[];
-    for(let j=0;j<=12;j++){const t=j/12,r=t*.95;points.push(new V3(CITY.fountain.x+Math.cos(angle)*r,1.25+Math.sin(t*Math.PI)*.65-t*.78,CITY.fountain.z+Math.sin(angle)*r));}
-    const jet=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),16,.019,4,false),jetMat);scene.add(jet);
+  if (CITY.fountain) {
+    const jetMat=new THREE.MeshPhongMaterial({color:0xa9dfed,transparent:true,opacity:.62,shininess:95,emissive:0x1c3540});
+    for(let i=0;i<6;i++){
+      const angle=i/6*TAU,points=[];
+      for(let j=0;j<=12;j++){const t=j/12,r=t*.95;points.push(new V3(CITY.fountain.x+Math.cos(angle)*r,1.25+Math.sin(t*Math.PI)*.65-t*.78,CITY.fountain.z+Math.sin(angle)*r));}
+      const jet=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),16,.019,4,false),jetMat);scene.add(jet);
+    }
   }
 }
 function cityWeatherAudio(dt,visible){
@@ -320,8 +322,8 @@ function updateCityWeather(dt,instant=false){
   const a=(WX.hour-6)/24*TAU,height=Math.sin(a),day=THREE.MathUtils.smoothstep(height,-.2,.32),night=1-day;   // crepusculo mas largo: el paso de dia a noche (y al reves) dura unas 2 horas del juego en vez de 1
   WX.night=night;const sunset=(1-THREE.MathUtils.smoothstep(Math.abs(height),.03,.46))*(1-WX.cloud*.75);
   if(CITY.cloudMat){const cm=CITY.cloudMat,cb=CITY.cloudBase;cm.color.set(0xffffff).lerp(_c.set(0xffc9b0),sunset*.8).lerp(_c.set(0x4a5578),night).lerp(_c.set(0x8d98a3),WX.cloud*.65*(1-night*.5));cb.color.copy(cm.color).multiplyScalar(.84);cm.opacity=cb.opacity=.9-night*.22;}
-  WX.skyTop.set(zzz?0x081330:0x0a1c42).lerp(_c.set(zzz?0x186ee8:0x1a72e8),day).lerp(_c.set(zzz?0x7b337f:0x6c3f82),sunset*.78);
-  WX.skyHorizon.set(zzz?0x151e3d:0x1e2c48).lerp(_c.set(zzz?0x9ae2ff:0x9ee0ff),day).lerp(_c.set(zzz?0xff7b4d:0xff9452),sunset*.88);
+  WX.skyTop.set(zzz?0x081330:0x0a1c42).lerp(_c.set(zzz?0x4d86c6:0x528bd0),day).lerp(_c.set(zzz?0x7b337f:0x6c3f82),sunset*.78);
+  WX.skyHorizon.set(zzz?0x151e3d:0x1e2c48).lerp(_c.set(zzz?0xbdd2e6:0xc4d7e8),day).lerp(_c.set(zzz?0xff7b4d:0xff9452),sunset*.88);
   WX.skyTop.lerp(_c.set(0x526a80).lerp(_cB.set(zzz?0x111a34:0x152137),night),WX.cloud*.83);   // mezclas continuas (antes habia un salto de color al pasar de dia a noche)
   WX.skyHorizon.lerp(_c.set(0x8e9da7).lerp(_cB.set(zzz?0x1a2648:0x2b3c50),night),WX.cloud*.8);
   WX.skyHorizon.lerp(_c.set(0xc3d6db).lerp(_cB.set(zzz?0x28365c:0x65718b),night),WX.fogAmount*(.28-(zzz?.1*THREE.MathUtils.smoothstep(night,.3,.7):0)));
@@ -412,13 +414,13 @@ function updateCityWeather(dt,instant=false){
 
   if(!blocked){
     const beta=ZZZ_U.beta.value>0.5;
-    scene.background.copy(WX.skyHorizon);scene.fog.color.copy(WX.skyHorizon);scene.fog.near=Math.max(15,(zzz?88:75)-WX.fogAmount*65*WX.fogStrength);scene.fog.far=Math.max(zzz?70:45,(zzz?280:260)-WX.fogAmount*180*WX.fogStrength);
+    scene.background.copy(WX.skyHorizon);scene.fog.color.copy(WX.skyHorizon);scene.fog.near=Math.max(12,(zzz?42:40)-WX.fogAmount*34*WX.fogStrength);scene.fog.far=Math.max(zzz?58:42,(zzz?185:175)-WX.fogAmount*125*WX.fogStrength);
     if(beta){
       const daySunFade=THREE.MathUtils.smoothstep(height,-0.02,0.14),moonCastFade=THREE.MathUtils.smoothstep(-height,0.08,0.24);
-      HEMI.color.set(zzz?0x415ca6:0x7b92c1).lerp(_c.set(zzz?0xd4efff:0xe4f1ff),day);HEMI.groundColor.set(zzz?0x0f152a:0x26394d).lerp(_c.set(zzz?0x3b4462:0x657c54),day);
-      HEMI.intensity=(zzz?(.19+day*.43):(.51+day*.12))+WX.flash*.25;   // un poco mas de luz de relleno: las sombras no quedan tan duras
-      sun.color.set(zzz?0xfff3d8:0xfff0d0).lerp(_c.set(zzz?0xff9d66:0xffaf78),sunset*.78).lerp(_c.set(0x8ab4ff),moonCastFade);
-      const daySunI=Math.sqrt(Math.max(0,height))*daySunFade*(zzz?.9:.69)*(1-WX.cloud*.6);
+      HEMI.color.set(zzz?0x415ca6:0x7b92c1).lerp(_c.set(zzz?0xcad9e8:0xd2dfe9),day);HEMI.groundColor.set(zzz?0x0f152a:0x26394d).lerp(_c.set(zzz?0x3b4048:0x4f5650),day);
+      HEMI.intensity=(zzz?(.18+day*.34):(.42+day*.14))+WX.flash*.25;
+      sun.color.set(zzz?0xfff5e0:0xfff2d6).lerp(_c.set(zzz?0xff9d66:0xffaf78),sunset*.78).lerp(_c.set(0x8ab4ff),moonCastFade);
+      const daySunI=Math.sqrt(Math.max(0,height))*daySunFade*(zzz?1.26:1.12)*(1-WX.cloud*.52);
       const moonShadowI=night*moonCastFade*(zzz?.23:.18)*(1-WX.cloud*.45);
       sun.intensity=daySunI+moonShadowI+WX.flash;
       WX.moonLight.intensity=night*(zzz?(.38-.18*moonCastFade):(.36-.14*moonCastFade))*(1-WX.cloud*.45);
@@ -433,9 +435,9 @@ function updateCityWeather(dt,instant=false){
       ZZZ_U.keyDir.value.copy(sun.position).sub(sun.target.position).normalize();
     }else{
       HEMI.color.set(zzz?0x506cb8:0x7b92c1).lerp(_c.set(zzz?0xd4efff:0xe4f1ff),day);HEMI.groundColor.set(zzz?0x161c34:0x26394d).lerp(_c.set(zzz?0x454e68:0x657c54),day);
-      HEMI.intensity=(zzz?(.26+day*.39):(.51+day*.12))+WX.flash*.25;
-      sun.color.set(zzz?0xfff3d8:0xfff0d0).lerp(_c.set(zzz?0xff9d66:0xffaf78),sunset*.78);
-      sun.intensity=Math.sqrt(Math.max(0,height))*(zzz?.78:.69)*(1-WX.cloud*.6)+WX.flash;
+      HEMI.intensity=(zzz?(.22+day*.32):(.44+day*.12))+WX.flash*.25;
+      sun.color.set(zzz?0xfff5e0:0xfff2d6).lerp(_c.set(zzz?0xff9d66:0xffaf78),sunset*.78);
+      sun.intensity=Math.sqrt(Math.max(0,height))*(zzz?1.26:1.15)*(1-WX.cloud*.54)+WX.flash;
       WX.moonLight.intensity=night*(zzz?.46:.36)*(1-WX.cloud*.45);
       WX.fillLight.intensity=night*(zzz?.28:.19);WX.fillLight.position.set(camera.position.x,camera.position.y+4,camera.position.z);WX.fillLight.target.position.copy(focus);
       WX.moonLight.position.set(-Math.cos(a)*45,Math.max(12,-height*65),-22);

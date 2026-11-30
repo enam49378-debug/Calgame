@@ -4,7 +4,7 @@ window.CF_COMBATE = window.CF_COMBATE || {};
 
 window.CF_COMBATE.crearDestelloNegro = function crearDestelloNegro(D) {
   'use strict';
-  const { $, ABY, ARENA, Animator, CHARS, DUMMY_CH, G, JAVI_SPEARS, PROJ, PX, ROOM_ATMOSPHERE, SPEAR_BODY_PARTS, TAU, V3, applyHit, applyNetDest, buildModel, buildSpear, burst, camera, chestOf, copyCanvas, disposeModel, emit, enemiesOf, explode, front, fwd, ghost, groundAt, hitArea, impactStar, makeSkinCanvas, outLand, popText, rand, ringAt, scene, setSpear, sfx, slashLine, spearActor, spearActorId, sphereFlash, worldDamage, wxRandom } = D;
+  const { $, ABY, ARENA, Animator, CHARS, DUMMY_CH, G, JAVI_SPEARS, PROJ, PX, ROOM_ATMOSPHERE, SPEAR_BODY_PARTS, TAU, V3, animeHitFlare, animeNeedles, animePierce, applyHit, applyNetDest, buildModel, buildSpear, burst, camera, chestOf, copyCanvas, disposeModel, emit, enemiesOf, explode, front, fwd, ghost, groundAt, hitArea, impactStar, makeSkinCanvas, outLand, popText, rand, ringAt, scene, setSpear, sfx, slashLine, spearActor, spearActorId, sphereFlash, worldDamage, wxRandom } = D;
 
 // ===== Destello Negro (Javi sin lanza): se vuelve a pulsar la habilidad (o clic) justo al impactar =====
 function bfInput(f, slot) {
@@ -216,11 +216,15 @@ function updLoyal(p, i, dt) {
     p.pos.addScaledVector(p.vel,dt);
     for(const g of enemiesOf(f))if(!p.set.has(g)&&chestOf(g).distanceTo(p.pos)<1.1+(g.hitR||0)){
       p.set.add(g);
-      if(loyalSpearHit(p,g,{dmg:o.dmg||8,kb:9,up:5,ragdoll:.7,dir:p.vel.clone(),color:o.color,hitstop:.05}))return;
+      if(loyalSpearHit(p,g,{dmg:o.dmg||8,kb:9,up:5,ragdoll:.7,otg:true,dir:p.vel.clone(),color:o.color,hitstop:.05}))return;
+      if(g.alive)p.lastTarget=g;
       if(p.phase==='finish-wait')break;
     }
     if(p.phase==='out'&&(p.life<=0||p.pos.y<.2||groundAt(p.pos.x,p.pos.z)>p.pos.y||outLand(p.pos.x,p.pos.z))){
-      p.phase='back';p.set.clear();burst(p.pos,10,'#c9a94a',5,.15,.3);sfx('block',p.pos,.6);
+      p.phase='back';p.set.clear();
+      if(animeHitFlare) animeHitFlare(p.pos, p.vel.clone().negate(), '#ffd54f', { size: 1.45, dur: .2 });
+      else burst(p.pos,10,'#c9a94a',5,.15,.3);
+      sfx('block',p.pos,.6);
     }
   }else{
     const to=chestOf(f).sub(p.pos),d=to.length();p.vel.copy(to.normalize().multiplyScalar(40));p.pos.addScaledVector(p.vel,dt);
@@ -232,11 +236,21 @@ function updLoyal(p, i, dt) {
     if(p.phase!=='finish-wait'&&(d<1.3||!f.alive||p.age>3||!G.fighters.includes(f))){
       retireLoyalSpear(p);
       if(!ownsMissingSpear(f)){f.spearThrown=false;if(f.spear)f.spear.visible=true;f.catchT=.4;}
-      if(f.alive){sfx('draw',f.pos);burst(chestOf(f),8,o.color,4,.12,.25);}return;
+      if(f.alive){
+        sfx('draw',f.pos);
+        if(animeHitFlare) animeHitFlare(chestOf(f), fwd(f.yaw), o.color, { size: 1.35, dur: .18 });
+        else burst(chestOf(f),8,o.color,4,.12,.25);
+      }return;
     }
   }
   p.mesh.position.copy(p.pos);p.mesh.lookAt(p.pos.clone().add(p.vel));
-  emit(p.pos.x,p.pos.y,p.pos.z,rand(-.5,.5),rand(-.5,.5),rand(-.5,.5),o.color,.15,.25,0,2);
+  p.fxT=(p.fxT||0)-dt;
+  if(p.fxT<=0){
+    p.fxT=.048;
+    const vYaw=Math.atan2(p.vel.x,p.vel.z);
+    ringAt(p.pos.clone(), p.phase==='back' ? '#5ff0ff' : o.color, 1.05, .18, 'face', vYaw);
+    if(animeNeedles) animeNeedles(p.pos, o.color, { n: 2, dir: p.vel.clone().negate(), speed: 8, len: .95, spread: .35, dur: .16 });
+  }
 }
 
   return { bfFx, bfInput, bfStrike, clearSpearDrops, confirmSpearFinisher, copySpearBody, createSpearBlood, createSpearDrop, loseSpear, loyalSpearHit, missingSpearHint, ownsMissingSpear, recoverJaviSpear, releaseOwnerSpear, removeSpearDrop, restoreSpearBodyPose, retireLoyalSpear, serializeLostSpear, spawnProj, spearBodyPose, spearDropPoint, spearReceiptList, spearVector, synchronizeSpearDrops, updLoyal, updateProj, updateSpearBlood, updateSpearDrops, validSpearRecord };

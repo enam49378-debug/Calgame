@@ -13,11 +13,11 @@ CF.mover('blackFlash', function (f, o) {
     const open2 = t => t > T - .34 && t < T + .22 && Math.floor(t * 30) % 2 === 0, T = .75, set = new Set(), st = { aiOK: Math.random() < .5, ok: false, early: false, done: false, open: false };
     startAction(f, {
       name: 'bflash', dur: 1.3, aim: true, speedMul: .12, anim: [[0, 'windup', 800], [.45, 'windup', 300], [T - .04, 'mega', 1700]],
-      start: () => sfx('zap', f.pos, .5),
+      start: () => sfx('an_zap', f.pos, .5),
       tick: (a, t) => {
         const press = bfInput(f, o.slot), F = fwd(f.yaw);
         if (t < T - .2 && Math.random() < .8) emit(f.pos.x + F.x * .8 + rand(-.4, .4), f.pos.y + 1.1 + rand(-.3, .3), f.pos.z + F.z * .8 + rand(-.4, .4), rand(-1, 1), rand(0, 1), rand(-1, 1), Math.random() < .5 ? '#14141c' : '#ff2a3c', .16, .35, 0, 3);
-        if (t >= T - .34 && !st.open) { st.open = true; if (f.isPlayer) { popText(chestOf(f), '¡AHORA!', '#ffffff', 30); G.slowT = 1.1; } ringAt(front(f, 1.1, 1.3), '#ffffff', 2.8, .35); sfx('zap', f.pos, .6); }   // cámara lenta mientras dura la ventana
+        if (t >= T - .34 && !st.open) { st.open = true; if (f.isPlayer) { popText(chestOf(f), '¡AHORA!', '#ffffff', 30); G.slowT = 1.1; } ringAt(front(f, 1.1, 1.3), '#ffffff', 2.8, .35); sfx('an_zap', f.pos, .6); }   // cámara lenta mientras dura la ventana
         if (open2(t)) ringAt(front(f, 1.1, 1.3), '#ff2a3c', 1.4 + (T - t) * 4, .12);
         if (!st.done && press) { if (t >= T - .3 && t <= T + .22) st.ok = true; else if (t < T - .3) st.early = true; }
         if (!f.isPlayer && t >= T - .05 && st.aiOK) st.ok = true;
@@ -40,7 +40,7 @@ CF.mover('bf3', function (f, o) {
         const press = bfInput(f, o.slot);
         beats.forEach((T, i) => {
           const s = st[i]; if (s.done) return;
-          if (t >= T - .16 && !s.open) { s.open = true; if (f.isPlayer) popText(chestOf(f), '¡DESTELLO!', '#ff4a5a', 26 + i * 3); ringAt(front(f, 1.1, 1.3), '#ffffff', 2.4, .2); sfx('zap', f.pos, .6); }
+          if (t >= T - .16 && !s.open) { s.open = true; if (f.isPlayer) popText(chestOf(f), '¡DESTELLO!', '#ff4a5a', 26 + i * 3); ringAt(front(f, 1.1, 1.3), '#ffffff', 2.4, .2); sfx('an_zap', f.pos, .6); }
           const active = t >= T - .16 && t <= T + .12 && (i === 0 || st[i - 1].done);
           if (press && active) s.in = true; else if (press && t < T - .16 && t > (i ? beats[i - 1] + .1 : 0)) s.early = true;
           if (!f.isPlayer && t >= T - .05 && s.ok) s.in = true;
@@ -51,23 +51,512 @@ CF.mover('bf3', function (f, o) {
   });
 
 /* ===== personajes/javi/Skills/Code/Embestida/lunge.js ===== */
-/* Habilidad: Embestida  ·  personaje: javi  ·  movimiento: lunge
-   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
-   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
+/* Habilidad: Lanza Relámpago (TSB Combo Extender + Air Variant + Genshin Anime VFX)  ·  personaje: javi  ·  movimiento: lunge */
 CF.mover('lunge', function (f, o) {
-    const set = new Set();
+    const col = o.color || f.ch.color;
+    const spearPt = zOff => {
+      if (!f.model || !f.model.root) return chestOf(f);
+      f.model.root.updateMatrixWorld(true);
+      return f.spear && f.spearOut ? f.spear.localToWorld(new V3(0, 0, zOff * PX)) : chestOf(f);
+    };
+
+    // VARIANTE COMBO 4 -> 1: Picado Relámpago desde el salto de Picado del Dragón
+    const s4Link = !f.onGround && G.time <= (f.s4LinkUntil || 0);
+    f.s4LinkUntil = 0;
+    const s4Ctx = f.s4LinkCtx || null;
+    f.s4LinkCtx = null;
+    if (s4Link) {
+      const smooth = u => { const c = clamp(u, 0, 1); return c * c * (3 - 2 * c); };
+      const resolveDiveAim = () => {
+        const F0 = fwd(f.yaw);
+        let best = (s4Ctx && s4Ctx.direct && s4Ctx.direct.alive && dist2d(f, s4Ctx.direct) < 20) ? s4Ctx.direct : null;
+        let bestScore = 1e9;
+        for (const g of enemiesOf(f)) {
+          if (!g.alive) continue;
+          const gp = chestOf(g);
+          const dx = gp.x - f.pos.x, dz = gp.z - f.pos.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist > 20) continue;
+          const dot = dist > 0.01 ? (dx * F0.x + dz * F0.z) / dist : 1;
+          const nearAim = s4Ctx && s4Ctx.aimPt ? Math.hypot(gp.x - s4Ctx.aimPt.x, gp.z - s4Ctx.aimPt.z) : 99;
+          if (dot < 0.05 && nearAim > 5.0) continue;
+          const sc = dist * (1.25 - Math.max(0, dot) * 0.5) + (nearAim < 4.5 ? -3.0 : 0);
+          if (sc < bestScore) { bestScore = sc; best = g; }
+        }
+        if (best) {
+          const bp = chestOf(best);
+          const cp = clampArena(new V3(bp.x, bp.y, bp.z), 0.9);
+          return { pt: new V3(cp.x, groundAt(cp.x, cp.z, bp.y + 0.6), cp.z), target: best };
+        }
+        if (s4Ctx && s4Ctx.aimPt && Math.hypot(s4Ctx.aimPt.x - f.pos.x, s4Ctx.aimPt.z - f.pos.z) < 18) {
+          const cp = clampArena(new V3(s4Ctx.aimPt.x, s4Ctx.aimPt.y, s4Ctx.aimPt.z), 0.9);
+          return { pt: new V3(cp.x, groundAt(cp.x, cp.z, cp.y + 0.6), cp.z), target: null };
+        }
+        const hDist = clamp(4.5 + Math.max(0, f.pos.y - groundAt(f.pos.x, f.pos.z, f.pos.y + 0.5)) * 0.85, 4.5, 13.5);
+        const p = clampArena(new V3(f.pos.x + F0.x * hDist, f.pos.y, f.pos.z + F0.z * hDist), 0.9);
+        return { pt: new V3(p.x, groundAt(p.x, p.z, f.pos.y + 0.6), p.z), target: null };
+      };
+
+      const diveInfo = resolveDiveAim();
+      let tgtPt = diveInfo.pt;
+      const aimTarget = diveInfo.target;
+      let launched = false, landed = false, landT = -1, trailT = 0;
+      let caughtAir = null, comboTg = null, comboReleased = false;
+      let beat2Done = false, beat3Done = false, beat4Done = false, finisherDone = false;
+      const airSet = new Set();
+
+      const releaseAir = () => {
+        if (caughtAir && !caughtAir.remote) {
+          caughtAir.grabbed = false;
+          caughtAir.cineLock = null;
+        }
+        caughtAir = null;
+      };
+      const releaseComboVictim = () => {
+        comboReleased = true;
+        if (comboTg && !comboTg.remote) {
+          comboTg.grabbed = false;
+          comboTg.cineLock = null;
+          comboTg.forcePose = null;
+          comboTg.choreTrack = null;
+          comboTg.choreTime = 0;
+          comboTg.choreFrame = 0;
+          if (comboTg.anim) comboTg.anim.bbR6 = false;
+        }
+      };
+      const trigger41Finisher = (g, pos, Fdir, label) => {
+        if (finisherDone || !g) return;
+        finisherDone = true;
+        const gc = chestOf(g);
+        animeImpactSequence('#7ef6ff');
+        animeGroundSeal(pos, '#ffd86b', 4.6, 1.4);
+        lightColumn(pos, '#ffd86b', 24, { r: 2.8, dur: .65 });
+        hab4ComboFinisher(gc, Fdir, '#ffd86b');
+        popText(gc, label || '¡TORMENTA DEL DRAGÓN!', '#ffd86b', 28);
+        if (f.isPlayer) G.slowT = Math.max(G.slowT || 0, .28);
+      };
+      const alignComboVictim = (dt2) => {
+        if (!comboTg || comboReleased || comboTg.remote || !comboTg.alive) return;
+        const k = Math.max(0, act41.t - landT);
+        const Fdir = fwd(f.yaw);
+        const gap = k < 0.78 ? 1.65 : 1.65 + smooth((k - 0.78) / 0.14) * 0.45;
+        const vx = f.pos.x + Fdir.x * gap, vz = f.pos.z + Fdir.z * gap;
+        comboTg.pos.set(vx, groundAt(vx, vz, comboTg.pos.y + 0.6), vz);
+        comboTg.yaw = f.yaw + Math.PI;
+        comboTg.vel.set(0, 0, 0);
+        comboTg.stun = Math.max(comboTg.stun, 1.5);
+        if (comboTg.choreTrack && comboTg.anim) {
+          comboTg.anim.bbR6 = true;
+          comboTg.anim.play(comboTg.choreTrack, Math.min(1.44, k), dt2, true);
+          comboTg.choreTime = k;
+          comboTg.choreFrame = G.time;
+        }
+        if (comboTg.model && comboTg.model.root) {
+          comboTg.model.root.position.copy(comboTg.pos);
+          comboTg.model.root.rotation.y = comboTg.yaw;
+          comboTg.model.root.updateMatrixWorld(true);
+        }
+      };
+
+      const act41 = {
+        name: 'lunge', bbClip: 'habilidad_4_combo_picado', bbStart: 0, dur: 1.15, aim: true, noControl: true, lockYaw: true, ghost: true,
+        start: () => {
+          f.yaw = yawTo(f, { pos: tgtPt });
+          f.vel.y = Math.max(f.vel.y, 3.0);
+          f.vel.x *= .22; f.vel.z *= .22;
+          sfx('an_meteor', f.pos); sfx('an_elec_charge', f.pos, .65);
+          const p0 = chestOf(f), F0 = fwd(f.yaw);
+          const aimDir = tgtPt.clone().sub(p0).normalize();
+          hab4AirCharge(p0, '#ffd86b', .22, { aimDir });
+          animeSigilFlash(p0, '#7ef6ff', { r: 2.55, dur: .28, mode: 'vert', yaw: f.yaw });
+          hab4TargetMark(tgtPt, '#ffd86b', 4.1, .45);
+          animeSparkles(p0, '#ffd86b', { n: 12, dir: F0, speed: 6.5, spread: 1.5, size: .55, dur: .42 });
+          animeSpearRibbon(() => spearPt(24), () => spearPt(6), '#ffd86b', .68);
+          popText(p0, '¡PICADO RELÁMPAGO!', '#ffd86b', 22);
+        },
+        tick: (a, t, dt) => {
+          const F = fwd(f.yaw);
+          if (!landed) {
+            if (t >= 0.09) {
+              if (!launched) {
+                launched = true;
+                const p0 = chestOf(f);
+                const diveDir = tgtPt.clone().sub(p0).normalize();
+                animePierce(p0, diveDir, '#7ef6ff', { len: 4.5, r: 1.05, dur: .28, needles: 12 });
+                animeLightning(p0, front(f, 2.8, -.45), '#ffd86b', { dur: .20, segs: 8, thick: .034, branches: 2 });
+              }
+              if (aimTarget && aimTarget.alive) {
+                const bp = chestOf(aimTarget);
+                const cp = clampArena(new V3(bp.x, bp.y, bp.z), 0.9);
+                tgtPt = new V3(cp.x, groundAt(cp.x, cp.z, bp.y + 0.6), cp.z);
+              }
+              const dx = tgtPt.x - f.pos.x, dz = tgtPt.z - f.pos.z;
+              const hDist = Math.hypot(dx, dz);
+              const floorY = groundAt(f.pos.x, f.pos.z, f.pos.y + 0.5);
+              const height = Math.max(0.4, f.pos.y - tgtPt.y);
+              const fallT = clamp(height / 30, 0.12, 0.44);
+              const hSpd = hDist > 0.35 ? clamp(hDist / fallT, 10, 29) : 0;
+              if (hDist > 0.35) {
+                f.yaw = angLerp(f.yaw, Math.atan2(dx, dz), Math.min(1, dt * 16));
+                const dF = new V3(dx / hDist, 0, dz / hDist);
+                f.vel.x = dF.x * hSpd; f.vel.z = dF.z * hSpd;
+              } else {
+                f.vel.x *= .4; f.vel.z *= .4;
+              }
+              f.vel.y = -30;
+
+              trailT -= dt;
+              if (trailT <= 0) {
+                trailT = .04;
+                const tip = spearPt(24);
+                const dVec = new V3(f.vel.x, f.vel.y, f.vel.z).normalize();
+                ghost(f, '#6ef3ff', .32, .16);
+                hab4MeteorTrail(tip, dVec, '#ffd86b', 3.4);
+                animeLightning(tip, chestOf(f), '#9ef9ff', { dur: .12, segs: 5, thick: .024, branches: 1 });
+              }
+
+              // Enganche aéreo en plena caída: si atraviesa un enemigo suspendido, lo clava hasta el cráter
+              if (!caughtAir) {
+                const probe = front(f, 0.95, 0.65);
+                for (const g of enemiesOf(f)) {
+                  if (!g.alive || g.iframes > 0) continue;
+                  if (chestOf(g).distanceTo(probe) < 1.95 + (g.hitR || 0)) {
+                    const resAir = applyHit(f, g, { dmg: 3.5, stun: 1.6, kb: 0, up: 0, otg: true, dir: F, color: '#7ef6ff', set: airSet, hitstop: .035, shake: .20, sound: 'm1_1' });
+                    animeHitFlare(chestOf(g), new V3(F.x, -1, F.z), '#ffd86b', { heavy: false, size: 2.1, dur: .22 });
+                    if (resAir === true && g.alive && !g.remote) {
+                      caughtAir = g;
+                      endAction(g);
+                      if (g.ragdoll > 0) g.ragdoll = 0;
+                      g.grabbed = true; g.cineLock = f; g.blocking = false;
+                    }
+                    break;
+                  }
+                }
+              } else if (caughtAir.alive) {
+                const carryPt = front(f, 1.35, 0);
+                const cFloor = groundAt(carryPt.x, carryPt.z, f.pos.y + 0.5);
+                caughtAir.pos.set(carryPt.x, Math.max(cFloor + 0.1, f.pos.y - 0.15), carryPt.z);
+                caughtAir.vel.set(0, 0, 0);
+                caughtAir.stun = Math.max(caughtAir.stun, 0.9);
+              }
+
+              // Llegada al suelo: ¡IMPACTO DE CRÁTER + TRANSICIÓN A COMBO!
+              if (t >= 0.12 && (f.onGround || f.pos.y <= floorY + 0.25 || t > 0.72)) {
+                landed = true; landT = t;
+                a.ghost = false; a.speedMul = 0;
+                f.pos.y = floorY; f.vel.set(0, 0, 0); f.onGround = true;
+
+                const gp = new V3(f.pos.x + F.x * 1.15, groundAt(f.pos.x + F.x * 1.15, f.pos.z + F.z * 1.15, f.pos.y + 0.6), f.pos.z + F.z * 1.15);
+                hab4ComboSlam(gp, col, 4.1);
+                if (typeof worldDamage === 'function') worldDamage(gp, 4.1, 1, 14, f.destPow || 1);
+                sfx('an_explosion', gp); sfx('an_hit_heavy', gp); sfx('an_debris', gp, 1.0); shakeFrom(gp, .56);
+
+                let mainTg = null, mainDist = 1e9;
+                if (caughtAir && caughtAir.alive && Math.hypot(caughtAir.pos.x - gp.x, caughtAir.pos.z - gp.z) <= 5.2) {
+                  mainTg = caughtAir;
+                } else {
+                  for (const g of enemiesOf(f)) {
+                    if (!g.alive) continue;
+                    const c = chestOf(g);
+                    const hd = Math.hypot(c.x - gp.x, c.z - gp.z), vd = Math.abs(c.y - gp.y);
+                    if (hd <= 4.1 + (g.hitR || 0) && vd <= 3.6 && hd < mainDist) { mainDist = hd; mainTg = g; }
+                  }
+                }
+                releaseAir();
+
+                let chainedCombo = false;
+                if (mainTg && mainTg.alive) {
+                  const wasAlive = mainTg.alive;
+                  if (mainTg.ragdoll > 0) mainTg.ragdoll = 0;
+                  f.yaw = yawTo(f, mainTg);
+                  const resMain = applyHit(f, mainTg, { dmg: 6.0, stun: 2.2, kb: 0, up: 0, guardBreak: true, otg: true, dir: fwd(f.yaw), color: '#7ef6ff', hitstop: .065, shake: .36, sound: 'm1_3' });
+                  hab2ImpactPrism(chestOf(mainTg), fwd(f.yaw), '#ffd86b', { heavy: true, size: 2.6, dur: .28 });
+                  if (resMain === true) {
+                    f.lastM1Target = mainTg; f.lastM1Time = G.time;
+                    if (wasAlive && !mainTg.alive) {
+                      trigger41Finisher(mainTg, gp, fwd(f.yaw), '¡PICADO RELÁMPAGO!');
+                    } else if (mainTg.alive) {
+                      chainedCombo = true;
+                      comboTg = mainTg; comboReleased = false;
+                      a.armor = true; a.postPose = (_act, _t, dt2) => alignComboVictim(dt2);
+                      if (!comboTg.remote) {
+                        endAction(comboTg); comboTg.blocking = false;
+                        comboTg.cineLock = f; comboTg.grabbed = true; comboTg.ragdoll = 0;
+                        comboTg.stun = 2.1;
+                        comboTg.choreTrack = javiBBTrack('habilidad_4_combo_victima', 'javi');
+                        comboTg.choreTime = 0;
+                        if (comboTg.anim) comboTg.anim.bbR6 = true;
+                      }
+                    }
+                  }
+                }
+
+                // Onda expansiva a enemigos secundarios dentro del radio del cráter
+                for (const g of enemiesOf(f)) {
+                  if (!g.alive || g === mainTg) continue;
+                  const c = chestOf(g);
+                  const hd = Math.hypot(c.x - gp.x, c.z - gp.z), vd = Math.abs(c.y - gp.y);
+                  if (hd <= 4.1 + (g.hitR || 0) && vd <= 3.6) {
+                    const outD = new V3(g.pos.x - gp.x, 0, g.pos.z - gp.z);
+                    if (outD.lengthSq() < .01) outD.copy(F);
+                    const wasA = g.alive;
+                    applyHit(f, g, { dmg: 10.5, kb: 12.5, up: 7.8, ragdoll: 1.15, guardBreak: true, otg: true, dir: outD, color: col, hitstop: .06, shake: .30, sound: 'm1_4' });
+                    if (wasA && !g.alive && !finisherDone && !chainedCombo) trigger41Finisher(g, gp, outD, '¡PICADO RELÁMPAGO!');
+                  }
+                }
+
+                if (chainedCombo) {
+                  a.bbClip = 'habilidad_4_combo_remate';
+                  a.bbStart = t;
+                  a.dur = t + 1.44;
+                  popText(chestOf(f), '¡CADENA DEL DRAGÓN!', '#7ef6ff', 22);
+                } else {
+                  a.bbClip = 'habilidad_4_combo_vacio';
+                  a.bbStart = t;
+                  a.dur = t + 0.52;
+                }
+              }
+            }
+            return;
+          }
+
+          // Fase 2: Beats sincronizados de `habilidad_4_combo_remate` (0.28s, 0.48s, 0.80s)
+          if (!comboTg) return;
+          const k = t - landT;
+          const strikeSubHit = (hitOpts, fxFn) => {
+            const cPos = front(f, 1.75, 1.15);
+            const hitSet = new Set();
+            const doOne = (g) => {
+              if (!g || !g.alive || hitSet.has(g)) return;
+              hitSet.add(g);
+              if (g.ragdoll > 0 && !hitOpts.ragdoll) g.ragdoll = 0;
+              const wasA = g.alive;
+              const res = applyHit(f, g, hitOpts);
+              if (res === true) {
+                f.lastM1Target = g; f.lastM1Time = G.time;
+                if (fxFn) fxFn(g);
+                if (wasA && !g.alive && g === comboTg && !hitOpts.finalBeat) releaseComboVictim();
+              }
+            };
+            if (comboTg.alive) doOne(comboTg);
+            for (const g of enemiesOf(f)) {
+              if (hitSet.has(g) || !g.alive) continue;
+              if (chestOf(g).distanceTo(cPos) < 2.25 + (g.hitR || 0)) doOne(g);
+            }
+          };
+
+          if (!beat2Done && k >= 0.28) {
+            beat2Done = true;
+            sfx('an_swing', f.pos, .92); sfx('an_zap', f.pos, .62);
+            animeSlash(f, '#7ef6ff', { tilt: -.58, r: 2.65, w: .68, len: 2.9, dur: .24, dir: -1 });
+            animeLightning(front(f, .8, .4), front(f, 2.3, 2.1), '#ffd86b', { dur: .18, segs: 7, thick: .030, branches: 1 });
+            strikeSubHit({ dmg: 3.5, stun: 1.5, kb: 0, up: 0, otg: true, dir: F, color: '#7ef6ff', hitstop: .045, shake: .22, sound: 'm1_2' },
+              g => hab2ImpactPrism(chestOf(g), F, '#ffd86b', { size: 1.9, dur: .22 }));
+          }
+          if (!beat3Done && k >= 0.48) {
+            beat3Done = true;
+            sfx('an_swing', f.pos, .95); sfx('an_zap', f.pos, .70);
+            hab2RazorCross(f, '#6ef3ff', { tilt: .12, r: 2.75, dir: 1, dur: .26 });
+            animeNeedles(front(f, 1.5, 1.2), '#ffd86b', { n: 8, dir: F, speed: 12, len: 1.4, spread: .5, dur: .22 });
+            strikeSubHit({ dmg: 3.5, stun: 1.5, kb: 0, up: 0, otg: true, dir: F, color: col, hitstop: .05, shake: .24, sound: 'm1_3' },
+              g => hab3CycloneCatch(chestOf(g), F, '#7ef6ff', { size: 2.1, dur: .24 }));
+          }
+          if (!beat4Done && k >= 0.80) {
+            beat4Done = true;
+            const tgSnap = comboTg;
+            releaseComboVictim();
+            sfx('an_thunder', f.pos, .85); sfx('an_hit_heavy', f.pos); sfx('an_zap', f.pos, .90);
+            const gpFin = front(f, 1.75, 1.15);
+            hab4ComboFinisher(gpFin, F, '#ffd86b');
+            animeSlam(front(f, 1.65, 0), '#7ef6ff', { r: 3.3, shards: 8, needles: 12, fins: 8 });
+            shakeFrom(f.pos, .48);
+            const killed = [];
+            const hitSet = new Set();
+            const doFin = (g) => {
+              if (!g || !g.alive || hitSet.has(g)) return;
+              hitSet.add(g);
+              const wasA = g.alive;
+              const res = applyHit(f, g, { dmg: 7.5, kb: 24, up: 10.2, ragdoll: 1.75, guardBreak: true, otg: true, dir: F, color: '#ffd86b', hitstop: .095, shake: .48, sound: 'm1_4' });
+              if (res === true) {
+                hab2ImpactPrism(chestOf(g), F, '#ffd86b', { heavy: true, size: 3.1, dur: .34 });
+                if (wasA && !g.alive) killed.push(g);
+              }
+            };
+            if (tgSnap && tgSnap.alive) doFin(tgSnap);
+            for (const g of enemiesOf(f)) {
+              if (!g.alive || hitSet.has(g)) continue;
+              if (chestOf(g).distanceTo(gpFin) < 2.6 + (g.hitR || 0)) doFin(g);
+            }
+            if (killed.length > 0) {
+              trigger41Finisher(killed[0], killed[0].pos.clone(), F, '¡TORMENTA DEL DRAGÓN!');
+            } else if (tgSnap) {
+              popText(chestOf(tgSnap), '¡RELÁMPAGO DRAGÓN!', '#ffd86b', 24);
+            }
+          }
+        },
+        onEnd: () => {
+          releaseAir();
+          releaseComboVictim();
+          f.vel.x *= .20; f.vel.z *= .20;
+        },
+      };
+      startAction(f, act41);
+      return;
+    }
+
+    // VARIANTE AÉREA: Suspensión con sigilo celeste -> picado meteórico diagonal rompe-guardia
+    if (!f.onGround) {
+      let landed = false, launched = false, trailT = 0;
+      const airSet = new Set();
+      startAction(f, {
+        name: 'lunge', bbClip: 'habilidad_1_aerea', bbStart: 0, dur: .86, aim: true, noControl: true, lockYaw: true, ghost: true,
+        start: () => {
+          f.vel.y = Math.max(f.vel.y, 2.5);
+          sfx('an_jump_air', f.pos); sfx('an_elec_charge', f.pos, .45);
+          const F = fwd(f.yaw), p0 = chestOf(f);
+          animeSigilFlash(p0, col, { r: 2.35, dur: .28, mode: 'vert', yaw: f.yaw });
+          animeSparkles(p0, col, { n: 10, dir: new V3(0, 1, 0), speed: 6.2, spread: 1.5, size: .54, dur: .42 });
+          animeSpearRibbon(() => spearPt(24), () => spearPt(7), '#4ae8ff', .60);
+        },
+        tick: (a, t, dt) => {
+          const F = fwd(f.yaw);
+          if (!landed && t >= .09) {
+            if (!launched) {
+              launched = true;
+              const p0 = chestOf(f);
+              animePierce(p0, new V3(F.x, -1.05, F.z), '#5ce8ff', { len: 3.9, r: .96, dur: .28, needles: 10 });
+              animeLightning(p0, front(f, 2.6, -.35), '#8af6ff', { dur: .18, segs: 8, thick: .030, branches: 1 });
+            }
+            f.vel.x = F.x * 25; f.vel.z = F.z * 25; f.vel.y = -26;
+            trailT -= dt;
+            if (trailT <= 0) {
+              trailT = .05;
+              const tip = spearPt(24);
+              ghost(f, col, .32, .16);
+              animeNeedles(chestOf(f), col, { n: 4, dir: new V3(-F.x, 1, -F.z), speed: 11, len: 1.25, spread: .38, dur: .18 });
+              animeLightning(tip, tip.clone().add(new V3(rand(-.8, .8), .95, rand(-.8, .8))), '#7ef6ff', { dur: .12, segs: 5, thick: .022, branches: 0 });
+            }
+            if (hitArea(f, front(f, 1.3, .8), 1.45, { dmg: 6, stun: .45, kb: 4, up: -14, otg: true, color: col, set: airSet, hitstop: .04, shake: .20, sound: 'm1_2' })) {
+              animeHitFlare(front(f, 1.3, .9), new V3(F.x, -1, F.z), '#6ff4ff', { heavy: false, size: 1.9, dur: .20 });
+            }
+            if (f.onGround || t > .54) {
+              landed = true; a.ghost = false; f.vel.x *= .12; f.vel.z *= .12; f.vel.y = 0;
+              a.bbClip = 'habilidad_1_aerea_impacto'; a.bbStart = t;
+              const gp = new V3(f.pos.x + F.x * 1.15, groundAt(f.pos.x + F.x * 1.15, f.pos.z + F.z * 1.15), f.pos.z + F.z * 1.15);
+              explode(f, new V3(gp.x, gp.y + .5, gp.z), 3.25, { dmg: o.dmg || 12, kb: 9.5, up: 6.8, ragdoll: 1.0, guardBreak: true, otg: true, color: col, hitstop: .09, shake: .44, sound: 'm1_4' });
+              animeGroundSeal(gp, col, 3.6, .95);
+              animeSlam(gp, col, { r: 3.45, shards: 8, needles: 14, fins: 9 });
+              animeSigilFlash(new V3(gp.x, gp.y + .22, gp.z), '#7ef6ff', { r: 3.1, dur: .36, mode: 'flat' });
+              animeSparkles(new V3(gp.x, gp.y + .55, gp.z), col, { n: 14, dir: new V3(0, 1, 0), speed: 8.2, spread: 1.7, size: .60, dur: .52 });
+              for (let b = 0; b < 3; b++) {
+                const ang = f.yaw + (b - 1) * 1.15;
+                animeLightning(new V3(gp.x, gp.y + .15, gp.z), new V3(gp.x + Math.sin(ang) * 2.9, gp.y + 2.4, gp.z + Math.cos(ang) * 2.9), '#7ff6ff', { dur: .22, segs: 8, thick: .032, branches: 1 });
+              }
+              popText(chestOf(f), '¡CAÍDA RELÁMPAGO!', '#6ef3ff', 22);
+              a.dur = Math.max(a.dur, t + .38);
+            }
+          }
+        },
+        onEnd: () => { f.vel.x *= .28; f.vel.z *= .28; },
+      });
+      return;
+    }
+
+    // VARIANTE EN SUELO: Lanza Relámpago (Combo Extender veloz -> barrido eléctrico 180° -> M1×3)
+    let caught = null, hit1T = -1, hit2Done = false, stopped = false, dashStarted = false, trailT = 0;
     startAction(f, {
-      name: 'lunge', dur: .55, anim: [[0, 'lance', 900]], aim: true, noControl: true, lockYaw: true, ghost: true,
-      start: () => { sfx('dash', f.pos); sfx('swing', f.pos); },
-      tick: (a, t) => {
-        const F = fwd(f.yaw);
-        if (t < .36) {
-          f.vel.x = F.x * 30; f.vel.z = F.z * 30;
-          emit(f.pos.x, f.pos.y + rand(.3, 1.6), f.pos.z, rand(-1, 1), rand(0, 1), rand(-1, 1), o.color, .2, .3, 0, 3);
-          if (hitArea(f, front(f, 1.7, 1.1), 1.2, { dmg: o.dmg || 9, kb: 22, up: 5, ragdoll: .9, dir: F, color: o.color, guardBreak: true, set, hitstop: .06, shake: .35 })) stabFx(f, '#ffffff');
-        } else if (!a.stopped) { a.stopped = true; a.ghost = false; f.vel.x *= .15; f.vel.z *= .15; a.anim = [[t, 'thrust', 1100]]; stabFx(f, o.color); }
+      name: 'lunge', bbClip: 'habilidad_1_embestida', bbStart: 0, dur: .64, aim: true, noControl: true, lockYaw: true, ghost: true,
+      start: () => {
+        f.vel.x *= .18; f.vel.z *= .18;
+        sfx('an_elec_charge', f.pos, .7); sfx('an_shing', f.pos, .5);
+        const p0 = chestOf(f);
+        animeSigilFlash(p0, col, { r: 2.25, dur: .28, mode: 'vert', yaw: f.yaw });
+        animeGroundSeal(f.pos, col, 2.5, .48, undefined, { noCrack: true });
+        animeSparkles(p0, col, { n: 10, dir: fwd(f.yaw), speed: 5.5, spread: 1.45, size: .50, dur: .40 });
+        const tip = spearPt(24), base = spearPt(-2);
+        animeLightning(base, tip, '#9cf9ff', { dur: .14, segs: 7, thick: .028, branches: 1 });
       },
-      onEnd: () => { f.vel.x *= .3; f.vel.z *= .3; },
+      tick: (a, t, dt) => {
+        const F = fwd(f.yaw);
+        if (!stopped && t >= .11 && t < .32) {
+          if (!dashStarted) {
+            dashStarted = true;
+            sfx('an_pierce', f.pos); sfx('an_swing_heavy', f.pos, .6);
+            animeDashBurst(f, col, 'front');
+            animePierce(chestOf(f), F, '#5ce8ff', { len: 4.1, r: .92, dur: .25, needles: 10 });
+            animeSpearRibbon(() => spearPt(24), () => spearPt(5), '#4ae8ff', .48);
+          }
+          f.vel.x = F.x * 30; f.vel.z = F.z * 30;
+          trailT -= dt;
+          if (trailT <= 0) {
+            trailT = .048;
+            const tip = spearPt(24);
+            ghost(f, col, .36, .18);
+            animeNeedles(chestOf(f), col, { n: 4, dir: F.clone().negate(), speed: 12, len: 1.3, spread: .34, dur: .18 });
+            animeLightning(tip, chestOf(f), '#7ef6ff', { dur: .12, segs: 6, thick: .024, branches: 1 });
+          }
+          for (const g of enemiesOf(f)) {
+            if (!g.alive || g.iframes > 0 || Math.abs(g.pos.y - f.pos.y) > 2.0) continue;
+            if (g.ragdoll > 0 && g.onGround) continue;
+            const d = chestOf(g).distanceTo(front(f, 1.45, 1.1));
+            if (d < 1.65 + (g.hitR || 0)) {
+              stopped = true; a.ghost = false; hit1T = t;
+              f.vel.x = F.x * 2.5; f.vel.z = F.z * 2.5;
+              const r = applyHit(f, g, { dmg: 5.5, stun: .72, kb: 2.0, up: 0, dir: F, color: col, hitstop: .055, shake: .24, sound: 'm1_2' });
+              const gc = chestOf(g);
+              animeHitFlare(gc, F, col, { heavy: true, cross: true, size: 2.25, dur: .24 });
+              animeLightning(spearPt(24), gc, '#8ff7ff', { dur: .18, segs: 8, thick: .030, branches: 2 });
+              animeSigilFlash(gc, '#7ef6ff', { r: 1.9, dur: .24, mode: 'vert', yaw: f.yaw });
+              if (r === true) {
+                caught = g;
+                if (g.ragdoll > 0) g.ragdoll = 0;
+                f.lastM1Target = g; f.lastM1Time = G.time;
+                f.s1LinkTarget = g; f.s1LinkUntil = G.time + 2.8;
+                a.bbClip = 'habilidad_1_combo'; a.bbStart = t;
+                a.dur = Math.max(a.dur, t + .46);
+              } else {
+                // Bloqueada: breve castigo Battlegrounds
+                f.cantBlockT = Math.max(f.cantBlockT || 0, .72);
+                hit2Done = true;
+                a.t = Math.max(a.t, a.dur - .22);
+              }
+              break;
+            }
+          }
+        } else if (!stopped && t >= .32) {
+          stopped = true; a.ghost = false; f.vel.x *= .18; f.vel.z *= .18;
+          f.cantBlockT = Math.max(f.cantBlockT || 0, .62);
+          animeNeedles(front(f, 1.6, 1.15), col, { n: 7, dir: F, speed: 12, len: 1.2, spread: .38, dur: .18 });
+        }
+        // Golpe 2 del Extender en 0.22s de `habilidad_1_combo`: barrido relámpago 180° para M1×3
+        if (caught && !hit2Done && hit1T >= 0 && t >= hit1T + .21) {
+          hit2Done = true;
+          sfx('an_swing_heavy', f.pos, .8); sfx('an_zap', f.pos, .7);
+          animeSlash(f, col, { tilt: .16, r: 2.55, w: .72, len: 3.1, dur: .24, dir: 1 });
+          animeLightning(front(f, 1.2, 1.1), front(f, 2.5, 1.25).add(new V3(-F.z * 1.6, .35, F.x * 1.6)), '#9ef9ff', { dur: .18, segs: 8, thick: .030, branches: 2 });
+          animeSparkles(front(f, 1.7, 1.2), col, { n: 12, dir: F, speed: 7.2, spread: 1.6, size: .56, dur: .48 });
+          if (caught.alive && dist2d(f, caught) < 4.4) {
+            const wasAlive = caught.alive;
+            const res = applyHit(f, caught, { dmg: 6.5, stun: .88, kb: 2.6, up: 0, dir: F, color: col, hitstop: .07, shake: .32, sound: 'm1_3' });
+            const gc = chestOf(caught);
+            animeHitFlare(gc, F, col, { heavy: true, cross: true, size: 2.45, dur: .26 });
+            if (res === true && caught.alive) { f.s1LinkTarget = caught; f.s1LinkUntil = G.time + 2.8; }
+            if (res === true && wasAlive && !caught.alive) {
+              // FINISHER DE LANZA RELÁMPAGO
+              animeImpactSequence('#5ff0ff'); sfx('an_thunder', caught.pos, 1.0);
+              animeGroundSeal(caught.pos, col, 4.2, 1.4);
+              lightColumn(caught.pos, col);
+              animePierce(chestOf(f), F, '#6ef3ff', { len: 6.5, r: 1.4, dur: .38, needles: 16 });
+              animeHitFlare(gc, F, '#8cf6ff', { heavy: true, size: 3.4, cross: true });
+              animeLightning(new V3(caught.pos.x + rand(-.9, .9), caught.pos.y + 15, caught.pos.z + rand(-.9, .9)), caught.pos.clone(), '#9ef9ff', { dur: .30, segs: 11, thick: .05, branches: 2 });
+              popText(gc, '¡RELÁMPAGO FINAL!', '#6ef3ff', 28);
+              if (f.isPlayer) G.slowT = Math.max(G.slowT, .22);
+              a.dur = Math.max(a.dur, t + .38);
+            }
+          }
+        }
+      },
+      onEnd: () => { f.vel.x *= .25; f.vel.z *= .25; },
     });
   });
 
@@ -79,7 +568,7 @@ CF.mover('shoulderDash', function (f, o) {
     const set = new Set();
     startAction(f, {
       name: 'shdash', dur: .75, aim: true, noControl: true, lockYaw: true, ghost: true, anim: [[0, 'charge', 800], [.1, 'mega', 1100]],
-      start: () => { sfx('dash', f.pos); sfx('swing', f.pos); },
+      start: () => { sfx('an_swing_heavy', f.pos); sfx('an_swing', f.pos); },
       tick: (a, t) => {
         const F = fwd(f.yaw);
         if (t < .42) {
@@ -92,14 +581,405 @@ CF.mover('shoulderDash', function (f, o) {
   });
 
 /* ===== personajes/javi/Skills/Code/Lanza Leal/spearThrow.js ===== */
-/* Habilidad: Lanza Leal  ·  personaje: javi  ·  movimiento: spearThrow
-   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
-   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
+/* Habilidad: Ráfaga de Estocadas (TSB Mini-Combo anime de 4 tiempos + Variante S1->S2 Arrastre Relámpago con VFX exclusivos, piedritas físicas y humo denso)  ·  personaje: javi  ·  movimiento: spearThrow */
 CF.mover('spearThrow', function (f, o) {
     if (f.spearThrown) return false;
+    const col = o.color || f.ch.color;
+    const linkTarget = (f.s1LinkTarget && f.s1LinkTarget.alive && G.time <= (f.s1LinkUntil || 0)) ? f.s1LinkTarget : null;
+    const linkReady = !!linkTarget;
+    f.s1LinkUntil = 0;
+
+    let dragTg = null, dragStart = -1, dragThrown = false, scrapeIdx = 0;
+    let slamDone = false, chargeFxDone = false, brakeFxDone = false, pantFxDone = false, stepFxT = 0, ghostFxT = 0, dragSndT = 0, stepSndT = 0;
+    let dragSnap = null; // { k, yawTarget, flatOnGround, liftY }
+
+    const smooth = u => { const c = clamp(u, 0, 1); return c * c * (3 - 2 * c); };
+    const spearPt = zOff => {
+      if (!f.model || !f.model.root) return chestOf(f);
+      f.model.root.updateMatrixWorld(true);
+      return f.spear && f.spearOut ? f.spear.localToWorld(new V3(0, 0, zOff * PX)) : chestOf(f);
+    };
+    const leftHandPt = () => {
+      if (!f.model || !f.model.armL) return chestOf(f);
+      f.model.root.updateMatrixWorld(true);
+      return f.model.armL.localToWorld(new V3(0, -10.5 * PX, 0));
+    };
+
+    const releaseDrag = () => {
+      dragSnap = null;
+      if (dragTg && !dragTg.remote) {
+        dragTg.grabbed = false;
+        dragTg.cineLock = null;
+        dragTg.forcePose = null;
+        dragTg.choreTrack = null;
+        dragTg.choreTime = 0;
+        dragTg.choreFrame = 0;
+        if (dragTg.anim) dragTg.anim.bbR6 = false;
+      }
+    };
+
+    const triggerFinisher = (g, F) => {
+      const gc = chestOf(g);
+      animeImpactSequence('#6ef3ff');
+      hab2WindGuard(g.pos, '#7ef6ff', { r: 4.5, dur: .65 });
+      hab2SpiralThrust(chestOf(f), F, '#7ef6ff', { len: 7.2, r: 1.45, dur: .42, rings: 5, heavy: true });
+      hab2ImpactPrism(gc, F, '#8cf6ff', { size: 3.4, dur: .38, heavy: true });
+      hab2DragGroundFx(g.pos, F.clone().negate(), col, { sprint: true, smoke: 9, rocks: 14, sparks: 10 });
+      lightColumn(g.pos, col);
+      popText(gc, '¡PERFORACIÓN TOTAL!', '#6ef3ff', 28);
+      if (f.isPlayer) G.slowT = Math.max(G.slowT, .22);
+    };
+
+    const strikeFront = (distF, rad, hitOpts, isFinal) => {
+      const F = fwd(f.yaw);
+      const center = front(f, distF, 1.15);
+      let firstHit = null, finisherTarget = null;
+      for (const g of enemiesOf(f)) {
+        if (!g.alive || g.iframes > 0 || Math.abs(g.pos.y - f.pos.y) > 2.3) continue;
+        if (!hitOpts.otg && g.ragdoll > 0 && g.onGround) continue;
+        if (chestOf(g).distanceTo(center) < rad + (g.hitR || 0)) {
+          const wasAlive = g.alive;
+          const res = applyHit(f, g, { ...hitOpts, dir: F, color: col });
+          const gc = chestOf(g);
+          hab2ImpactPrism(gc, F, isFinal ? '#7ef6ff' : col, {
+            heavy: !!isFinal,
+            size: isFinal ? 2.8 : 1.75,
+            dur: isFinal ? .32 : .22,
+          });
+          if (res === true) {
+            if (!firstHit || g === linkTarget) firstHit = g;
+            if (!isFinal && g.ragdoll > 0) g.ragdoll = 0;
+            f.lastM1Target = g; f.lastM1Time = G.time;
+            if (isFinal && wasAlive && !g.alive && !finisherTarget) finisherTarget = g;
+          }
+        }
+      }
+      if (finisherTarget) triggerFinisher(finisherTarget, F);
+      return firstHit;
+    };
+
+    const steerDuringDrag = dt => {
+      if (!f.isPlayer) return;
+      const mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+      const mz = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+      if (mx || mz) {
+        const targetYaw = cam.yaw + Math.atan2(-mx, mz);
+        f.yaw = angLerp(f.yaw, targetYaw, Math.min(1, dt * 4.8));
+      } else if (G.shiftLock) {
+        f.yaw = angLerp(f.yaw, cam.yaw, Math.min(1, dt * 4.2));
+      }
+    };
+
+    const alignVictimPostPose = dt => {
+      if (!dragSnap || !dragTg || dragThrown || dragTg.remote || !dragTg.alive) return;
+      if (!f.model || !f.model.armL || !dragTg.model || !dragTg.model.armR) return;
+      const { k, yawTarget, flatOnGround, liftY } = dragSnap;
+
+      const attTrack = javiBBTrack('habilidad_2_arrastre', 'javi');
+      if (attTrack && f.anim) {
+        f.anim.bbR6 = true;
+        f.anim.play(attTrack, Math.min(3.75, k), dt, true);
+      }
+      f.model.root.position.copy(f.pos);
+      f.model.root.rotation.y = f.yaw;
+      f.model.root.updateMatrixWorld(true);
+      const jHand = f.model.armL.localToWorld(new V3(0, -10.5 * PX, 0));
+
+      dragTg.yaw = yawTarget;
+      dragTg.vel.set(0, 0, 0);
+      dragTg.stun = Math.max(dragTg.stun, 1.5);
+      if (dragTg.choreTrack && dragTg.anim) {
+        dragTg.anim.bbR6 = true;
+        dragTg.anim.play(dragTg.choreTrack, Math.min(3.75, k), dt, true);
+        dragTg.choreTime = k;
+        dragTg.choreFrame = G.time;
+      }
+      dragTg.model.root.position.copy(dragTg.pos);
+      dragTg.model.root.rotation.y = dragTg.yaw;
+      dragTg.model.root.updateMatrixWorld(true);
+      const vHand = dragTg.model.armR.localToWorld(new V3(0, -10.5 * PX, 0));
+
+      dragTg.pos.x += jHand.x - vHand.x;
+      dragTg.pos.z += jHand.z - vHand.z;
+      const dy = jHand.y - vHand.y;
+      const floorY = groundAt(dragTg.pos.x, dragTg.pos.z);
+      if (flatOnGround) {
+        dragTg.pos.y = clamp(dragTg.pos.y + dy, floorY, floorY + .22);
+      } else {
+        dragTg.pos.y = Math.max(floorY + (liftY || 0), dragTg.pos.y + dy);
+      }
+      dragTg.model.root.position.copy(dragTg.pos);
+      dragTg.model.root.updateMatrixWorld(true);
+    };
+
+    const steps = [
+      // 1) Estocada helicoidal de apertura (0.20s)
+      {
+        at: .20, fn: () => {
+          const F = fwd(f.yaw);
+          f.vel.x = F.x * 9.0; f.vel.z = F.z * 9.0;
+          sfx('an_pierce', f.pos, .88); sfx('an_zap', f.pos, .38);
+          hab2SpiralThrust(chestOf(f), F, '#6ef3ff', { len: 3.9, r: .62, dur: .24, rings: 2 });
+          if (f.onGround) hab2SlideBrakeFx(f.pos, F, col, {});
+          strikeFront(2.05, 1.75, { dmg: 3.2, stun: .58, kb: 1.2, up: 0, otg: true, hitstop: .035, shake: .16, sound: 'm1_1' }, false);
+        },
+      },
+      // 2) Filo cruzado gemelo I->D (0.50s)
+      {
+        at: .50, fn: () => {
+          const F = fwd(f.yaw);
+          f.vel.x = F.x * 7.8; f.vel.z = F.z * 7.8;
+          sfx('an_swing', f.pos, .88);
+          hab2RazorCross(f, col, { tilt: -.14, r: 2.68, dir: -1, dur: .24 });
+          strikeFront(2.10, 1.75, { dmg: 3.2, stun: .58, kb: 1.1, up: 0, hitstop: .035, shake: .16, sound: 'm1_2' }, false);
+        },
+      },
+      // 3) Filo cruzado ascendente D->I (0.80s)
+      {
+        at: .80, fn: () => {
+          const F = fwd(f.yaw);
+          f.vel.x = F.x * 7.2; f.vel.z = F.z * 7.2;
+          sfx('an_swing', f.pos, .92); sfx('an_zap', f.pos, .42);
+          hab2RazorCross(f, '#6ef3ff', { tilt: .56, r: 2.75, y: 1.32, dir: 1, dur: .26 });
+          if (f.onGround) hab2SlideBrakeFx(f.pos, F, col, {});
+          strikeFront(2.05, 1.75, { dmg: 3.4, stun: .66, kb: 1.0, up: .5, hitstop: .04, shake: .18, sound: 'm1_3' }, false);
+        },
+      },
+      // Carga espiral en contracción (1.02s)
+      {
+        at: 1.02, fn: () => {
+          f.vel.x *= .16; f.vel.z *= .16;
+          sfx('an_elec_charge', f.pos, .7);
+          animeEyeGlint(front(f, .20, 1.54), '#8cf6ff', .22);
+          hab2WindGuard(f.pos, '#6ef3ff', { r: 2.65, dur: .24, contract: true });
+          hab2ImpactPrism(spearPt(22), fwd(f.yaw), '#7ef6ff', { size: 1.15, dur: .22 });
+        },
+      },
+      // 4) Estocada sónica perforante final (1.22s): si viene encadenada desde S1, activa Arrastre Relámpago
+      {
+        at: 1.22, fn: (a) => {
+          const F = fwd(f.yaw);
+          f.vel.x = F.x * 13.0; f.vel.z = F.z * 13.0;
+          sfx('an_pierce', f.pos, 1.0); sfx('an_zap', f.pos, .78);
+          ghost(f, col, .34, .18);
+          hab2SpiralThrust(chestOf(f), F, '#6ef3ff', { len: 5.7, r: 1.08, dur: .34, rings: 4, heavy: true });
+          hab2WindGuard(front(f, 1.4, 0), col, { r: 2.85, dur: .38 });
+          if (f.onGround) hab2DragGroundFx(f.pos, F.clone().negate(), col, { sprint: false, smoke: 4, rocks: 5, sparks: 3 });
+
+          if (linkReady) {
+            const caught = strikeFront(2.55, 1.90, { dmg: 2.2, stun: 3.8, kb: 0, up: 0, hitstop: .055, shake: .28, sound: 'm1_3' }, false);
+            if (caught && caught.alive) {
+              dragTg = caught;
+              dragStart = a.t;
+              scrapeIdx = 0;
+              slamDone = false;
+              chargeFxDone = false;
+              brakeFxDone = false;
+              pantFxDone = false;
+              stepFxT = 0;
+              ghostFxT = 0;
+              a.bbClip = 'habilidad_2_arrastre';
+              a.bbStart = a.t;
+              a.dur = a.t + 3.75;
+              a.noControl = true;
+              a.lockYaw = true;
+              a.invuln = true;
+              a.postPose = (_act, _t, dt) => alignVictimPostPose(dt);
+              if (!dragTg.remote) {
+                endAction(dragTg);
+                dragTg.blocking = false;
+                dragTg.cineLock = f;
+                dragTg.grabbed = true;
+                dragTg.ragdoll = 0;
+                dragTg.stun = 4.2;
+                dragTg.choreTrack = javiBBTrack('habilidad_2_arrastre_victima', 'javi');
+                dragTg.choreTime = 0;
+                if (dragTg.anim) dragTg.anim.bbR6 = true;
+              }
+              const lhp = leftHandPt(), gc = chestOf(dragTg);
+              animeEyeGlint(front(f, .20, 1.54), '#8cf6ff', .24);
+              hab2GrabLockFx(lhp, gc, '#6ef3ff');
+              popText(gc, '¡AGARRE!', '#6ef3ff', 22);
+              sfx('an_grab', f.pos);
+              return;
+            }
+          }
+          strikeFront(2.55, 1.85, { dmg: 6.2, kb: 19, up: 5.8, ragdoll: 1.0, hitstop: .08, shake: .36, sound: 'm1_4' }, true);
+        },
+      },
+    ];
+
     startAction(f, {
-      name: 'sthrow', dur: .5, aim: true, speedMul: .3, anim: [[0, 'spearThrowW', 800], [.16, 'spearThrow', 1100]],
-      steps: [{ at: .17, fn: () => { f.spearThrown = true; if (f.spear) f.spear.visible = false; spawnSpearProj(f, o); sfx('swing', f.pos); sfx('zap', f.pos, .5); } }],
+      name: 'sthrow', bbClip: 'habilidad_2_lanza_leal', bbStart: 0, dur: 1.60, aim: true, speedMul: .20,
+      start: () => {
+        sfx('an_swing', f.pos, .62);
+        animeEyeGlint(front(f, .18, 1.54), '#7ef6ff', .22);
+        hab2WindGuard(f.pos, col, { r: 2.35, dur: .42 });
+        animeSpearRibbon(() => spearPt(24), () => spearPt(5), '#6ef3ff', 1.52);
+      },
+      steps,
+      tick: (a, t, dt) => {
+        if (!dragTg) return;
+        const k = t - dragStart;
+
+        // Post-lanzamiento: humo y piedras al deslizar frenando + vaho al respirar cansado (2.94-3.75s)
+        if (dragThrown) {
+          const F = fwd(f.yaw);
+          if (k < 3.38) {
+            const bu = smooth((k - 2.94) / .44);
+            const inertiaSpd = 15.5 * (1 - bu) + 1.8;
+            f.vel.x = F.x * inertiaSpd; f.vel.z = F.z * inertiaSpd;
+            stepFxT -= dt;
+            if (stepFxT <= 0 && bu < .88) {
+              stepFxT = .085;
+              hab2SlideBrakeFx(f.pos, F, col, { heavy: bu > .55 });
+            }
+            if (!brakeFxDone && bu >= .65) {
+              brakeFxDone = true;
+              sfx('an_swing_heavy', f.pos, .68);
+              hab2SlideBrakeFx(f.pos, F, col, { heavy: true });
+            }
+          } else {
+            f.vel.x *= .78; f.vel.z *= .78;
+            if (!pantFxDone) {
+              pantFxDone = true;
+              hab2SlideBrakeFx(f.pos, F, col, { exhale: true });
+            }
+          }
+          return;
+        }
+
+        if (!dragTg.alive) { releaseDrag(); dragThrown = true; return; }
+
+        // Fase A (0.00-0.18s): Mano izquierda agarra la muñeca derecha
+        if (k < .18) {
+          const F = fwd(f.yaw);
+          const u = smooth(k / .18);
+          f.vel.x = F.x * (5.0 * (1 - u)); f.vel.z = F.z * (5.0 * (1 - u));
+          dragSnap = { k, yawTarget: f.yaw + Math.PI, flatOnGround: false, liftY: 0 };
+          return;
+        }
+
+        // Fase B (0.18-0.48s): Jalón atrás y azote contra el suelo detrás de él
+        if (k < .48) {
+          const F = fwd(f.yaw);
+          const u = smooth((k - .18) / .30);
+          f.vel.x = F.x * (3.0 + u * 2.0); f.vel.z = F.z * (3.0 + u * 2.0);
+          dragSnap = { k, yawTarget: f.yaw + Math.PI * (1 - u), flatOnGround: u > .68, liftY: Math.sin(u * Math.PI) * .18 };
+          return;
+        }
+
+        // Fase C (0.48-2.38s): CAMINATA PESADA -> CARRERA ANIME FURIOSA CON PIEDRITAS Y HUMO DENSO
+        if (k < 2.38) {
+          a.lockYaw = false;
+          steerDuringDrag(dt);
+          const F = fwd(f.yaw);
+          const back = F.clone().negate();
+          const sprintPhase = k >= 1.36;
+
+          if (!slamDone) {
+            slamDone = true;
+            const sp0 = new V3(dragTg.pos.x, dragTg.pos.y + .10, dragTg.pos.z);
+            hab2DragGroundFx(sp0, back, col, { sprint: true, smoke: 6, rocks: 9, sparks: 6 });
+            hab2WindGuard(sp0, col, { r: 2.6, dur: .42 });
+            animeSpearRibbon(() => spearPt(24), () => spearPt(6), '#5ce8ff', 1.85);
+            sfx('an_body_fall', dragTg.pos, 1.0);   // lo azota contra el suelo
+          }
+
+          let spd;
+          if (!sprintPhase) {
+            const wu = smooth((k - .48) / .88);
+            const stomp = Math.sin((k - .48) * 9.8);
+            spd = 3.8 + wu * 5.2 + stomp * 1.1;
+          } else {
+            const su = smooth((k - 1.36) / .85);
+            const sprintStride = Math.sin((k - 1.36) * 16.0);
+            spd = 9.4 + su * 12.6 + sprintStride * 2.4;
+          }
+          f.vel.x = F.x * spd; f.vel.z = F.z * spd;
+          dragSnap = { k, yawTarget: f.yaw, flatOnGround: true, liftY: 0 };
+
+          if (sprintPhase) {
+            ghostFxT -= dt;
+            if (ghostFxT <= 0) {
+              ghostFxT = .085;
+              ghost(f, '#5ce8ff', .28, .15);
+            }
+          }
+
+          // Piedritas físicas rebotando y nubes de humo saliendo continuamente debajo de la víctima arrastrada
+          stepFxT -= dt;
+          if (stepFxT <= 0) {
+            stepFxT = sprintPhase ? .048 : .095;
+            const vp = new V3(dragTg.pos.x, dragTg.pos.y + .06, dragTg.pos.z);
+            hab2DragGroundFx(vp, back, col, { sprint: sprintPhase });
+          }
+          // sonido real del arrastre (raspado continuo) y de las pisadas de Javi
+          dragSndT -= dt;
+          if (dragSndT <= 0) { dragSndT = .45; sfx('an_drag', dragTg.pos, sprintPhase ? 1.0 : .7); }
+          stepSndT -= dt;
+          if (stepSndT <= 0) { stepSndT = sprintPhase ? .2 : .32; sfx('an_step', f.pos, sprintPhase ? .8 : .6); }
+
+          const scrapeTimes = [.90, 1.34, 1.76, 2.16];
+          if (scrapeIdx < scrapeTimes.length && k >= scrapeTimes[scrapeIdx]) {
+            scrapeIdx++;
+            const sp = new V3(dragTg.pos.x, dragTg.pos.y + .10, dragTg.pos.z);
+            applyHit(f, dragTg, { dmg: 1.0, stun: 2.0, kb: 0, up: 0, guardBreak: true, dir: F, color: col, hitstop: .018, shake: sprintPhase ? .18 : .10, sound: 'm1_1' });
+            crackDecal(sp, sprintPhase ? 1.55 : 1.15); sfx('an_debris', sp, sprintPhase ? .9 : .6);
+            hab2DragGroundFx(sp, back, col, { sprint: sprintPhase, smoke: sprintPhase ? 6 : 4, rocks: sprintPhase ? 9 : 5, sparks: sprintPhase ? 6 : 3 });
+          }
+          return;
+        }
+
+        // Fase D (2.38-2.82s): Carga SIN frenar mientras prepara el lanzamiento
+        if (k < 2.82) {
+          a.lockYaw = false;
+          steerDuringDrag(dt);
+          const F = fwd(f.yaw);
+          const u = smooth((k - 2.38) / .44);
+          if (!chargeFxDone && k >= 2.52) {
+            chargeFxDone = true;
+            sfx('an_elec_charge', f.pos, .8);
+            const lhp = leftHandPt(), gc = chestOf(dragTg);
+            animeEyeGlint(front(f, .20, 1.54), '#8cf6ff', .24);
+            hab2GrabLockFx(lhp, gc, '#7ef6ff');
+            hab2WindGuard(f.pos, '#6ef3ff', { r: 2.9, dur: .34, contract: true });
+          }
+          const runChargeSpd = 20.5 - u * 4.5;
+          f.vel.x = F.x * runChargeSpd; f.vel.z = F.z * runChargeSpd;
+          dragSnap = { k, yawTarget: f.yaw - u * .45, flatOnGround: false, liftY: u * .45 };
+          return;
+        }
+
+        // Fase E (2.82-2.94s): Latigazo en carrera
+        if (k < 2.94) {
+          const F = fwd(f.yaw);
+          const u = clamp((k - 2.82) / .12, 0, 1);
+          f.vel.x = F.x * 16.5; f.vel.z = F.z * 16.5;
+          dragSnap = { k, yawTarget: f.yaw - .45 * (1 - u), flatOnGround: false, liftY: .45 + u * .55 };
+          return;
+        }
+
+        // Fase F (2.94s): ¡LANZAMIENTO CORRIENDO CON TÚNEL SÓNICO Y EXPLOSIÓN DE PIEDRAS/HUMO!
+        dragThrown = true;
+        const F = fwd(f.yaw);
+        const wasAlive = dragTg.alive;
+        releaseDrag();
+        f.vel.x = F.x * 15.5; f.vel.z = F.z * 15.5;
+        stepFxT = .04;
+        sfx('an_swing_heavy', f.pos, 1.0); sfx('an_debris', f.pos, .9); sfx('an_zap', f.pos, .4);
+        ghost(f, col, .36, .18);
+        const gc = chestOf(dragTg);
+        hab2ThrowLaunchFx(f.pos, chestOf(f), new V3(F.x, .38, F.z), '#6ef3ff', {});
+        const res = applyHit(f, dragTg, { dmg: 6.2, kb: 28, up: 11.5, ragdoll: 1.85, dir: F, color: '#6ef3ff', hitstop: .085, shake: .45, sound: 'm1_4' });
+        hab2ImpactPrism(gc, F, '#8cf6ff', { heavy: true, size: 3.1, dur: .32 });
+        popText(gc, '¡ARRASTRE RELÁMPAGO!', '#6ef3ff', 26);
+        if (res === true && wasAlive && !dragTg.alive) triggerFinisher(dragTg, F);
+      },
+      onEnd: () => {
+        releaseDrag();
+        f.vel.x *= .25; f.vel.z *= .25;
+      },
     });
   });
 
@@ -186,8 +1066,8 @@ CF.habilidad('javiParry', function () {
   return function (f, o) {
     const WINDOW = (o && o.window) || 1.8;
     prepWeapon(f);
-    sfx('draw', f.pos);
-    sfx('block', f.pos);
+    sfx('an_shing', f.pos);
+    sfx('an_elec_charge', f.pos, .45);
     startTwirl(f, 1, .10);
     for (const k in WIND) if (f.anim && f.anim.x && k in f.anim.x) f.anim.x[k] = WIND[k] * .65;
     const sparkTip = () => {
@@ -215,7 +1095,7 @@ CF.habilidad('javiParry', function () {
             arcSlash(f, '#4fc3f7', { tilt: .42, r: 1.85, len: 2.7, dir: 1, w: .62, dur: .22 });
             ringAt(new V3(f.pos.x, f.pos.y + .1, f.pos.z), '#4fc3f7', 2.4, .28);
             burst(front(f, 1.0, 1.25), 12, '#ffd54f', 4.5, .11, .32, 0);
-            sfx('swing', f.pos, .75);
+            sfx('an_swing', f.pos, .75);
             popText(chestOf(f), '¡GUARDIA DRAGÓN!', '#4fc3f7', 20);
           }
         },
@@ -237,8 +1117,8 @@ CF.habilidad('javiParry', function () {
         ringAt(new V3(f.pos.x, f.pos.y + .1, f.pos.z), '#ffd54f', 3.4, .32);
         burst(clash, 24, '#ffd54f', 9, .15, .38, .1);
         burst(clash, 18, '#4fc3f7', 8, .14, .36, 0);
-        sfx('block', clash, 1.0);
-        sfx('counter', f.pos);
+        sfx('an_shing', clash, 1.0);
+        sfx('counter', f.pos); sfx('an_zap', f.pos, .8);
         popText(chestOf(f), '¡PARRY DEL DRAGÓN!', '#4fc3f7', 24);
         runChore(f, att, CHORE.javiParry);
       },
@@ -253,7 +1133,7 @@ CF.habilidad('javiParry', function () {
 CF.mover('manjiKick', function (f, o) {
     const F = () => fwd(f.yaw), kick = (dmg, kb, up, rag, fin) => () => {
       f.vel.x += F().x * (fin ? 4 : 2); f.vel.z += F().z * (fin ? 4 : 2); const p = front(f, 1.5, 1.0);
-      slashLine(front(f, .3, .5), front(f, 2.6, 1.3), '#ffffff', .16, .16); sfx('swing', f.pos, .7);
+      slashLine(front(f, .3, .5), front(f, 2.6, 1.3), '#ffffff', .16, .16); sfx('an_swing', f.pos, .7);
       if (hitArea(f, p, fin ? 1.5 : 1.3, { dmg, kb, up, ragdoll: rag, stun: fin ? 0 : .5, color: o.color, set: new Set(), hitstop: fin ? .12 : .04, shake: fin ? .6 : .2 })) { impactStar(p, '#ffffff', fin ? 2.4 : 1.4, .2); burst(p, fin ? 20 : 8, o.color, 8, .14, .3, 0); }
       if (fin) { ghost(f, o.color, .5, .3); worldDamage(p, 3.4, 1.1, 14, .9); }
     };
@@ -263,6 +1143,311 @@ CF.mover('manjiKick', function (f, o) {
     });
   });
 
+/* ===== personajes/javi/Skills/Code/Picado del Dragón/javiDive.js ===== */
+/* Habilidad 4: Lanza Meteórica desde el Cielo (Mortal atrás, suspensión aérea, lanzamiento meteórico AOE rompe-guardia y variante aérea) · personaje: javi · movimiento: javiDive */
+CF.mover('javiDive', function (f, o) {
+    const col = o.color || f.ch.color;
+    const rad = o.radius || 4.0;
+    const dmg = o.dmg || 16;
+    const airStart = !f.onGround;
+    const dur = airStart ? 1.04 : 1.48;
+    const bbClip = airStart ? 'habilidad_4_aerea_meteoro' : 'habilidad_4_picado_del_dragón';
+    const tJump = airStart ? 0.0 : 0.06;
+    const tCharge = airStart ? 0.04 : 0.42;
+    const tThrow = airStart ? 0.32 : 0.76;
+    const tCatch = airStart ? 0.80 : 1.22;
+
+    let jumped = false, charged = false, thrown = false, caught = false, exploded = false, finisherDone = false, handedOff = false;
+    let spearMesh = null, launchPos = null, impactPos = null, aimPt = null, directTarget = null;
+    let flightT = 0, flightDur = 0.18, trailAcc = 0;
+
+    const mix = (a, b, u) => a + (b - a) * u;
+
+    const disposeSpearMesh = (mesh) => {
+      if (!mesh) return;
+      scene.remove(mesh);
+      mesh.traverse((n) => {
+        if (n.userData && n.userData._diveOrb) {
+          if (n.geometry) n.geometry.dispose();
+          if (n.material) n.material.dispose();
+        }
+      });
+    };
+
+    const cleanupSpear = () => {
+      if (spearMesh) {
+        disposeSpearMesh(spearMesh);
+        spearMesh = null;
+      }
+      if (f.spear) f.spear.visible = true;
+      f.spearOut = true;
+    };
+
+    const resolveAimTarget = (fromPos) => {
+      const F = fwd(f.yaw);
+      let best = null, bestScore = 1e9;
+      for (const g of enemiesOf(f)) {
+        if (!g.alive) continue;
+        const cp = chestOf(g);
+        const dx = cp.x - fromPos.x, dz = cp.z - fromPos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 1.2 || dist > 16.5) continue;
+        const dot = (dx * F.x + dz * F.z) / dist;
+        if (dot < 0.30) continue;
+        const sc = dist * (1.35 - dot * 0.65);
+        if (sc < bestScore) { bestScore = sc; best = g; }
+      }
+      if (best) {
+        directTarget = best;
+        const bp = chestOf(best);
+        const gp = clampArena(new V3(bp.x, bp.y, bp.z), 0.8);
+        return { gp: new V3(gp.x, groundAt(gp.x, gp.z, bp.y + 0.5), gp.z), direct: best };
+      }
+      // Sin enemigo al frente: apunta según pitch de cámara o 9.5 bloques delante
+      const lookPitch = cam && typeof cam.pitch === 'number' ? clamp(-cam.pitch, -0.2, 1.15) : 0.52;
+      const dist = clamp(6.0 + Math.cos(lookPitch) * 6.5, 4.5, 13.5);
+      const p = clampArena(new V3(fromPos.x + F.x * dist, fromPos.y, fromPos.z + F.z * dist), 0.9);
+      return { gp: new V3(p.x, groundAt(p.x, p.z, fromPos.y + 0.5), p.z), direct: null };
+    };
+
+    const triggerMeteorExplosion = (gp) => {
+      if (exploded) return;
+      exploded = true;
+      const hitCenter = new V3(gp.x, gp.y, gp.z);
+      hab4MeteorExplosion(hitCenter, col, rad);
+      sfx('an_explosion', hitCenter); sfx('an_debris', hitCenter, 1.0);
+      sfx('an_hit_heavy', hitCenter);
+      shakeFrom(hitCenter, 0.64);
+      if (typeof worldDamage === 'function') worldDamage(hitCenter, rad, 1, dmg, f.destPow || 1);
+
+      for (const g of enemiesOf(f)) {
+        if (!g.alive) continue;
+        const c = chestOf(g);
+        const horizDist = Math.hypot(c.x - hitCenter.x, c.z - hitCenter.z);
+        const vertDist = Math.abs(c.y - hitCenter.y);
+        if (horizDist <= rad + 0.65 && vertDist <= rad + 2.2) {
+          const outDir = new V3(g.pos.x - hitCenter.x, 0, g.pos.z - hitCenter.z);
+          if (outDir.lengthSq() < 0.01) outDir.copy(fwd(f.yaw));
+          const wasAlive = g.alive;
+          applyHit(f, g, {
+            dmg,
+            kb: 16,
+            up: 9.8,
+            ragdoll: 1.3,
+            guardBreak: true,
+            noRC: true,
+            otg: true,
+            color: col,
+            hitstop: 0.11,
+            shake: 0.52,
+            sound: 'm1_4',
+            dir: outDir
+          });
+          if (wasAlive && !g.alive && !finisherDone) {
+            finisherDone = true;
+            impactFrame('#38e8ff', 0.12);
+            lightColumn(hitCenter, '#ffd86b', 24, { r: 2.8, dur: 0.65 });
+            popText(new V3(hitCenter.x, hitCenter.y + 2.2, hitCenter.z), '¡LANZA METEÓRICA!', '#ffd86b');
+            if (G) G.slowT = Math.max(G.slowT || 0, 0.28);
+          }
+        }
+      }
+    };
+
+    const handOrigin = () => {
+      if (f.model && f.model.root && f.spear && f.spear.visible) {
+        f.model.root.updateMatrixWorld(true);
+        return f.spear.getWorldPosition(new V3());
+      }
+      const F = fwd(f.yaw);
+      return new V3(f.pos.x + F.x * 0.45, f.pos.y + 2.15, f.pos.z + F.z * 0.45);
+    };
+
+    const handoffS4Spear = () => {
+      handedOff = true;
+      const linkPt = impactPos || aimPt || resolveAimTarget(f.pos).gp;
+      f.s4LinkUntil = G.time + 0.85;
+      f.s4LinkCtx = { aimPt: linkPt, thrown, direct: directTarget };
+      if (spearMesh && thrown && !exploded && impactPos) {
+        const detached = spearMesh;
+        spearMesh = null;
+        const startPos = detached.position.clone();
+        const targetPos = impactPos.clone();
+        const flyDir = targetPos.clone().sub(startPos).normalize();
+        const remDur = Math.max(0.05, flightDur - flightT);
+        let detTrail = 0;
+        addFx(detached, remDur, (g, k) => {
+          if (exploded) return;
+          const cur = startPos.clone().lerp(targetPos, k);
+          g.position.copy(cur);
+          g.rotateZ(0.28);
+          if (++detTrail % 2 === 0) hab4MeteorTrail(cur, flyDir, col, 3.6);
+          for (const enemy of enemiesOf(f)) {
+            if (!enemy.alive) continue;
+            if (chestOf(enemy).distanceTo(cur) <= 1.35) {
+              triggerMeteorExplosion(cur);
+              break;
+            }
+          }
+          if (!exploded && k >= 0.96) {
+            g.position.copy(targetPos);
+            triggerMeteorExplosion(targetPos);
+          }
+        }, () => {
+          if (!exploded) triggerMeteorExplosion(targetPos);
+          disposeSpearMesh(detached);
+        });
+      }
+      if (f.spear) f.spear.visible = true;
+      f.spearOut = true;
+    };
+
+    const act = {
+      name: 'javiDive',
+      bbClip,
+      bbStart: 0,
+      dur,
+      noControl: true,
+      aim: true,
+      speedMul: 0.15,
+      s4LinkReady: () => !f.onGround && (airStart ? act.t >= 0.08 : jumped && act.t >= 0.18),
+      handoffS4Spear,
+      start() {
+        f.s4LinkUntil = airStart ? G.time + 1.15 : 0;
+        f.s4LinkCtx = null;
+        if (airStart) {
+          jumped = true;
+          f.vel.y = Math.max(f.vel.y, 7.6);
+          f.vel.x *= 0.48;
+          f.vel.z *= 0.48;
+          hab4JumpHalo(f.pos, col);
+          sfx('an_jump_air', f.pos);
+        } else {
+          f.vel.set(0, 0, 0);
+          sfx('an_swing_heavy', f.pos, 0.55);
+        }
+      },
+      tick(a, t, dt) {
+        if ((airStart ? t >= 0.08 : jumped && t >= 0.18) && !f.onGround) {
+          f.s4LinkUntil = G.time + 0.90;
+          f.s4LinkCtx = { aimPt: impactPos || aimPt, thrown, direct: directTarget };
+        }
+
+        // 1) Despegue mortal atrás (terrestre)
+        if (!jumped && t >= tJump) {
+          jumped = true;
+          const F = fwd(f.yaw);
+          f.vel.set(-F.x * 4.6, 14.2, -F.z * 4.6);
+          f.onGround = false;
+          hab4JumpHalo(f.pos, col);
+          sfx('an_jump_air', f.pos);
+        }
+
+        // 2) Apuntado y suspensión aérea durante carga de jabalina
+        if (t >= tCharge && t < tThrow) {
+          f.yaw = angLerp(f.yaw, aimYawFor(f), Math.min(1, 14 * dt));
+          f.vel.y = mix(f.vel.y, 1.35, Math.min(1, dt * 15));
+          f.vel.x *= Math.max(0, 1 - dt * 5.2);
+          f.vel.z *= Math.max(0, 1 - dt * 5.2);
+
+          if (!charged) {
+            charged = true;
+            const aim = resolveAimTarget(f.pos);
+            aimPt = aim.gp;
+            const aimDir = aimPt.clone().sub(f.pos).normalize();
+            hab4AirCharge(new V3(f.pos.x, f.pos.y + 1.95, f.pos.z), col, Math.max(0.22, tThrow - t), { aimDir });
+            hab4TargetMark(aimPt, col, rad, Math.max(0.24, tThrow - t + 0.14));
+            sfx('an_elec_charge', f.pos);
+          }
+        }
+
+        // 3) Lanzamiento de la lanza meteórica hacia abajo
+        if (!thrown && t >= tThrow) {
+          thrown = true;
+          const aim = resolveAimTarget(f.pos);
+          impactPos = aim.gp;
+          launchPos = handOrigin();
+          if (f.spear) f.spear.visible = false;
+          f.spearOut = false;
+
+          // Leve retroceso aéreo al lanzar con fuerza
+          f.vel.y = Math.max(f.vel.y, 3.2);
+          sfx('an_pierce', launchPos); sfx('an_meteor', launchPos, .8);
+
+          spearMesh = buildSpear(1.42);
+          spearMesh.position.copy(launchPos);
+          const dir = impactPos.clone().sub(launchPos);
+          const dist = Math.max(1.5, dir.length());
+          dir.normalize();
+          spearMesh.quaternion.setFromUnitVectors(new V3(0, 0, 1), dir);
+          const orbMat = new THREE.MeshBasicMaterial({
+            color: col,
+            transparent: true,
+            opacity: 0.72,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          });
+          const orb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), orbMat);
+          orb.position.set(0, 0, 0.78);
+          orb.userData._diveOrb = true;
+          spearMesh.add(orb);
+          scene.add(spearMesh);
+
+          flightT = 0;
+          flightDur = clamp(dist / 36, 0.16, 0.30);
+          trailAcc = 0;
+        }
+
+        // 4) Vuelo en tiempo real de la lanza meteórica y colisión contra el suelo
+        if (thrown && spearMesh && !exploded) {
+          flightT += dt;
+          trailAcc += dt;
+          const u = clamp(flightT / flightDur, 0, 1);
+          const cur = launchPos.clone().lerp(impactPos, u);
+          const dir = impactPos.clone().sub(launchPos).normalize();
+          spearMesh.position.copy(cur);
+          spearMesh.rotateZ(dt * 24);
+          if (trailAcc >= 0.024) {
+            trailAcc = 0;
+            hab4MeteorTrail(cur, dir, col, 3.8);
+          }
+          // Chequeo de impacto directo en el aire contra enemigos cerca del trazado
+          for (const g of enemiesOf(f)) {
+            if (!g.alive) continue;
+            if (chestOf(g).distanceTo(cur) <= 1.35) {
+              triggerMeteorExplosion(cur);
+              break;
+            }
+          }
+          if (!exploded && u >= 1) {
+            spearMesh.position.copy(impactPos);
+            triggerMeteorExplosion(impactPos);
+          }
+        }
+
+        // 5) Recepción y retorno de lanza a la mano
+        if (!caught && t >= tCatch) {
+          caught = true;
+          cleanupSpear();
+          animePierce(new V3(f.pos.x, f.pos.y + 1.3, f.pos.z), fwd(f.yaw), '#38e8ff', { len: 1.8, r: 0.45, dur: 0.2 });
+          sfx('an_return', f.pos);
+        }
+      },
+      onEnd() {
+        cleanupSpear();
+        if (!handedOff) {
+          if (!f.onGround && (airStart || jumped)) {
+            f.s4LinkUntil = Math.max(f.s4LinkUntil || 0, G.time + 0.75);
+          } else if (f.onGround) {
+            f.s4LinkUntil = 0;
+            f.s4LinkCtx = null;
+          }
+        }
+      }
+    };
+    startAction(f, act);
+});
+
 /* ===== personajes/javi/Skills/Code/Puño Divergente/fistDiv.js ===== */
 /* Habilidad: Puño Divergente  ·  personaje: javi  ·  movimiento: fistDiv
    Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
@@ -271,13 +1456,13 @@ CF.mover('fistDiv', function (f, o) {
     const first = new Set(), F = () => fwd(f.yaw);
     startAction(f, {
       name: 'fistdiv', dur: .95, aim: true, speedMul: .4, anim: [[0, 'jabR_w', 700], [.15, 'jabR', 1500], [.5, 'jabR_w', 500], [.58, 'mega', 1500]],
-      start: () => sfx('swing', f.pos),
+      start: () => sfx('an_swing', f.pos),
       steps: [
-        { at: .2, fn: () => { f.vel.x += F().x * 3; f.vel.z += F().z * 3; const p = front(f, 1.4, 1.2); hitArea(f, p, 1.3, { dmg: 6, kb: 3, stun: .7, color: o.color, set: first }); impactStar(p, '#ffffff', 1.6, .18); burst(p, 10, o.color, 6, .12, .3, 0); sfx('swing', f.pos, .6); } },
+        { at: .2, fn: () => { f.vel.x += F().x * 3; f.vel.z += F().z * 3; const p = front(f, 1.4, 1.2); hitArea(f, p, 1.3, { dmg: 6, kb: 3, stun: .7, color: o.color, set: first }); impactStar(p, '#ffffff', 1.6, .18); burst(p, 10, o.color, 6, .12, .3, 0); sfx('an_swing', f.pos, .6); } },
         { at: .64, fn: () => {   // el segundo impacto llega después, en el mismo punto
           for (const g of first) { if (!g.alive) continue; const c = chestOf(g); impactStar(c, '#ff4a5a', 2.6, .3); ringAt(c, '#ffffff', 3.2, .35); burst(c, 22, '#ffffff', 9, .16, .4, 0); applyHit(f, g, { dmg: 9, kb: 17, up: 5, ragdoll: 1.1, dir: F(), color: '#ff4a5a', hitstop: .1, shake: .5 }); }
           if (!first.size) impactStar(front(f, 1.6, 1.2), '#ffffff', 1.4, .2);
-          worldDamage(front(f, 1.8, 1.2), 3.2, 1, 12, .8); sfx('break', f.pos, .6);
+          worldDamage(front(f, 1.8, 1.2), 3.2, 1, 12, .8); sfx('an_hit_heavy', f.pos, .8);
         } },
       ],
     });
@@ -290,12 +1475,12 @@ CF.mover('fistDiv', function (f, o) {
 CF.mover('groundBreak', function (f, o) {
     startAction(f, {
       name: 'gbreak', dur: 1.05, aim: true, speedMul: .25, anim: [[0, 'lift', 700], [.4, 'plunge', 1800]],
-      start: () => { f.vel.y = 15; sfx('dash', f.pos); },
+      start: () => { f.vel.y = 15; sfx('an_swing_heavy', f.pos); },
       steps: [
-        { at: .36, fn: () => { f.vel.y = -34; sfx('swing', f.pos); } },
+        { at: .36, fn: () => { f.vel.y = -34; sfx('an_swing', f.pos); } },
         { at: .62, fn: () => {
           const c = new V3(f.pos.x, f.pos.y + .5, f.pos.z); ringAt(new V3(f.pos.x, f.pos.y + .1, f.pos.z), '#ff2a3c', 9, .6); ringAt(new V3(f.pos.x, f.pos.y + .1, f.pos.z), '#ffffff', 6, .45); burst(c, 40, '#ffd9a0', 11, .22, .6, .6); burst(c, 18, '#ff2a3c', 9, .16, .5, 0);
-          impactStar(c, '#ffffff', 3.6, .35); sfx('break', f.pos); G.hitstop = Math.max(G.hitstop, .12);
+          impactStar(c, '#ffffff', 3.6, .35); sfx('an_explosion', f.pos); G.hitstop = Math.max(G.hitstop, .12);
           hitArea(f, c, 6.5, { dmg: 17, kb: 18, up: 9, ragdoll: 1.4, color: '#ff2a3c', guardBreak: true, set: new Set(), shake: 1 }); worldDamage(c, 8, 2.2, 34, 2.2);
         } },
       ],
@@ -311,7 +1496,7 @@ CF.mover('fistFlurry', function (f, o) {
     for (let i = 0; i < 9; i++) {
       an.push([.1 + i * .1, i % 2 ? 'jabL' : 'jabR', 1500]);
       steps.push({ at: .16 + i * .1, fn: () => { const p = front(f, 1.4 + rand(-.2, .2), 1.2 + rand(-.3, .3)), hs = new Set();
-        if (hitArea(f, p, i === 0 ? 1.8 : 1.5, { dmg: 2.1, kb: 0, stun: .5, color: o.color, set: hs, hitstop: .02 })) { for (const g of hs) held.add(g); impactStar(p, i % 2 ? '#ffffff' : o.color, 1.1, .12); } sfx('swing', f.pos, .35); burst(p, 3, '#ffffff', 5, .1, .2, 0); } });
+        if (hitArea(f, p, i === 0 ? 1.8 : 1.5, { dmg: 2.1, kb: 0, stun: .5, color: o.color, set: hs, hitstop: .02 })) { for (const g of hs) held.add(g); impactStar(p, i % 2 ? '#ffffff' : o.color, 1.1, .12); } sfx('an_swing', f.pos, .35); burst(p, 3, '#ffffff', 5, .1, .2, 0); } });
     }
     an.push([1.08, 'upper_w', 800], [1.16, 'upper', 1500]);
     steps.push({ at: 1.2, fn: () => { const p = front(f, 1.4, 1.3); hitArea(f, p, 1.4, { dmg: 7, kb: 2, up: 13, ragdoll: .9, color: o.color, set: new Set(), hitstop: .1, shake: .5 }); impactStar(p, '#ffffff', 2.2, .25); ringAt(p, o.color, 3, .3); worldDamage(p, 3, 1, 10, .7); } });
@@ -323,21 +1508,377 @@ CF.mover('fistFlurry', function (f, o) {
   });
 
 /* ===== personajes/javi/Skills/Code/Torbellino/whirl.js ===== */
-/* Habilidad: Torbellino  ·  personaje: javi  ·  movimiento: whirl
-   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
-   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
+/* Habilidad: Asalto de Pértiga (Continuidad fluida con peso, acoplamiento exacto Javi<->Víctima con 0 desfase de vk, cero teleports al finalizar)  ·  personaje: javi  ·  movimiento: whirl */
 CF.mover('whirl', function (f, o) {
-    let acc = 0, n = 0; const hits = 8;
+    const col = o.color || f.ch.color;
+    let planted = false, pulled = false, swingFx = false, comboSwitched = false, chaseDone = false;
+    let plantedSpear = null, plantPos = null, anchorA = null, F0 = null, R0 = null;
+    let hitTg = null, kickAt = -1, kickDir = null, vStartPos = null, chaseStartPos = null;
+    let b2 = false, b3 = false, b4 = false, apexDone = false, b5 = false, finisherDone = false;
+    let pairOrigin = null, pairDir = null, advCur = 0, advTarget = 0, gapCur = 1.85, gapTarget = 1.85;
+
+    const smooth = u => { const c = clamp(u, 0, 1); return c * c * (3 - 2 * c); };
+    const mix = (a, b, u) => a + (b - a) * u;
+    const rightDir = y => new V3(-Math.cos(y), 0, Math.sin(y));
+    const spearPt = zOff => {
+      if (!f.model || !f.model.root) return chestOf(f);
+      f.model.root.updateMatrixWorld(true);
+      return f.spear && f.spearOut && f.spear.visible ? f.spear.localToWorld(new V3(0, 0, zOff * PX)) : chestOf(f);
+    };
+
+    const unplantSpear = () => {
+      if (plantedSpear) {
+        scene.remove(plantedSpear);
+        plantedSpear = null;
+      }
+      if (f.spear) f.spear.visible = true;
+    };
+
+    const releaseVictim = () => {
+      if (hitTg && !hitTg.remote) {
+        hitTg.grabbed = false;
+        hitTg.cineLock = null;
+        hitTg.forcePose = null;
+        hitTg.choreTrack = null;
+        hitTg.choreTime = 0;
+        hitTg.choreFrame = 0;
+        if (hitTg.anim) hitTg.anim.bbR6 = false;
+      }
+    };
+
+    const triggerFinisher = (g, F) => {
+      if (finisherDone || !g) return;
+      finisherDone = true;
+      const p = chestOf(g);
+      animeImpactSequence('#38f5d2');
+      hab3CycloneVortex(g.pos, '#38f5d2', { r: 3.9, h: 4.3, dur: .90 });
+      hab3CycloneCatch(p, F, '#ffffff', { heavy: true, size: 3.0, dur: .36 });
+      lightColumn(g.pos, '#38f5d2');
+      popText(p, '¡ASALTO DE PÉRTIGA!', '#5ff0ff', 28);
+      if (f.isPlayer) G.slowT = Math.max(G.slowT, .24);
+    };
+
+    const strikeFollow = (distF, rad, hitOpts, isFinal) => {
+      const F = fwd(f.yaw), center = front(f, distF, 1.15);
+      const hitSet = new Set();
+      let killed = null;
+
+      const doHit = g => {
+        if (!g || !g.alive || hitSet.has(g)) return;
+        hitSet.add(g);
+        const wasAlive = g.alive;
+        if (g.ragdoll > 0 && !isFinal) g.ragdoll = 0;
+        const res = applyHit(f, g, hitOpts);
+        if (res === true) {
+          f.lastM1Target = g;
+          f.lastM1Time = G.time;
+          if (!isFinal) hab3CycloneCatch(chestOf(g), F, col, { size: 1.95, dur: .24 });
+          if (wasAlive && !g.alive && !killed) killed = g;
+        }
+      };
+
+      if (hitTg && hitTg.alive) doHit(hitTg);
+      for (const g of enemiesOf(f)) {
+        if (hitSet.has(g) || !g.alive) continue;
+        if (chestOf(g).distanceTo(center) < rad + (g.hitR || 0)) doHit(g);
+      }
+      if (killed) {
+        if (!isFinal) releaseVictim();
+        triggerFinisher(killed, F);
+      }
+    };
+
     startAction(f, {
-      name: 'whirl', dur: 1.0, speedMul: .55, anim: [[0, 'spinPose', 900]], spin: f.ch===CHARS.javi ? TAU*4 : 22,
-      start: () => { sfx('dash', f.pos); for (const g of G.fighters) if (g !== f && g.alive && dist2d(f, g) < 14) javiSpeak(g, 'reac_torbellino'); },   // reacción de quien lo ve venir
+      name: 'whirl',
+      bbClip: 'habilidad_3_torbellino',
+      bbStart: 0,
+      dur: 1.92,
+      aim: true,
+      noControl: true,
+      lockYaw: true,
+      speedMul: 0,
+      start: () => {
+        f.vel.set(0, 0, 0);
+        sfx('an_swing_heavy', f.pos, .55);
+        animeEyeGlint(front(f, .18, 1.54), '#8cf6ff', .24);
+        for (const g of G.fighters) if (g !== f && g.alive && dist2d(f, g) < 14) javiSpeak(g, 'reac_torbellino');
+      },
+      onEnd: () => {
+        unplantSpear();
+        releaseVictim();
+        f.vel.x = 0; f.vel.z = 0;
+      },
+      postPose: (_act, _t, dt) => {
+        if (!hitTg || !hitTg.alive || !hitTg.choreTrack || hitTg.remote) return;
+        // Mantiene 0.000s de desfase entre el clip de Javi (t>=1.32s) y los impactos de la víctima!
+        const vk = _act.t < 1.32
+          ? .24 * clamp((_act.t - kickAt) / Math.max(.05, 1.32 - kickAt), 0, 1)
+          : clamp(.24 + (_act.t - 1.32), 0, 2.26);
+        if (hitTg.anim) {
+          hitTg.anim.bbR6 = true;
+          hitTg.anim.play(hitTg.choreTrack, vk, dt, true);
+        }
+        hitTg.choreTime = vk;
+        hitTg.choreFrame = G.time;
+        hitTg.yaw = wrapA(f.yaw + Math.PI);
+        hitTg.stun = Math.max(hitTg.stun, .45);
+        hitTg.vel.set(0, 0, 0);
+        if (hitTg.model && hitTg.model.root) {
+          hitTg.model.root.position.copy(hitTg.pos);
+          hitTg.model.root.rotation.y = hitTg.yaw;
+          hitTg.model.root.updateMatrixWorld(true);
+        }
+      },
       tick: (a, t, dt) => {
-        acc += dt;
-        while (acc >= .11 && n < hits) {
-          acc -= .11; n++; const last = n === hits, c = chestOf(f);
-          arcSlash(f, o.color, { tilt: rand(-.12, .12), len: TAU * .85, r: 2.5, w: .35, dur: .16 });
-          for (const g of enemiesOf(f)) if (chestOf(g).distanceTo(c) < 2.8) applyHit(f, g, last ? { dmg: 9, kb: 17, up: 9, ragdoll: 1.1, color: o.color, guardBreak: true, hitstop: .08, shake: .35 } : { dmg: 2.7, stun: .45, kb: -2.5, color: o.color, hitstop: 0, shake: .05 });
-          sfx('swing', f.pos, .5);
+        if (t < .34) f.yaw = angLerp(f.yaw, aimYawFor(f), Math.min(1, dt * 8));
+        const F = fwd(f.yaw);
+
+        // Movimiento REAL en mapa 0.00s -> 0.44s: carrerita corta hacia adelante
+        if (t < .44) {
+          const spd = 6.2 * Math.sin(clamp(t / .44, 0, 1) * Math.PI);
+          f.vel.x = F.x * spd; f.vel.z = F.z * spd;
+        } else if (!planted) {
+          f.vel.x = 0; f.vel.z = 0;
+        }
+
+        // 1) Clava la lanza justo delante de f.pos (0.44s)
+        if (!planted && t >= .44) {
+          planted = true;
+          anchorA = f.pos.clone();
+          F0 = F.clone();
+          R0 = rightDir(f.yaw);
+          plantPos = anchorA.clone().addScaledVector(F0, .90);
+          const gy = groundAt(plantPos.x, plantPos.z, anchorA.y + .4);
+          plantPos.y = gy;
+          if (f.spear) f.spear.visible = false;
+          plantedSpear = buildSpear(1.0);
+          plantedSpear.rotation.order = 'YXZ';
+          plantedSpear.rotation.y = f.yaw;
+          plantedSpear.rotation.x = Math.PI * .5 - .14;
+          plantedSpear.position.set(plantPos.x, gy + 21 * PX * Math.sin(Math.PI * .5 - .14), plantPos.z);
+          scene.add(plantedSpear);
+          hab3GroundCrater(plantPos, F0, col, { r: 2.2, dur: .46, noCrack: false, rocks: 8 });
+          hab3ApexHalo(new V3(plantPos.x, gy + .45, plantPos.z), col);
+          sfx('an_pierce', plantPos); sfx('an_debris', plantPos, .7);
+        }
+
+        // Rodeo por la DERECHA alrededor de la lanza clavada (0.54s -> 1.32s)
+        if (anchorA && F0 && R0 && t >= .54 && t <= 1.32) {
+          let offR, offF;
+          if (t <= 1.08) {
+            const u = smooth((t - .54) / .54);
+            offR = .86 * Math.sin(Math.PI * u * .86);
+            offF = 1.25 * u;
+          } else {
+            const u2 = smooth((t - 1.08) / .24);
+            const rStart = .86 * Math.sin(Math.PI * .86);
+            offR = mix(rStart, .36, u2);
+            offF = mix(1.25, 1.32, u2);
+          }
+          const nx = anchorA.x + R0.x * offR + F0.x * offF;
+          const nz = anchorA.z + R0.z * offR + F0.z * offF;
+          f.pos.set(nx, groundAt(nx, nz, f.pos.y + .5), nz);
+          f.vel.set(0, 0, 0);
+        }
+
+        if (plantedSpear && t >= .48 && t <= 1.16) {
+          plantedSpear.rotation.x = (Math.PI * .5 - .14) + Math.sin((t - .48) * 12) * .095;
+        }
+        if (!swingFx && t >= .68) {
+          swingFx = true;
+          const pFx = { pos: (plantPos || f.pos).clone(), yaw: f.yaw };
+          hab3WhirlBlade(pFx, '#6ef3ff', { tilt: .26, r: 2.55, y: 1.65, len: TAU * .78, dur: .36, dir: 1 });
+          ghost(f, '#38f5d2', .24, .14);
+          sfx('an_swing', f.pos, .70);
+        }
+
+        // 2) Patada Voladora en el aire (1.02s - 1.22s)
+        if (!hitTg && !comboSwitched && t >= 1.02 && t <= 1.22) {
+          const center = front(f, 1.35, 1.15);
+          let best = null, bestD = 1e9;
+          for (const g of enemiesOf(f)) {
+            if (!g.alive) continue;
+            const d = chestOf(g).distanceTo(center);
+            if (d < 2.35 + (g.hitR || 0) && d < bestD) { best = g; bestD = d; }
+          }
+          if (best) {
+            const wasAlive = best.alive;
+            if (best.ragdoll > 0) best.ragdoll = 0;
+            f.yaw = yawTo(f, best);
+            const dAim = fwd(f.yaw);
+            const res = applyHit(f, best, { dmg: 4.5, stun: 3.3, kb: 0, up: 0, otg: true, dir: dAim, color: col, hitstop: .075, shake: .32, sound: 'm1_4' });
+            if (res === true) {
+              f.lastM1Target = best; f.lastM1Time = G.time;
+              hab3CycloneCatch(chestOf(best), dAim, '#6ef3ff', { heavy: true, size: 2.5, dur: .34 });
+              ghost(f, '#38f5d2', .28, .15);
+              if (wasAlive && !best.alive) {
+                triggerFinisher(best, dAim);
+              } else if (best.alive) {
+                hitTg = best;
+                kickAt = t;
+                kickDir = dAim.clone();
+                vStartPos = best.pos.clone();
+                a.dur = 3.90;
+                if (!hitTg.remote) {
+                  endAction(hitTg);
+                  hitTg.blocking = false;
+                  hitTg.cineLock = f;
+                  hitTg.grabbed = true;
+                  hitTg.ragdoll = 0;
+                  hitTg.stun = 3.3;
+                  hitTg.choreTrack = javiBBTrack('habilidad_3_impulso_victima', 'javi');
+                  hitTg.choreTime = 0;
+                  if (hitTg.anim) hitTg.anim.bbR6 = true;
+                }
+              }
+            }
+          }
+        }
+
+        // Rama Fallo: recoge tranquilo la lanza (1.54s) y frena en sitio (1.92s)
+        if (!hitTg) {
+          if (t > 1.32 && t <= 1.66) {
+            const spd = 2.4 * Math.sin(clamp((t - 1.32) / .34, 0, 1) * Math.PI);
+            f.vel.x = F.x * spd; f.vel.z = F.z * spd;
+          } else if (t > 1.66) {
+            f.vel.x *= .7; f.vel.z *= .7;
+          }
+          if (!pulled && t >= 1.54) {
+            pulled = true;
+            const pp = plantPos || f.pos;
+            unplantSpear();
+            hab3GroundCrater(pp, F, col, { r: 1.8, dur: .34, noCrack: true, rocks: 4 });
+            sfx('an_shing', pp);
+          }
+          return;
+        }
+
+        // =========================================================================
+        // RAMA ACIERTO -> CAMBIA A 2.ª ANIMACIÓN (`habilidad_3_impulso_combo`) EN 1.32s!
+        // =========================================================================
+        if (!comboSwitched && t >= 1.32) {
+          comboSwitched = true;
+          a.bbClip = 'habilidad_3_impulso_combo';
+          a.bbStart = 1.32;
+          a.dur = 3.90;
+        }
+
+        // Víctima tambalea atrás ~1.75 bloques tras la patada (kickAt -> 1.58s)
+        if (hitTg.alive && vStartPos && kickDir && !chaseDone && t <= 1.60) {
+          const pushU = smooth((t - kickAt) / Math.max(.1, 1.58 - kickAt));
+          const distPush = 1.75 * pushU;
+          const tx = vStartPos.x + kickDir.x * distPush;
+          const tz = vStartPos.z + kickDir.z * distPush;
+          hitTg.pos.set(tx, groundAt(tx, tz, hitTg.pos.y + .5), tz);
+        }
+
+        // 3) Arranca la lanza del suelo con fuerza al hombro (k=0.26s -> t=1.58s)
+        if (!pulled && t >= 1.58) {
+          pulled = true;
+          const pp = plantPos || f.pos;
+          unplantSpear();
+          chaseStartPos = f.pos.clone();
+          if (hitTg.alive) {
+            f.yaw = yawTo(f, hitTg);
+            kickDir = fwd(f.yaw);
+          }
+          hab3CycloneVortex(pp, '#38f5d2', { r: 2.6, h: 2.9, dur: .60 });
+          hab3GroundCrater(pp, F, col, { r: 2.4, dur: .42, noCrack: true, rocks: 10 });
+          animeEyeGlint(front(f, .18, 1.54), '#8cf6ff', .28);
+          animeSpearRibbon(() => spearPt(24), () => spearPt(6), '#38f5d2', 2.05);
+          ghost(f, '#38f5d2', .30, .16);
+          sfx('an_shing', pp); sfx('an_debris', pp, .8);
+        }
+
+        // Cierre suave hacia exactamente 1.85 bloques detrás de la víctima (1.60s -> 1.86s)
+        if (pulled && !chaseDone && t >= 1.60 && chaseStartPos && hitTg.alive) {
+          const cu = smooth((t - 1.60) / .26);
+          f.yaw = yawTo(f, hitTg);
+          kickDir = fwd(f.yaw);
+          const stopPos = hitTg.pos.clone().addScaledVector(kickDir, -1.85);
+          const nx = mix(chaseStartPos.x, stopPos.x, cu);
+          const nz = mix(chaseStartPos.z, stopPos.z, cu);
+          f.pos.set(nx, groundAt(nx, nz, f.pos.y + .5), nz);
+          f.vel.set(0, 0, 0);
+          if (cu >= 1) {
+            chaseDone = true;
+            pairOrigin = f.pos.clone();
+            pairDir = kickDir.clone();
+            advCur = advTarget = 0;
+            gapCur = gapTarget = 1.85;
+          }
+        }
+
+        // Pareja acoplada Javi <-> Víctima: mantiene punta en contacto exacto sin traspasar ni alejarse!
+        if (chaseDone && pairOrigin && pairDir) {
+          const kRate = Math.min(1, dt * 15);
+          advCur = mix(advCur, advTarget, kRate);
+          gapCur = mix(gapCur, gapTarget, kRate);
+          const fx = pairOrigin.x + pairDir.x * advCur;
+          const fz = pairOrigin.z + pairDir.z * advCur;
+          f.pos.set(fx, groundAt(fx, fz, f.pos.y + .5), fz);
+          f.vel.set(0, 0, 0);
+          if (hitTg && hitTg.alive && !b5) {
+            const vx = fx + pairDir.x * gapCur;
+            const vz = fz + pairDir.z * gapCur;
+            hitTg.pos.set(vx, groundAt(vx, vz, hitTg.pos.y + .5), vz);
+          }
+        }
+
+        // 4) Golpe 2 (k=0.56s -> t=1.88s): Barrido Ascendente con paso e impulso arriba (I->D)
+        if (!b2 && t >= 1.88) {
+          b2 = true;
+          advTarget += .35;
+          gapTarget = 1.75;
+          sfx('an_swing', f.pos, .92);
+          hab3WhirlBlade(f, '#6ef3ff', { tilt: .56, r: 2.95, y: 1.40, len: TAU * .66, dur: .28, dir: -1 });
+          strikeFollow(1.80, 2.25, { dmg: 3.5, stun: 2.1, kb: 0, up: 0, otg: true, dir: F, color: col, hitstop: .045, shake: .20, sound: 'm1_1' }, false);
+        }
+
+        // 5) Golpe 3 (k=0.98s -> t=2.30s): Corte Diagonal Pesado cayendo con peso (D->I)
+        if (!b3 && t >= 2.30) {
+          b3 = true;
+          advTarget += .35;
+          gapTarget = 1.78;
+          sfx('an_swing_heavy', f.pos, .95);
+          hab3WhirlBlade(f, '#38f5d2', { tilt: -.48, r: 3.10, y: 1.25, len: TAU * .72, dur: .28, dir: 1 });
+          strikeFollow(1.80, 2.30, { dmg: 4.0, stun: 1.9, kb: 0, up: 0, otg: true, dir: F, color: col, hitstop: .05, shake: .25, sound: 'm1_2' }, false);
+        }
+
+        // 6) Golpe 4 (k=1.30s -> t=2.62s): Contracorte Horizontal fluido (I->D)
+        if (!b4 && t >= 2.62) {
+          b4 = true;
+          advTarget += .30;
+          gapTarget = 1.82;
+          sfx('an_swing', f.pos, .92);
+          hab3WhirlBlade(f, '#a2ffef', { tilt: .10, r: 3.05, y: 1.25, len: TAU * .76, dur: .28, dir: -1 });
+          ghost(f, '#7ef6ff', .24, .12);
+          strikeFollow(1.82, 2.30, { dmg: 4.0, stun: 1.6, kb: 0, up: 0, otg: true, dir: F, color: col, hitstop: .05, shake: .24, sound: 'm1_3' }, false);
+        }
+
+        // Carga celeste en la contracción (k=1.56s -> t=2.88s)
+        if (!apexDone && t >= 2.88) {
+          apexDone = true;
+          gapTarget = 1.95;
+          hab3ApexHalo(spearPt(22), '#38f5d2');
+          animeEyeGlint(front(f, .18, 1.54), '#ffffff', .26);
+          sfx('an_elec_charge', f.pos, .8);
+        }
+
+        // Proyección firme adelante hacia la estocada final (2.94s -> 3.08s)
+        if (apexDone && !b5 && t >= 2.94) {
+          advTarget = Math.max(advTarget, 1.55);
+        }
+
+        // 7) Golpe 5 REMATE (k=1.76s -> t=3.08s): Estocada Meteórica Final al pecho -> ragdoll!
+        if (!b5 && t >= 3.08) {
+          b5 = true;
+          releaseVictim();
+          startTwirl(f, 1, .30);
+          sfx('an_pierce', f.pos); sfx('an_zap', f.pos, .7);
+          hab3GroundCrater(front(f, 1.75, 0), F, '#38f5d2', { r: 3.9, dur: .62, rocks: 14 });
+          hab3CycloneCatch(front(f, 1.85, 1.15), F, '#ffffff', { heavy: true, size: 2.95, dur: .38 });
+          strikeFollow(1.85, 2.45, { dmg: 8.5, kb: 22.0, up: 6.8, ragdoll: 1.4, otg: true, dir: F, color: col, guardBreak: true, hitstop: .10, shake: .48, sound: 'm1_4' }, true);
         }
       },
     });
@@ -353,11 +1894,31 @@ CF.mover('spearRain', function (f, o) {
     c0.y = groundAt(c0.x, c0.z);
     startAction(f, {
       name: 'rain', dur: 2.1, armor: true, noControl: true, aim: true, anim: [[0, 'stomp', 800], [.15, 'spearThrowW', 700], [.55, 'spearThrow', 1000], [1.1, 'spearThrowW', 800], [1.2, 'spearThrow', 1100]],
-      start: () => { f.vel.set(0, 17, 0); f.onGround = false; f.iframes = 1.6; sfx('jump', f.pos, 3); },
-      tick: (a, t) => { if (t > .45 && t < 1.6) f.vel.set(0, 0, 0); },
+      start: () => {
+        f.vel.set(0, 18.5, 0); f.onGround = false; f.iframes = 1.7; sfx('an_jump_air', f.pos, 3);
+        animePierce(f.pos.clone().add(new V3(0, .6, 0)), new V3(0, 1, 0), '#38c8ff', { len: 4.8, r: 1.05, dur: .26, needles: 10 });
+        animeDustRing(f.pos, 16, 3.2, '#7e8694');
+        animeLightning(f.pos.clone(), f.pos.clone().add(new V3(rand(-.6, .6), 4.2, rand(-.6, .6))), '#38c8ff', { dur: .20, segs: 6, thick: .065, branches: 1 });
+      },
+      tick: (a, t) => { if (t > .42 && t < 1.62) f.vel.set(0, 0, 0); },
       steps: [
-        { at: .55, fn: () => { for (let i = 0; i < 12; i++) { const an = rand(0, TAU), rr = rand(.5, 6.5), p = new V3(c0.x + Math.cos(an) * rr, 0, c0.z + Math.sin(an) * rr); if (Math.hypot(p.x, p.z) > ARENA) continue; p.y = groundAt(p.x, p.z); fallingSpear(f, p, .15 + i * .06, 1, o, false); } } },
-        { at: 1.2, fn: () => fallingSpear(f, c0.clone(), .35, 3.4, o, true) },
+        { at: .55, fn: () => {
+          const F1 = fwd(f.yaw), castP = chestOf(f).addScaledVector(F1, .8);
+          animeSlash(f, '#38c8ff', { tilt: .45, r: 2.35, w: .48, len: 2.8, dur: .20, dir: 1, y: 1.1 });
+          sfx('an_elec_charge', f.pos, 1.2); sfx('an_zap', f.pos, .9);
+          animeHitFlare(castP, F1, '#38c8ff', { size: 2.2, dur: .22 });
+          ringAt(chestOf(f), '#38c8ff', 4.6, .26, 'flat');
+          for (let l = 0; l < 3; l++) animeLightning(castP, new V3(c0.x + rand(-4, 4), c0.y + 8, c0.z + rand(-4, 4)), '#38c8ff', { dur: .18, segs: 7, thick: .06, branches: 1 });
+          for (let i = 0; i < 12; i++) { const an = rand(0, TAU), rr = rand(.5, 6.5), p = new V3(c0.x + Math.cos(an) * rr, 0, c0.z + Math.sin(an) * rr); if (Math.hypot(p.x, p.z) > ARENA) continue; p.y = groundAt(p.x, p.z); fallingSpear(f, p, .12 + i * .055, 1, o, false); }
+        } },
+        { at: 1.14, fn: () => { animeVortex(f, '#38c8ff', { r: 2.4, h: 2.2, dur: .34 }); sfx('an_swing_heavy', f.pos, 1.1); } },
+        { at: 1.2, fn: () => {
+          const F1 = fwd(f.yaw), castP = chestOf(f).addScaledVector(F1, .95);
+          animeHitFlare(castP, new V3(0, -1, 0), '#ffffff', { heavy: true, size: 3.3, cross: true, dur: .26 });
+          animeLightning(castP.clone().add(new V3(0, 6, 0)), castP, '#38c8ff', { dur: .24, segs: 8, thick: .085, branches: 2 });
+          sfx('an_thunder', f.pos, 1.0); sfx('an_pierce', f.pos, 1.0);
+          fallingSpear(f, c0.clone(), .30, 3.6, o, true);
+        } },
       ],
     });
   });
@@ -1316,10 +2877,8 @@ CF.mover('rbCosmos', function (f, o) {
     return { pos: camera.position.clone(), quat: camera.quaternion.clone(), fov: camera.fov };
   };
 
-  let untrackCosmos = () => {};
   const cleanup = () => {
     if (finished) return; finished = true;
-    untrackCosmos();
     killBeam(); if (mundo) { try { mundo.dispose(); } catch (e) { } mundo = null; } if (space) { try { space.dispose(); } catch (e) { } space = null; } if (desc) { try { desc.dispose(); } catch (e) { } desc = null; }
     if (graded) { cineGrade(false); graded = false; }
     rbCosmosSnd.stopAll(); setFx(0, 0, 1); glow.style.opacity = 0; if (isP) barsOut(); document.body.classList.remove('cine'); killSky();
@@ -1412,7 +2971,6 @@ CF.mover('rbCosmos', function (f, o) {
     name: 'rbCosmos', dur: 200, noControl: true, speedMul: 0, lockYaw: true, armor: true, eyes: true, bbClip: isP ? 'caminar' : 'idle',
     start: (a) => {
       A = a; f.yaw = Y; f.iframes = Math.max(f.iframes, 60); f.vel.set(0, 0, 0);
-      untrackCosmos = trackSkillObj(f, 65, cleanup);
       if (isP) {
         f.cineHide = true; if (!f.remote) f.pos.set(S0.x, S0.y, S0.z);
         document.body.classList.add('cine'); bars.forEach(b => { b.style.transition = 'none'; b.style.height = '0vh'; }); barC = 0; setBars(15);
@@ -1873,10 +3431,8 @@ CF.mover('sekBoomerang', function (f, o) {
         const F = fwd(f.yaw), R = rightOf(f.yaw), side = Math.random() < .5 ? 1 : -1, col = o.color, T = 1.5, tg0 = findTarget(f, 18), R0 = tg0 ? clamp(dist2d(f, tg0) + 1.5, 7, 16) : (o.range || 11), out = new Set(), back = new Set();
         const g1 = new THREE.RingGeometry(.5, 1, 20, 1, -1.2, 2.4), g2 = new THREE.RingGeometry(.78, 1, 20, 1, -1.2, 2.4), m1 = glowMat(col, .75), m2 = glowMat('#ffffff', .95);
         const grp = new THREE.Group(), a = new THREE.Mesh(g1, m1), b = new THREE.Mesh(g2, m2); a.rotation.x = b.rotation.x = -Math.PI / 2; grp.add(a, b); grp.scale.setScalar(1.7); scene.add(grp);
-        sfx('whoosh', f.pos); let t = 0, done = false, untrack = () => {};
-        const stop = () => { if (done) return; done = true; untrack(); scene.remove(grp); g1.dispose(); g2.dispose(); m1.dispose(); m2.dispose(); };
-        untrack = trackSkillObj(f, T + 1, stop);
-        const nd = ndt(); const tick = () => { if (done) return; const dt = nd();
+        sfx('whoosh', f.pos); let t = 0;
+        const nd = ndt(); const tick = () => { const dt = nd();
           t += dt; const u = Math.min(1, t / T);
           const fw = R0 * (1 - Math.cos(TAU * u)) / 2, la = side * 2.4 * Math.sin(TAU * u);
           grp.position.set(f.pos.x + F.x * fw + R.x * la, f.pos.y + 1.2, f.pos.z + F.z * fw + R.z * la); grp.rotation.y += .55;
@@ -1886,8 +3442,8 @@ CF.mover('sekBoomerang', function (f, o) {
             if (u < .5 && !out.has(g)) { out.add(g); applyHit(f, g, { dmg: o.dmg || 4, stun: .35, kb: 3, up: 2, dir: F, color: col, hitstop: .04, shake: .15 }); }
             else if (u >= .5 && !back.has(g)) { back.add(g); applyHit(f, g, { dmg: o.dmg || 4, stun: .5, kb: 8, up: 1, dir: new V3(f.pos.x - g.pos.x, 0, f.pos.z - g.pos.z), color: col, hitstop: .04, shake: .15 }); }
           }
-          if (u < 1 && !f._disposed && G.state === 'play') later(0, tick);
-          else stop();
+          if (u < 1 && G.state === 'play') later(0, tick);
+          else { scene.remove(grp); g1.dispose(); g2.dispose(); m1.dispose(); m2.dispose(); }
         };
         tick();
       } }],
@@ -1999,10 +3555,7 @@ CF.mover('rkSwarm', function (f, o) {
         }
         burst(chestOf(f), 24, col, 7, .16, .5, 0); sfx('tp', f.pos);
         const rm = k => { k.dead = true; scene.remove(k.mesh); k.mesh.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }); };
-        let done = false, untrack = () => {};
-        const stopAll = () => { if (done) return; done = true; untrack(); kids.forEach(k => { if (!k.dead) rm(k); }); };
-        untrack = trackSkillObj(f, 8, stopAll);
-        const nd = ndt(); const loop = () => { if (done) return; const dt = nd();
+        const nd = ndt(); const loop = () => { const dt = nd();
           for (const k of kids) {
             if (k.dead) continue; k.t += dt;
             let best = null, bd = 1e9; for (const g of enemiesOf(f)) { const d = chestOf(g).distanceTo(k.mesh.position); if (g.alive && d < bd) { bd = d; best = g; } }
@@ -2013,7 +3566,7 @@ CF.mover('rkSwarm', function (f, o) {
             k.mesh.lookAt(k.mesh.position.clone().add(k.vel));
             if (d < 1.3) { k.bt -= dt; if (k.bt <= 0) { k.bt = .3; k.bites++; applyHit(f, best, { dmg: o.dmg || 1.8, stun: .25, kb: 0, color: col, hitstop: .02, shake: .05, noCounter: true }); burst(chestOf(best), 5, col, 4, .1, .2, 0); sfx('hit', best.pos, .4); } }
           }
-          if (kids.some(k => !k.dead) && !f._disposed && G.state === 'play') later(0, loop); else stopAll();
+          if (kids.some(k => !k.dead) && G.state === 'play') later(0, loop); else kids.forEach(k => { if (!k.dead) rm(k); });
         };
         loop();
       } }],
@@ -2205,10 +3758,8 @@ CF.mover('ukSweep', function (f, o) {
         const g1 = new THREE.RingGeometry(.85, 1.35, 24, 1, -1.25, 2.5), g2 = new THREE.RingGeometry(1.15, 1.35, 24, 1, -1.25, 2.5), m1 = glowMat(col, .7), m2 = glowMat('#ffffff', .9);
         const grp = new THREE.Group(), arc = new THREE.Group(), a = new THREE.Mesh(g1, m1), b = new THREE.Mesh(g2, m2); a.rotation.x = b.rotation.x = -Math.PI / 2; arc.add(a, b); grp.add(arc); grp.rotation.y = f.yaw - Math.PI / 2; scene.add(grp);
         arcSlash(f, col, { tilt: .05, r: 2.2, w: .7, len: 3.4, dur: .3, y: .5 }); sfx('swing', f.pos);
-        let t = 0, done = false, untrack = () => {};
-        const stop = () => { if (done) return; done = true; untrack(); scene.remove(grp); g1.dispose(); g2.dispose(); m1.dispose(); m2.dispose(); };
-        untrack = trackSkillObj(f, T + 1, stop);
-        const nd = ndt(); const tick = () => { if (done) return; const dt = nd();
+        let t = 0;
+        const nd = ndt(); const tick = () => { const dt = nd();
           t += dt; const u = Math.min(1, t / T), sc = 1.2 + 1.4 * u;
           const x = org.x + F.x * (1.2 + L * u), z = org.z + F.z * (1.2 + L * u); grp.position.set(x, groundAt(x, z) + .3, z); arc.scale.set(sc, sc, sc);
           emit(x + rand(-1, 1), grp.position.y, z + rand(-1, 1), rand(-1, 1), rand(.5, 2), rand(-1, 1), '#d8d0c0', .18, .3, 0, 0);
@@ -2219,7 +3770,7 @@ CF.mover('ukSweep', function (f, o) {
               applyHit(f, g, { dmg: o.dmg || 6, kb: 6, up: 4, ragdoll: .7, dir: new V3(F.x * .5 + Rr.x * side, 0, F.z * .5 + Rr.z * side), color: col, hitstop: .06, shake: .3 });
             }
           }
-          if (u < 1 && !f._disposed && G.state === 'play') later(0, tick); else stop();
+          if (u < 1 && G.state === 'play') later(0, tick); else { scene.remove(grp); g1.dispose(); g2.dispose(); m1.dispose(); m2.dispose(); }
         };
         tick();
       } }],
@@ -2237,23 +3788,18 @@ CF.mover('ukFireball', function (f, o) {
       steps: [{ at: .25, fn: () => {
         const F = fwd(f.yaw), col = o.color, ball = new THREE.Mesh(new THREE.IcosahedronGeometry(.55, 1), glowMat('#ff8a1a', .9));
         const core = new THREE.Mesh(new THREE.IcosahedronGeometry(.32, 0), new THREE.MeshBasicMaterial({ color: '#fff3c4' })); ball.add(core); ball.position.copy(front(f, 1, 1.3)); scene.add(ball);
-        const vel = F.clone().multiplyScalar(24); let life = 0, done = false, untrack = () => {}; sfx('fire', f.pos);
-        const cleanup = () => {
-          if (done) return; done = true; untrack();
-          scene.remove(ball); ball.geometry.dispose(); ball.material.dispose(); core.geometry.dispose(); core.material.dispose();
-        };
-        untrack = trackSkillObj(f, 3, cleanup);
+        const vel = F.clone().multiplyScalar(24); let life = 0; sfx('fire', f.pos);
         const finish = pos => {
           explode(f, pos, 3.2, { dmg: o.dmg || 9, kb: 8, up: 8, ragdoll: .7, color: col, hitstop: .08, shake: .4 });
           const gp = new V3(pos.x, groundAt(pos.x, pos.z), pos.z); fireColumn(gp, 2, '#ff7a1a', 5); firePatch(f, gp, 3, 3.5, col);
-          cleanup();
+          scene.remove(ball); ball.geometry.dispose(); ball.material.dispose(); core.geometry.dispose(); core.material.dispose();
         };
-        const nd = ndt(); const tick = () => { if (done) return; const dt = nd();
+        const nd = ndt(); const tick = () => { const dt = nd();
           life += dt; ball.position.addScaledVector(vel, dt); ball.scale.setScalar(1 + .15 * Math.sin(life * 40)); ball.rotation.x += .3;
           emit(ball.position.x, ball.position.y, ball.position.z, rand(-1, 1), rand(0, 2), rand(-1, 1), Math.random() < .5 ? '#ff7a1a' : '#ffd54f', .3, .35, 0, 1);
           let hit = life > 1.2 || groundAt(ball.position.x, ball.position.z) > ball.position.y - .2 || ball.position.y < .2 || Math.hypot(ball.position.x, ball.position.z) > ARENA + 1;
           if (!hit) for (const g of enemiesOf(f)) if (g.alive && chestOf(g).distanceTo(ball.position) < 1.2) { hit = true; break; }
-          if (hit) finish(ball.position.clone()); else if (!f._disposed && G.state === 'play') later(0, tick); else cleanup();
+          if (hit) finish(ball.position.clone()); else if (G.state === 'play') later(0, tick); else { scene.remove(ball); }
         };
         tick();
       } }],
@@ -2271,16 +3817,14 @@ CF.mover('ukSun', function (f, o) {
       steps: [{ at: .3, fn: () => {
         const F = fwd(f.yaw), hit = new Set(), g1 = new THREE.RingGeometry(1.3, 1.9, 28, 1, -1.2, 2.4), g2 = new THREE.RingGeometry(1.65, 1.9, 28, 1, -1.2, 2.4), m1 = glowMat('#ff6a1a', .8), m2 = glowMat('#fff3c4', .95);
         const grp = new THREE.Group(), a = new THREE.Mesh(g1, m1), b = new THREE.Mesh(g2, m2); a.rotation.z = b.rotation.z = Math.PI / 2; grp.add(a, b); grp.rotation.y = f.yaw; grp.position.copy(front(f, 1.2, 1.6)); scene.add(grp);
-        sfx('fire', f.pos); arcSlash(f, '#ff7a1a', { tilt: 1.4, r: 2.2, w: .8, len: 2.6, dur: .3 }); let t = 0, done = false, untrack = () => {};
-        const stop = () => { if (done) return; done = true; untrack(); scene.remove(grp); g1.dispose(); g2.dispose(); m1.dispose(); m2.dispose(); };
-        untrack = trackSkillObj(f, 2, stop);
-        const nd = ndt(); const tick = () => { if (done) return; const dt = nd();
+        sfx('fire', f.pos); arcSlash(f, '#ff7a1a', { tilt: 1.4, r: 2.2, w: .8, len: 2.6, dur: .3 }); let t = 0;
+        const nd = ndt(); const tick = () => { const dt = nd();
           t += dt; const sc = 1 + t * 1.2; grp.position.addScaledVector(F, 30 * dt); grp.scale.set(sc, sc, sc);
           for (let k = 0; k < 3; k++) { const an = rand(-1.2, 1.2) + Math.PI / 2, q = grp.localToWorld(new V3(Math.cos(an) * 1.7, Math.sin(an) * 1.7, 0)); emit(q.x, q.y, q.z, rand(-1, 1), rand(0, 2), rand(-1, 1), Math.random() < .5 ? '#ff7a1a' : '#ffd54f', .3, .4, 0, 1); }
           for (const g of enemiesOf(f)) if (!hit.has(g) && g.alive && chestOf(g).distanceTo(grp.position) < 2.4 * sc) {
             hit.add(g); applyHit(f, g, { dmg: o.dmg || 8, kb: 8, up: 10, ragdoll: .8, dir: F, color: '#ff7a1a', hitstop: .08, shake: .4, guardBreak: true }); impactStar(chestOf(g), '#ff7a1a', 2.2, .25);
           }
-          if (t < .75 && !f._disposed && G.state === 'play') later(0, tick); else stop();
+          if (t < .75 && G.state === 'play') later(0, tick); else { scene.remove(grp); g1.dispose(); g2.dispose(); m1.dispose(); m2.dispose(); }
         };
         tick();
       } }],
@@ -2303,10 +3847,7 @@ CF.mover('ukKnives', function (f, o) {
         }
         sfx('slash', f.pos);
         const rm = k => { k.st = 'dead'; scene.remove(k.mesh); k.mesh.geometry.dispose(); k.mesh.material.dispose(); };
-        let done = false, untrack = () => {};
-        const stopAll = () => { if (done) return; done = true; untrack(); ks.forEach(k => { if (k.st !== 'dead') rm(k); }); };
-        untrack = trackSkillObj(f, 6, stopAll);
-        const nd = ndt(); const loop = () => { if (done) return; const dt = nd();
+        const nd = ndt(); const loop = () => { const dt = nd();
           T += dt;
           for (const k of ks) {
             if (k.st === 'dead') continue; const pos = k.mesh.position;
@@ -2326,7 +3867,7 @@ CF.mover('ukKnives', function (f, o) {
               if (d < 1) rm(k); else { to.multiplyScalar(1 / d); pos.addScaledVector(to, 42 * dt); k.mesh.lookAt(pos.clone().add(to)); }
             }
           }
-          if (ks.some(k => k.st !== 'dead') && !f._disposed && G.state === 'play' && T < 5) later(0, loop); else stopAll();
+          if (ks.some(k => k.st !== 'dead') && G.state === 'play' && T < 5) later(0, loop); else ks.forEach(k => { if (k.st !== 'dead') rm(k); });
         };
         loop();
       } }],
@@ -2693,21 +4234,12 @@ CF.mover('randiCondor', function (f, o) {
    Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
 CF.mover('randiLlamas', function (f, o) {
     const F = fwd(f.yaw), R = rightOf(f.yaw), llamas = [], pick = [0, 2, 3];
-    let untrack = () => {};
-    const clear = () => {
-      untrack();
-      for (const L of llamas) {
-        if (L.g.parent) L.g.parent.remove(L.g);
-        L.g.traverse(q => { if (q.isMesh) { q.geometry?.dispose(); q.material?.dispose(); } });
-      }
-      llamas.length = 0;
-    };
+    const clear = () => { for (const L of llamas) if (L.g.parent) L.g.parent.remove(L.g); llamas.length = 0; };
     startAction(f, {
       name: 'randiLlamas', dur: 2.3, aim: true, speedMul: .3, anim: [[0, 'windup', 700], [.3, 'mega', 1500]],
       start: () => { popText(chestOf(f), '¡ESTAMPIDA ANDINA!', '#ffd23f', 24); sfx('dash', f.pos); },
       steps: [{ at: .35, fn: () => {
         sfx('fire', f.pos, .6); ringAt(new V3(f.pos.x, f.pos.y + .1, f.pos.z), '#ffd23f', 4, .5);
-        untrack = trackSkillObj(f, 3.0, clear);
         for (let i = 0; i < 5; i++) {
           const off = (i - 2) * 1.9, g = DOM_ANIMALS[pick[i % 3]](); g.scale.setScalar(.8);
           const p = new V3(f.pos.x + F.x * 1.5 + R.x * off, f.pos.y + 1, f.pos.z + F.z * 1.5 + R.z * off);
@@ -2807,7 +4339,7 @@ CF.mover('jlClippy', function (f, o) {
         const c = f.clippy; if (!c) return; const dest = tg ? chestOf(tg) : front(f, 9, 1.4), from = c.pos.clone(), t0 = G.time;
         c.ov = { until: G.time + .95, sc: 1.9, mood: 'angry', pos: () => { const u = clamp((G.time - t0) / .35, 0, 1), bk = clamp((G.time - t0 - .5) / .4, 0, 1), e = u < 1 ? u : 1 - bk; return new V3(from.x + (dest.x - from.x) * e, from.y + (dest.y - from.y) * e + Math.sin(u * Math.PI) * .8, from.z + (dest.z - from.z) * e); } };
         f.jlFury = G.time + (o.dur || 6);
-        later(.33, () => { if (G.state !== 'play') return; explode(f, dest, 2.6, { dmg: o.dmg || 8, stun: .9, kb: 9, up: 5, ragdoll: .5, color: '#cfd6df', hitstop: .07, shake: .3 }); popText(dest, '¡Clip!', '#ffffff', 24); burst(dest, 18, '#cfd6df', 9, .16, .4, 0); sfx('hit', dest); });
+        later(.33, () => { if (G.state !== 'play') return; explode(f, dest, 2.6, { dmg: o.dmg || 8, stun: .9, kb: 9, up: 5, ragdoll: .5, color: '#00a8ff', hitstop: .07, shake: .3 }); popText(dest, '¡Clip!', '#ffffff', 24); animeHitFlare(dest, fwd(f.yaw), '#00d4ff', { heavy: true, size: 2.2, cross: true }); animeNeedles(dest, '#ff2ae0', { n: 8, speed: 13, len: 1.15, dur: .24 }); jlSpawnErrorPopup3D(dest.clone().add(new V3(0, .9, 0)), { kind: 'warn', scale: .55, dur: .55, quiet: true }); sfx('hit', dest); });
       } }],
     });
   });
@@ -2828,8 +4360,8 @@ CF.mover('jlGiant', function (f, o) {
           c.ov = { until: G.time + 1.1, sc: 3.4, mood: 'angry', pos: () => { const u = clamp((G.time - t0 - .1) / .55, 0, 1); return new V3(from.x + (dest.x - from.x) * u, from.y + (dest.y + 2.2 - from.y) * u + Math.sin(u * Math.PI) * 3, from.z + (dest.z - from.z) * u); } };
         } },
         { at: .95, fn: () => {
-          const c = new V3(dest.x, dest.y + 1, dest.z); explode(f, c, 5, { dmg: o.dmg || 13, kb: 13, up: 9, ragdoll: 1.2, color: '#0078d7', guardBreak: true, hitstop: .12, shake: .6 });
-          popText(c, '¡CLIC!', '#ffffff', 28); burst(c, 36, '#cfd6df', 10, .2, .6, .3); ringAt(new V3(dest.x, dest.y + .1, dest.z), '#7ad7ff', 6, .5); sfx('boom', dest);
+          const c = new V3(dest.x, dest.y + 1, dest.z); explode(f, c, 5, { dmg: o.dmg || 13, kb: 13, up: 9, ragdoll: 1.2, color: '#0095ff', guardBreak: true, hitstop: .12, shake: .6 });
+          popText(c, '¡CLIC!', '#ffffff', 28); animePierce(new V3(dest.x, dest.y + .1, dest.z), new V3(0, 1, 0), '#00d4ff', { len: 10, r: 1.6, dur: .4, needles: 12 }); animeHitFlare(c, fwd(f.yaw), '#ff2ae0', { heavy: true, size: 2.8, cross: true }); jlSpawnErrorPopup3D(c.clone().add(new V3(0, 1.3, 0)), { kind: 'bsod', scale: .85, dur: .75, quiet: true }); sfx('boom', dest);
         } }],
     });
   });
@@ -2848,7 +4380,7 @@ CF.mover('jlUndo', function (f, o) {
         ghost(f, '#0078d7', .6, .45);
         const heal = Math.max(10, (snap.hp - f.hp) * .6); if (!f.remote) { f.pos.set(snap.x, snap.y, snap.z); f.vel.set(0, 0, 0); f.hp = Math.min(f.maxHp, f.hp + heal); }
         f.jlHist = [];
-        ghost(f, '#0078d7', .6, .45); burst(chestOf(f), 24, '#7ad7ff', 8, .18, .5, 0); ringAt(new V3(f.pos.x, f.pos.y + .1, f.pos.z), '#7ad7ff', 4, .45); sfx('tp', f.pos);
+        ghost(f, '#00b4ff', .6, .45); animeNeedles(chestOf(f), '#00d4ff', { n: 10, speed: 11, len: 1.1, dur: .28 }); jlSpawnErrorPopup3D(chestOf(f).clone().add(new V3(0, 1.0, 0)), { kind: 'glitch', scale: .62, dur: .6, quiet: true }); ringAt(new V3(f.pos.x, f.pos.y + .1, f.pos.z), '#7ad7ff', 4, .45); sfx('tp', f.pos);
         popText(chestOf(f), '+' + Math.round(heal), '#7dff6a', 22);
       } }],
     });
@@ -2862,16 +4394,18 @@ CF.mover('jlFormat', function (f, o) {
     const R = o.r || 6.2; let pct = 0;
     startAction(f, {
       name: 'jlFormat', dur: 1.9, speedMul: .12, armor: true, anim: [[0, 'charge', 500], [.5, 'vpose', 800]],
-      start: () => { jlScreen(f, 'load', 2.0); popText(chestOf(f), 'Formateando C:\\ …', '#7ad7ff', 22); warnCircle(new V3(f.pos.x, groundAt(f.pos.x, f.pos.z), f.pos.z), R, '#0078d7', 1.7); sfx('zap', f.pos); },
+      start: () => { jlScreen(f, 'load', 2.0); animeVortex(f, '#0095ff', { r: R * .48, h: 2.6, dur: 1.65 }); popText(chestOf(f), 'Formateando C:\\ …', '#7ad7ff', 22); warnCircle(new V3(f.pos.x, groundAt(f.pos.x, f.pos.z), f.pos.z), R, '#0078d7', 1.7); sfx('zap', f.pos); },
       tick: (a, t) => {
         const k = clamp(t / 1.65, 0, 1), np = Math.floor(k * 10) * 10;
-        if (np !== pct) { pct = np; popText(new V3(f.pos.x, f.pos.y + 2.4, f.pos.z), pct + ' %', '#7ad7ff', 16); sfx('select', f.pos, .5); }
-        if (Math.random() < .5) { const an = rand(0, TAU), rr = R * rand(.3, 1); emit(f.pos.x + Math.cos(an) * rr, f.pos.y + .2, f.pos.z + Math.sin(an) * rr, 0, rand(1, 3), 0, '#3aa0ff', .14, .5, 0, 1); }
+        if (np !== pct) { pct = np; popText(new V3(f.pos.x, f.pos.y + 2.4, f.pos.z), pct + ' %', '#7ad7ff', 16); sfx('select', f.pos, .5); jlSpawnErrorPopup3D(new V3(f.pos.x + rand(-1.8, 1.8), f.pos.y + rand(.8, 2.2), f.pos.z + rand(-1.8, 1.8)), { kind: np >= 60 ? 'glitch' : 'warn', scale: .46, dur: .45, quiet: true }); }
+        if (Math.random() < .5) { const an = rand(0, TAU), rr = R * rand(.3, 1); animeNeedles(new V3(f.pos.x + Math.cos(an) * rr, f.pos.y + .3, f.pos.z + Math.sin(an) * rr), Math.random() < .35 ? '#ff2ae0' : '#00d4ff', { n: 1, dir: new V3(0, 1, 0), speed: 10, len: .9, spread: .25, dur: .22 }); }
       },
       steps: [{ at: 1.65, fn: () => {
         const c = new V3(f.pos.x, f.pos.y + 1, f.pos.z); popText(chestOf(f), '¡100 %!', '#ffffff', 26);
-        explode(f, c, R, { dmg: o.dmg || 11, kb: 12, up: 7, ragdoll: .9, stun: .8, color: '#0078d7', guardBreak: true, hitstop: .1, shake: .5 }); ringAt(new V3(f.pos.x, f.pos.y + .1, f.pos.z), '#7ad7ff', R * 1.4, .5);
-        burst(c, 40, '#3aa0ff', 11, .22, .6, .3); sfx('boom', f.pos);
+        explode(f, c, R, { dmg: o.dmg || 11, kb: 12, up: 7, ragdoll: .9, stun: .8, color: '#0095ff', guardBreak: true, hitstop: .1, shake: .5 });
+        animePierce(new V3(f.pos.x, f.pos.y + .1, f.pos.z), new V3(0, 1, 0), '#00d4ff', { len: 12, r: 1.8, dur: .45, needles: 14 });
+        animeHitFlare(c, fwd(f.yaw), '#ff2ae0', { heavy: true, size: 3.1, cross: true });
+        sfx('boom', f.pos);
       } }],
     });
   });
@@ -2885,7 +4419,7 @@ CF.mover('jlRain', function (f, o) {
     clampArena(c0, 3); c0.y = groundAt(c0.x, c0.z);
     startAction(f, {
       name: 'jlRain', dur: .8, speedMul: .2, aim: true, anim: [[0, 'castUp', 700]],
-      start: () => { jlScreen(f, 'error', 2.6); warnCircle(c0, 6.4, '#0078d7', 2.8); sfx('zap', f.pos); popText(chestOf(f), 'Error 0x80004005', '#7ad7ff', 20); },
+      start: () => { jlScreen(f, 'error', 2.6); animeSlash(f, '#00d4ff', { tilt: .2, r: 2.2, w: .5, len: 2.6, dur: .24 }); warnCircle(c0, 6.4, '#0078d7', 2.8); sfx('zap', f.pos); popText(chestOf(f), 'Error 0x80004005', '#7ad7ff', 20); },
       steps: [{ at: .3, fn: () => {
         let n = 0; const spawn = () => { if (n >= 16 || G.state !== 'play') return; n++; const a = rand(0, TAU), r = Math.sqrt(Math.random()) * 6; jlFallWindow(f, c0.x + Math.cos(a) * r, c0.z + Math.sin(a) * r, o); later(.14, spawn); };
         spawn();
@@ -2905,19 +4439,17 @@ CF.mover('jlWave', function (f, o) {
       steps: [{ at: .35, fn: () => {
         const yaw = f.yaw, dir = new V3(Math.sin(yaw), 0, Math.cos(yaw)), geo = new THREE.BoxGeometry(7.4, .75, .4), mat = new THREE.MeshBasicMaterial({ map: jlBarTex(), transparent: true, opacity: .96 }), mesh = new THREE.Mesh(geo, mat), hit = new Set(), nd = ndt(); let life = 0;
         mesh.position.copy(front(f, 1.6, 1.2)); mesh.rotation.y = yaw; scene.add(mesh); sfx('beam', f.pos, .8);
-        let done = false, untrack = () => {};
-        const end = () => { if (done) return; done = true; untrack(); scene.remove(mesh); geo.dispose(); mat.dispose(); };
-        untrack = trackSkillObj(f, 2.2, end);
+        animeSlash(f, '#00d4ff', { tilt: 0, r: 2.8, w: .55, len: 3.4, dur: .24 });
+        const end = () => { scene.remove(mesh); geo.dispose(); mat.dispose(); };
         const tick = () => {
-          if (done) return;
           const dt = nd(); life += dt; mesh.position.addScaledVector(dir, 26 * dt); mesh.scale.y = 1 + Math.sin(life * 22) * .06;
-          emit(mesh.position.x + rand(-3.5, 3.5) * Math.cos(yaw), mesh.position.y + rand(-.3, .6), mesh.position.z - rand(-3.5, 3.5) * Math.sin(yaw), 0, rand(.5, 2), 0, '#7ad7ff', .14, .35, 0, 1);
+          emit(mesh.position.x + rand(-3.5, 3.5) * Math.cos(yaw), mesh.position.y + rand(-.3, .6), mesh.position.z - rand(-3.5, 3.5) * Math.sin(yaw), 0, rand(.5, 2), 0, Math.random() < .35 ? '#ff2ae0' : '#7ad7ff', .14, .35, 0, 1);
           for (const g of enemiesOf(f)) {
             if (hit.has(g)) continue; const q = chestOf(g).sub(mesh.position), along = q.dot(dir), side = Math.abs(q.x * dir.z - q.z * dir.x);
-            if (Math.abs(along) < 1.3 && side < 3.9) { hit.add(g); applyHit(f, g, { dmg: o.dmg || 7, stun: 1.6, freeze: 1.6, kb: 3, color: '#0078d7', guardBreak: true, hitstop: .08, shake: .3 }); popText(chestOf(g), 'No responde', '#ffffff', 20); burst(chestOf(g), 16, '#7ad7ff', 8, .16, .4, 0); sfx('ice', g.pos); }
+            if (Math.abs(along) < 1.3 && side < 3.9) { hit.add(g); applyHit(f, g, { dmg: o.dmg || 7, stun: 1.6, freeze: 1.6, kb: 3, color: '#0095ff', guardBreak: true, hitstop: .08, shake: .3 }); popText(chestOf(g), 'No responde', '#ffffff', 20); animeHitFlare(chestOf(g), dir, '#00d4ff', { heavy: true, size: 2.0, cross: true }); jlSpawnErrorPopup3D(chestOf(g).clone().add(new V3(0, 1.0, 0)), { kind: 'bsod', scale: .62, dur: .6, quiet: true }); sfx('ice', g.pos); }
           }
           if (life > 1.05 || groundAt(mesh.position.x, mesh.position.z) > 1.6) { end(); return; }
-          if (!f._disposed && G.state === 'play') later(0, tick); else end();
+          if (G.state === 'play') later(0, tick); else end();
         };
         later(0, tick);
       } }],
@@ -2932,7 +4464,7 @@ CF.mover('jlError', function (f, o) {
     startAction(f, {
       name: 'jlError', dur: .8, speedMul: .3, aim: true, anim: [[0, 'castUp', 400], [.25, 'point', 500]],
       start: () => jlScreen(f, 'error', 1.5),
-      steps: [0, .13, .26, .46].map((t, i) => ({ at: .18 + t, fn: () => { sfx('zap', f.pos); jlLaunchWindow(f, f.yaw + (i === 3 ? 0 : (i - 1) * .32), o, i === 3); } })),
+      steps: [0, .13, .26, .46].map((t, i) => ({ at: .18 + t, fn: () => { sfx('zap', f.pos); animeSlash(f, i === 3 ? '#ff2ae0' : '#00b4ff', { tilt: i % 2 ? -.3 : .25, r: 1.8 + i * .15, w: .4, len: 2.0, dur: .18, dir: i % 2 ? -1 : 1 }); jlLaunchWindow(f, f.yaw + (i === 3 ? 0 : (i - 1) * .32), o, i === 3); } })),
     });
   });
 
@@ -2952,23 +4484,10 @@ CF.mover('sunnShield', function (f, o) {
 CF.mover('sunnDrones', function (f, o) {
   const N = o.n || 10, drones = [], g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: 0x9d6bff }), core = new THREE.MeshBasicMaterial({ color: 0xffffff });
   for (let i = 0; i < 4; i++) { const d = new THREE.Group(); d.add(new THREE.Mesh(new THREE.BoxGeometry(.32, .12, .32), mat), new THREE.Mesh(new THREE.BoxGeometry(.14, .16, .14), core)); g.add(d); drones.push(d); }
-  scene.add(g); let t = 0, done = false, untrack = () => {}; const life = .4 + N * .45 + .6, nd = ndt();
-  const end = () => {
-    if (done) return; done = true; untrack();
-    scene.remove(g); drones.forEach(d => d.children.forEach(m => m.geometry?.dispose())); mat.dispose(); core.dispose();
-  };
-  untrack = trackSkillObj(f, life + 1, end);
-  const tick = () => {
-    if (done) return;
-    t += nd();
-    if (!f.alive || f._disposed || t > life || G.state !== 'play') { end(); return; }
-    drones.forEach((d, i) => { const a = t * 3 + i * Math.PI / 2; d.position.set(f.pos.x + Math.cos(a) * 1.8, f.pos.y + 2.5 + Math.sin(t * 5 + i) * .2, f.pos.z + Math.sin(a) * 1.8); d.rotation.y = a * 2; });
-    later(0, tick);
-  };
-  later(0, tick);
+  scene.add(g); let t = 0; const life = .4 + N * .45 + .6, iv = setInterval(() => { t += .016; if (!f.alive || t > life || G.state !== 'play') { clearInterval(iv); scene.remove(g); return; } drones.forEach((d, i) => { const a = t * 3 + i * Math.PI / 2; d.position.set(f.pos.x + Math.cos(a) * 1.8, f.pos.y + 2.5 + Math.sin(t * 5 + i) * .2, f.pos.z + Math.sin(a) * 1.8); d.rotation.y = a * 2; }); }, 16);
   startAction(f, { name: 'sunnDrones', dur: .55, aim: true, speedMul: .5, anim: [[0, 'castUp', 800]] }); sfx('whoosh', f.pos, .5);
   for (let i = 0; i < N; i++) later(.4 + i * .45, () => {
-    if (!f.alive || f._disposed || done || !G.fighters.includes(f) || G.state !== 'play') return; const tg = findTarget(f, 32); if (!tg) return; const d = drones[i % 4], from = d.position.clone(), q = chestOf(tg);
+    if (!f.alive) return; const tg = findTarget(f, 32); if (!tg) return; const d = drones[i % 4], from = d.position.clone(), q = chestOf(tg);
     spawnProj(f, Math.atan2(q.x - from.x, q.z - from.z), { from, color: '#9d6bff', speed: 50, size: .24, long: 1.8, homing: 3.2, range: 34, dmg: o.dmg || 3.4, stun: .25, kb: 2, up: .5 }); sfx('zap', from, .4); burst(from, 4, '#9d6bff', 4, .12, .2, 0);
   });
 });

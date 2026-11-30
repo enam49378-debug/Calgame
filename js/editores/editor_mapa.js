@@ -220,11 +220,12 @@ function meDraw() {
   g.beginPath(); const x0 = ME.cx - W / 2 / ME.sc, x1 = ME.cx + W / 2 / ME.sc;
   g.moveTo(...meW2S(x0, SHORE(x0))); for (let x = x0; x <= x1; x += 2) g.lineTo(...meW2S(x, SHORE(x))); g.lineTo(...meW2S(x1, 400)); g.lineTo(...meW2S(x0, 400)); g.closePath(); g.fillStyle = '#25638c'; g.fill();
   g.beginPath(); g.moveTo(...meW2S(x0, SHORE(x0))); for (let x = x0; x <= x1; x += 2) g.lineTo(...meW2S(x, SHORE(x))); g.strokeStyle = '#d6c28c'; g.lineWidth = 6 * Math.min(1, ME.sc / 4); g.stroke();
-  g.beginPath(); g.arc(...meW2S(0, 0), CITY.core * ME.sc, 0, TAU); g.fillStyle = '#4c545e'; g.fill();
+  g.beginPath(); g.arc(...meW2S(0, 0), CITY.core * ME.sc, 0, TAU); g.fillStyle = '#3d7d44'; g.fill();
   g.strokeStyle = '#ffffff22'; g.lineWidth = 2; g.beginPath(); g.arc(...meW2S(0, 0), CITY.bounds * ME.sc, 0, TAU); g.stroke();
-  g.fillStyle = '#2c3138'; const rd = (x, z, w, d) => { const [a, b] = meW2S(x - w / 2, z - d / 2); g.fillRect(a, b, w * ME.sc, d * ME.sc); };
-  rd(0, 0, 8, 2 * CITY.core); rd(0, 0, 2 * CITY.core, 8); for (const a of [-22, 22, -44, 44]) { const L = 2 * Math.floor(Math.sqrt(CITY.core * CITY.core - a * a) - 1.5); rd(a, 0, 5, L); rd(0, a, L, 5); }
-  g.fillStyle = '#6e9a62'; for (const pk of CITY.parks) rd(pk.x, pk.z, pk.w, pk.d);
+  const rd = (x, z, w, d) => { const [a, b] = meW2S(x - w / 2, z - d / 2); g.fillRect(a, b, w * ME.sc, d * ME.sc); };
+  g.fillStyle = '#53a24c'; for (const pk of CITY.parks) rd(pk.x, pk.z, pk.w, pk.d);
+  g.fillStyle = '#9aa6b2'; rd(0, 0, 62.4, 62.4); rd(0, -46.5, 12, 31); rd(0, 46.5, 12, 31); rd(-46.5, 0, 31, 12); rd(46.5, 0, 31, 12); rd(0, -54, 28, 16);
+  g.fillStyle = '#cfd7df'; rd(0, 0, 50, 50);
   g.strokeStyle = '#ffffff12'; g.lineWidth = 1; const gs = ME.sc > 6 ? 5 : 10;
   for (let x = Math.ceil(x0 / gs) * gs; x <= x1; x += gs) { const [a] = meW2S(x, 0); g.beginPath(); g.moveTo(a, 0); g.lineTo(a, H); g.stroke(); }
   const z0 = ME.cz - H / 2 / ME.sc, z1 = ME.cz + H / 2 / ME.sc; for (let z = Math.ceil(z0 / gs) * gs; z <= z1; z += gs) { const [, b] = meW2S(0, z); g.beginPath(); g.moveTo(0, b); g.lineTo(W, b); g.stroke(); }

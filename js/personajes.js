@@ -20,21 +20,21 @@ window.CF_ORDEN = ["javi", "redbird", "gato", "sekza", "rocket", "ukyo", "mattux
 (function () {
   const TAU = Math.PI * 2;
   CF_PERSONAJES['javi'] = {
-    name: 'Javicubito', title: 'Lancero Cúbico', role: 'LANCERO', color: '#3fa9ff', hp: 92, spd: 1.02, ai: 'melee', stance: 'lancer', weapon: 'spear', m1set: [] /* ver Ataques basicos/Code/ataques-basicos.js */, introDraw: .15,
+    name: 'Javicubito', title: 'Lancero Cúbico', role: 'LANCERO', color: '#3fa9ff', hp: 92, spd: 0.88, ai: 'melee', stance: 'lancer', weapon: 'spear', m1set: [] /* ver Ataques basicos/Code/ataques-basicos.js */, introDraw: .15,
     desc: 'Pelea con una lanza de Minecraft que lleva en la espalda y saca al atacar. Golpea de lejos, embiste y arroja una lanza que vuelve sola a su mano.',
     stats: [3, 4, 3, 4, 3],
     skinData: 'personajes/javi/skin.png',
     skin: { skin: '#c8a07a', hair: '#4a2f1b', eye: '#3b82f6', shirt: '#2f6fd6', pants: '#22324d', shoes: '#333333', sleeve: 12 },
     skills: [
-      { n: 'Embestida', d: 'Carga con la lanza al frente y atraviesa a todos en el camino.', k: 'lunge', cd: 7, o: { dmg: 12 }, r: [2, 13], tags: 'gap gb' },
-      { n: 'Lanza Leal', d: 'Arroja la lanza. Si elimina al rival, queda clavada: acércate al cuerpo para recuperarla.', k: 'spearThrow', cd: 6, o: { dmg: 11 }, r: [3, 22], tags: 'proj' },
-      { n: 'Torbellino', d: 'Gira la lanza a tu alrededor, atrae a los rivales con cortes seguidos y al final los expulsa con un golpe fuerte.', k: 'whirl', cd: 9, o: {}, r: [0, 2.8], tags: 'close aoe' },
-      { n: 'Picado del Dragón', d: 'Salta sobre el rival y clava la lanza en el suelo.', k: 'slam', cd: 10, o: { radius: 3.8, dmg: 15, jump: 15, fwd: 4, track: true, upPose: 'spearThrowW', downPose: 'plunge', landPose: 'plunge' }, r: [2, 12], tags: 'gap aoe gb' },
+      { n: 'Lanza Relámpago', d: 'Combo Extender: carga eléctrica con sigilo celeste y estocada perforante que engancha con barrido relámpago dejando al rival aturdido para M1×3. En el aire: caída meteórica rompe-guardia (o Variante 4→1: Picado Relámpago con combo al suelo).', k: 'lunge', cd: 14, o: { dmg: 12 }, r: [2, 13], tags: 'gap close' },
+      { n: 'Ráfaga de Estocadas', d: 'Mini-combo anime de 4 tiempos que remata con estocada perforante. Variante: si se encadena rápido tras Lanza Relámpago, engancha a la víctima, la arrastra por el suelo y la lanza en ragdoll.', k: 'spearThrow', cd: 13, o: { dmg: 16 }, r: [0, 4.5], tags: 'close' },
+      { n: 'Asalto de Pértiga', d: 'Clava la lanza en el suelo para impulsarse con una patada voladora; si conecta, la arranca de un tirón y desata un combo continuado con estocada final rompe-guardia.', k: 'whirl', cd: 16, o: {}, r: [0, 4.5], tags: 'gap close gb' },
+      { n: 'Picado del Dragón', d: 'Mortal atrás con suspensión en el aire y lanzamiento meteórico rompe-guardia (Finisher al matar). En el aire: lanzamiento aéreo instantáneo. Combo 4→1: pulsa 1 en pleno salto para caer en Picado Relámpago.', k: 'javiDive', cd: 18, o: { radius: 4.0, dmg: 16 }, r: [2, 15], tags: 'proj aoe gb' },
     ],
     ult: { n: 'Lluvia de Lanzas', d: 'Salta y hace llover lanzas sobre la zona; la última es gigante.', k: 'spearRain', o: {}, r: [0, 18] },
     intro: [[0, 'reach', 700], [.3, 'thrust_w', 800], [.45, 'thrust', 1100], [.75, 'sweep_w', 800], [.88, 'sweep', 1100], [1.25, 'lancer', 400]],
-    cine: [[.12, 'reach'], [.3, 'twirlPose'], [.52, 'lancerAlt'], [.72, 'jCoil'], [.9, 'jLiftArc'], [1.05, 'jOver'], [1.19, 'jDrive'], [1.3, 'thrust'], [1.48, 'thrustRec'], [1.68, 'twirlPose'], [1.92, 'javiHero'], [2.24, 'jHeroBreath'], [2.55, 'javiHero']],
-    cineTwirl: [[.32, 1, .32], [1.5, 1, .38]], cineContacts: [1.19, 1.92],
+    cine: [[0, 'jAwkBow'], [.56, 'jAwkSnap'], [.94, 'jAwkSpin'], [1.18, 'jAwkFlourish'], [1.44, 'jAwkCoil'], [1.82, 'jAwkSky'], [2.16, 'jAwkApex'], [2.26, 'jAwkPlunge'], [2.30, 'jAwkPlant'], [3.14, 'jAwkHero'], [3.40, 'jAwkBreath']],
+    cineTwirl: [], cineContacts: [.54, .94, 1.18, 1.56, 2.30], cineEyes: .48, cineDur: 3.40,
     flourish: { dur: 1.1, anim: [[0, 'twirlPose', 600], [.45, 'lancerAlt', 700], [.85, 'lancer', 400]], twirl: [2, .45], needWeapon: true },
     // Habilidades que reemplazan a las normales al despertar (ulti)
     awk: [
@@ -45,10 +45,10 @@ window.CF_ORDEN = ["javi", "redbird", "gato", "sekza", "rocket", "ukyo", "mattux
     ],
     // Consejos de uso que salen en el Libro de habilidades (S1-S4 normales, A1-A4 despierto, F sin lanza, U ulti)
     consejos: {
-      'S1': 'Usala para cerrar distancia o rematar a alguien que huye. Rompe guardia: ideal contra rivales que se quedan bloqueando.',
-      'S2': 'Apuntá con la cámara (mejor con Shift lock). Si mata, la lanza queda clavada y peleás a puño limpio hasta recuperarla: no la tires si el rival está casi muerto y lejos.',
-      'S3': 'Metete en medio de varios rivales: los atrae con cortes y al final los expulsa. Combina muy bien después de la Embestida.',
-      'S4': 'Salta y busca solo al rival: buena para caer sobre un grupo o seguir a alguien que lanzaste por el aire.',
+      'S1': 'Usala para cerrar distancia o rematar a alguien que huye. Engancha con estocada relámpago para continuar M1×3, desde el aire para romper guardia, o encadenada tras 4 para activar Picado Relámpago.',
+      'S2': 'Mini-combo de cerca. Tip secreto: si conectás Lanza Relámpago (1) y enseguida tirás 2, se activa la variante de agarre, arrastre por el suelo y lanzamiento en ragdoll.',
+      'S3': 'Clava la lanza y patea en arco hacia adelante; si acierta la patada, saca la lanza del suelo, persigue al rival y remata rompiendo guardia (ideal para Wall Combo).',
+      'S4': 'Salta atrás en mortal y suspéndete en el aire para lanzar la lanza meteórica. Tip secreto: si apretás 1 mientras estás arriba en el aire de Picado del Dragón (4→1), desatás un picado eléctrico con combo continuado al caer.',
       'A1': 'Cruza la lanza y espera: si alguien te golpea durante 1,6 s, desvías el golpe y desatás un contraataque anime devastador (~4,5 s). Si nadie te golpea, no pasa nada.',
       'A2': 'Cinemática: si conecta, el rival no puede hacer nada hasta el final. Usala de cerca (hasta 6 bloques).',
       'A3': 'La única cinemática que agarra de lejos (4 a 20 bloques): perfecta para traer a alguien que se escapa.',
@@ -87,11 +87,11 @@ window.CF_ORDEN = ["javi", "redbird", "gato", "sekza", "rocket", "ukyo", "mattux
 (function () {
   const TAU = Math.PI * 2;
   CF_PERSONAJES['javi'].m1set = [
-  { anim: [[0, 'thrust_w', 900], [.05, 'thrust', 1400], [.16, 'thrustRec', 500]], stab: true, reach: 1.9, r: 1.15 },
-  { anim: [[0, 'sweep_w', 900], [.06, 'sweep', 1400], [.17, 'sweepRec', 500]], arc: { tilt: .12, len: 2.8, r: 2.2, w: .5, dir: 1 }, reach: 1.4, r: 1.6 },
-  { anim: [[0, 'lancerAlt', 900], [.05, 'thrust', 1400], [.16, 'thrustRec', 500]], stab: true, reach: 1.9, r: 1.15 },
-  { anim: [[0, 'overhead', 900], [.09, 'plunge', 1400], [.26, 'javiHero', 450]], arc: { tilt: 1.57, len: 2.2, r: 2.2, w: .6, dir: -1 }, reach: 1.7, r: 1.4, twirl: true },
-  { anim: [[0, 'thrust_w', 900], [.08, 'upthrust', 1400]], arc: { tilt: 1.57, len: 1.6, r: 2.2, dir: 1 }, reach: 1.6, r: 1.3, twirl: true },
+  { anim: [[0, 'thrust_w', 900], [.115, 'thrust', 1300], [.23, 'thrustRec', 500]], stab: true, reach: 1.95, r: 1.2 },
+  { anim: [[0, 'sweep_w', 900], [.12, 'sweep', 1300], [.24, 'sweepRec', 500]], arc: { tilt: .08, len: 2.8, r: 2.25, w: .55, dir: 1 }, reach: 1.55, r: 1.6 },
+  { anim: [[0, 'sweep_w', 900], [.135, 'sweep', 1300], [.26, 'sweepRec', 500]], arc: { tilt: -.48, len: 2.75, r: 2.25, w: .55, dir: -1 }, reach: 1.75, r: 1.55 },
+  { anim: [[0, 'thrust_w', 900], [.155, 'thrust', 1300], [.34, 'thrustRec', 500]], stab: true, reach: 2.1, r: 1.35 },
+  { anim: [[0, 'thrust_w', 900], [.15, 'upthrust', 1300]], arc: { tilt: 1.57, len: 1.8, r: 2.2, dir: 1 }, reach: 1.65, r: 1.35 },
   ];
 })();
 
@@ -631,7 +631,8 @@ window.CF_ORDEN = ["javi", "redbird", "gato", "sekza", "rocket", "ukyo", "mattux
     ],
     ult: { n: 'Pantalla Azul', d: 'Se cuelga con una Pantalla Azul de la Muerte que lanza una onda y llena todo de errores. Al despertar se cura del todo, Clippy crece y sus habilidades se vuelven puro caos de Windows.', k: 'serious', o: {}, r: [0, 12] },
     intro: [[0, 'idle', 500], [.5, 'castUp', 700], [1.0, 'point', 500], [1.4, 'idle', 400]],
-    cine: [[0, 'charge', 400], [.7, 'castUp', 600], [1.2, 'jump', 500]],
+    cine: [[0, 'idle'], [4.80, 'idle'], [4.86, 'jJlGlitchRise'], [5.26, 'jJlGlitchHero'], [5.58, 'jJlGlitchStand']],
+    cineDur: 5.75, cineNoBB: true,
     // Habilidades que reemplazan a las normales al despertar (ulti)
     awk: [
     { n: 'Lluvia de Errores', d: 'Marca una zona y le llueven ventanas de error del cielo: cada una explota al caer.', k: 'jlRain', cd: 11, o: { dmg: 3.6 }, r: [3, 24], tags: 'aoe' },

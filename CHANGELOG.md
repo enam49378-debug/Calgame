@@ -12,6 +12,40 @@ Para cambiar la versión: `GAME_VERSION` en `js/game.js`, el texto de `#gamever`
 
 ---
 
+## v1.15.0 · 2026-11-29 · Rediseño: Ciudad Aurora estilo Battlegrounds
+- **Mapa rediseñado:** Cristal Aurora animado en el centro de la plaza (gira, flota, anillos orbitales, fragmentos que orbitan y haz de luz), 4 arcos redondeados de acceso, 4 obeliscos, líneas de energía en el suelo, cintas de aurora boreal que se mueven y luciérnagas de energía.
+- **Muralla del mundo:** pared alta y larga alrededor de todo el mapa (64 tramos, pilares con cristal y franjas de neón) que tapa el borde; lomas verdes al pie, camino perimetral con farolas y más de 90 árboles.
+- **Muralla sólida:** ya no se puede atravesar ni subir a las lomas de afuera (anillo de colisión de 80 m de alto).
+- **Modelos:** árboles, arbustos, muros y monolitos de la arena, bancas y props mantienen sus modelos originales; los árboles nuevos de la muralla y del Paseo Sur usan el mismo modelo de la ciudad.
+- **Destinos y claros con sentido:**
+  - **Puerta Sakura** (final de la calle oeste): plaza de losas, torii con cartel, cerezo con pétalos que caen, farolillos de piedra y bancas.
+  - **Puerta de la Selva** (final de la calle este): portal de troncos con cartel, árbol anciano rodeado de piedras, antorchas con fuego animado y troncos para sentarse.
+  - **Claro de las Ruinas** (noroeste): columnata rota de 8 columnas (con dos huecos), altar escalonado, obelisco inclinado, columna caída y escombros.
+  - **Campamento** (noreste): fogata animada, dos carpas, troncos para sentarse, cajas y antorchas.
+  - **Detrás de la Torre Aurora:** paseo corto con farolas hasta el Lago Aurora.
+  - **Ring de Práctica** (lona azul, postes y cuerdas) con gradas a los lados, en su propio claro al este del parque (antes chocaba con el Lago Aurora).
+  - Todo con colisión, sin tapar los puntos de aparición, y el bosque se abre alrededor (zonas reservadas).
+- Carpas del campamento con forma de carpa de verdad (prisma con entrada), fogata con tres llamas y brasas, cerezo de la Puerta Sakura más chico y de rosa más claro.
+- Las bancas del Barrio Sakura (vista privada) ya no aparecen sobre la calle oeste en la partida, y ninguna banca pública se pone sobre un camino.
+- **Arreglo: la canción del emote Teto Birdbrain no sonaba.** Al arrancar el audio se borraba quién estaba bailando y al cuadro siguiente la canción se daba por terminada.
+- **Nada choca con los caminos:** el bosque, arbustos, rocas, ruinas y troncos caídos ya no se plantan sobre el camino perimetral, el paseo sur ni las calles este/oeste (zonas reservadas con margen según el tamaño de cada cosa). Las farolas de los caminos usan el mismo modelo que las de la plaza y no caen en los cruces.
+- **Caminos que conectan:** el paseo sur y nuevas calles este y oeste salen de las puertas de la plaza y desembocan en el camino perimetral. El viejo paseo marítimo ya no llega a chocar con la muralla y se quitó la cubierta de madera del muelle.
+- **Muralla sólida y fiel al modelo:** el anillo de colisión ahora sigue exactamente la cara interior de la muralla y los pilares también son macizos.
+- Arreglo: error al cargar (`CapsuleGeometry` no existe en esta versión de three.js); las gaviotas ya no aparecen en la partida.
+- **Paseo Sur coherente:** se quitó el arco del muelle y el sur ahora continúa el eje de la plaza: paseo con neón y marcas doradas, farolas, hileras de árboles, jardineras redondas y una puerta en arco al fondo, espejo de la Torre Aurora (se reemplazó el estanque).
+- La playa también deja de bloquear con colisiones invisibles (muelle, etc.).
+- **Sin playa en la partida:** la playa, el mar y sus eventos ya no existen en Ciudad Aurora (siguen en el título). El sur ahora es césped con un estanque con isla. El sistema de eventos sigue funcionando.
+- **Props:** ahora son macizos (colisión), más grandes y anchos (a la altura del jugador), con ubicaciones nuevas, y **ya no salen volando al caminar o correr contra ellos**: solo reaccionan a los ataques y a los lanzamientos.
+- **Colisiones:** pedestal y cristal, pilares de arcos, obeliscos, farolas, árboles y borde del estanque son sólidos.
+- **Javicubito: sonidos anime (estilo Battlegrounds), no más tonos de arcade.** Motor nuevo `js/audio/sfx_anime.js`: cada sonido se arma en capas (aire filtrado, metal de lanza, golpe grave con saturación, chisporroteo eléctrico, trueno y reverb corta) y se prepara una sola vez. Javi los usa en el combo M1 (corte de lanza e impactos ligero, medio y pesado), en sus 4 habilidades y en la ulti (silbido de cada lanza que cae, perforación, y meteoro, explosión y trueno de la lanza gigante). Cada sonido `an_*` se puede reemplazar por un archivo real desde el editor de audio.
+- **Javicubito: cada sonido según lo que hace la habilidad y en el momento de la animación.** Cargas eléctricas suenan a carga, las estocadas a perforación, los barridos pesados a corte pesado, el lanzamiento en picado a meteoro y los remates de rayo a trueno. Todos los golpes de sus habilidades (y de las de despertar y sus coreografías) usan los impactos anime en vez de `hit`/`heavy` de arcade.
+- **Javicubito: sonidos más realistas (anime, pero no fantasía).** Cortes como aire real, golpes con chasquido y golpe sordo (sin tanto bajo de explosión) y lo eléctrico queda de fondo. Sonidos reales nuevos: arrastre del cuerpo raspando el suelo, cuerpo que cae, agarre de ropa, pisadas y piedritas/escombros. En la variante 1→2 (Arrastre Relámpago) se oye el agarre, el azote contra el suelo, el raspado continuo, las pisadas de Javi y las piedras en cada raspón; clavar o arrancar la lanza, los cráteres y las lanzas de la ulti también levantan escombros.
+- **Todos los sonidos del juego, realistas.** Se rehicieron los que aún sonaban a fantasía (shing de lanza, estocada, carga y chispazo eléctrico como arco real, trueno, caída de meteoro como ráfaga de aire, explosión contra el suelo, lanza que vuelve con palmada al atraparla) y se reemplazaron los sonidos de arcade generales del juego: bloqueo, bloqueo pesado, guardia rota, contraataque, dashes (con pisada y grava), salto, KO (cuerpo que cae), activar la ulti, teletransporte, rayo, fuego y hielo. Si una clave tiene un archivo propio en el editor de audio, se respeta.
+- **Javicubito: efectos pulidos.** Chispas eléctricas en cada golpe limpio del M1 y destello de impacto en el remate; la lanza gigante de la ulti deja un cráter de grietas.
+- **Anuncios que no molestan (preparados, apagados hasta tener cuenta).** Solo en dos lugares: en la pantalla de carga antes de la pelea (nunca en la primera de la sesión, después cada 3 entradas, saltable a los 3 s) y en el botón del menú de inicio «VER ANUNCIO · APOYAR EL JUEGO», que da un emote o cosmético al azar que aún no tengas (cada 10 min, máximo 3 por día). Nada a los costados ni durante la pelea. Se configura en `config/anuncios.js` (`proveedor: 'ninguno'` hasta tener la red de anuncios); en localhost se ve un anuncio de prueba. Si el anuncio no carga, el juego sigue igual.
+  - **Google AdSense conectado:** código de verificación en `index.html`, `ads.txt` en la raíz y dominios de Google permitidos en la seguridad de la página. Los anuncios automáticos de AdSense quedan apagados. Los del juego usan los anuncios para juegos de AdSense (`adBreak`: «next» en la carga y «reward» en el botón), y se encienden con `adsense.juegos: true` en `config/anuncios.js` cuando Google los habilite. Mientras corre un anuncio, el juego se calla.
+- **Rediseño de personajes:** por ahora solo Javicubito está activo; los demás están desactivados (no borrados). Para volver a activarlos: `ROSTER_ACTIVO` en `js/game.js`.
+
 ## v1.14.0 · 2026-11-23 · Código ordenado y arreglos
 - **Código más ordenado:** `js/game.js` bajó de 17.700 a unas 15.400 líneas. Las partes que estaban mezcladas ahora viven en su propio archivo, con el mismo patrón de `js/graficos/` (fábricas que `game.js` crea en su lugar, sin exponer nada en la consola):
   - `js/ui/`: ventanitas (alert, confirm y prompt) y minimapa.

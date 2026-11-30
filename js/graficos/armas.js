@@ -70,7 +70,8 @@ function setSpear(o, out) {
   if (out && D.ownsMissingSpear(o)) return;
   const s = o.spear; if (!s) return;
   (out ? o.model.gripRot : o.model.backHold).add(s);
-  s.position.set(0, 0, out ? 0 : -7 * PX); o.spearOut = out;
+  s.position.set(0, 0, out ? 0 : -7 * PX); s.quaternion.set(0, 0, 0, 1);
+  o.spearOut = out; o.spearGlide = null; o._spearPending = null;
 }
 
   return { WEAPONS, addEyes, buildScepter, buildSpear, buildSword, buildVoxelWeapon, eyeGlow, setSpear };
