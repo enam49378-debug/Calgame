@@ -18,7 +18,9 @@ const MALL_BB = {
   slides: [
     { src: 'assets/billboard/ad1.jpg', tag: 'MEME DEL DÍA', title: 'PELIGRO EN LA PLAYA: HELICÓPTERO' },
     { src: 'assets/billboard/ad2.jpg', tag: 'DUELO ÉPICO', title: 'JAVI VS SEKZA: CHOQUE DE TITANES' },
-    { src: 'assets/billboard/ad3.jpg', tag: 'MOMENTO VIRAL', title: 'CALFIGHT COMMUNITY HIGHLIGHT' },
+    { src: 'assets/billboard/ad3.jpg', tag: 'MOMENTO VIRAL', title: '¡RECUPERAMOS GARABATOS!' },
+    { src: 'assets/billboard/ad4.jpg', tag: 'ESPECIAL', title: 'CORRIDA DORADA DE LA SUERTE' },
+    { src: 'assets/billboard/ad5.jpg', tag: 'MEME DEL DÍA', title: '¿TE ARDE?' },
     { src: 'assets/calfight_banner.png', tag: 'TORNEO OFICIAL', title: '¡GRAN FINAL DE CALFIGHT 2026!' },
     { src: 'assets/billboard/ad_mar.jpg', tag: 'NUEVA ACTUALIZACIÓN', title: '¡ACTUALIZACIÓN DEL MAR PROFUNDO!' },
     { src: 'assets/banner_calfight_discord.png', tag: 'COMUNIDAD', title: 'ÚNETE A NUESTRO DISCORD' }
