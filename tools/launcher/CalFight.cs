@@ -88,7 +88,25 @@ namespace CalFightLauncher
                 "--disable-translate " +
                 "--no-first-run " +
                 "--no-default-browser-check " +
-                "--disable-features=Translate,OptimizationHints,MediaRouter",
+                // Rendimiento (el juego tiene su propio límite de FPS en Ajustes → Gráficos):
+                // --disable-gpu-vsync + --disable-frame-rate-limit: el navegador deja de trabar los FPS en la frecuencia
+                //   del monitor (60 Hz) y el juego puede ir a 100, 144, 200+ FPS
+                // --force_high_performance_gpu: en laptops con dos GPU usa la dedicada (NVIDIA/AMD), no la integrada
+                // --ignore-gpu-blocklist + --enable-gpu-rasterization + --enable-zero-copy: aceleración gráfica completa
+                //   incluso en GPUs viejas que Chrome deja en la lista negra (PC modestas)
+                // --disable-background-timer-throttling / --disable-renderer-backgrounding /
+                //   --disable-backgrounding-occluded-windows: Windows no frena el juego si otra ventana lo tapa un momento
+                // BatterySaverModeAvailable: el ahorro de energía de Chrome no limita a 30/60 FPS con la laptop desenchufada
+                "--disable-gpu-vsync " +
+                "--disable-frame-rate-limit " +
+                "--force_high_performance_gpu " +
+                "--ignore-gpu-blocklist " +
+                "--enable-gpu-rasterization " +
+                "--enable-zero-copy " +
+                "--disable-background-timer-throttling " +
+                "--disable-renderer-backgrounding " +
+                "--disable-backgrounding-occluded-windows " +
+                "--disable-features=Translate,OptimizationHints,MediaRouter,BatterySaverModeAvailable,HighEfficiencyModeAvailable",
                 targetUrl,
                 dataDir
             );

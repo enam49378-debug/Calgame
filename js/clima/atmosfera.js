@@ -280,6 +280,7 @@ function setCityWeather(mode){if(mode!=='auto'&&!WX_PRESETS[mode])return;if(atmo
   for(const p of CITY.lamps){
     const pool=add(new THREE.Mesh(new THREE.PlaneGeometry(8,8),WX.lampPoolMat));pool.rotation.x=-Math.PI/2;pool.position.set(p.x,.11,p.z);
     const halo=add(new THREE.Sprite(WX.lampHaloMat));halo.position.set(p.x,3.65,p.z);halo.scale.set(1.8,1.8,1);
+    (WX.lampGlow||(WX.lampGlow=[])).push(pool,halo);
   }
   for(let i=0;i<4;i++){const light=new THREE.PointLight(0xffc584,0,12,2);scene.add(light);WX.lampLights.push(light);}
   // Chorros de agua de la fuente; permanecen dentro de su base de colisión.
@@ -383,6 +384,10 @@ function updateCityWeather(dt,instant=false){
   }else if(betaNow&&zzz){
     WX.lampHaloMat.opacity=lampB?0:lights*(.38+WX.rain*.20);
   }
+  // Charcos y halos de los faroles: con opacidad 0 (de día) igual costaban un draw call cada uno; se ocultan.
+  // En calidad Baja solo cerca (90 m) y en Mínima/Ultra baja a 45 m (js/graficos/rendimiento.js).
+  if(WX.lampGlow){const onP=WX.lampPoolMat.opacity>.004,onH=WX.lampHaloMat.opacity>.004,PS=window.CF_PERF&&window.CF_PERF.STATE,lim=PS&&!PS.ultra&&PS.nivel>=2?(PS.nivel>=3?45:90):1e9,cp=camera.position;
+    for(const g of WX.lampGlow){g.visible=(g.isSprite?onH:onP)&&Math.abs(g.position.x-cp.x)+Math.abs(g.position.z-cp.z)<lim;}}
   // Se reasignan las luces más próximas sin crear objetos ni ordenar todo el arreglo por cuadro.
   const kL=WX.lampLights.length;
   if(kL>0&&CITY.lamps.length>0){

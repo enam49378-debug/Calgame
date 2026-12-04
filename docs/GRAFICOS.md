@@ -45,3 +45,44 @@ Las mejoras visuales experimentales (sombras nítidas 2048/3072 con texel-snap y
   - En la web pública, **únicamente** para el **Owner** (cuenta verificada con correo Owner en Firebase Auth `SOC.owner` o desbloqueo `DEV.on` mediante la clave privada de `CLAVE_DUENO.txt`).
 - **Para jugadores normales en la web pública**: `ZZZ_U.beta` permanece en `0`, manteniendo la iluminación, sombras (`1024×1024`), opciones de menú y shaders estables previos sin exponer la beta.
 - **Comparar vistas como Owner**: Desde la consola del Owner (`F2`) puedes alternar en vivo entre vista beta y vista de jugador normal con el botón **Beta ZZZ** o el comando `/beta [on|off]`.
+
+## Emisor estilo Roblox (`js/graficos/emisor_rbx.js`)
+Réplica de la semántica de `ParticleEmitter` de Roblox, estudiada de un `.rbxl` con packs de VFX de la comunidad
+(solo se copiaron los **parámetros**, no las texturas: todas se dibujan en canvas).
+- Un efecto = varias capas (emisores) disparadas a la vez con `EmitCount` y `EmitDelay` (`n` y `d` en la receta).
+- `size` / `tr` (transparencia) son curvas `[[t, valor, envelope], ...]`; `out(a, b)` = crece rápido y frena.
+- `o`: 0 mira a la cámara · 1 igual pero con arriba fijo · 2 raya paralela a la velocidad · 3 anillo perpendicular a la velocidad.
+- `drag` = pierde la mitad de la velocidad cada `1/drag` s · `sq` < 0 estira a lo alto · `le` ≥ .5 = brillo aditivo · `z` = acercar a la cámara.
+- Flipbooks 4x4 en modo OneShot (`smoke4`, `fire4`, `impact4`, `circle4`).
+- Recetas: `hitWind`, `boom`, `fireball`, `crater`, `ground`, `charge`, `elec`, `flash`. Paletas: `javi`, `fuego`, `morado`.
+- Uso: `VFXTSB.rbx('boom', pos, { scale, pal: 'javi' })`. En local: `vfxRbx('charge', { pal: 'javi' })` en consola lo dispara delante del jugador.
+- `VFXTSB.explosion` (ultis) y `VFXTSB.small` (cada lanza del Ejército) ya apilan estas recetas.
+
+## Rendimiento y presets (`js/graficos/rendimiento.js` → `window.CF_PERF`)
+
+Se carga antes de `calidad_post.js`. Niveles: **Ultra** (`'ultra'`, encima de Alta) · 0 Alta · 1 Media · 2 Baja · 3 Mínima · 4 Ultra baja. Los valores de cada uno están en `CF_PERF.PRESETS`.
+
+| Técnica | Dónde | Qué hace |
+|---|---|---|
+| Detección del equipo | `CF_PERF.detectar(renderer)` | Puntaje por GPU (débil / integrada / dedicada potente / sin aceleración), móvil, núcleos, RAM, texturas máx. y pantallas 4K → nivel recomendado del modo Auto. |
+| Distancia de dibujado | `CF_PERF.distancia()` (en `renderView`) | Recorta `camera.far` (400 → 115 m) y la niebla tapa el borde; los domos de cielo se achican para no cortarse. No toca cinemáticas que pidan `far` > 400. |
+| Matrices ocultas | `Object3D.prototype.updateMatrixWorld` parcheado | Objetos con `cfSkip` (ciudad, props, mar, centro comercial, faroles) no se recalculan mientras están ocultos: de ~3,5 ms a ~1 ms por cuadro. Marcar más con `CF_PERF.estatico(obj)` **solo si es estático**. |
+| Partículas | `emisor_rbx.js` | Pool de mallas (sin crear material/textura por partícula), hojas animadas con textura compartida (`onBeforeRender`), tope `700 × fx`. |
+| Presupuesto de efectos | `CF_PERF.STATE.fx / dest` | Multiplica partículas y destrucción (`PERF_FX`, `PERF_DEST`) según el nivel o la opción «Partículas y efectos». |
+| Sombras | `renderView` | Se recalculan cada `shEvery` cuadros (Ultra 1, Alta 2 salvo >90 FPS, Baja… 3). |
+| Auto sin tirones | `gfxWatch` | En plena pelea primero baja resolución (DRS), después 2 pasos suaves (distancia ×0.78, partículas ×0.7, sombras más espaciadas, sin bloom). Cambiar de nivel recompila shaders, así que es lo último. |
+| Medio ritmo | `CF_PERF.medioRitmo` / `MR()` en game.js | Mar, playa, cartel del mall y tráfico se actualizan 1 de cada 2 cuadros en Mínima/Ultra baja. |
+| Faroles | `atmosfera.js` | Charcos/halos con opacidad 0 (de día) ya no se dibujan; en calidades bajas solo cerca. |
+| Props | `cityCull0` | Bancos, conos, etc. a 80 % de distancia en Baja y 60 % en Mínima/Ultra baja. |
+
+Menú (Ajustes → Gráficos): preset con Ultra, distancia de dibujado, partículas y efectos, resolución dinámica, escala 50–100 %, límite de 30/90 FPS y una línea con el equipo detectado, el nivel recomendado y los FPS en vivo (`#gfx-hw`).
+
+### Precarga de shaders y texturas (`warmMatch` en game.js + `CF_CARGA.partida` en js/carga_partida.js)
+La primera pelea de la sesión muestra la pantalla de carga mientras: sube todas las texturas de la escena (`renderer.initTexture`), compila los shaders de todo lo que hay en la escena aunque el culling lo tenga oculto (`renderer.compile`), dispara efectos de prueba delante de la cámara (explosión, golpes, recetas del emisor, cráter, decals) y dibuja dos cuadros completos con sombras y posprocesado; después adelanta esos efectos hasta que terminan. Las peleas siguientes solo hacen `renderer.compile` (lo nuevo), sin pantalla. Medido: girar la cámara al empezar bajó de 15 ms de promedio y 27 ms de pico a 7 y 13 ms; los primeros efectos de 22 a 12 ms. Estado en `window.CF_PRECARGA` (`ms`, `progs`).
+
+### Partículas en lotes (`emisor_rbx.js`)
+Cada partícula es un objeto liviano fuera de la escena; al final de `update()` se vuelcan en `InstancedMesh` agrupados por (textura, mezcla, orden). Color/opacidad (`iCol`) y cuadro de la hoja (`iUv`) van por instancia. Medido: 235 partículas en 26 draw calls (antes 1 por partícula).
+
+### CalFight.exe (`tools/launcher/CalFight.cs`, C# .NET Framework)
+Abre Chrome/Edge en modo app con flags de rendimiento: sin vsync ni tope de cuadros (el juego se limita solo a 240 si el jugador no eligió límite), GPU dedicada en laptops, sin lista negra de GPU, rasterización por GPU, sin frenado en segundo plano y sin ahorro de energía. Compilar:
+`C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /optimize+ /out:CalFight.exe /win32icon:assets\icon.ico /r:System.Windows.Forms.dll /r:Microsoft.CSharp.dll /r:System.Core.dll tools\launcher\CalFight.cs`

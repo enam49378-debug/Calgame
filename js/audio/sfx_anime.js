@@ -276,6 +276,81 @@ window.CF_AUDIO.crearSfxAnime = function crearSfxAnime(D) {
     rl_ice: { dur: .5, lvl: .5, vr: .08, fx: { drive: 1.2, wet: .1, room: .5 }, build(oc, o) {
       noise(oc, o, { dur: .3, buf: crackleBuf(oc, .35, .05), type: 'highpass', f0: 4000, q: .7, peak: .9 });
       metal(oc, o, { f: 3200, dur: .15, peak: .15 });
+    } },
+
+    // ===== estilo TSB (The Strongest Battlegrounds): graves con cuerpo, golpe seco, colas con reverb =====
+    // Cada uno combina: transitorio (el "click" que se siente), cuerpo medio, sub grave que cae y aire/cola.
+    // golpe de combate pesado y limpio
+    tsb_impact: { dur: .9, lvl: .85, vr: .06, fx: { drive: 2.2, wet: .16, room: .8, decay: 2.8 }, build(oc, o) {
+      noise(oc, o, { dur: .012, type: 'highpass', f0: 2500, q: .6, peak: 1, a: .0005 });       // chasquido
+      osc(oc, o, { dur: .14, f0: 180, f1: 70, peak: .9 });                                     // cuerpo
+      osc(oc, o, { dur: .45, f0: 62, f1: 30, peak: 1, a: .002 });                              // sub que cae
+      noise(oc, o, { dur: .16, type: 'lowpass', f0: 1400, f1: 300, q: .7, peak: .7, a: .001 }); // carne/aire
+      noise(oc, o, { t: .01, dur: .3, f0: 900, f1: 3000, q: .6, peak: .18, a: .02 });          // aire que se abre
+    } },
+    // estallido épico (despertar): sub largo, golpe saturado, cola de aire brillante, escombros y lanza que vibra
+    tsb_boom_epic: { dur: 3.2, lvl: 1.0, vr: .02, fx: { drive: 2.4, wet: .32, room: 2.2, decay: 2.0 }, build(oc, o) {
+      noise(oc, o, { dur: .02, type: 'highpass', f0: 1800, q: .6, peak: 1, a: .0005 });
+      osc(oc, o, { dur: .25, f0: 140, f1: 55, peak: 1 });
+      osc(oc, o, { dur: 1.6, f0: 55, f1: 22, peak: 1, a: .003, sweep: 1.2 });
+      noise(oc, o, { dur: 1.4, type: 'lowpass', f0: 2200, f1: 120, q: .6, peak: .9, a: .002, sweep: 1.1 });
+      noise(oc, o, { t: .04, dur: 1.8, type: 'highpass', f0: 5000, f1: 2500, q: .5, peak: .22, a: .05 });   // brillo de aire
+      noise(oc, o, { t: .08, dur: 1.2, buf: crackleBuf(oc, 1.3, .008), f0: 2600, q: .7, peak: .4 });       // escombros
+      metal(oc, o, { t: .01, f: 620, dur: 1.4, peak: .12, drop: .985 });                                     // la lanza vibrando
+    } },
+    // ráfaga veloz (impulsos): empuje grave + aire que pasa con efecto Doppler
+    tsb_whoosh: { dur: .8, lvl: .7, vr: .06, fx: { drive: 1.4, wet: .14, room: .7 }, build(oc, o) {
+      osc(oc, o, { dur: .18, f0: 90, f1: 45, peak: .7 });
+      noise(oc, o, { dur: .22, f0: 300, f1: 2600, q: 1.1, peak: .9, a: .03, sweep: .2 });
+      noise(oc, o, { t: .18, dur: .35, f0: 2600, f1: 700, q: 1.0, peak: .6, a: .005 });
+      noise(oc, o, { dur: .45, type: 'lowpass', f0: 500, f1: 900, q: .6, peak: .45, a: .04 });
+    } },
+    // arranque supersónico: desgarro de aire + estampido
+    tsb_launch: { dur: 1.4, lvl: .9, vr: .03, fx: { drive: 2.2, wet: .22, room: 1.3, decay: 2.4 }, build(oc, o) {
+      noise(oc, o, { dur: .015, type: 'highpass', f0: 2200, q: .6, peak: 1, a: .0005 });
+      osc(oc, o, { dur: .7, f0: 75, f1: 28, peak: 1, a: .002 });
+      noise(oc, o, { dur: .5, f0: 200, f1: 3200, q: .9, peak: .8, a: .01, sweep: .35 });
+      noise(oc, o, { t: .05, dur: .9, type: 'lowpass', f0: 900, f1: 150, q: .6, peak: .6, a: .01 });
+      noise(oc, o, { t: .02, dur: .6, buf: crackleBuf(oc, .7, .01), f0: 2800, q: .7, peak: .3 });
+    } },
+    // carga de poder que sube (riser): aire que se cierra, zumbido que sube y brillo
+    tsb_charge: { dur: 1.3, lvl: .55, vr: .03, fx: { drive: 1.5, wet: .2, room: 1.0 }, build(oc, o) {
+      noise(oc, o, { dur: 1.1, type: 'lowpass', f0: 180, f1: 3800, q: .9, peak: .8, swell: true });
+      buzz(oc, o, { dur: 1.1, f: 70, f1: 150, cut: 1100, peak: .4, swell: true });
+      noise(oc, o, { dur: 1.1, type: 'highpass', f0: 3000, f1: 7000, q: .6, peak: .25, swell: true });
+      noise(oc, o, { dur: 1.0, buf: crackleBuf(oc, 1.1, .006), type: 'highpass', f0: 2500, q: .7, peak: .25, swell: true });
+    } },
+    // pisada de carrera pesada: golpe grave + tierra
+    tsb_step: { dur: .35, lvl: .55, vr: .14, fx: { drive: 1.6, wet: .05, room: .35 }, build(oc, o) {
+      osc(oc, o, { dur: .09, f0: 120, f1: 48, peak: .9 });
+      noise(oc, o, { dur: .06, type: 'lowpass', f0: 700, q: .7, peak: .7, a: .001 });
+      noise(oc, o, { dur: .12, buf: crackleBuf(oc, .16, .03), f0: 2600, q: .7, peak: .35 });
+    } },
+    // cae de rodillas: golpe sordo del cuerpo + tela + polvo
+    tsb_kneel: { dur: .9, lvl: .8, vr: .05, fx: { drive: 1.8, wet: .12, room: .7 }, build(oc, o) {
+      osc(oc, o, { dur: .22, f0: 100, f1: 38, peak: 1 });
+      noise(oc, o, { dur: .18, type: 'lowpass', f0: 600, f1: 200, q: .7, peak: .85, a: .001 });
+      noise(oc, o, { t: .01, dur: .2, f0: 800, f1: 1600, q: .7, peak: .3, a: .01 });
+      noise(oc, o, { t: .02, dur: .45, buf: crackleBuf(oc, .5, .015), type: 'highpass', f0: 1800, q: .7, peak: .3 });
+    } },
+    // giro de lanza: dos pasadas de aire ("vuum vuum")
+    tsb_spin: { dur: .8, lvl: .55, vr: .06, fx: { drive: 1.2, wet: .12, room: .6 }, build(oc, o) {
+      noise(oc, o, { dur: .2, f0: 350, f1: 1400, q: 1.3, peak: .8, swell: true });
+      noise(oc, o, { t: .2, dur: .2, f0: 380, f1: 1600, q: 1.3, peak: .9, swell: true });
+      noise(oc, o, { t: .4, dur: .22, f0: 400, f1: 1800, q: 1.3, peak: .7, swell: true });
+    } },
+    // la lanza se clava en el suelo: metal + tierra
+    tsb_spear_plant: { dur: 1.0, lvl: .7, vr: .04, fx: { drive: 1.6, wet: .16, room: .8 }, build(oc, o) {
+      noise(oc, o, { dur: .02, f0: 2200, q: 1, peak: 1, a: .0005 });
+      metal(oc, o, { f: 880, dur: .7, peak: .22, drop: .99 });
+      osc(oc, o, { dur: .2, f0: 130, f1: 55, peak: .8 });
+      noise(oc, o, { t: .01, dur: .4, buf: crackleBuf(oc, .45, .02), f0: 2400, q: .7, peak: .45 });
+    } },
+    // brillo de ojos: "shing" cristalino con cola
+    tsb_glint: { dur: 1.4, lvl: .45, vr: .02, fx: { drive: 1, wet: .35, room: 1.6, decay: 2.2 }, build(oc, o) {
+      metal(oc, o, { f: 2400, dur: 1.0, peak: .3, drop: 1.0 });
+      noise(oc, o, { dur: .25, type: 'highpass', f0: 4000, f1: 9000, q: .7, peak: .5, a: .005 });
+      osc(oc, o, { dur: .3, f0: 70, f1: 40, peak: .5 });
     } }
   };
 
@@ -321,6 +396,8 @@ window.CF_AUDIO.crearSfxAnime = function crearSfxAnime(D) {
     an_elec_charge: 'zap', an_zap: 'zap', an_thunder: 'boom', an_jump_air: 'jump', an_meteor: 'dash_front', an_explosion: 'boom', an_return: 'swing', an_spear_fall: 'swing',
     an_drag: 'dash', an_body_fall: 'heavy', an_grab: 'grab', an_step: 'hit', an_debris: 'break',
     rl_block: 'block', rl_block_heavy: 'block_heavy', rl_guard_break: 'break', rl_counter: 'counter', rl_dash: 'dash', rl_dash_side: 'dash_side', rl_dash_back: 'dash_back',
-    rl_ko: 'ko', rl_ult: 'ult', rl_tp: 'tp', rl_beam: 'beam', rl_fire: 'fire', rl_ice: 'ice' };
+    rl_ko: 'ko', rl_ult: 'ult', rl_tp: 'tp', rl_beam: 'beam', rl_fire: 'fire', rl_ice: 'ice',
+    tsb_impact: 'heavy', tsb_boom_epic: 'boom', tsb_whoosh: 'dash_front', tsb_launch: 'boom', tsb_charge: 'zap', tsb_step: 'hit',
+    tsb_kneel: 'heavy', tsb_spin: 'dash', tsb_spear_plant: 'heavy', tsb_glint: 'slash' };
   return { has, play, warm, FALLBACK, KEYS: Object.keys(RECIPES) };
 };

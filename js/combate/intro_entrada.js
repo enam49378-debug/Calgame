@@ -6,58 +6,108 @@ window.CF_COMBATE = window.CF_COMBATE || {};
 window.CF_COMBATE.crearIntroEntrada = function crearIntroEntrada(D) {
   'use strict';
   const { V3, clamp, fwd, rightOf, scene, camera, groundAt, citySegment, buildSpear, setSpear,
-          burst, animeSlash, animeEyeGlint, sfx, bbSet, javiBBTrack, buildTrack, G, cam, endCamScript } = D;
+          burst, animeSlash, animeEyeGlint, sfx, bbSet, javiBBTrack, buildTrack, G, cam, endCamScript,
+          animeGroundSeal, animeDustRing, animeLightning, ringAt, camPunch, screenFlash, CAMFX } = D;
 
   const ss = k => { const u = clamp(k, 0, 1); return u * u * (3 - 2 * u); };
   const lerp = (a, b, k) => a + (b - a) * k;
 
   // Escenas de entrada personalizadas (convertidas desde BBS .dat)
   const INTROS = {
+    // Javicubito: entrada estilo pelea anime (3.2s). Animación: entrada_mundo (tools/autor_javi_habilidades_anime.py)
+    //   0.00-0.30 su lanza cae del cielo y se clava   0.30-0.78 Javi cae del cielo
+    //   0.78 aterrizaje de superhéroe (cráter)   1.18 levanta la mirada   1.30-1.58 camina hasta la lanza
+    //   1.62 la arranca y la gira   2.20 guardia con pisotón   2.75-3.20 la cámara queda detrás para jugar
     javi: {
-      dur: 2.25,
+      dur: 3.2,
       clip: 'entrada_mundo',
-      grabAt: 1.7,
-      apos: [
-        [0.0, 0.0, 0.0, -3.844], [0.05, 0.0, 0.0, -3.679], [0.1, 0.0, 0.0, -3.463], [0.15, 0.0, 0.0, -3.205],
-        [0.2, 0.0, 0.0, -2.914], [0.25, 0.0, 0.0, -2.597], [0.3, 0.0, 0.0, -2.264], [0.35, 0.0, 0.0, -1.922],
-        [0.4, 0.0, 0.0, -1.58], [0.45, 0.0, 0.0, -1.247], [0.5, 0.0, 0.0, -0.93], [0.55, 0.0, 0.0, -0.639],
-        [0.6, 0.0, 0.0, -0.381], [0.65, 0.0, 0.0, -0.165], [0.7, 0.0, 0.0, 0.0], [2.25, 0.0, 0.0, 0.0]
+      grabAt: 1.62,
+      // [t, x (derecha), y (altura sobre el suelo), z (adelante)]
+      apos: (() => {
+        const r = [[0, 0, 16, 0], [0.30, 0, 16, 0]];
+        for (let i = 1; i <= 12; i++) { const u = i / 12; r.push([0.30 + 0.48 * u, 0, 16 * (1 - u * u), 0]); }   // cae acelerando
+        r.push([1.30, 0, 0, 0]);
+        for (let i = 1; i <= 6; i++) { const u = i / 6; r.push([1.30 + 0.28 * u, 0, 0, 0.85 * (u * u * (3 - 2 * u))]); }   // camina hasta la lanza
+        r.push([3.2, 0, 0, 0.85]);
+        return r;
+      })(),
+      // lanza suelta: [t, x, y, z, rotX (inclinación, + = punta abajo), rotY, rotZ]
+      spear: (() => {
+        const X = 0.12, Y = 1.04, Z = 1.6, RX = 1.35;
+        const dy = -Math.sin(RX), dz = Math.cos(RX), L = 13;
+        const r = [];
+        for (let i = 0; i <= 6; i++) { const u = i / 6, k = 1 - u; r.push([0.30 * u, X, Y - dy * L * k, Z - dz * L * k, RX, 0, 0]); }   // cae en línea recta
+        for (let i = 1; i <= 24; i++) { const t = 0.30 + i * 0.05; r.push([t, X, Y, Z, RX + 0.12 * Math.sin((t - 0.30) * 42) * Math.exp(-(t - 0.30) * 5), 0, 0]); }   // vibra clavada
+        r.push([1.62, X, Y, Z, RX, 0, 0]);
+        return r;
+      })(),
+      events: [
+        { t: 0.30, fn(f, I, fx) {   // la lanza se clava
+          const p = fx.at(0.12, 0, 1.6);
+          fx.seal(p, 2.6, .6); fx.dust(p, 14, 2.6); fx.ring(p, '#7ef6ff', 3.2, .35);
+          fx.bolt(fx.at(0.12, 9, 1.0), p); fx.sfx('tsb_impact', p, 1); fx.sfx('tsb_spear_plant', p, .9); fx.sfx('an_thunder', p, .5);
+          fx.hit(.35, .3, 6);
+        } },
+        { t: 0.40, fn(f, I, fx) { fx.sfx('an_meteor', f.pos, .7); } },   // Javi cayendo
+        { t: 0.78, fn(f, I, fx) {   // aterrizaje de superhéroe
+          const p = fx.at(0, 0, 0);
+          fx.seal(p, 3.4, .8); fx.dust(p, 20, 3.4); fx.ring(p, '#ffffff', 4.2, .32); fx.ring(p, f.ch.color || '#3fa9ff', 5.4, .45);
+          fx.sfx('tsb_kneel', p, 1); fx.sfx('tsb_impact', p, .9); fx.sfx('an_debris', p, .7);
+          fx.hit(.55, .45, 10); fx.flash(.12);
+        } },
+        { t: 1.18, fn(f, I, fx) {   // mirada
+          fx.glint(f); fx.sfx('tsb_glint', f.pos, .9); fx.hit(.2, .15, 0);
+        } },
+        { t: 1.66, fn(f, I, fx) { fx.dust(fx.at(0.12, 0, 1.6), 10, 1.6); fx.sfx('tsb_spear_plant', f.pos, .6); } },   // la arranca: tierra
+        { t: 1.80, fn(f, I, fx) { fx.sfx('tsb_spin', f.pos, .9); } },
+        { t: 2.20, fn(f, I, fx) {   // guardia con pisotón
+          fx.dust(f.pos, 10, 1.8); fx.sfx('tsb_impact', f.pos, .6); fx.sfx('an_shing', f.pos, .7);
+          fx.slash(f); fx.hit(.3, .3, 5);
+        } },
       ],
-      spear: [
-        [0.0, 0.323, 1.081, -0.384, -1.78, 0.0, 0.0], [0.7, 0.323, 1.081, -0.384, -1.78, 0.0, 0.0],
-        [0.75, 0.323, 1.081, -0.384, -2.174, 0.0, 0.0], [0.8, 0.329, 1.377, -0.256, -2.726, 0.0, 0.0],
-        [0.85, 0.336, 1.823, -0.067, -3.376, 0.0, 0.0], [0.9, 0.345, 2.302, 0.142, -4.064, 0.0, 0.0],
-        [0.95, 0.353, 2.698, 0.33, -4.73, 0.0, 0.0], [1.0, 0.359, 2.894, 0.459, -5.108, 0.0, 0.0],
-        [1.05, 0.359, 2.715, 0.459, -5.486, 0.0, 0.0], [1.1, 0.359, 2.537, 0.459, -5.864, 0.0, 0.0],
-        [1.15, 0.359, 2.358, 0.459, -6.242, 0.0, 0.0], [1.2, 0.359, 2.18, 0.459, -6.621, 0.0, 0.0],
-        [1.25, 0.359, 2.001, 0.459, -6.999, 0.0, 0.0], [1.3, 0.359, 1.822, 0.459, -7.377, 0.0, 0.0],
-        [1.35, 0.359, 1.644, 0.459, -7.755, 0.0, 0.0], [1.4, 0.359, 1.644, 0.459, -8.133, 0.0, 0.0],
-        [1.7, 0.359, 1.644, 0.459, -8.133, 0.0, 0.0]
-      ],
-      // Cámara orbital 3/4 siempre a >= 3 m de Javi y la lanza (nunca detrás/dentro de su espalda)
       camFn(t, f, outPos, outLook) {
-        let ox, oy, oz, ax, ay, az, fov, roll = 0;
-        if (t < 0.70) {
-          const w = ss(t / 0.70);
-          ox = lerp(2.35, 2.95, w); oy = lerp(1.55, 1.42, w); oz = lerp(2.75, 0.85, w);
-          ax = lerp(0.12, 0.15, w); ay = lerp(1.18, 1.25, w); az = lerp(-1.55, 0.0, w);
-          fov = lerp(46, 44, w); roll = lerp(0.02, 0.05, w);
-        } else if (t < 1.70) {
-          const w = ss((t - 0.70) / 1.00);
-          ox = lerp(2.95, 1.45, w); oy = lerp(1.42, 1.32, w); oz = lerp(0.85, -2.95, w);
-          ax = lerp(0.15, 0.12, w); ay = lerp(1.25, 1.42, w); az = lerp(0.0, 0.18, w);
-          fov = lerp(44, 42, w); roll = lerp(0.05, 0.03, w);
-        } else {
-          const w = ss((t - 1.70) / 0.55);
-          ox = lerp(1.45, 0.0, w); oy = lerp(1.32, 2.25, w); oz = lerp(-2.95, -4.60, w);
-          ax = lerp(0.12, 0.0, w); ay = lerp(1.42, 1.35, w); az = lerp(0.18, 0.50, w);
-          fov = lerp(42, 58, w); roll = lerp(0.03, 0.0, w);
+        const P = f.pos, O = INTRO.origin;
+        const put = (x, y, z) => outPos.copy(O).addScaledVector(INTRO.perp, x).addScaledVector(INTRO.dir, z).setY(O.y + y);
+        const look = (x, y, z) => outLook.copy(O).addScaledVector(INTRO.perp, x).addScaledVector(INTRO.dir, z).setY(O.y + y);
+        if (t < 0.46) {          // plano bajo y abierto: baja con la lanza desde el cielo y se queda en el impacto
+          const w = ss(t / 0.32);
+          put(3.6, 0.45, 5.6); look(0.12, lerp(7.5, 0.9, w), lerp(0.4, 1.6, w));
+          return { fov: 56, roll: 0.02 };
         }
-        outPos.copy(INTRO.origin).addScaledVector(INTRO.perp, ox).addScaledVector(INTRO.dir, oz);
-        outPos.y += oy;
-        outLook.copy(INTRO.origin).addScaledVector(INTRO.perp, ax).addScaledVector(INTRO.dir, az);
-        outLook.y += ay;
-        return { fov, roll };
+        if (t < 0.80) {          // sube a buscar a Javi cayendo del cielo y baja con él
+          const w = ss((t - 0.46) / 0.34);
+          put(lerp(3.6, 3.2, w), lerp(0.45, 0.4, w), lerp(5.6, 4.8, w)); look(0.05, Math.max(0.9, P.y - O.y + 1.0), lerp(1.4, 0.3, w));
+          return { fov: lerp(56, 52, w), roll: 0.02 };
+        }
+        if (t < 1.30) {          // aterrizaje: plano bajo de 3/4, se acerca despacio
+          const w = ss((t - 0.80) / 0.50);
+          put(lerp(2.8, 2.5, w), 0.4, lerp(3.9, 3.5, w)); look(0, lerp(0.75, 1.0, w), 0.2);
+          return { fov: lerp(48, 44, w), roll: -0.03 };
+        }
+        if (t < 1.62) {          // se levanta y camina: travelling lateral
+          const w = ss((t - 1.30) / 0.32);
+          const z = P.clone().sub(O).dot(INTRO.dir);
+          put(4.2, 1.1, z + 0.4); look(0, lerp(1.0, 1.25, w), z + 0.5);
+          return { fov: 46, roll: 0 };
+        }
+        if (t < 2.22) {          // arranca y gira la lanza: plano del otro lado, contrapicado
+          const w = ss((t - 1.62) / 0.60);
+          put(lerp(-3.3, -3.0, w), 0.7, lerp(4.0, 4.2, w)); look(0, lerp(1.5, 1.25, w), 0.9);
+          return { fov: lerp(48, 45, w), roll: 0.02 };
+        }
+        if (t < 2.75) {          // guardia: plano heroico de frente que se acerca
+          const w = ss((t - 2.22) / 0.53);
+          put(lerp(1.4, 1.1, w), lerp(1.0, 1.2, w), lerp(5.0, 4.5, w)); look(0, 1.2, 0.9);
+          return { fov: lerp(46, 42, w), roll: 0 };
+        }
+        // rodea a Javi hasta quedar detrás, en la posición de la cámara de juego
+        const w = ss((t - 2.75) / 0.45), pitch = 0.22;
+        const dG = cam.dist * Math.cos(pitch), hG = 1.7 + Math.sin(pitch) * cam.dist;
+        const a0 = Math.atan2(1.1, 4.5 - 0.9), a = a0 + (Math.PI - a0) * w;
+        const r = lerp(Math.hypot(1.1, 3.6), dG, w);
+        const z0 = P.clone().sub(O).dot(INTRO.dir);
+        put(Math.sin(a) * r, lerp(1.2, hG, w), z0 + Math.cos(a) * r); look(0, lerp(1.25, 1.7, w), z0);
+        return { fov: lerp(42, cam.fov || 70, w), roll: 0 };
       }
     },
 
@@ -189,6 +239,7 @@ window.CF_COMBATE.crearIntroEntrada = function crearIntroEntrada(D) {
     INTRO.perp.copy(rightOf(f.yaw));
     INTRO.prevFov = cam.fov || 60;
     INTRO.grabbed = false;
+    INTRO.evDone = new Set();
     INTRO.drawn = false;
     INTRO.climaxed = false;
 
@@ -205,6 +256,7 @@ window.CF_COMBATE.crearIntroEntrada = function crearIntroEntrada(D) {
         setSpear(f, false);
         f.spear.visible = false;
         const sp = buildSpear();
+        sp.rotation.order = 'YXZ';   // primero el rumbo del personaje, después la inclinación de la lanza
         scene.add(sp);
         INTRO.spearMesh = sp;
       } else if (spec.drawAt != null && f.spear) {
@@ -284,10 +336,14 @@ window.CF_COMBATE.crearIntroEntrada = function crearIntroEntrada(D) {
           const wt = citySegment(_look, _pos, 0.25, true);
           if (wt < 1) _pos.lerpVectors(_look, _pos, Math.max(0.28, wt - 0.08));
         }
+        // temblor y golpe de FOV (la cámara normal no corre mientras hay guion)
+        if (G.shake > 0) { const s = G.shake * .3; _pos.x += (Math.random() - .5) * 2 * s; _pos.y += (Math.random() - .5) * 2 * s; _pos.z += (Math.random() - .5) * 2 * s; G.shake = Math.max(0, G.shake - 1 / 60 * 2.2); }
+        if (G.fovKick > 0) { wantFov += G.fovKick; G.fovKick = Math.max(0, G.fovKick - 13 / 60); }
         camera.position.copy(_pos);
         camera.up.set(0, 1, 0);
         camera.lookAt(_look);
-        if (roll) camera.rotateZ(roll);
+        if (roll || (CAMFX && CAMFX.roll)) camera.rotateZ(roll + (CAMFX ? CAMFX.roll : 0));
+        if (CAMFX && CAMFX.zoom) wantFov *= 1 - CAMFX.zoom * .1;
         wantFov = clamp(wantFov, 18, 95);
         cam.fov = wantFov;
         camera.fov = wantFov;
@@ -299,6 +355,20 @@ window.CF_COMBATE.crearIntroEntrada = function crearIntroEntrada(D) {
       }
     };
   }
+
+  // pequeño kit de efectos para los `events` de cada escena (coordenadas locales: x derecha, y altura, z adelante)
+  const FX = {
+    at: (x, y, z) => localToWorld(x, y, z, new V3()),
+    seal: (p, r, d) => { try { animeGroundSeal && animeGroundSeal(p, (INTRO.f && INTRO.f.ch.color) || '#3fa9ff', r, d); } catch (e) { } },
+    dust: (p, n, r) => { try { animeDustRing && animeDustRing(p, n, r, '#8d99a8'); } catch (e) { } },
+    ring: (p, col, r, d) => { try { ringAt && ringAt(new V3(p.x, p.y + .08, p.z), col, r, d); } catch (e) { } },
+    bolt: (a, b) => { try { animeLightning && animeLightning(a, b, '#9ef9ff', { dur: .2, segs: 10, thick: .045, branches: 2 }); } catch (e) { } },
+    sfx: (k, p, v) => sfx(k, p, v),
+    hit: (shake, punch, fov) => { G.shake = Math.max(G.shake || 0, shake); if (punch && camPunch) camPunch(punch, 1); if (fov) G.fovKick = Math.max(G.fovKick || 0, fov); },
+    flash: k => { try { screenFlash && screenFlash(k); } catch (e) { } },
+    glint: f => { if (typeof animeEyeGlint === 'function') animeEyeGlint(f.pos.clone().add(new V3(0, 1.62, 0)).addScaledVector(INTRO.dir, 0.25), '#8cf6ff', 0.4); },
+    slash: f => { if (typeof animeSlash === 'function') animeSlash(f, f.ch.color || '#3fa9ff', { r: 2.1, w: 0.5, len: 2.6, tilt: -0.6, dur: 0.24 }); },
+  };
 
   function introTick(dt) {
     if (!INTRO.on) return false;
@@ -361,6 +431,16 @@ window.CF_COMBATE.crearIntroEntrada = function crearIntroEntrada(D) {
       if (typeof animeEyeGlint === 'function') animeEyeGlint(eyePos, '#ff3048', 0.55);
       if (typeof animeSlash === 'function') animeSlash(f, '#ff7a2e', { r: 2.3, w: 0.55, len: 2.8, tilt: 0.65, y: 1.45, dur: 0.3 });
       burst(f.pos.clone().add(new V3(0, 1.45, 0)), '#e0263a', 18, 6.2, 0.45);
+    }
+
+    // eventos de la escena (efectos y sonidos en momentos exactos)
+    if (spec && spec.events) {
+      for (let i = 0; i < spec.events.length; i++) {
+        const ev = spec.events[i];
+        if (INTRO.evDone.has(i) || INTRO.t < ev.t) continue;
+        INTRO.evDone.add(i);
+        try { ev.fn(f, INTRO, FX); } catch (e) { }
+      }
     }
 
     if (INTRO.t >= INTRO.dur) {

@@ -32,16 +32,28 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
       composer.addPass(renderPass); composer.addPass(bloomPass);
       if (THREE.ShaderPass) {
         caPass = new THREE.ShaderPass({
-          uniforms: { tDiffuse: { value: null }, amt: { value: 0 } },
+          // spd (0..1): velocidad del jugador. Desenfoque radial que deja el centro nítido y estira los bordes (sensación de velocidad).
+          uniforms: { tDiffuse: { value: null }, amt: { value: 0 }, warp: { value: 0 }, warpR: { value: 0 }, spd: { value: 0 } },
           vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-          fragmentShader: `uniform sampler2D tDiffuse; uniform float amt; varying vec2 vUv;
+          fragmentShader: `uniform sampler2D tDiffuse; uniform float amt; uniform float warp; uniform float warpR; uniform float spd; varying vec2 vUv;
             void main(){
               vec2 d = vUv - .5; float r = length(d);
+              float ripple = 0.;
+              if (warp > .001) {
+                d *= 1. - warp * .18 * r * r;
+                ripple = exp(-abs(r - warpR) * 14.) * sin((r - warpR) * 28.) * warp * .034;
+                d += normalize(d + vec2(1e-4)) * ripple;
+              }
+              float edge = smoothstep(.10, .55, r);
+              if (spd > .001) d *= 1. - spd * .26 * r * r;   // los bordes se estiran hacia afuera (lente de velocidad)
               vec3 c = vec3(0.);
-              for (int i = 0; i < 6; i++) { float k = 1. - float(i) * amt * .007; vec2 uv = .5 + d * k;
+              for (int i = 0; i < 6; i++) { float k = 1. - float(i) * (amt * .007 + spd * .032 * edge); vec2 uv = .5 + d * k;
                 c.r += texture2D(tDiffuse, uv + d * amt * .016).r; c.g += texture2D(tDiffuse, uv).g; c.b += texture2D(tDiffuse, uv - d * amt * .016).b; }
               c /= 6.;
+              if (warp > .001) { c += vec3(.14, .58, .98) * abs(ripple) * 9.5; }
               c *= 1. - amt * .55 * smoothstep(.25, .75, r);
+              c *= 1. - spd * .32 * smoothstep(.35, .80, r);                 // viñeta de túnel a toda velocidad
+              c += vec3(.10, .45, .80) * spd * .06 * edge;                    // tinte frío en los bordes
               gl_FragColor = vec4(c, 1.);
             }`,
         });
@@ -138,7 +150,8 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
   const GFX_CFG = {
     preset: "auto",
     style: "zenless",
-    fpsLimit: 200,
+    fpsLimit: 0,        // 0 = sin límite: lo que dé la pantalla (60, 144, 200 Hz...). Es preferencia del jugador, no del preset
+    fpsUser: false,     // true si el jugador eligió un límite a mano
     shadows: "soft",
     bloom: "anime",
     scale: 1.0,
@@ -147,9 +160,13 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
     godrays: true,
     auras: true,
     dust: true,
-    contactShadows: true
+    contactShadows: true,
+    drawDist: 400,      // distancia de dibujado (m): lo que queda más lejos ni se manda a la GPU
+    particles: 1.0,     // cantidad de partículas y efectos (0.2 .. 1.3)
+    drs: true           // resolución dinámica: baja la resolución interna un poco antes de perder FPS
   };
-  const GFX = { level: 0, auto: true, post: true, names: ['Alta', 'Media', 'Baja', 'Mínima', 'Ultra baja'], acc: 0, frames: 0, bad: 0, good: 0, best: 0, cool: 6, soft: false, fps: 60, dynScale: 1.0, drs: true, shFrame: 0, shSkip: 0, shForce: true };
+  const PERF = window.CF_PERF || null;
+  const GFX = { level: 0, ultra: false, softStep: 0, auto: true, post: true, names: ['Alta', 'Media', 'Baja', 'Mínima', 'Ultra baja'], acc: 0, frames: 0, bad: 0, good: 0, best: 0, cool: 6, soft: false, fps: 60, dynScale: 1.0, drs: true, shFrame: 0, shSkip: 0, shForce: true };
   window.estiloVisual = modo => {
     if (modo !== 'zenless' && modo !== 'classic') return 'usa estiloVisual("zenless") o estiloVisual("classic")';
     GFX_CFG.style = modo;
@@ -157,9 +174,20 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
     return modo;
   };
 
+  GFX.nombre = () => GFX.ultra ? 'Ultra' : GFX.names[GFX.level];
   function gfxSyncUI() {
     const beta = ZZZ_U.beta.value > 0.5;
     document.querySelectorAll('.gfxsel').forEach(el => { el.value = GFX_CFG.preset; });
+    const dd = $('gfx-draw'); if (dd) dd.value = String(GFX_CFG.drawDist);
+    const pa = $('gfx-particles'); if (pa) pa.value = String(GFX_CFG.particles);
+    const dr = $('gfx-drs'); if (dr) dr.checked = GFX_CFG.drs !== false;
+    const hw = $('gfx-hw');
+    if (hw && PERF) {
+      const I = PERF.INFO, rec = I.nivel === 'ultra' ? 'Ultra' : GFX.names[I.nivel];
+      hw.textContent = 'Tu equipo: ' + (I.gpu ? I.gpu.replace(/^ANGLE \(|\)$/g, '').replace(/ Direct3D.*$/, '').replace(/ \(0x[0-9a-f]+\)/i, '').replace(/^(NVIDIA|AMD|Intel), /i, '').slice(0, 70) : 'GPU desconocida') +
+        (I.nucleos ? ' · ' + I.nucleos + ' núcleos' : '') + (I.ram ? ' · ' + I.ram + ' GB' : '') + (I.movil ? ' · móvil' : '') +
+        ' → recomendado: ' + rec + ' · ahora: ' + GFX.nombre() + (GFX.auto ? ' (auto)' : '') + ' · ' + Math.round(GFX.fps) + ' FPS';
+    }
     const st = $('gfx-style'); if (st) st.value = GFX_CFG.style || 'zenless';
     const fl = $('gfx-fps-limit'); if (fl) fl.value = String(GFX_CFG.fpsLimit);
     const sh = $('gfx-shadows');
@@ -198,8 +226,10 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
   };
 
   function applyDynamicScale() {
-    const basePr = Math.min(devicePixelRatio || 1, (WEAK_PC || LOW_PC) ? 1.0 : (GFX.level >= 1 ? 1.25 : 1.5));
-    const drsFactor = (GFX.auto && GFX.drs) ? GFX.dynScale : 1.0;
+    const touch = dep.getTOUCH && dep.getTOUCH().enabled;
+    const prMax = PERF ? PERF.STATE.prMax : (GFX.level >= 1 ? 1.25 : 1.5);
+    const basePr = Math.min(devicePixelRatio || 1, (WEAK_PC || LOW_PC) && !GFX.ultra ? 1.0 : touch ? Math.min(prMax, GFX.ultra ? 1.5 : 1.0) : prMax);
+    const drsFactor = (GFX.drs && GFX_CFG.drs !== false) ? GFX.dynScale : 1.0;
     const pr = Math.max(0.5, Math.min(2.0, basePr * (Number(GFX_CFG.scale) || 1.0) * drsFactor));
     renderer.setPixelRatio(pr);
     renderer.setSize(innerWidth, innerHeight);
@@ -221,7 +251,7 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
     OUTLINE_MAT.color.setHex(zzz ? 0x0c0e1c : 0x080912);
     GFX_LIMIT.fps = Number(GFX_CFG.fpsLimit) || 0;
     // Si es 0 (ilimitado) o 200 FPS (pantallas de 200 Hz), minDt=0 para permitir rendimiento nativo a 200 Hz sin saltos
-    GFX_LIMIT.minDt = (GFX_LIMIT.fps > 0 && GFX_LIMIT.fps < 200) ? (1000 / GFX_LIMIT.fps) : 0;
+    GFX_LIMIT.minDt = GFX_LIMIT.fps > 0 ? (1000 / GFX_LIMIT.fps) : 0;
     const effShadows = (!beta && GFX_CFG.shadows === 'ultra') ? 'soft' : GFX_CFG.shadows;
     const wantShadows = effShadows !== 'off';
     const wasOn = renderer.shadowMap.enabled;
@@ -272,75 +302,42 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
     }
     if (gradePass) gradePass.enabled = wantPost;
     if (typeof WX !== 'undefined' && WX.sky && dep.updateCityWeather) dep.updateCityWeather(0, true);
-    if (!GFX.auto) GFX.dynScale = 1.0;
+    if (GFX_CFG.drs === false) GFX.dynScale = 1.0;
+    if (PERF) {
+      const pr = GFX.ultra ? PERF.PRESETS.ultra : PERF.PRESETS[GFX.level] || PERF.PRESETS[0];
+      const St = PERF.STATE;
+      St.nivel = GFX.level; St.ultra = GFX.ultra;
+      St.fx = Math.max(0.15, Math.min(1.4, +GFX_CFG.particles || pr.fx));
+      St.dest = pr.dest;
+      St.dist = Math.max(80, Math.min(400, +GFX_CFG.drawDist || pr.dist));
+      St.shEvery = pr.shEvery;
+      St.prMax = pr.prMax;
+      St.superficie = GFX.level <= 2;          // rayo para leer el color del material en cráteres
+      if (GFX.softStep) { St.dist *= Math.pow(0.78, GFX.softStep); St.fx *= Math.pow(0.7, GFX.softStep); St.shEvery += GFX.softStep; }
+    }
     applyDynamicScale();
     OUTLINE_MAT.visible = !!GFX_CFG.outlines;
-    dep.onPerf([1, .8, .55, .35, .2][GFX.level] || 1, [1, 1, .8, .55, .3][GFX.level] || 1);
+    if (PERF) dep.onPerf(PERF.STATE.fx, PERF.STATE.dest);
+    else dep.onPerf([1, .8, .55, .35, .2][GFX.level] || 1, [1, 1, .8, .55, .3][GFX.level] || 1);
     performanceDecorations();
     gfxSyncUI();
     if (save) gfxSave();
   }
 
   function gfxApplyPreset(level, isAuto = false, save = true) {
-    level = clamp(level | 0, 0, 4);
+    const ultra = level === 'ultra';
+    level = ultra ? 0 : clamp(level | 0, 0, 4);
     GFX.level = level;
+    GFX.ultra = ultra;
+    GFX.softStep = 0;
     GFX.auto = !!isAuto;
-    GFX_CFG.preset = isAuto ? 'auto' : String(level);
-    if (level === 0) {
-      GFX_CFG.fpsLimit = 200;
-      GFX_CFG.shadows = 'soft';
-      GFX_CFG.bloom = 'anime';
-      GFX_CFG.scale = 1.0;
-      GFX_CFG.outlines = true;
-      GFX_CFG.speedlines = true;
-      GFX_CFG.godrays = true;
-      GFX_CFG.auras = true;
-      GFX_CFG.dust = true;
-      GFX_CFG.contactShadows = true;
-    } else if (level === 1) {
-      GFX_CFG.fpsLimit = 200;
-      GFX_CFG.shadows = 'hard';
-      GFX_CFG.bloom = 'subtle';
-      GFX_CFG.scale = 1.0;
-      GFX_CFG.outlines = true;
-      GFX_CFG.speedlines = true;
-      GFX_CFG.godrays = true;
-      GFX_CFG.auras = true;
-      GFX_CFG.dust = true;
-      GFX_CFG.contactShadows = true;
-    } else if (level === 2) {
-      GFX_CFG.fpsLimit = 200;
-      GFX_CFG.shadows = 'off';
-      GFX_CFG.bloom = 'off';
-      GFX_CFG.scale = 1.0;
-      GFX_CFG.outlines = false;
-      GFX_CFG.speedlines = true;
-      GFX_CFG.godrays = false;
-      GFX_CFG.auras = true;
-      GFX_CFG.dust = true;
-      GFX_CFG.contactShadows = true;
-    } else if (level === 3) {
-      GFX_CFG.fpsLimit = 0;
-      GFX_CFG.shadows = 'off';
-      GFX_CFG.bloom = 'off';
-      GFX_CFG.scale = 0.85;
-      GFX_CFG.outlines = false;
-      GFX_CFG.speedlines = false;
-      GFX_CFG.godrays = false;
-      GFX_CFG.auras = false;
-      GFX_CFG.dust = false;
-      GFX_CFG.contactShadows = false;
-    } else {
-      GFX_CFG.fpsLimit = 60;
-      GFX_CFG.shadows = 'off';
-      GFX_CFG.bloom = 'off';
-      GFX_CFG.scale = 0.75;
-      GFX_CFG.outlines = false;
-      GFX_CFG.speedlines = false;
-      GFX_CFG.godrays = false;
-      GFX_CFG.auras = false;
-      GFX_CFG.dust = false;
-      GFX_CFG.contactShadows = false;
+    GFX_CFG.preset = isAuto ? 'auto' : ultra ? 'ultra' : String(level);
+    const P = PERF ? (ultra ? PERF.PRESETS.ultra : PERF.PRESETS[level]) : null;
+    if (P) {
+      for (const k of ['shadows', 'bloom', 'scale', 'outlines', 'speedlines', 'godrays', 'auras', 'dust', 'contactShadows']) GFX_CFG[k] = P[k];
+      GFX_CFG.drawDist = P.dist;
+      GFX_CFG.particles = P.fx;
+      if (GFX_CFG.drs == null) GFX_CFG.drs = true;
     }
     gfxApply(save);
   }
@@ -349,7 +346,11 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
     gfxApplyPreset(level, auto, save);
   }
 
-  const gfxAutoLevel = () => GFX.soft ? 4 : dep.getTOUCH().enabled ? 3 : WEAK_PC ? 3 : (LOW_PC || GFX.integrated) ? 2 : 0;
+  // nivel inicial del modo Auto: puntaje del equipo (js/graficos/rendimiento.js); si no está, la regla vieja
+  const gfxAutoLevel = () => {
+    if (PERF) { const I = PERF.detectar(renderer); return I.nivel; }
+    return GFX.soft ? 4 : dep.getTOUCH().enabled ? 3 : WEAK_PC ? 3 : (LOW_PC || GFX.integrated) ? 2 : 0;
+  };
 
   function gfxInit() {
     let savedCfg = null, savedV3 = null;
@@ -363,9 +364,15 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
     } catch (e) {}
     if (savedCfg && typeof savedCfg === 'object') {
       if (savedCfg.preset === 'auto') gfxApplyPreset(gfxAutoLevel(), true, false);
+      else if (savedCfg.preset === 'ultra') gfxApplyPreset('ultra', false, false);
       else if (savedCfg.preset !== 'custom' && savedCfg.preset != null) gfxApplyPreset(+savedCfg.preset, false, false);
       else GFX.auto = false;
-      Object.assign(GFX_CFG, savedCfg);
+      // con un preset (o Auto) solo se recuperan las preferencias propias; antes se pisaba todo el preset con lo
+      // guardado y un límite de 60 FPS que Auto puso alguna vez quedaba trabado para siempre
+      if (savedCfg.preset === 'custom') Object.assign(GFX_CFG, savedCfg);
+      else for (const k of ['style', 'drs']) if (savedCfg[k] != null) GFX_CFG[k] = savedCfg[k];
+      GFX_CFG.fpsUser = savedCfg.fpsUser === true;
+      GFX_CFG.fpsLimit = GFX_CFG.fpsUser ? (Number(savedCfg.fpsLimit) || 0) : 0;
       gfxApply(false);
     } else if (savedV3 && savedV3.auto === false && typeof savedV3.level === 'number') {
       gfxApplyPreset(savedV3.level, false, false);
@@ -375,6 +382,7 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
     document.querySelectorAll('.gfxsel').forEach(el => el.addEventListener('change', () => {
       if (el.value === 'auto') gfxApplyPreset(gfxAutoLevel(), true);
       else if (el.value === 'custom') { GFX.auto = false; GFX_CFG.preset = 'custom'; gfxApply(true); }
+      else if (el.value === 'ultra') gfxApplyPreset('ultra', false);
       else gfxApplyPreset(+el.value, false);
       GFX.bad = 0; GFX.cool = 6;
     }));
@@ -384,7 +392,7 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
     });
     const fl = $('gfx-fps-limit');
     if (fl) fl.addEventListener('change', () => {
-      GFX_CFG.fpsLimit = Number(fl.value) || 0; GFX_CFG.preset = 'custom'; GFX.auto = false; gfxApply(true);
+      GFX_CFG.fpsLimit = Number(fl.value) || 0; GFX_CFG.fpsUser = GFX_CFG.fpsLimit > 0; gfxApply(true);   // no cambia el preset: es aparte
     });
     const sh = $('gfx-shadows');
     if (sh) sh.addEventListener('change', () => {
@@ -423,10 +431,24 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
     if (cs) cs.addEventListener('change', () => {
       GFX_CFG.contactShadows = cs.checked; GFX_CFG.preset = 'custom'; GFX.auto = false; gfxApply(true);
     });
+    const dd = $('gfx-draw');
+    if (dd) dd.addEventListener('change', () => {
+      GFX_CFG.drawDist = Number(dd.value) || 400; GFX_CFG.preset = 'custom'; GFX.auto = false; gfxApply(true);
+    });
+    const pa = $('gfx-particles');
+    if (pa) pa.addEventListener('change', () => {
+      GFX_CFG.particles = Number(pa.value) || 1; GFX_CFG.preset = 'custom'; GFX.auto = false; gfxApply(true);
+    });
+    const dr = $('gfx-drs');
+    if (dr) dr.addEventListener('change', () => {
+      GFX_CFG.drs = dr.checked; if (!dr.checked) GFX.dynScale = 1; gfxApply(true);
+    });
+    setInterval(() => { const hw = $('gfx-hw'); if (hw && hw.offsetParent) gfxSyncUI(); }, 1500);   // FPS en vivo mientras el menú está abierto
     const resetBtn = $('gfx-reset');
     if (resetBtn) resetBtn.addEventListener('click', () => {
       GFX_CFG.style = 'zenless';
-      gfxApplyPreset(0, false, true);
+      GFX_CFG.drs = true;
+      gfxApplyPreset(gfxAutoLevel(), true, true);
     });
   }
   // llamado cada cuadro con el tiempo real: si durante 3 s seguidos va por debajo de ~42 FPS, baja un nivel
@@ -436,14 +458,14 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
     if(document.hidden||rawDt<=0||rawDt>.5||!['play','title','menu'].includes(G.state)||G.paused||G.cine||G.viewer||dep.roomInputBlocked()){GFX.acc=GFX.frames=GFX.bad=GFX.good=0;return;}
     GFX.acc+=rawDt;GFX.frames++;GFX.cool=Math.max(0,GFX.cool-rawDt);if(GFX.acc<0.65)return;
     const elapsed=GFX.acc;GFX.fps=GFX.frames/elapsed;GFX.acc=GFX.frames=0;
-    if(!GFX.auto||GFX_CFG.preset!=='auto')return;
-    // DRS primero: ajusta resolución interna suave antes de bajar de nivel de preset
-    if(GFX.drs){
-      if(GFX.fps<46&&GFX.dynScale>0.68){
-        const step=GFX.fps<30?0.12:0.07;
+    // DRS primero (también en presets fijos si está activada): ajusta la resolución interna antes de bajar de nivel
+    const tgt=(GFX_LIMIT.fps>0&&GFX_LIMIT.fps<60)?GFX_LIMIT.fps:60;   // con límite de 30 FPS no se exige 60
+    if(GFX.drs&&GFX_CFG.drs!==false){
+      if(GFX.fps<tgt*.77&&GFX.dynScale>0.68){
+        const step=GFX.fps<tgt*.5?0.12:0.07;
         const nextScale=Math.max(0.68,+(GFX.dynScale-step).toFixed(2));
         if(nextScale!==GFX.dynScale){GFX.dynScale=nextScale;applyDynamicScale();GFX.good=0;return;}
-      }else if(GFX.fps>=57&&GFX.dynScale<1.0){
+      }else if(GFX.fps>=tgt*.95&&GFX.dynScale<1.0){
         GFX.good+=elapsed;
         if(GFX.good>=2.4){
           GFX.dynScale=Math.min(1.0,+(GFX.dynScale+0.06).toFixed(2));
@@ -453,9 +475,20 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
         GFX.good=Math.max(0,GFX.good-elapsed);
       }
     }
-    const weight=GFX.fps<25?elapsed*2:GFX.fps<42?elapsed:0;
+    if(!GFX.auto||GFX_CFG.preset!=='auto')return;
+    const weight=GFX.fps<tgt*.42?elapsed*2:GFX.fps<tgt*.7?elapsed:0;
     GFX.bad=weight>0?GFX.bad+weight:Math.max(0,GFX.bad-elapsed*2);
-    if(GFX.bad>=2.2&&GFX.cool===0&&GFX.level<4){const next=Math.min(4,GFX.level+(GFX.fps<22?2:1));GFX.best=Math.max(GFX.best,next);gfxSet(next,true,false);GFX.bad=0;GFX.cool=6;}
+    if(GFX.bad>=2.2&&GFX.cool===0){
+      // en plena pelea primero se recorta distancia, partículas y frecuencia de sombras (sin recompilar shaders = sin tirón);
+      // cambiar de nivel (apagar sombras) recompila todo, así que solo pasa si los pasos suaves no alcanzan
+      if(G.state==='play'&&GFX.softStep<2){GFX.softStep++;if(GFX.softStep===2&&bloomPass&&GFX_CFG.bloom!=='off'){GFX_CFG.bloom='off';}gfxApply(false);}
+      else{const ss=GFX.softStep;
+        if(GFX.ultra)gfxSet(0,true,false);
+        else if(GFX.level<4){const next=Math.min(4,GFX.level+(GFX.fps<22?2:1));GFX.best=Math.max(GFX.best,next);gfxSet(next,true,false);}
+        if(ss>1){GFX.softStep=1;gfxApply(false);}   // el nivel nuevo arranca con un recorte suave: no vuelve de golpe a todo al máximo
+      }
+      GFX.bad=0;GFX.cool=6;
+    }
   }
   const PERF_FRAME={sea:0,far:0,plate:0,frame:0};
   function performanceDecorations(){
@@ -479,9 +512,11 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
         renderer.shadowMap.needsUpdate = false;
       } else {
         GFX.shFrame = (GFX.shFrame + 1) | 0;
+        // las sombras del sol cambian poco: en Alta se recalculan cada 2 cuadros si ya hay más de 90 FPS no hace falta saltar
+        const every = PERF ? PERF.STATE.shEvery : 2;
         const cadence = (sc !== scene || inStudio) ? 1
-          : (GFX.fps >= 54 && GFX.dynScale >= 0.95) ? 1
-          : (GFX.fps < 36 || GFX.dynScale < 0.80) ? 3 : 2;
+          : (GFX.ultra || (GFX.fps >= 90 && GFX.dynScale >= 0.95)) ? 1
+          : (GFX.fps < 36 || GFX.dynScale < 0.80) ? Math.max(3, every) : every;
         const doSh = GFX.shForce || (GFX.shFrame % cadence) === 0;
         renderer.shadowMap.needsUpdate = doSh;
         if (doSh) GFX.shForce = false; else GFX.shSkip++;
@@ -499,6 +534,7 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
       if (SH.rim) ZZZ_U.rimCol.value.copy(SH.rim.color);
       ZZZ_U.rimWarm.value.setHex(0xffeed4);
     }
+    if (PERF && sc === scene && cm === camera) PERF.distancia(sc, cm);
     try {
       if (!composer || !GFX.post) { renderer.render(sc, cm); return; }
       const target = renderer.getRenderTarget(), autoClear = renderer.autoClear, alpha = renderer.getClearAlpha(), color = renderer.getClearColor(_rvClearCol);

@@ -607,56 +607,56 @@ html,body{overscroll-behavior:none}
 
 
 /* Perfil y amigos: el mismo lenguaje visual de la arena CalFight. */
-#acctdlg .box:has(.cardp),#playerdlg .public-card{border-radius:2px;border:2px solid #06070b;border-top:5px solid #d7ff2f;box-shadow:9px 9px 0 #000a,0 20px 80px #000b;background:#10121b}
+#acctdlg .box:has(.cardp),#playerdlg .public-card{border-radius:2px;border:2px solid #06070b;border-top:5px solid #ffd400;box-shadow:9px 9px 0 #000a,0 20px 80px #000b;background:#0b1631}
 #acctdlg .cardp .bn,.public-card .public-banner{position:relative;border-bottom:4px solid #080a0d}
-#acctdlg .cardp .bn:after,.public-card .public-banner:after{content:'CALFIGHT  /  PLAYER PROFILE';position:absolute;bottom:7px;right:10px;background:#090b12dc;color:#d7ff2f;padding:4px 9px;font:italic 700 10px var(--display);letter-spacing:.12em;transform:skewX(-8deg);pointer-events:none}
+#acctdlg .cardp .bn:after,.public-card .public-banner:after{content:'CALFIGHT  /  PLAYER PROFILE';position:absolute;bottom:7px;right:10px;background:#090b12dc;color:#ffd400;padding:4px 9px;font:italic 700 10px var(--display);letter-spacing:.12em;transform:skewX(-8deg);pointer-events:none}
 #acctdlg .cardp .head .nm,.public-head h2{font:italic 700 clamp(24px,5vw,38px)/1 var(--display);letter-spacing:.02em;text-transform:uppercase;text-shadow:3px 3px #000}
-#acctdlg .cardp .head img,.public-head img{border-radius:5px!important;border:3px solid #08090d!important;box-shadow:3px 3px 0 #d7ff2f!important}
+#acctdlg .cardp .head img,.public-head img{border-radius:5px!important;border:3px solid #08090d!important;box-shadow:3px 3px 0 #ffd400!important}
 #acctdlg .badges span,.public-card .account-role{border-radius:0;background:#252831;border:1px solid #ffffff24;color:#f5f5f6;transform:skewX(-7deg)}
-#acctdlg .stats div,.public-stats>div{border-radius:0;background:#1c2030;border:0;border-left:3px solid #d7ff2f;box-shadow:3px 3px #08090d}
-#acctdlg .stats b,.public-stats b{color:#d7ff2f;font-family:var(--display);font-size:24px}
+#acctdlg .stats div,.public-stats>div{border-radius:0;background:#13244a;border:0;border-left:3px solid #ffd400;box-shadow:3px 3px #08090d}
+#acctdlg .stats b,.public-stats b{color:#ffd400;font-family:var(--display);font-size:24px}
 #acctdlg .cardp input,.profile-editor textarea,.profile-editor input{border-radius:0;background:#080a10;border:1px solid #ffffff38}
 #acctdlg .cardp .go,#acctdlg .profile-customize,.public-actions button,.public-back{border-radius:0;font:italic 700 16px var(--display);letter-spacing:.05em;text-transform:uppercase;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}
-#acctdlg .cardp .go,.public-back{background:#d7ff2f;color:#101109}
-#acctdlg .profile-customize{background:#252a36;color:#fff;border-left:4px solid #d7ff2f}
+#acctdlg .cardp .go,.public-back{background:#ffd400;color:#101109}
+#acctdlg .profile-customize{background:#172d55;color:#fff;border-left:4px solid #ffd400}
 #acctdlg .cardp .sec{border-radius:0;background:#202432;font:700 13px var(--body)}
 #acctdlg .x,#playerdlg .public-close{border-radius:0;background:#151821;border:1px solid #ffffff60}
-#acctdlg .box:has(.profile-editor){border-radius:2px;border-top:5px solid #d7ff2f;background:#11131b}
-.profile-editor .pe-top h3{font:italic 700 25px var(--display)!important;text-transform:uppercase;color:#d7ff2f}
+#acctdlg .box:has(.profile-editor){border-radius:2px;border-top:5px solid #ffd400;background:#0b1631}
+.profile-editor .pe-top h3{font:italic 700 25px var(--display)!important;text-transform:uppercase;color:#ffd400}
 .profile-editor .pe-preview,.profile-editor .pe-preview .public-head img,.profile-editor fieldset{border-radius:0}
 .profile-editor .pe-themes button,.profile-editor .pe-auras button,.profile-editor .pe-stickers button,.profile-editor .pe-media button{border-radius:2px}
-.profile-editor .pe-themes button.on,.profile-editor .pe-auras button.on,.profile-editor .pe-stickers button.on{border-color:#d7ff2f;box-shadow:inset 0 -3px #d7ff2f}
-.social-shell{border:2px solid #050608;border-top:5px solid #d7ff2f;border-radius:2px;background:#10121a;box-shadow:9px 9px #000a,0 24px 90px #000b}
-.social-shell header{background:linear-gradient(110deg,#252a32,#10121a 70%);border-bottom:1px solid #ffffff15}
-.social-shell header small{color:#d7ff2f;letter-spacing:.16em}
+.profile-editor .pe-themes button.on,.profile-editor .pe-auras button.on,.profile-editor .pe-stickers button.on{border-color:#ffd400;box-shadow:inset 0 -3px #ffd400}
+.social-shell{border:2px solid #050608;border-top:5px solid #ffd400;border-radius:2px;background:#0b1631;box-shadow:9px 9px #000a,0 24px 90px #000b}
+.social-shell header{background:linear-gradient(110deg,#16284d,#0b1631 70%);border-bottom:1px solid #ffffff15}
+.social-shell header small{color:#ffd400;letter-spacing:.16em}
 .social-shell h2{font:italic 700 36px/1 var(--display);letter-spacing:.04em;text-transform:uppercase;text-shadow:3px 3px #000}
 .social-shell header button{border-radius:0;background:#20232c;border:1px solid #ffffff44}
 .social-layout aside{background:#1a1d28;border-right:1px solid #ffffff18}
 .social-layout input,.social-layout textarea,.social-layout button,.dm-message,.friend-row img{border-radius:2px}
 .social-layout button{background:#292d39;color:#fff}
-.social-layout #friend-form button,#dm-send{background:#d7ff2f;color:#111;border:0;font-weight:900}
-#friend-mycode,#friend-blocks{color:#d7ff2f;border-color:#ffffff30;background:#141722}
+.social-layout #friend-form button,#dm-send{background:#ffd400;color:#111;border:0;font-weight:900}
+#friend-mycode,#friend-blocks{color:#ffd400;border-color:#ffffff30;background:#0d1a36}
 .friend-row{border-bottom:1px solid #ffffff22}.friend-row .friend-info b{color:#fff}
-#dm-head{background:#171a24;border-bottom:2px solid #d7ff2f;font:italic 700 17px var(--display);letter-spacing:.03em;text-transform:uppercase}
-.dm-message{background:#282c38;border-left:3px solid #8ca8b0}.dm-message.mine{background:#333b22;border-left-color:#d7ff2f}
-#friendsbtn{border-radius:0;border:1px solid #d7ff2f;background:#161b20ed;color:#fff;font:italic 700 14px var(--display);letter-spacing:.05em;text-transform:uppercase;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);box-shadow:3px 3px #000}
+#dm-head{background:#102040;border-bottom:2px solid #ffd400;font:italic 700 17px var(--display);letter-spacing:.03em;text-transform:uppercase}
+.dm-message{background:#1a2f58;border-left:3px solid #8ca8b0}.dm-message.mine{background:#3a3410;border-left-color:#ffd400}
+#friendsbtn{border-radius:0;border:1px solid #ffd400;background:#0c1834ed;color:#fff;font:italic 700 14px var(--display);letter-spacing:.05em;text-transform:uppercase;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);box-shadow:3px 3px #000}
 
 
 /* Paneles de jugador y mensajería: jerarquía visual de la arena. */
 #acctdlg .profile-editor{color:#f6f7f9}
-#acctdlg .profile-editor .pe-top{padding:10px 12px;background:linear-gradient(105deg,#272c35,#151820);border-left:5px solid #d7ff2f}
+#acctdlg .profile-editor .pe-top{padding:10px 12px;background:linear-gradient(105deg,#16284d,#0c1834);border-left:5px solid #ffd400}
 #acctdlg .profile-editor .pe-preview{background:var(--profile-bg,#11131e);border:1px solid #ffffff30;box-shadow:5px 5px 0 #0008}
 #acctdlg .profile-editor label{font-weight:700;text-transform:uppercase;letter-spacing:.08em;font-size:11px;color:#b9c0cf}
 #acctdlg .profile-editor label input,#acctdlg .profile-editor label textarea{margin-top:6px;color:#fff;text-transform:none;letter-spacing:normal;min-height:42px}
-#acctdlg .profile-editor fieldset{background:#161925;border:1px solid #ffffff21;border-left:3px solid #d7ff2f;padding:14px}
+#acctdlg .profile-editor fieldset{background:#0f1d3c;border:1px solid #ffffff21;border-left:3px solid #ffd400;padding:14px}
 #acctdlg .profile-editor legend{font:italic 700 15px var(--display);letter-spacing:.05em;text-transform:uppercase;color:#fff}
 .pe-themes button,.pe-auras button{min-height:38px}.pe-stickers button{min-width:42px;min-height:42px}
 .pe-themes button.on,.pe-auras button.on,.pe-stickers button.on{color:#efffb0;background:#343d25}
-#pe-save{width:100%;min-height:48px;background:#d7ff2f;color:#090b0a;border:0;font:italic 700 19px var(--display);letter-spacing:.06em;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+#pe-save{width:100%;min-height:48px;background:#ffd400;color:#090b0a;border:0;font:italic 700 19px var(--display);letter-spacing:.06em;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}
 #socialdlg .friend-search-label{display:block;margin:16px 0 6px;color:#aeb6c8;font:700 10px var(--body);letter-spacing:.1em}
 #socialdlg #friend-search{width:100%;min-height:38px}
 #socialdlg .friend-row{padding:12px 5px;border-left:3px solid transparent;transition:background .15s,border-color .15s}
-#socialdlg .friend-row:hover,#socialdlg .friend-row:focus-within{background:#242b37;border-left-color:#d7ff2f}
+#socialdlg .friend-row:hover,#socialdlg .friend-row:focus-within{background:#18305a;border-left-color:#ffd400}
 #dm-messages{background:linear-gradient(155deg,#121720,#0d1018);scrollbar-width:thin;scrollbar-color:#75833c transparent}
 #dm-messages .dm-message{max-width:min(84%,460px);box-shadow:3px 3px #0005;overflow-wrap:anywhere}
 #dm-messages .dm-message p{white-space:pre-wrap;line-height:1.5}
@@ -678,7 +678,7 @@ html,body{overscroll-behavior:none}
 .profile-showcase .public-head>img{width:96px;height:96px;grid-column:1;grid-row:1;border:5px solid #0c0e14!important;border-radius:50%!important;box-shadow:0 0 0 1px var(--profile-accent)}
 .profile-showcase .public-status-slot{grid-column:2;grid-row:1;align-self:end;padding-bottom:2px}
 .profile-showcase .public-status-slot:empty,.profile-showcase .public-identity p:empty,.profile-showcase .public-badges:empty,.profile-showcase .public-career:empty{display:none}
-.profile-showcase .public-status-slot .profile-status{width:fit-content;max-width:100%;margin:0 0 8px;padding:6px 10px;border-radius:10px;background:#141722;color:#eef0fa;font:600 12px/1.4 var(--body)}
+.profile-showcase .public-status-slot .profile-status{width:fit-content;max-width:100%;margin:0 0 8px;padding:6px 10px;border-radius:10px;background:#0d1a36;color:#eef0fa;font:600 12px/1.4 var(--body)}
 .profile-showcase .profile-status::before{content:'✦';color:var(--profile-accent);margin-right:6px}
 .profile-showcase .public-identity{grid-column:1/-1;min-width:0}
 .profile-showcase .public-head h2{display:inline-block;margin-top:4px;font-size:clamp(26px,4vw,38px);line-height:1.1}
@@ -789,7 +789,7 @@ html,body{overscroll-behavior:none}
 
 
 .audio-actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
-.audio-actions button{min-height:39px;padding:7px 11px;background:#252a36;color:#eef1fb;border:1px solid #ffffff33;border-radius:3px;font:700 12px var(--body)}
+.audio-actions button{min-height:39px;padding:7px 11px;background:#172d55;color:#eef1fb;border:1px solid #ffffff33;border-radius:3px;font:700 12px var(--body)}
 .audio-actions button[aria-pressed=true]{border-color:var(--hot);color:var(--hot)}
 .audio-actions button:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
 
@@ -811,20 +811,20 @@ html,body{overscroll-behavior:none}
 
 /* ===== Menús de cuenta y amigos: pulido (v2.4) ===== */
 /* Iniciar sesión / crear cuenta con el mismo estilo que la tarjeta de perfil */
-#acctdlg .box:has(#acct-go){border-radius:2px;border:2px solid #06070b;border-top:5px solid #d7ff2f;box-shadow:9px 9px 0 #000a,0 20px 80px #000b;background:#10121b;padding:22px 26px 20px}
+#acctdlg .box:has(#acct-go){border-radius:2px;border:2px solid #06070b;border-top:5px solid #ffd400;box-shadow:9px 9px 0 #000a,0 20px 80px #000b;background:#0b1631;padding:22px 26px 20px}
 #acctdlg .box:has(#acct-go) h3{font:italic 700 32px/1 var(--display);letter-spacing:.03em;text-transform:uppercase;color:#fff;text-shadow:3px 3px #000;margin:0 40px 16px 0}
 #acctdlg .box:has(#acct-go) .tabs{gap:0;margin-bottom:16px;border-bottom:2px solid #ffffff1c}
 #acctdlg .box:has(#acct-go) .tabs button{background:none;color:#aab0cc;padding:10px 4px;font:italic 700 15px var(--display);letter-spacing:.06em;text-transform:uppercase;border-bottom:4px solid transparent;margin-bottom:-2px}
-#acctdlg .box:has(#acct-go) .tabs button.on{background:none;color:#d7ff2f;border-bottom-color:#d7ff2f}
+#acctdlg .box:has(#acct-go) .tabs button.on{background:none;color:#ffd400;border-bottom-color:#ffd400}
 #acctdlg .box:has(#acct-go) label{font-weight:700;font-size:11px;letter-spacing:.1em;margin-bottom:12px}
 #acctdlg .box:has(#acct-go) input{border-radius:0;background:#080a10;border:1px solid #ffffff38;min-height:44px}
-#acctdlg .box:has(#acct-go) input:focus,#acctdlg .cardp input:focus{outline:0;border-color:#d7ff2f;box-shadow:0 0 0 3px #d7ff2f33}
-#acctdlg .box:has(#acct-go) .go{border:0;border-radius:0;background:#d7ff2f;color:#101109;font:italic 700 18px var(--display);letter-spacing:.06em;min-height:46px;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);margin-top:6px}
+#acctdlg .box:has(#acct-go) input:focus,#acctdlg .cardp input:focus{outline:0;border-color:#ffd400;box-shadow:0 0 0 3px #ffd40033}
+#acctdlg .box:has(#acct-go) .go{border:0;border-radius:0;background:#ffd400;color:#101109;font:italic 700 18px var(--display);letter-spacing:.06em;min-height:46px;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);margin-top:6px}
 #acctdlg .box:has(#acct-go) .go:hover{background:#e6ff6a}
 #acctdlg .box:has(#acct-go) .gg{border-radius:0;min-height:44px;margin-top:12px}
-#acctdlg .box:has(#acct-go) .lnk{color:#d7ff2f}
+#acctdlg .box:has(#acct-go) .lnk{color:#ffd400}
 #acctdlg .x{width:36px;height:36px;display:grid;place-items:center;font-size:18px;line-height:1;padding:0;z-index:3;cursor:pointer;right:12px;top:10px}
-#acctdlg .x:hover{background:#d7ff2f;color:#101109}
+#acctdlg .x:hover{background:#ffd400;color:#101109}
 #acctdlg .box:has(.cardp){scrollbar-width:thin;scrollbar-color:#75833c transparent}
 /* Tarjeta de cuenta más compacta: cabe sin desplazarse tanto */
 #acctdlg .cardp .bn{height:clamp(84px,19vh,128px)}
@@ -837,15 +837,15 @@ html,body{overscroll-behavior:none}
 #acctdlg .cardp .pad #acct-out{color:#ff9a9a}
 #acctdlg .cardp .pad .go{min-height:44px}
 /* Amigos: fila activa, solicitudes y botones táctiles */
-#socialdlg .friend-row.active{background:#2a3320;border-left-color:#d7ff2f}
+#socialdlg .friend-row.active{background:#33300f;border-left-color:#ffd400}
 #socialdlg .friend-row.pending{border-left-color:#ffb020;background:#2a2518}
 #socialdlg .friend-row.pending .friend-info small{color:#ffd37a}
 #socialdlg .friend-row button:not(.friend-info){min-width:34px;min-height:34px;font-weight:700}
-#socialdlg .friend-row button:not(.friend-info):hover,#socialdlg .friend-row button:not(.friend-info):focus-visible{background:#d7ff2f;color:#101109}
-#socialdlg .friend-row.pending .friend-info+button{background:#d7ff2f;color:#101109}
+#socialdlg .friend-row button:not(.friend-info):hover,#socialdlg .friend-row button:not(.friend-info):focus-visible{background:#ffd400;color:#101109}
+#socialdlg .friend-row.pending .friend-info+button{background:#ffd400;color:#101109}
 #socialdlg #friend-list{scrollbar-width:thin;scrollbar-color:#75833c transparent}
-#socialdlg input:focus,#socialdlg textarea:focus{outline:0;border-color:#d7ff2f!important;box-shadow:0 0 0 3px #d7ff2f33}
-#friendsbtn:hover,#friendsbtn:focus-visible{background:#d7ff2f;color:#101109}
+#socialdlg input:focus,#socialdlg textarea:focus{outline:0;border-color:#ffd400!important;box-shadow:0 0 0 3px #ffd40033}
+#friendsbtn:hover,#friendsbtn:focus-visible{background:#ffd400;color:#101109}
 #acctdlg .cardp .pad #acct-savename{order:1}#acctdlg .cardp .pad #acct-out{order:2}#acctdlg .cardp .pad #acct-verify{order:3}
 #acctdlg .cardp .pad #acct-verified{order:3;grid-column:1/-1}
 

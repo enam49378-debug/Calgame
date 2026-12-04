@@ -1,0 +1,544 @@
+/* ==========================================================================
+   CalFight · TEMA BATTLEGROUNDS (estilo base de todos los menus)
+   Mismo look que el menu de inicio: vidrio azul de noche, bordes de cristal, amarillo para la accion principal,
+   letra grande inclinada y esquinas cortadas en diagonal. Las funciones de los menus (tipo Zenless Zone Zero) no cambian:
+   este archivo solo se carga despues de los otros y les cambia la piel.
+   ========================================================================== */
+:root {
+  --bg-glass: linear-gradient(180deg, rgba(14, 26, 52, .80), rgba(8, 14, 32, .86));
+  --bg-glass-solid: linear-gradient(180deg, rgba(16, 30, 60, .96), rgba(7, 13, 30, .97));
+  --bg-line: rgba(120, 220, 255, .32);
+  --bg-line-strong: rgba(120, 220, 255, .6);
+  --bg-cyan: #5fd8ff;
+  --bg-cyan-soft: #bfeaff;
+  --bg-gold: #ffd400;
+  --bg-ink: #05070f;
+  --bg-text: #e8f6ff;
+  --bg-muted: #8fa9c6;
+  --bg-glow: 0 0 22px rgba(90, 210, 255, .45);
+  --bg-shadow: 0 10px 30px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(160, 235, 255, .22);
+  --bg-cut: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  --bg-cut-sm: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  --bg-card-cut: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  --bg-ease: cubic-bezier(.2, .95, .3, 1);
+  --bg-pop: cubic-bezier(.2, 1.35, .4, 1);
+}
+
+/* ================= SELECTOR DE PERSONAJES (#menu) ================= */
+#menu {
+  /* las variables del selector ZZZ ahora apuntan al tema: todo lo que era verde lima pasa a cristal azul */
+  --zzz-lime: var(--bg-cyan);
+  --zzz-bg: rgba(10, 20, 42, .82);
+  --zzz-card: rgba(12, 22, 46, .94);
+  --zzz-card-2: rgba(18, 32, 62, .92);
+  --zzz-border: var(--bg-line);
+  --zzz-ease: var(--bg-ease);
+}
+
+/* fondo: viñeta azul de noche y lineas diagonales de cristal */
+#menu::before {
+  background:
+    radial-gradient(ellipse 56% 78% at 30% 52%, transparent 0%, rgba(4, 10, 26, .28) 60%, rgba(3, 7, 20, .9) 100%),
+    linear-gradient(90deg, rgba(4, 10, 26, .55) 0%, transparent 40%, rgba(4, 10, 26, .78) 100%),
+    linear-gradient(180deg, rgba(40, 110, 220, .14), transparent 30%);
+}
+#menu::after {
+  background: repeating-linear-gradient(118deg, rgba(120, 220, 255, .035) 0 2px, transparent 2px 54px);
+}
+
+/* ---- barra superior: franja de vidrio con linea de cristal abajo ---- */
+#menu .mtop {
+  position: relative;
+  padding: 8px max(18px, env(safe-area-inset-right, 0px)) 8px 10px;
+  margin-left: -10px;
+  background: linear-gradient(180deg, rgba(8, 16, 36, .9), rgba(8, 16, 36, .55));
+  border-bottom: 1px solid var(--bg-line);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .35);
+}
+#menu .mtop::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 220px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--bg-gold), transparent);
+}
+#menu .logo img { filter: drop-shadow(2px 2px 0 #000) drop-shadow(0 0 12px rgba(90, 210, 255, .35)); }
+
+#menuback {
+  border-radius: 0;
+  clip-path: var(--bg-cut-sm);
+  background: var(--bg-glass);
+  border: 1px solid var(--bg-line);
+  color: var(--bg-cyan-soft);
+  box-shadow: none;
+}
+#menuback:hover { background: var(--bg-gold); color: #000; }
+
+/* pestañas AGENTES / SKIN Y SALA: segmentos cortados en diagonal */
+#menu .tabs {
+  border-radius: 0;
+  clip-path: var(--bg-cut);
+  background: rgba(6, 12, 28, .85);
+  border: 1px solid var(--bg-line);
+  padding: 3px 8px;
+}
+#menu .tabs button {
+  border-radius: 0;
+  clip-path: var(--bg-cut-sm);
+  color: var(--bg-muted);
+  font-style: italic;
+}
+#menu .tabs button:hover { color: #fff; }
+#menu .tabs button.on {
+  background: var(--bg-gold);
+  color: #000;
+  box-shadow: none;
+}
+
+#acctbtn2,
+#setbtn,
+#invbtn,
+#menu .devbtn {
+  border-radius: 0;
+  clip-path: var(--bg-cut-sm);
+  background: var(--bg-glass);
+  border: 1px solid var(--bg-line);
+  color: var(--bg-text);
+  font-style: italic;
+}
+#acctbtn2:hover,
+#setbtn:hover { background: var(--bg-gold); border-color: var(--bg-gold); color: #000; }
+#menu .devbtn { border-color: rgba(255, 196, 70, .6); color: #ffd36a; }
+
+/* tira de cambio rapido (vista ficha) */
+#zzz-topstrip {
+  border-radius: 0;
+  clip-path: var(--bg-cut);
+  background: var(--bg-glass);
+  border: 1px solid var(--bg-line);
+  box-shadow: var(--bg-shadow);
+  padding: 4px 14px;
+}
+.zzz-strip-arr { border-radius: 0; clip-path: var(--bg-cut-sm); background: rgba(120, 220, 255, .12); }
+.zzz-strip-arr:hover { background: var(--bg-gold); color: #000; }
+.zzz-mini { border-color: rgba(120, 220, 255, .22); }
+.zzz-mini.sel { border-color: var(--bg-cyan); box-shadow: var(--bg-glow); }
+
+/* ---- escenario: chips, pose y pastillas de modo ---- */
+.zzz-hint-chip,
+#zzz-posebtn {
+  border-radius: 0;
+  clip-path: var(--bg-cut-sm);
+  background: rgba(6, 12, 28, .75);
+  border: 1px solid var(--bg-line);
+  color: var(--bg-cyan-soft);
+  padding: 6px 13px;
+}
+#zzz-posebtn:hover { background: var(--bg-gold); color: #000; border-color: var(--bg-gold); }
+
+.zzz-mode-pill {
+  border-radius: 0;
+  clip-path: var(--bg-cut);
+  background: var(--bg-glass);
+  border: 1px solid var(--bg-line);
+  box-shadow: var(--bg-shadow);
+  transform: none;
+  padding: 10px 20px;
+}
+.zzz-mode-pill svg { transform: none; }
+.zzz-mode-pill:hover { background: var(--bg-gold); color: #000; border-color: var(--bg-gold); transform: translateY(-3px); }
+
+/* nombre del personaje: brillo de cristal + franja dorada */
+#cname { text-shadow: 0 4px 0 #000, 0 0 26px color-mix(in srgb, var(--c) 40%, transparent), 0 0 40px rgba(90, 210, 255, .25); }
+#crole { clip-path: var(--bg-cut-sm); }
+#ctitle { color: var(--bg-cyan-soft); }
+#zzz-hero::before {
+  content: '';
+  display: block;
+  width: 64px;
+  height: 4px;
+  margin-bottom: 2px;
+  background: linear-gradient(90deg, var(--bg-gold), transparent);
+  transform: skewX(-30deg);
+}
+
+/* ---- columna derecha: filtros y grilla de agentes ---- */
+.zzz-filters button {
+  border-radius: 0;
+  clip-path: var(--bg-cut-sm);
+  background: rgba(6, 12, 28, .8);
+  border: 1px solid var(--bg-line);
+  color: var(--bg-muted);
+  font-style: italic;
+}
+.zzz-filters button:hover { color: #fff; }
+.zzz-filters button.on { background: var(--bg-gold); color: #000; border-color: var(--bg-gold); }
+.zzz-count { color: var(--bg-cyan-soft); }
+
+#roster .rc {
+  border: 1px solid rgba(120, 220, 255, .28);
+  border-radius: 0;
+  clip-path: var(--bg-card-cut);
+  background:
+    radial-gradient(circle at 55% 28%, color-mix(in srgb, var(--rcc) 45%, transparent), transparent 72%),
+    linear-gradient(165deg, color-mix(in srgb, var(--rcc) 30%, #12203f), #060c1d 84%);
+}
+#roster .rc::after { background: linear-gradient(0deg, rgba(4, 8, 22, .95), rgba(4, 8, 22, .5) 55%, transparent); }
+#roster .rc:hover { border-color: var(--bg-line-strong); }
+#roster .rc.sel {
+  border-color: var(--bg-cyan);
+  box-shadow: inset 0 0 0 2px var(--bg-cyan), inset 0 -40px 40px -20px rgba(90, 210, 255, .35);
+}
+#roster .rc.sel .rn { color: var(--bg-gold); }
+#roster .rc .rl { border-radius: 0; background: rgba(4, 8, 22, .7); color: var(--bg-cyan-soft); }
+
+/* ---- vista ficha: tarjetas de vidrio ---- */
+.zzz-panel-card {
+  border-radius: 0;
+  clip-path: var(--bg-card-cut);
+  background: var(--bg-glass);
+  border: 1px solid var(--bg-line);
+  border-left: 4px solid var(--c);
+  box-shadow: var(--bg-shadow);
+}
+.zzz-card-kicker { color: var(--bg-cyan); font-style: italic; }
+.zzz-stat-row span { color: var(--bg-muted); }
+.seg i { background: rgba(120, 220, 255, .12); border-color: rgba(120, 220, 255, .1); }
+
+.zzz-ghost-btn {
+  border-radius: 0;
+  clip-path: var(--bg-cut-sm);
+  background: rgba(90, 210, 255, .1);
+  border: 1px solid var(--bg-cyan);
+  color: var(--bg-cyan);
+}
+.zzz-ghost-btn:hover { background: var(--bg-gold); border-color: var(--bg-gold); color: #000; }
+
+.zzz-skill-var button { border-radius: 0; clip-path: var(--bg-cut-sm); background: rgba(6, 12, 28, .85); }
+.zzz-disc { border-radius: 0; clip-path: var(--bg-card-cut); border: 1px solid var(--bg-line); background: var(--bg-glass); }
+.zzz-disc.on { border-color: var(--dc, var(--bg-cyan)); }
+.zzz-disc-meta { border-radius: 0; clip-path: var(--bg-cut-sm); background: rgba(4, 8, 22, .9); border-color: var(--bg-line); }
+.zzz-sk-key { border-radius: 0; clip-path: var(--bg-cut-sm); }
+.zzz-sk-tags span { border-radius: 0; background: rgba(120, 220, 255, .1); }
+.zzz-sk-tip { border-radius: 0; background: rgba(90, 210, 255, .08); border-left-color: var(--bg-gold); color: var(--bg-cyan-soft); }
+.zzz-sk-tip b { color: var(--bg-gold); }
+
+/* barra Base / Habilidades / Skin y Sala */
+#zzz-bottom-tabs {
+  border-radius: 0;
+  clip-path: var(--bg-cut);
+  background: var(--bg-glass-solid);
+  border: 1px solid var(--bg-line);
+  padding: 4px 12px;
+}
+#zzz-bottom-tabs button { border-radius: 0; clip-path: var(--bg-cut-sm); color: var(--bg-muted); }
+#zzz-bottom-tabs button.on { background: var(--bg-gold); color: #000; box-shadow: none; }
+
+/* ---- PELEAR: la accion principal, amarilla como JUGAR del inicio ---- */
+#play {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #ffe14a, var(--bg-gold) 40%, #f2b800);
+  color: #000;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .4);
+  box-shadow: -6px 0 0 #000;
+  animation: zzzPlayIn .5s var(--bg-ease) .15s backwards, bgPlayGlow 2.6s 1.5s ease-in-out infinite;
+}
+#play::after {
+  content: '';
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  top: 0;
+  height: 22%;
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, .75), transparent);
+  animation: bgPlayShine 3.4s 2s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes bgPlayShine { 0% { transform: translateY(-120%); } 40%, 100% { transform: translateY(560%); } }
+@keyframes bgPlayGlow { 0%, 100% { box-shadow: -6px 0 0 #000; } 50% { box-shadow: -6px 0 0 #000, -10px 0 34px rgba(90, 210, 255, .65); } }
+#play:hover {
+  background: #fff;
+  box-shadow: -10px 0 0 #000, -14px 0 36px rgba(90, 210, 255, .8);
+  animation: none;
+}
+
+@media (max-width: 960px) {
+  #menu .mtop { margin-left: 0; }
+  #play { box-shadow: 0 5px 0 #000; animation: zzzPlayIn .5s var(--bg-ease) .15s backwards; }
+  #play:hover { box-shadow: 0 7px 0 #000, 0 0 30px rgba(90, 210, 255, .7); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #play, #play::after { animation: none !important; }
+}
+
+/* ================= VARIABLES GLOBALES DE LOS MENUS VIEJOS =================
+   Los menus de style.css usan --hot (acento) y --panel (fondo): al cambiarlas aca, todos pasan al tema de una vez. */
+:root {
+  --hot: #ffd400;
+  --panel: rgba(9, 18, 40, .94);
+  --panel-2: rgba(120, 220, 255, .08);
+  --line: rgba(120, 220, 255, .24);
+  --muted: #8fa9c6;
+}
+
+/* ---- controles comunes: campos, selectores, casillas y botones ---- */
+.field label,
+.flabel { color: var(--bg-muted); font-style: italic; }
+.field select,
+.field input[type=text],
+.field input[type=number] {
+  background: rgba(4, 9, 22, .85);
+  border: 1px solid var(--bg-line);
+  color: var(--bg-text);
+  clip-path: var(--bg-cut-sm);
+  padding: 9px 12px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.field select:focus,
+.field input[type=text]:focus { outline: none; border-color: var(--bg-cyan); box-shadow: var(--bg-glow); }
+.field input[type=range],
+#pause-settings input[type=range] { accent-color: var(--bg-gold); }
+.chk input { accent-color: var(--bg-gold); }
+.seg2 button { background: rgba(6, 12, 28, .85); border: 1px solid var(--bg-line); font-style: italic; }
+.seg2 button:not(.on):hover { color: #fff; border-color: var(--bg-line-strong); }
+.btn {
+  background: var(--bg-glass);
+  border: 1px solid var(--bg-line);
+  color: var(--bg-text);
+  clip-path: var(--bg-cut-sm);
+  font-style: italic;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.btn:hover { background: var(--bg-gold); color: #000; border-color: var(--bg-gold); }
+.big { box-shadow: none; transition: background .15s, transform .2s var(--bg-ease); }
+.big:not(.alt):hover { background: #fff; transform: translateY(-2px); }
+.big.alt { background: var(--bg-glass); border: 1px solid var(--bg-line); color: var(--bg-text); }
+.big.alt:hover { background: var(--bg-gold); color: #000; }
+
+/* ================= SKIN Y SALA (#tab-cfg y el panel suelto .mpanel) ================= */
+.mpanel {
+  background: var(--bg-glass);
+  border: 1px solid var(--bg-line);
+  box-shadow: var(--bg-shadow);
+}
+#tab-cfg .skinrow canvas { border: 1px solid var(--bg-line-strong); box-shadow: var(--bg-glow); background: #050a18; }
+#tab-cfg .skinrow small { color: var(--bg-muted); }
+#tab-cfg .row2 { gap: 8px; }
+
+/* ================= VENTANAS (pausa, ajustes, resultados, paneles) ================= */
+.overlay {
+  background: radial-gradient(ellipse at 50% 45%, rgba(10, 30, 70, .55), rgba(3, 6, 16, .84));
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+.obox {
+  background: var(--bg-glass-solid);
+  border-top: 5px solid var(--bg-gold);
+  box-shadow: 0 0 50px rgba(60, 180, 255, .18), 0 20px 60px rgba(0, 0, 0, .6);
+  position: relative;
+}
+.obox::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 1px solid var(--bg-line);
+  clip-path: inherit;
+}
+.obox h2 { text-shadow: 4px 4px 0 #000, 0 0 28px rgba(255, 212, 0, .35); }
+.overlay:not(.hidden) .obox { animation: bgBoxIn .35s var(--bg-pop) backwards; }
+@keyframes bgBoxIn { from { opacity: 0; transform: translateY(24px) scale(.96); } }
+
+/* ---- AJUSTES (vista de opciones de la pausa) ---- */
+#pause-settings h3 { color: var(--bg-cyan-soft); font-style: italic; text-shadow: 0 0 14px rgba(90, 210, 255, .35); }
+#pause-settings h3::after {
+  content: '';
+  display: block;
+  width: 54px;
+  height: 3px;
+  margin-top: 6px;
+  background: linear-gradient(90deg, var(--bg-gold), transparent);
+  transform: skewX(-30deg);
+}
+#pause-settings section {
+  background: rgba(4, 9, 22, .45);
+  border: 1px solid rgba(120, 220, 255, .14);
+  border-left: 3px solid var(--bg-cyan);
+  padding: 14px 16px;
+}
+#pause-settings .set-tabs button { background: rgba(6, 12, 28, .85); border: 1px solid var(--bg-line); font-style: italic; }
+#pause-settings .set-tabs button.on { background: var(--bg-gold); color: #000; border-color: var(--bg-gold); }
+#pause-settings .set-tabs button:not(.on):hover { background: rgba(120, 220, 255, .14); }
+#pause .pause-back { background: linear-gradient(180deg, transparent, rgba(7, 13, 30, .97) 35%); }
+#pause .pause-menu .big { font-style: italic; }
+
+/* ================= LIBRO DE HABILIDADES (#book) ================= */
+#book .bk-box {
+  background: var(--bg-glass-solid);
+  border: 1px solid var(--bg-line);
+  border-top: 5px solid var(--bg-gold);
+  clip-path: var(--bg-card-cut);
+  box-shadow: 0 0 60px rgba(60, 180, 255, .16), 0 20px 60px rgba(0, 0, 0, .65);
+  animation: bgBoxIn .35s var(--bg-pop) backwards;
+}
+#book h2 { text-shadow: 3px 3px 0 #000, 0 0 24px rgba(255, 212, 0, .3); }
+#book .bk-x { color: var(--bg-muted); }
+#book .bk-x:hover { color: var(--bg-gold); }
+#book .bk-tabs button { background: rgba(6, 12, 28, .85); border: 1px solid var(--bg-line); font-style: italic; }
+#book .bk-tabs button:not(.on):hover { color: #fff; }
+#book .bk-grid button {
+  background: var(--bg-glass);
+  border: 1px solid var(--bg-line);
+  border-bottom: 3px solid var(--cc);
+  clip-path: var(--bg-card-cut);
+}
+#book .bk-grid button:hover { background: rgba(30, 56, 100, .9); border-color: var(--bg-line-strong); }
+#book .bk-sub button { background: var(--bg-glass); border: 1px solid var(--bg-line); clip-path: var(--bg-cut-sm); color: var(--bg-text); }
+#book .bk-sub button:hover { background: var(--bg-gold); color: #000; }
+#book .bk-prev { border: 1px solid var(--bg-line); box-shadow: inset 0 0 40px rgba(60, 180, 255, .12); }
+#book .bk-tags span { background: rgba(120, 220, 255, .1); color: var(--bg-cyan-soft); border-radius: 0; clip-path: var(--bg-cut-sm); }
+#book .bk-facts { background: rgba(4, 9, 22, .7); border-left-color: var(--bg-cyan); }
+#book .bk-tip { background: rgba(255, 212, 0, .06); border-left: 3px solid var(--bg-gold); border-radius: 0; }
+#book .bk-list { border-left-color: var(--bg-line); }
+#book .bk-list button { background: rgba(8, 16, 36, .75); clip-path: var(--bg-cut-sm); }
+#book .bk-list button:hover { background: rgba(30, 56, 100, .85); }
+#book .bk-list button.on { background: rgba(255, 212, 0, .12); }
+#book .bk-list .bk-grp b { color: var(--bg-cyan); }
+#book kbd { background: var(--bg-cyan-soft); box-shadow: 0 3px 0 #3d6b8f; }
+#bk-note { background: #050b1c; }
+
+/* ================= PAUSA (pantalla principal) ================= */
+#pause:not(.ext) .obox { width: min(460px, calc(100vw - 32px)); }
+#pause-home h2::before,
+#over h2::before {
+  display: block;
+  margin-bottom: 8px;
+  font: italic 700 13px/1 var(--body);
+  letter-spacing: .32em;
+  color: var(--bg-cyan);
+  text-shadow: 0 0 12px rgba(90, 210, 255, .5);
+}
+#pause-home h2::before { content: 'PARTIDA EN PAUSA'; }
+#pause-home .pause-menu { gap: 10px; }
+#pause-home .pause-menu .big {
+  position: relative;
+  text-align: left;
+  padding: 12px 22px;
+  transition: background .15s, color .15s, transform .2s var(--bg-ease), padding .2s var(--bg-ease);
+}
+#pause-home .pause-menu .big::after {
+  content: '▸';
+  position: absolute;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: .5;
+  transition: transform .2s var(--bg-ease), opacity .2s;
+}
+#pause-home .pause-menu .big:hover { transform: translateX(6px); padding-left: 28px; }
+#pause-home .pause-menu .big:hover::after { opacity: 1; transform: translate(4px, -50%); }
+#pause-home .pause-menu .big:nth-child(1) { animation: bgRowIn .35s var(--bg-ease) .05s backwards; }
+#pause-home .pause-menu .big:nth-child(2) { animation: bgRowIn .35s var(--bg-ease) .1s backwards; }
+#pause-home .pause-menu .big:nth-child(3) { animation: bgRowIn .35s var(--bg-ease) .15s backwards; }
+#pause-home .pause-menu .big:nth-child(4) { animation: bgRowIn .35s var(--bg-ease) .2s backwards; }
+@keyframes bgRowIn { from { opacity: 0; transform: translateX(-24px); } }
+
+/* ================= RESULTADOS (#over) ================= */
+#over .obox { width: min(760px, calc(100vw - 32px)); max-width: none; }
+#over h2::before { content: 'RESULTADOS'; }
+#over h2 { animation: bgWin .6s var(--bg-pop) .1s backwards; }
+@keyframes bgWin { from { opacity: 0; transform: scale(1.5) skewX(-8deg); letter-spacing: .2em; } }
+#over .bd-cap,
+.room-table .bd-cap {
+  display: inline-block;
+  margin: 0 0 6px;
+  padding: 4px 12px;
+  font: italic 700 12px/1 var(--body);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--bg-cyan-soft);
+  background: rgba(120, 220, 255, .1);
+  clip-path: var(--bg-cut-sm);
+}
+.room-table th { color: var(--bg-cyan); font-style: italic; }
+.room-table td { background: rgba(8, 16, 36, .78); border-bottom: 0; }
+.room-table td:first-child { border-left: 3px solid rgba(120, 220, 255, .25); }
+.room-table tr.me td { background: rgba(255, 212, 0, .1); }
+.room-table tr.me td:first-child { border-left-color: var(--bg-gold); }
+#over tbody tr { animation: bgRowIn .35s var(--bg-ease) backwards; }
+#over tbody tr:nth-child(2) { animation-delay: .06s; }
+#over tbody tr:nth-child(3) { animation-delay: .12s; }
+#over tbody tr:nth-child(4) { animation-delay: .18s; }
+#over tbody tr:nth-child(n+5) { animation-delay: .24s; }
+#over .btns { gap: 12px; }
+#over .btns .big { min-width: 170px; font-style: italic; }
+
+/* ================= SALIR DE LA SALA (#leavedlg) y botones de las ventanas de JUGAR ================= */
+#leavedlg {
+  background: radial-gradient(ellipse at 50% 45%, rgba(40, 10, 20, .55), rgba(3, 6, 16, .86));
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+#leavedlg .tm-box {
+  background: var(--bg-glass-solid);
+  border: 1px solid rgba(255, 110, 110, .4);
+  border-top: 5px solid #ff4d4d;
+  box-shadow: 8px 8px 0 #000, 0 0 50px rgba(255, 70, 70, .18);
+  clip-path: var(--bg-card-cut);
+  animation: bgBoxIn .3s var(--bg-pop) backwards;
+}
+#leavedlg h2 { color: #ff6b6b; text-shadow: 3px 3px 0 #000, 0 0 22px rgba(255, 80, 80, .4); }
+#leavedlg p { color: var(--bg-text); }
+.tm-sec {
+  background: var(--bg-glass);
+  border: 1px solid var(--bg-line);
+  color: var(--bg-text);
+  clip-path: var(--bg-cut-sm);
+  font-style: italic;
+  transition: background .15s, color .15s;
+}
+.tm-sec:hover { background: rgba(120, 220, 255, .18); }
+.tm-go { clip-path: var(--bg-cut-sm); font-style: italic; box-shadow: none; border-width: 2px; transition: background .15s, transform .2s var(--bg-ease); }
+.tm-go:hover { transform: translateY(-2px); }
+.ld-go { background: #ff4d4d; color: #fff; border-color: #000; }
+.ld-go:hover { background: #fff; color: #000; }
+
+/* ================= AMIGOS (#socialdlg) y CUENTA (#acctdlg) =================
+   Sus colores fijos (lima y grises) se pasaron a amarillo y azul noche en style.css, cuentas.css y perfil.css; aca va el vidrio. */
+#socialdlg,
+#acctdlg,
+#playerdlg {
+  background: radial-gradient(ellipse at 50% 45%, rgba(10, 30, 70, .55), rgba(3, 6, 16, .86)) !important;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+.social-shell {
+  background: var(--bg-glass-solid);
+  border: 1px solid var(--bg-line);
+  border-top: 5px solid var(--bg-gold);
+  box-shadow: 8px 8px 0 #000, 0 0 50px rgba(60, 180, 255, .16);
+  animation: bgBoxIn .35s var(--bg-pop) backwards;
+}
+.social-shell header { background: linear-gradient(110deg, rgba(22, 44, 86, .95), rgba(8, 16, 36, .6) 70%); border-bottom-color: var(--bg-line); }
+#acctdlg .box,
+#playerdlg .public-card { animation: bgBoxIn .35s var(--bg-pop) backwards; }
+#acctdlg .box:has(.cardp),
+#acctdlg .box:has(#acct-go),
+#acctdlg .box:has(.profile-editor),
+#playerdlg .public-card { background: var(--bg-glass-solid); }
+.social-layout aside { background: rgba(8, 16, 36, .72); border-right: 1px solid var(--bg-line); }
+.social-layout input,
+.social-layout textarea { background: rgba(4, 9, 22, .85); border: 1px solid var(--bg-line) !important; border-radius: 0; color: var(--bg-text); }
+.social-layout button { background: var(--bg-glass); border: 1px solid var(--bg-line); border-radius: 0; clip-path: var(--bg-cut-sm); color: var(--bg-text); }
+.social-layout #friend-form button,
+#dm-send { background: var(--bg-gold); color: #000; border-color: var(--bg-gold); }
+#dm-messages { background: linear-gradient(155deg, rgba(10, 22, 48, .9), rgba(5, 10, 24, .95)); }
+.dm-day { background: rgba(120, 220, 255, .1); color: var(--bg-cyan-soft); }
+#socialdlg .friend-row.pending { background: rgba(255, 176, 32, .1); }
+#acctdlg input[type=email],
+#acctdlg input[type=password],
+#acctdlg input[type=text] { background: rgba(4, 9, 22, .85) !important; border-color: var(--bg-line) !important; color: var(--bg-text); }

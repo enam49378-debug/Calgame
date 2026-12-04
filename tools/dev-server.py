@@ -4,6 +4,7 @@ Sirve el juego en http://127.0.0.1:8767 y deja que los editores (mapa y audio) g
   POST /save?p=config/mapa.json        guarda un JSON (solo dentro de config/)
   POST /upload?p=sonidos/javi/x.mp3     sube un audio (mp3/wav/ogg/m4a; si no es mp3 y hay ffmpeg, lo convierte)
   GET  /ls?p=sonidos/javi               lista los archivos de una carpeta de audio
+  POST /roblox?p=CalFight_Aurora.rbxlx  guarda la exportacion a Roblox en roblox/
   GET  /ping                            para saber que este servidor está
   GET  /js/animations.js                vuelve a juntar personajes/<id>/**/Animation en js/animations.js (tools/actualizar_personajes.py)
 Solo escucha en 127.0.0.1 (nadie más de tu red puede escribir) y no sale de config/, sonidos/, musica/ y personajes/ (en esta última solo audios).
@@ -114,6 +115,14 @@ class H(http.server.SimpleHTTPRequestHandler):
             finally:
                 os.unlink(tmp.name)
             self._json(200, {'ok': True, 'file': os.path.relpath(out, ROOT).replace('\\', '/')}); return
+        if u.path == '/roblox':   # exportacion del mapa a Roblox: solo estos nombres, solo dentro de roblox/
+            name = os.path.basename(rel.replace(chr(92), '/'))
+            if name not in ('CalFight_Aurora.rbxlx', 'CalFight_Aurora_mallas.glb'):
+                self._json(400, {'error': 'nombre no permitido'}); return
+            os.makedirs(os.path.join(ROOT, 'roblox'), exist_ok=True)
+            with open(os.path.join(ROOT, 'roblox', name), 'wb') as f:
+                f.write(data)
+            self._json(200, {'ok': True, 'file': 'roblox/' + name}); return
         self._json(404, {'error': 'no existe'})
 
     def do_DELETE(self):

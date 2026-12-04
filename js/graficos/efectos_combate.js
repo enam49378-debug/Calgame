@@ -386,6 +386,7 @@ window.CF_GRAFICOS.crearEfectosCombate = function crearEfectosCombate(dep) {
   })();
   const makeCrackMat = () => new THREE.MeshBasicMaterial({ map: CRACK_TEX, transparent: true, opacity: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
   function crackDecal(p, r) {
+    if (window.spawnRockCrater && (r || 0) >= 1.35) window.spawnRockCrater(p, r, null);
     const mat = acquireMat(CRACK_MAT_POOL, makeCrackMat, '#ffffff', 1), m = new THREE.Mesh(PLANE_UNIT_GEO, mat);
     m.rotation.x = -Math.PI / 2; m.rotation.z = rand(0, TAU); m.position.set(p.x, p.y + .03, p.z); m.scale.set(r * 2, r * 2, 1);
     addFx(m, 3, (o, k) => { mat.opacity = k < .75 ? 1 : 1 - (k - .75) / .25; }, () => releaseMat(CRACK_MAT_POOL, mat, 32));
@@ -402,8 +403,9 @@ window.CF_GRAFICOS.crearEfectosCombate = function crearEfectosCombate(dep) {
   })();
   const AURA_PLANE_GEO = markShared(new THREE.PlaneGeometry(1.5, 2.9));
   function updateAura(f, dt, T) {
-    if (f && f.ch && f.ch.id === 'javi') {
+    if (f && f.ch && (f.ch.id === 'javi' || f.ch.auraAAA)) {   // aura de llamas con silueta y rayos: js/graficos/aura_aaa.js
       if (f.aura) f.aura.visible = false;
+      if (window.CF_AURA_AAA) window.CF_AURA_AAA.update(f, dt, T);
       return;
     }
     const on = f.alive && f.awak > 0;

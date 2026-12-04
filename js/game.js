@@ -84,7 +84,7 @@ const LOADER = {
 
       // 2. Transición cinematográfica directa al MENÚ PRINCIPAL 3D (Escena de inicio: Personaje, Ciudad, Sol y Mar)
       setTimeout(() => {
-        if (IS_TEST_ARENA || /[#?](sala|room|j=|join)|notitle/i.test(location.hash + location.search)) {
+        if (IS_TEST_ARENA || /[#?](sala|room|j=|join)|notitle|[?&]editor=1/i.test(location.hash + location.search)) {
           // Salta la pantalla de título cuando entra directo a Plaza (?test=1), sala o ?notitle=1
           $('title').classList.add('hidden');
           $('menu').classList.remove('hidden');
@@ -260,17 +260,67 @@ const CITY_MODEL_DIMS = {"torre_aurora": [22, 14, 46.0]};
 
 // ===== Ediciones del mapa (las hace el editor de mapa en modo desarrollador y quedan en config/mapa.json) =====
 const MAP_ITEMS = [];
+// Objetos del mapa que el editor (CalFight Studio) puede elegir y mover: props, bancas, farolas, arcos, carpas, etc. Cada uno lleva su colision.
+function edSyncItem(it) {
+  const o = it.mesh, d = it.ry - it.ory, c0 = Math.cos(d), s0 = Math.sin(d), sx = it.sx || 1, sy = it.sy || 1, sz = it.sz || 1;
+  if (o) { o.position.x = it.x; o.position.z = it.z; o.rotation.y = it.ry; o.scale.set(sx, sy, sz); o.visible = !it.del; o.userData.edDel = !!it.del; o.updateMatrix(); }
+  for (const k of it.cols) {
+    const c = k.c, sw = Math.abs(s0) > .7071, ox = k.dx * sx, oz = k.dz * sz, hx = k.hx * sx, hz = k.hz * sz;
+    c.x = it.x + ox * c0 + oz * s0; c.z = it.z - ox * s0 + oz * c0; c.hx = sw ? hz : hx; c.hz = sw ? hx : hz; c.h = k.h * sy; if (k.y0) c.y0 = k.y0 * sy;
+    const i = COL.indexOf(c);
+    if (it.del) { if (i >= 0) COL.splice(i, 1); } else if (i < 0) COL.push(c);
+  }
+  if (it.cols.length) colMarkDirty();
+  if (it.onSync) { try { it.onSync(it); } catch (e) { } }
+}
+function registerEdit(d) {
+  const it = { key: d.key, kind: 'o', model: d.model || d.key.split('@')[0].slice(2), label: d.name, ox: d.x, oz: d.z, ory: d.ry || 0, x: d.x, z: d.z, ry: d.ry || 0, sx: 1, sy: 1, sz: 1, mesh: d.obj, added: false, w: 4, d: 4, h: 4,
+    cols: (d.cols || []).map(c => ({ c, dx: c.x - d.x, dz: c.z - d.z, hx: c.hx, hz: c.hz, h: c.h, y0: c.y0 })), onSync: d.onSync };
+  try { const sz = new THREE.Box3().setFromObject(d.obj).getSize(new THREE.Vector3()); it.w = Math.max(.6, sz.x); it.d = Math.max(.6, sz.z); it.h = sz.y; } catch (e) { }
+  d.obj.userData.mapItem = it; it.sync = () => edSyncItem(it);
+  MAP_ITEMS.push(it);
+  const m = MAPED.mv[it.key]; if (m) { it.x = m.x; it.z = m.z; it.ry = m.ry; it.sx = m.sx; it.sy = m.sy; it.sz = m.sz; }
+  if (MAPED.del.includes(it.key)) it.del = true;
+  if (m || it.del) edSyncItem(it);
+  return it;
+}
+// Caminos (cinta que sigue una lista de puntos). El grupo vive en el centro del camino: moverlo o girarlo no rehace la malla; cambiar puntos, ancho o material si.
+const roadAbs = it => { const c = Math.cos(it.ry), sn = Math.sin(it.ry); return it.lp.map(([x, z]) => [+(it.x + x * c + z * sn).toFixed(2), +(it.z - x * sn + z * c).toFixed(2)]); };
+const roadNorm = a => JSON.stringify({ pts: a.pts.map(p => [+(+p[0]).toFixed(2), +(+p[1]).toFixed(2)]), w: +(+a.w).toFixed(2), mat: a.mat, edge: !!a.edge, marks: !!a.marks, closed: !!a.closed });
+function roadItem(id, a, added, baseDef) {
+  let cx = 0, cz = 0; for (const p of a.pts) { cx += p[0]; cz += p[1]; } cx /= a.pts.length; cz /= a.pts.length;
+  const g = new THREE.Group(); g.position.set(cx, 0, cz); (CITY.auroraRoot || scene).add(g);
+  const it = { key: id, kind: 'r', model: 'camino', label: a.name || 'Camino', ox: cx, oz: cz, ory: 0, x: cx, z: cz, ry: 0, sx: 1, sy: 1, sz: 1, added: !!added, mesh: g, w: 4, d: 4, h: 1,
+    lp: a.pts.map(p => [p[0] - cx, p[1] - cz]), def: { name: a.name || 'Camino', w: a.w, mat: a.mat, edge: !!a.edge, marks: !!a.marks, closed: !!a.closed },
+    base: baseDef ? roadNorm(baseDef) : null };
+  it.rebuild = () => {
+    for (const c of [...g.children]) { g.remove(c); if (c.geometry) c.geometry.dispose(); }
+    for (const m of CITY.roadBuild(it.lp, it.def)) g.add(m);
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of it.lp) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    it.w = Math.max(2, x1 - x0 + it.def.w); it.d = Math.max(2, z1 - z0 + it.def.w);
+  };
+  it.sync = () => { g.position.set(it.x, 0, it.z); g.rotation.y = it.ry; g.visible = !it.del; };
+  it.rebuild(); g.userData.mapItem = it;
+  MAP_ITEMS.push(it);
+  return it;
+}
 const MAPED = (() => {
-  const E = { v: 1, mv: {}, del: [], add: [] }, num = (v, d = 0) => (Number.isFinite(+v) && Math.abs(+v) < 600 ? +v : d);
+  const E = { v: 1, mv: {}, del: [], add: [], roads: {} }, num = (v, d = 0) => (Number.isFinite(+v) && Math.abs(+v) < 600 ? +v : d), sc = v => (Number.isFinite(+v) ? Math.min(8, Math.max(.1, +v)) : 1);
   try {
     let txt = null, dev = /^(localhost|127\.|\[::1\])/.test(location.hostname);
     try { const d = JSON.parse(localStorage.getItem('bsb_dev') || 'null'); if (d && Date.now() - d.t < 30 * 864e5) dev = true; } catch (e) { }
     if (dev) { try { txt = localStorage.getItem('bsb_mapedit'); } catch (e) { } }
-    if (!txt && dev) { const x = new XMLHttpRequest(); x.open('GET', 'config/mapa.json?v=' + Date.now(), false); x.send(); if (x.status === 200) txt = x.responseText; }
+    if (!txt) { const x = new XMLHttpRequest(); x.open('GET', 'config/mapa.json?v=' + Date.now(), false); x.send(); if (x.status === 200) txt = x.responseText; }   // v1.15.1: lo leen todos los jugadores (antes solo el dueno): asi lo que guardas en el editor se publica
     const j = txt && JSON.parse(txt);
     if (j && j.v === 1) {
-      for (const k in (j.mv || {})) if (typeof k === 'string' && k.length < 120) E.mv[k] = { x: num(j.mv[k].x), z: num(j.mv[k].z), ry: num(j.mv[k].ry) };
+      for (const k in (j.mv || {})) if (typeof k === 'string' && k.length < 120) E.mv[k] = { x: num(j.mv[k].x), z: num(j.mv[k].z), ry: num(j.mv[k].ry), sx: sc(j.mv[k].sx), sy: sc(j.mv[k].sy), sz: sc(j.mv[k].sz) };
       for (const k of (j.del || [])) if (typeof k === 'string' && k.length < 120) E.del.push(k);
+      const MATS = ['asfalto', 'losas', 'concreto', 'tierra', 'cesped'];
+      for (const k in (j.roads || {})) {   // caminos del editor: lista de puntos, ancho y material
+        const r = j.roads[k]; if (!/^r[:_][a-z0-9_]{1,40}$/i.test(k) || !r || !Array.isArray(r.pts) || r.pts.length < 2 || r.pts.length > 300) continue;
+        const pts = r.pts.map(q => Array.isArray(q) ? [num(q[0]), num(q[1])] : null); if (pts.includes(null)) continue;
+        E.roads[k] = { name: String(r.name || 'Camino').slice(0, 40), pts, w: Math.min(40, Math.max(1, +r.w || 6)), mat: MATS.includes(r.mat) ? r.mat : 'asfalto', edge: !!r.edge, marks: !!r.marks, closed: !!r.closed };
+      }
       for (const a of (j.add || [])) if (a && typeof a.id === 'string' && typeof a.from === 'string' && (a.kind === 'b' || a.kind === 'p')) E.add.push({ id: a.id.slice(0, 40), kind: a.kind, model: String(a.model || '').replace(/[^a-z0-9_]/g, '').slice(0, 40), from: a.from.slice(0, 120), x: num(a.x), z: num(a.z), ry: num(a.ry) });
     }
   } catch (e) { }
@@ -357,7 +407,7 @@ if (IS_TEST_ARENA && window.CF_MUNDO && CF_MUNDO.buildTestArena) {
   const CITY_BG = CF_MUNDO.crearCiudadBattlegrounds({
     scene, V3, TAU, CITY, BLOCK_TEX, cityAnimeMaterial, addPropCull,
     box, flat, solid: (x,z,w,d,h,y0,ce)=>{solid(x,z,w,d,h,y0,ce);const c=COL[COL.length-1];if(c&&c.x===x&&c.z===z)c.keep=true;}, sign, pixTex, noiseRect, ARENA,
-    getBetaState: () => ({ beta: BETA_ON, map: MAPTAG, pubOwn: PUBOWN }), SPAWN_POINTS, pushBetaObj: o => betaObjs.push(o),
+    getBetaState: () => ({ beta: BETA_ON, map: MAPTAG, pubOwn: PUBOWN }), SPAWN_POINTS, registerEdit, roadItem, MAPED, colLen: () => COL.length, colSince: n => COL.slice(n), pushBetaObj: o => betaObjs.push(o),
     pushPubMesh: m => pubMeshes.push(m)
   });
   function sign(text,x,y,z,w,ry,color='#24546a'){
@@ -542,7 +592,7 @@ if (IS_TEST_ARENA && window.CF_MUNDO && CF_MUNDO.buildTestArena) {
       scene.add(lodIm);
       CITY.bldgLod={mesh:lodIm,entries:bbLodEntries,m4,q0,ps,sc};
     }
-    CITY.modelsReady=true;colMarkDirty();if(typeof CULL!=='undefined')CULL.dirty=true;if(typeof rebuildCityNav==='function')rebuildCityNav();
+    CITY.modelsReady=true;if(/[?&]editor=1/.test(location.search))setTimeout(()=>{try{editorBoot();}catch(e){console.warn('editor',e);}},900);colMarkDirty();if(typeof CULL!=='undefined')CULL.dirty=true;if(typeof rebuildCityNav==='function')rebuildCityNav();
   });
   // Torre Aurora: el edificio más alto, con ascensor en el vestíbulo que lleva a la azotea y un pararrayos
   {
@@ -1678,6 +1728,7 @@ function destUpdate(dt) {
 }
 function worldDamage(c, r, power, dmg, dest, dir) {
   if (typeof cityPropsImpulse === 'function') cityPropsImpulse(c, r, power || 14);
+  if (window.DESTRUCTION && window.DESTRUCTION.impactMarks && G.state === 'play' && !G.guide) window.DESTRUCTION.impactMarks(c, r, power, dmg, dest, G.rules ? G.rules.dest : 1);   // losas + humo del material
   return window.DESTRUCTION ? window.DESTRUCTION.worldDamage(c, r, power, dmg, dest, dir) : undefined;
 }
 function worldBreak(c, r, maxVol, carve, dir) {
@@ -1929,12 +1980,32 @@ function randiRelease(f) {
 }
 // ===== Alas de Sekza, patas de Rocket y Verity: vive en js/graficos/despertar_fx.js =====
 const { VERITY_KINDS, _sv1, _sv2, _sv3, _vh, addSpiderLegs, addWings, buildWebDisc, disposeVerity, drawVerityFace, firePatch, makeVerity, updateSpiderLegs, updateSwordFire, updateVerity, updateWings, verityBillboard, verityFace, verityGo, verityScene, webWrap } = CF_GRAFICOS.crearDespertarFx({ PX, TAU, V3, addFx, burst, camera, clamp, emit, fighterToonMaterial, fwd, glowMat, groundAt, impactStar, popText, rand, rightOf, scene, slashLine, get G() { return G; }, get enemiesOf() { return enemiesOf; }, get chestOf() { return chestOf; }, get sfx() { return sfx; }, get later() { return later; }, get applyHit() { return applyHit; }, get L2W() { return L2W; }, get poseChest() { return poseChest; }, get spawnProj() { return spawnProj; }, get ndt() { return ndt; }, get poisonOn() { return poisonOn; } });
+// ===== Aura de llamas, lenguas de fuego y rayos (Javi): vive en js/graficos/aura_aaa.js =====
+window.CF_AURA_AAA = CF_GRAFICOS.crearAuraAAA({ scene, camera, renderer, V3, PX, ringAt, gfxLevel: () => (typeof GFX !== 'undefined' ? GFX.level : 0), getH: () => renderer.domElement.height });
 // ===== Expresiones faciales y caras: vive en js/graficos/expresiones.js =====
 const { BBS_EYES, FACE_ART, FACE_DEFAULTS, FACE_FALLBACK, FACE_FPS, FACE_IMG_CACHE, FACE_INFO_CACHE, FACE_LIB, FACE_POOL, FACE_STATES, FACE_VER, analyzeFace, bbsEyeSample, bbsEyesAttach, bbsEyesUpdate, copyCanvas, drawFace, drawFaceArt, ensureNormal, ensureNormalAll, faceAnimTick, faceCharId, faceEyeCells, faceImageTex, faceState, feFaceInfo, feGifFrames, hex2, loadFaceLib, makeNormal, paintFacePreset, refreshFaces, saveFaceLib, setFaceDecal, setupFace, updateFace, updateFaceAnims } = CF_GRAFICOS.crearExpresiones({ $, PX, camera, dist2d, fighterToonMaterial, rand, wrapA, yawTo, get feFaceBase() { return feFaceBase; }, get feRender() { return feRender; }, get CHARS() { return CHARS; }, get charSkin() { return charSkin; }, get G() { return G; }, get enemiesOf() { return enemiesOf; }, get SH() { return SH; } });
 // ===== Editor de expresiones (modo desarrollador): caras de cada personaje: vive en js/editores/editor_expresiones.js =====
 const { FE, feChangeChar, feClose, feColor, feDownload, feDrawFace, feDrawMain, feExpr, feFaceBase, feFaceCanvas, feImgChanged, feImportPNG, feInit, feLetterFor, feLib, feMsg, feOpen, fePaintAt, feRender, feRenderImg, feSelect } = CF_EDITORES.crearEditorExpresiones({ $, FACE_ART, FACE_DEFAULTS, FACE_LIB, FACE_POOL, FACE_STATES, ensureNormalAll, faceAnimTick, faceEyeCells, faceImageTex, feFaceInfo, feGifFrames, hex2, loadFaceLib, makeNormal, refreshFaces, saveFaceLib, get CHARS() { return CHARS; }, get charSkin() { return charSkin; }, get G() { return G; }, get sfx() { return sfx; }, get SH() { return SH; }, get showSelect() { return showSelect; }, get DEV() { return DEV; }, get edOpen() { return edOpen; } });
 // ===== Armas de vóxeles (lanza, cetro, espada) y ojos brillantes de los modelos: vive en js/graficos/armas.js =====
 const { WEAPONS, addEyes, buildScepter, buildSpear, buildSword, buildVoxelWeapon, eyeGlow, setSpear } = CF_GRAFICOS.crearArmas({ OUTLINE_MAT, PX, _c, addOutlineOffset, fighterToonMaterial, get ownsMissingSpear() { return ownsMissingSpear; } });
+// ===== "Smears" anime (manchas dibujadas en extremidades rápidas y cuerpo a toda velocidad): vive en js/graficos/manchas_anime.js =====
+// Solo aparece en 3 momentos: dashes, Lanza Relámpago (habilidad 1 de Javi) y la carrera del Ulti de Javi.
+// Los remotos no traen su acción por red: se usa su velocidad (dash / carrera del Ulti son muy rápidos).
+const smearAllowed = f => {
+  if (f.remote) return Math.hypot(f.vel ? f.vel.x : 0, f.vel ? f.vel.z : 0) > 13 || (f.dashT || 0) > 0;
+  if ((f.dashT || 0) > 0 || (f.dashAnimT || 0) > 0) return true;
+  const a = f.action;
+  if (!a || !f.ch || f.ch.id !== 'javi') return false;
+  if (a.name === 'lunge') return true;
+  return a.name === 'javiAwaken' && (a.bbClip === 'ulti_correr' || a.bbClip === 'ulti_impulso');
+};
+// ===== VFX estilo TSB (explosión de energía, estrella de impacto manga, halo): vive en js/graficos/vfx_tsb.js =====
+const VFXTSB = CF_GRAFICOS.crearVfxTsb ? CF_GRAFICOS.crearVfxTsb({ scene, camera, V3, get G() { return G; }, impactFrame: (...a) => impactFrame(...a), camPunch: (...a) => camPunch(...a),
+  haloFor: f => f.alive && f.ch && f.ch.id === 'javi' && (f.awak || 0) > 0 && !f.cineHide }) : { explosion() {}, mangaHit() {}, small() {}, impactFrames() {}, update() {}, rbx() {}, play() { return false; }, lista() { return []; } };
+const VFX3D = CF_GRAFICOS.crearVfx3D ? CF_GRAFICOS.crearVfx3D({ scene, V3, addFx, groundAt }) : { awakenBurst3D() {}, sonicCone3D() {}, vortexCharge3D() {}, slashArc3D() {}, pillar3D() {}, breathPuff3D() {} };
+window.VFX_EMIT = (n, p, o) => VFXTSB.rbx(n, p, o || {});   // humo del material en cráteres (js/physics.js)
+if (/^(localhost|127\.|\[::1\])/.test(location.hostname)) window.vfxRbx = (n, o) => { const f = G.player; if (!f) return; const fw = new V3(Math.sin(f.yaw || 0), 0, Math.cos(f.yaw || 0)); const at = f.pos.clone().addScaledVector(fw, 6); if (!(VFXTSB.play && VFXTSB.play(n, at, Object.assign({ yaw: f.yaw || 0 }, o || {})))) VFXTSB.rbx(n, at.add(new V3(0, 1, 0)), o || {}); };
+const SMEARS = CF_GRAFICOS.crearManchasAnime ? CF_GRAFICOS.crearManchasAnime({ scene, camera, V3, PX, allow: smearAllowed, gfxLevel: () => (typeof GFX !== 'undefined' ? GFX.level : 0) }) : { update() {} };
 // ================= Animación: poses + resortes =================
 const JOINTS = ['ix', 'iy', 'iz', 'by', 'bz', 'tx', 'ty', 'tz', 'hx', 'hy', 'hz', 'alx', 'aly', 'alz', 'arx', 'ary', 'arz', 'llx', 'llz', 'lrx', 'lrz', 'sx'];
 // Canales de actuación: desplazamientos en píxeles y escalas por parte.
@@ -2274,7 +2345,7 @@ function javiBBSelection(f, a, speed) {
   if (a) {
     if (a.noBB || a.isEmote) return null;
     const map = BB_ACTIONS[key] || {}, an = key === 'redbird' && a.name === 'beam' && a.noControl ? 'beamSweep' : a.name, name = a.bbClip || map[an];
-    return name && D[name] ? { name, time: Math.max(0, a.t - (a.bbStart || 0)) } : null;
+    return name && D[name] ? { name, time: a.bbTime != null ? a.bbTime : Math.max(0, a.t - (a.bbStart || 0)) } : null;
   }
   if(key==='sekza'&&f.rFlightT>0&&D.despertar_vuelo)return {name:'despertar_vuelo',time:.65+Math.sin(G.time*3)*.055};
   if (f.catchT > 0 && D.atrapar_lanza) return { name: 'atrapar_lanza', time: clamp(.4 - f.catchT, 0, .4) };
@@ -2706,6 +2777,8 @@ function playaApply(off){
   else if(BEACH.colStash){for(const c of BEACH.colStash)COL.push(c);BEACH.colStash=null;}
   colMarkDirty();if(CITY.modelsReady&&typeof rebuildCityNav==='function')rebuildCityNav();CULL.dirty=true;
 }
+// tareas decorativas (mar, playa, cartel, tráfico) a medio ritmo en calidades Mínima/Ultra baja: js/graficos/rendimiento.js
+const MR=(k,dt,fn)=>window.CF_PERF?window.CF_PERF.medioRitmo(k,dt,fn):fn(dt);
 function frameTask(stage,fn,recover){
   try{fn();return true;}catch(error){reportFrameError(stage,error);if(recover)try{recover();}catch(e){reportFrameError(stage+':recuperacion',e);}return false;}
 }
@@ -3290,6 +3363,7 @@ function netHit(att, t, o) {
   const isAnimeHit = attId === 'javi' || attId === 'jesuluto';
   if (isAnimeHit) {
     animeHitFlare(chest, dir, col, { heavy, cross: heavy || o.spearFinish || G.combo === 4 });
+    if (attId === 'javi') javiHitAAA(chest, dir, heavy, col, att);
     if (attId === 'jesuluto') {
       animeNeedles(chest, Math.random() < .4 ? '#ff2ae0' : '#00d4ff', { n: heavy ? 8 : 4, dir, speed: heavy ? 14 : 9, len: heavy ? 1.25 : .85, spread: .65, dur: .22 });
       if (heavy) jlSpawnErrorPopup3D(chest.clone().add(new V3(rand(-.8, .8), rand(.3, .9), rand(-.8, .8))), { scale: .56, dur: .55, quiet: true });
@@ -3326,7 +3400,12 @@ function netHit(att, t, o) {
 let FX_MUTE = false;
 function applyHit(att, t, o) {   // si el golpe ocurre en OTRO mundo (abismo vs superficie) no hay marcos de impacto, temblor ni cámara lenta para mí
   const me = G.player;
-  if (!me || (!!att.abyss === !!me.abyss && !!t.abyss === !!me.abyss)) return applyHit0(att, t, o);
+  if (!me || (!!att.abyss === !!me.abyss && !!t.abyss === !!me.abyss)) {
+    const r = applyHit0(att, t, o);
+    // golpes fuertes de Javi DESPERTADO (ulti): estrella de impacto manga (VFX estilo TSB)
+    if (r === true && att.ch && att.ch.id === 'javi' && (att.awak || 0) > 0 && (o.guardBreak || o.ragdoll || (o.kb || 0) >= 12 || (o.hitstop || 0) >= .07 || !t.alive)) { try { VFXTSB.mangaHit(chestOf(t), { scale: !t.alive ? 1.4 : 1 }); } catch (e) { } }
+    return r;
+  }
   const hs = G.hitstop, sh = G.shake, sl = G.slowT; FX_MUTE = true; let r; try { r = applyHit0(att, t, o); } finally { FX_MUTE = false; } G.hitstop = hs; G.shake = sh; G.slowT = sl; return r;
 }
 function applyHit0(att, t, o) {
@@ -3477,6 +3556,7 @@ function applyHit0(att, t, o) {
   if (isAnimeAtt) {
     const hitCol = o.guardBreak ? '#ffd54f' : (attId === 'jesuluto' && Math.random() < .35 ? '#00d4ff' : col);
     animeHitFlare(chest.clone().addScaledVector(dir, -.2), dir, hitCol, { heavy, cross: heavy || o.guardBreak || o.spearFinish || G.combo === 4 });
+    if (attId === 'javi') javiHitAAA(chest, dir, heavy, hitCol, att);
     if (attId === 'jesuluto') {
       animeNeedles(chest, Math.random() < .42 ? '#ff2ae0' : '#00d4ff', { n: heavy ? 9 : 4, dir, speed: heavy ? 15 : 10, len: heavy ? 1.3 : .88, spread: .65, dur: .22 });
       if (heavy || o.guardBreak) jlSpawnErrorPopup3D(chest.clone().add(new V3(rand(-.85, .85), rand(.35, 1.05), rand(-.85, .85))), { kind: o.guardBreak ? 'bsod' : 'glitch', scale: .58, dur: .60, quiet: true });
@@ -3886,6 +3966,10 @@ function javiStrikeFx(f, fin, i, upVariant = false, slam = false) {
     G.linesI = Math.max(G.linesI, .45);
   }
 }
+// llamas y rayos en cada golpe de Javi (js/graficos/aura_aaa.js)
+function javiHitAAA(p, dir, heavy, col, att) {
+  if (window.CF_AURA_AAA) { window.CF_AURA_AAA.hit(p, dir, col, heavy); window.CF_AURA_AAA.flare(att, heavy ? .55 : .28); }
+}
 function javiMotionFx(f, dt, sp) {
   if (f.onGround && sp > 5 && !f.action && f.ragdoll <= 0) {
     const ph = Math.floor(f.walk / Math.PI);
@@ -3905,6 +3989,13 @@ function stabFx(f, col, opts = {}) {
   const dir = b.clone().sub(a);
   const len = Math.max(opts.len || 2.3, dir.length() * 1.18);
   animePierce(a, dir.lengthSq() > 1e-4 ? dir : fwd(f.yaw), col, { len, r: opts.r || .62, dur: opts.dur || .22, needles: opts.needles || 7 });
+  if (window.CF_AURA_AAA && f.ch && f.ch.id === 'javi') {   // estocada: llamas a lo largo de la lanza y un rayo hasta la punta
+    const d = dir.lengthSq() > 1e-4 ? dir.clone().normalize() : fwd(f.yaw);
+    for (let i = 0; i < 6; i++) window.CF_AURA_AAA.flames(a.clone().addScaledVector(d, len * i / 6), d, col, 2, { speed: 1.6, spread: .6, size: .62, life: .42 });
+    window.CF_AURA_AAA.arc(a, b, col, { w: .08, life: .1, jitter: .28, branches: 0 });
+    window.CF_AURA_AAA.sparks(b, d, col, 8, { speed: 10, size: .5, cone: .55 });
+    window.CF_AURA_AAA.flare(f, .22);
+  }
 }
 function drawSpear(f) {
   if (ownsMissingSpear(f)) { missingSpearHint(f); return; }
@@ -4410,12 +4501,20 @@ function screenBreak(life) {
 const headPos = f => f.model && f.model.head ? (f.model.head.updateWorldMatrix(true, false), f.model.head.localToWorld(new V3(0, 4 * PX, 0))) : chestOf(f).add(new V3(0, .55, 0));
 const CHK_CAM = new THREE.PerspectiveCamera(50, 1, .05, 300);
 // efectos de cámara anime: zoom de golpe, giro de impacto y aberración cromática con desenfoque radial
-const CAMFX = { zoom: 0, roll: 0, rollV: 0, ca: 0 };
+const CAMFX = { zoom: 0, roll: 0, rollV: 0, ca: 0, warp: 0, warpR: 0, spd: 0 };   // spd: desenfoque/lente de velocidad (lo sube cada cuadro quien corre rápido)
 function camPunch(str, dirSign = 1) { CAMFX.zoom = Math.max(CAMFX.zoom, str); CAMFX.ca = Math.max(CAMFX.ca, str); CAMFX.rollV += .9 * str * dirSign; }
+function camWarp(str = .85, dirSign = 1) { CAMFX.warp = Math.max(CAMFX.warp, str); CAMFX.warpR = .04; CAMFX.ca = Math.max(CAMFX.ca, str * .85); CAMFX.rollV += .78 * str * dirSign; }
 function updateCamFx(dt) {
   CAMFX.zoom *= Math.exp(-dt * 7); CAMFX.ca *= Math.exp(-dt * 5);
+  CAMFX.warp *= Math.exp(-dt * 4.2); CAMFX.warpR = Math.min(1.4, CAMFX.warpR + dt * 1.85);
   CAMFX.rollV += (-CAMFX.roll * 260 - CAMFX.rollV * 16) * dt; CAMFX.roll += CAMFX.rollV * dt;
-  if (caPass) { caPass.enabled = CAMFX.ca > .01 && GFX.level < 3 && GFX.post !== false; caPass.uniforms.amt.value = Math.min(1, CAMFX.ca); }   // en graficos minimos no hay aberracion cromatica
+  CAMFX.spd *= Math.exp(-dt * 5);
+  if (caPass) {
+    caPass.enabled = (CAMFX.ca > .01 || CAMFX.warp > .01 || CAMFX.spd > .01) && GFX.level < 3 && GFX.post !== false;
+    caPass.uniforms.amt.value = Math.min(1, CAMFX.ca + CAMFX.warp * .35);
+    if (caPass.uniforms.warp) { caPass.uniforms.warp.value = Math.min(1.2, CAMFX.warp); caPass.uniforms.warpR.value = CAMFX.warpR; }
+    if (caPass.uniforms.spd) caPass.uniforms.spd.value = Math.min(1, CAMFX.spd);
+  }   // en graficos minimos no hay aberracion cromatica ni distorsion de campo
 }
 function choreShots(D) {
   // planos de menos de .4 s no se llegan a leer: se juntan con el anterior
@@ -5746,6 +5845,8 @@ function useUlt(f) {
   prepWeapon(f);
   if (f.awak > 0) return;
   f.ult = 0; if (f.isPlayer) { statsUlt(f); ultMusic(f.ch.id); }
+  const awkMove = f.ch.awakenMove || (MOVES[f.ch.id + 'Despertar'] ? f.ch.id + 'Despertar' : null);
+  if (awkMove && MOVES[awkMove] && !ownsMissingSpear(f)) { MOVES[awkMove](f, {}); return; }
   if (f.isPlayer && !ownsMissingSpear(f) && !CFG_CINE.off) { startCine(f); return; }   // sin lanza no hay cinemática: despierta directo
   runUlt(f);
   if (involvesPlayerNear(f)) miniCut(f);
@@ -5776,6 +5877,8 @@ function runUlt(f, fromCine = false) {
   jlAwaken(f, fromCine);
 }
 function startCine(f) {
+  const awkMove = f.ch && (f.ch.awakenMove || (MOVES[f.ch.id + 'Despertar'] ? f.ch.id + 'Despertar' : null));
+  if (awkMove && MOVES[awkMove] && !ownsMissingSpear(f)) { MOVES[awkMove](f, {}); return; }
   javiActivateVoice(f, true);
   const dur = f.ch.cineDur || 2.1, isJavi = f.ch === CHARS.javi;
   G.cine = {
@@ -5815,38 +5918,35 @@ function updateCine(dt) {
     if (clipW > 0) jlBlendClip(f.model.jlRig, uClip.bones, clamp(c.t / uClip.dur, 0, 1), clipW, true);
   }
 
-  // Movimiento Sakuga fluido (3.40s):
-  // 0.76-0.98s entra en corte 1 -> 0.98-1.36s giro ciclón 360° -> 1.54-1.82s salto 3.85m -> 1.82-2.16s deriva aérea -> 2.16-2.30s picada
+  // Movimiento TSB Awakening sincronizado con voz "activar_ulti.mp3" (3.15s):
+  // 0.00-0.55 "¿Quieres..." -> 0.55-1.12 "...ju-GAR?" (pico 0.80s) -> 1.12-1.58 carga tensa ->
+  // 1.58-1.70 salto atlético corto ("Ju-") + picada brutal ("-GUE-" 1.70s) -> 1.70-3.15 despertar ("-mos.") y handoff
   let hopX = 0, hopY = 0, hopZ = 0, spinYaw = 0, glJx = 0, glJz = 0;
   if (isJavi) {
     const Fy0 = fwd(f.yaw), R0 = rightOf(f.yaw);
     const ez = k => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
     const sm = k => { const u = clamp(k, 0, 1); return u * u * (3 - 2 * u); };
     let lx = 0, lz = 0;
-    if (c.t >= .76 && c.t < .98) {
-      const u = ez((c.t - .76) / .20);
-      lx = -.25 * u; lz = .45 * u; spinYaw = -.22 * u;
-    } else if (c.t >= .98 && c.t < 1.38) {
-      const u = sm((c.t - .98) / .38);
-      lx = -.25 * (1 - u); lz = .45 * (1 - u);
-      spinYaw = -.22 - (TAU - .22) * u;
-    } else if (c.t >= 1.38 && c.t < 1.54) {
-      lx = 0; lz = 0; spinYaw = 0;
+    if (c.t >= .55 && c.t < .84) {
+      const u = ez((c.t - .55) / .25);
+      lz = .26 * u;
+    } else if (c.t >= .84 && c.t < 1.12) {
+      const u = sm((c.t - .84) / .28);
+      lz = .26 * (1 - u);
     }
     hopX = R0.x * lx + Fy0.x * lz;
     hopZ = R0.z * lx + Fy0.z * lz;
-    if (c.t >= 1.54 && c.t < 1.82) {
-      const u = ez((c.t - 1.54) / .28);
-      hopY = u * 3.85;
-    } else if (c.t >= 1.82 && c.t < 2.16) {
-      const u = clamp((c.t - 1.82) / .34, 0, 1);
-      hopY = 3.85 + Math.sin(u * Math.PI * .5) * .35;
-    } else if (c.t >= 2.16 && c.t < 2.30) {
-      const u = clamp((c.t - 2.16) / .14, 0, 1);
-      hopY = (1 - u * u * u) * 4.20;
+    if (c.t >= 1.58 && c.t < 1.64) {
+      const u = ez((c.t - 1.58) / .06);
+      hopY = u * 1.35;
+    } else if (c.t >= 1.64 && c.t < 1.70) {
+      const u = clamp((c.t - 1.64) / .06, 0, 1);
+      hopY = (1 - u * u) * 1.35;
     }
     if (c.atm) {
-      const dim = c.t >= .48 && c.t < 2.30 ? Math.min(1, .30 + Math.max(0, (c.t - 1.48) / .56) * .70) : (c.t >= 2.30 ? Math.max(0, 1 - (c.t - 2.30) / .44) : 0);
+      const dim = c.t >= 1.12 && c.t < 1.70
+        ? Math.min(1, .28 + ((c.t - 1.12) / .58) * .72)
+        : (c.t >= 1.70 ? Math.max(0, 1 - (c.t - 1.70) / .62) : (c.t >= .55 ? .18 * clamp((c.t - .55) / .25, 0, 1) : 0));
       HEMI.intensity = c.atm.hemi * (1 - dim * .66);
       sun.intensity = c.atm.sun * (1 - dim * .72);
     }
@@ -5872,7 +5972,7 @@ function updateCine(dt) {
   eyeGlow(f.model, f.ch.cineEyes != null && c.t >= f.ch.cineEyes, c.t);
 
   // Mostrar aura de despertar real en el mapa desde el estallido
-  const burstT = isJavi ? 2.30 : isJesuluto ? 4.88 : c.dur * .58;
+  const burstT = isJavi ? 1.70 : isJesuluto ? 4.88 : c.dur * .58;
   if (c.t >= burstT) {
     const prevAwak = f.awak; f.awak = Math.max(f.awak, 1);
     updateAura(f, dt, c.t);
@@ -6028,120 +6128,99 @@ function jlCineFx(c, f, dt) {
 }
 // Despertar estilo Legends Battlegrounds de Javicubito en el mapa real (R6 rígido + relámpagos + Flash-Step Blitz + Impact Frames B&N):
 // 0.00 caída a guardia baja + grietas y losas temblando -> 0.46 corte ocular + látigo de lanza ->
-// 0.78-1.42 3 Flash-Steps relámpago con afterimages y arcos eléctricos -> 1.42 salto al cielo + hold en ápice ->
-// 2.30 Impact Frame B&N limpio + onda abierta sin muros opacos + rayos exteriores + cráter con lanza clavada visible!
+// 0.02s pulso inicial -> 0.24-0.52 chispas en la lanza al hombro ("¿Quieres...") ->
+// 0.78-0.80 snap de lanza + glint ocular + tajo limpio ("...ju-GAR?") ->
+// 1.14-1.56 sello eléctrico + rocas levitando + 3 arcos de tensión ->
+// 1.58 salto corto ("Ju-") -> 1.70 CLÍMAX Impact Frame + cráter + mega onda + 4 rayos ("-GUE-") ->
+// 2.35 tirón de lanza + electricidad residual al despertar ("-mos.")
 function javiCineFx(c, f, dt, hopY = 0, hopX = 0, hopZ = 0, spinYaw = 0) {
   const at = T => c.t >= T && c.t - dt < T, col = '#38c8ff', Fy = fwd(f.yaw + spinYaw), F0 = fwd(f.yaw);
   const wx = f.pos.x + hopX, wy = c.baseY + hopY, wz = f.pos.z + hopZ;
   const centerNow = new V3(wx, wy + 1.15, wz);
 
-  // 0.01s: Caída pesada a guardia baja — polvo de impacto + anillo limpio (sin grietas sucias ni cubos delante del lente)
-  if (at(.01)) {
-    animeDustRing(f.pos, 14, 2.8, '#7b8391');
-    animeGroundSeal(f.pos, col, 3.0, 2.28, undefined, { noCrack: true });
-    animeFloatingRocks(f.pos, col, { n: 10, minR: 3.3, maxR: 5.5, blastAt: 2.29, dur: 3.25, avoidYaw: f.yaw });
-    sfx('land', f.pos, .85);
-  }
-  // 0.06-0.46s: Viento de carga hacia adentro + arcos eléctricos finos rasgando alrededor
-  if (c.t > .06 && c.t < .46 && Math.random() < dt * 20) {
-    const a = rand(0, TAU), r = rand(2.1, 3.8);
-    const p0 = new V3(f.pos.x + Math.cos(a) * r, c.baseY + rand(.15, 1.3), f.pos.z + Math.sin(a) * r);
-    animeNeedles(p0, col, { n: 1, dir: centerNow.clone().sub(p0), speed: 15, len: .95, spread: .08, dur: .16 });
-  }
-  if (at(.16) || at(.28) || at(.40)) {
-    const a = rand(0, TAU), rr = rand(2.2, 3.6);
-    animeLightning(new V3(f.pos.x + Math.cos(a) * rr, c.baseY + .08, f.pos.z + Math.sin(a) * rr), new V3(wx + Math.cos(a) * 1.1, wy + .75, wz + Math.sin(a) * 1.1), col, { dur: .14, segs: 10, thick: .022, branches: 1 });
-    sfx('zap', f.pos, .42);
+  // 0.02s: Pulso inicial al desenfundar la lanza
+  if (at(.02)) {
+    animeDustRing(f.pos, 12, 2.4, '#7b8391');
+    sfx('land', f.pos, .70);
   }
 
-  // 0.49s: Snap de ojos ultra fino sobre el plano facial real + destello discreto
-  if (at(.49)) {
+  // 0.24-0.52s ("¿Quieres..."): Chispas finas celestes recorriendo la hoja apoyada en el hombro
+  if (c.t > .24 && c.t < .52 && Math.random() < dt * 16) {
+    const a = rand(0, TAU), r = rand(.55, 1.35);
+    animeNeedles(new V3(wx + Math.cos(a) * r, wy + rand(1.15, 1.95), wz + Math.sin(a) * r), col, { n: 1, dir: new V3(rand(-.4, .4), 1, rand(-.4, .4)), speed: 8, len: .65, spread: .2, dur: .14 });
+  }
+
+  // 0.78s: Cinta luminosa en la hoja al apuntar la lanza al frente ("...ju-GAR?")
+  if (at(.78)) {
+    animeSpearRibbon(
+      () => f.spear && f.spearOut ? (f.model.root.updateMatrixWorld(true), f.spear.localToWorld(new V3(0, 0, 25 * PX))) : null,
+      () => f.spear && f.spearOut ? f.spear.localToWorld(new V3(0, 0, 19 * PX)) : null,
+      col, .38
+    );
+  }
+
+  // 0.80s ("...ju-GAR?" pico): Destello ocular + tajo eléctrico seco apuntando a cámara
+  if (at(.80)) {
     f.model.root.updateMatrixWorld(true);
     const hp = headPos(f);
     const eyeP = new V3(hp.x + Fy.x * .28, hp.y - .02, hp.z + Fy.z * .28);
     animeEyeGlint(eyeP, '#7be9ff', .24);
-    animeNeedles(eyeP.clone().addScaledVector(Fy, .35), '#ffffff', { n: 6, dir: Fy, speed: 14, len: .85, spread: .28, dur: .16 });
-    screenFlash(.18);
-    sfx('zap', f.pos, .85); sfx('dash_side', f.pos, .80);
-    G.shake = Math.max(G.shake, .22); G.linesI = Math.max(G.linesI, .82);
+    animeSlash(f, '#7be9ff', { tilt: .36, r: 2.25, w: .20, len: 2.35, dur: .18, dir: 1, ox: hopX, oz: hopZ, y: hopY + 1.24, yaw: f.yaw + spinYaw - .18 });
+    animeHitFlare(new V3(wx + Fy.x * 1.45, wy + 1.32, wz + Fy.z * 1.45), Fy, col, { size: 1.35, dur: .16 });
+    animeLightning(new V3(wx + Fy.x * .45, wy + .95, wz + Fy.z * .45), new V3(wx + Fy.x * 2.45, wy + 1.55, wz + Fy.z * 2.45), '#ffffff', { dur: .16, segs: 9, thick: .022, branches: 1 });
+    screenFlash(.16);
+    sfx('zap', f.pos, .88); sfx('dash_side', f.pos, .85);
+    G.shake = Math.max(G.shake, .24); G.linesI = Math.max(G.linesI, .75);
   }
 
-  // 0.77s: Inicia cinta luminosa ultra afilada SOLO en la hoja de la lanza para los 2 tajos (0.58s)
-  if (at(.77)) {
-    animeSpearRibbon(
-      () => f.spear && f.spearOut ? (f.model.root.updateMatrixWorld(true), f.spear.localToWorld(new V3(0, 0, 25 * PX))) : null,
-      () => f.spear && f.spearOut ? f.spear.localToWorld(new V3(0, 0, 19 * PX)) : null,
-      col, .58
-    );
+  // 1.14s (silencio tenso): Sello eléctrico + rocas flotando que explotan exactamente al clavar (1.69s)
+  if (at(1.14)) {
+    animeGroundSeal(f.pos, col, 3.0, .58, undefined, { noCrack: true });
+    animeFloatingRocks(f.pos, col, { n: 10, minR: 3.1, maxR: 5.2, blastAt: 1.69, dur: 2.0, avoidYaw: f.yaw });
   }
-
-  // 0.87s: Tajo diagonal ascendente Sakuga + afterimage + arco eléctrico fino
-  if (at(.87)) {
-    ghost(f, '#7be9ff', .44, .18);
-    animeSlash(f, '#7be9ff', { tilt: .72, r: 2.32, w: .22, len: 2.5, dur: .18, dir: 1, ox: hopX, oz: hopZ, y: hopY + 1.18, yaw: f.yaw + spinYaw - .35 });
-    animeHitFlare(new V3(wx + Fy.x * 1.45, wy + 1.35, wz + Fy.z * 1.45), Fy, col, { size: 1.35, dur: .16 });
-    animeLightning(new V3(wx + Fy.x * .6, wy + .65, wz + Fy.z * .6), new V3(wx + Fy.x * 2.4, wy + 2.35, wz + Fy.z * 2.4), '#ffffff', { dur: .16, segs: 9, thick: .022, branches: 1 });
-    animeDashSmoke(f);
-    sfx('dash_side', f.pos, .85); sfx('m1_2', f.pos, .9);
-    G.shake = Math.max(G.shake, .28);
+  if (c.t > 1.14 && c.t < 1.56 && Math.random() < dt * 24) {
+    const a = rand(0, TAU), r = rand(2.2, 4.0);
+    const p0 = new V3(f.pos.x + Math.cos(a) * r, c.baseY + rand(.15, 1.4), f.pos.z + Math.sin(a) * r);
+    animeNeedles(p0, col, { n: 1, dir: centerNow.clone().sub(p0), speed: 16, len: .95, spread: .08, dur: .16 });
   }
-
-  // 1.10s: Ciclón horizontal 360° limpio
-  if (at(1.10)) {
-    ghost(f, '#ffffff', .42, .16);
-    animeSlash(f, '#38c8ff', { tilt: -.18, r: 2.48, w: .25, len: 3.1, dur: .20, dir: -1, ox: hopX, oz: hopZ, y: hopY + 1.12, yaw: f.yaw + spinYaw });
-    animeHitFlare(new V3(wx + Fy.x * 1.45, wy + 1.12, wz + Fy.z * 1.45), Fy, '#7be9ff', { size: 1.45, dur: .16 });
-    const rimA = f.yaw - 1.1, rimB = f.yaw + 1.1;
-    animeLightning(new V3(wx + Math.sin(rimA) * 2.8, wy + 1.15, wz + Math.cos(rimA) * 2.8), new V3(wx + Math.sin(rimB) * 2.8, wy + 1.15, wz + Math.cos(rimB) * 2.8), col, { dur: .18, segs: 11, thick: .022, branches: 1 });
-    sfx('m1_3', f.pos, .92);
-    G.shake = Math.max(G.shake, .30);
-  }
-
-  // 1.54s: Despegue al cielo (Dragon Vault) — ondas limpias sin domo ni bloques en el piso
-  if (at(1.54)) {
-    animeSlam(f.pos, col, { r: 3.2, shards: 6, needles: 12, fins: 8, dur: .28, noDome: true, noCrack: true, avoidYaw: f.yaw });
-    animeLightning(new V3(f.pos.x + 1.4, c.baseY + .1, f.pos.z + .4), new V3(f.pos.x + 2.0, c.baseY + 4.6, f.pos.z + .9), '#ffffff', { dur: .18, segs: 10, thick: .028, branches: 1 });
-    sfx('jump', f.pos, 1.0); sfx('heavy', f.pos, .85);
-    G.shake = Math.max(G.shake, .34); G.linesI = Math.max(G.linesI, .88);
-  }
-  // 1.68-2.12s: Deriva aérea apuntando — rayos exteriores sin cruzar la silueta de Javi ni su lanza
-  if (at(1.72) || at(1.90) || at(2.06)) {
-    const offA = rand(0, TAU), offR = rand(2.1, 3.5);
-    const skyP = new V3(wx + Math.cos(offA) * offR, wy + rand(1.4, 3.6), wz + Math.sin(offA) * offR);
-    const rimTarget = new V3(wx + Math.cos(offA + .65) * 1.45, wy + rand(.1, 1.1), wz + Math.sin(offA + .65) * 1.45);
-    animeLightning(skyP, rimTarget, col, { dur: .18, segs: 11, thick: .026, branches: 1 });
+  if (at(1.22) || at(1.36) || at(1.50)) {
+    const a = rand(0, TAU), rr = rand(2.0, 3.5);
+    animeLightning(new V3(f.pos.x + Math.cos(a) * rr, c.baseY + .08, f.pos.z + Math.sin(a) * rr), new V3(wx + Math.cos(a) * .95, wy + .75, wz + Math.sin(a) * .95), col, { dur: .14, segs: 10, thick: .024, branches: 1 });
     sfx('zap', f.pos, .55);
   }
-  if (c.t > 1.58 && c.t < 2.14 && Math.random() < dt * 16) {
-    const a = rand(0, TAU), r = rand(1.6, 2.7);
-    animeNeedles(new V3(wx + Math.cos(a) * r, c.baseY + rand(.4, 3.0), wz + Math.sin(a) * r), col, { n: 1, dir: new V3(0, 1, 0), speed: 18, len: 1.3, spread: .14, dur: .18 });
+
+  // 1.58s ("Ju-"): Despegue atlético explosivo para clavar la lanza
+  if (at(1.58)) {
+    animeSlam(f.pos, col, { r: 2.8, shards: 6, needles: 10, fins: 6, dur: .22, noDome: true, noCrack: true, avoidYaw: f.yaw });
+    animeNeedles(new V3(wx, wy + .8, wz), '#7be9ff', { n: 6, dir: new V3(0, 1, 0), speed: 16, len: 1.1, spread: .24, dur: .14 });
+    sfx('jump', f.pos, .95); sfx('whoosh', f.pos, .90);
+    G.shake = Math.max(G.shake, .26); G.linesI = Math.max(G.linesI, .82);
   }
 
-  // 2.18s: Picada meteórica — estela limpia hacia el suelo
-  if (at(2.18)) {
-    animeNeedles(new V3(wx, wy + 1.8, wz), '#7be9ff', { n: 8, dir: new V3(0, -1, 0), speed: 20, len: 1.4, spread: .22, dur: .16 });
-    animeLightning(new V3(wx + .95, wy + 1.4, wz + .5), new V3(f.pos.x + F0.x * 1.8 + .55, c.baseY, f.pos.z + F0.z * 1.8 + .35), '#ffffff', { dur: .18, segs: 10, thick: .030, branches: 1 });
-    sfx('whoosh', f.pos, 1.0);
-  }
-
-  // 2.30s: CLÍMAX — Impact Frame B&N limpio + onda abierta centrada en la punta de la lanza (tipZ ~ +2.1m) + 4 rayos perimetrales
-  if (at(2.30)) {
-    const gp = new V3(f.pos.x + F0.x * 1.95, c.baseY, f.pos.z + F0.z * 1.95);
+  // 1.70s ("-GUE-" CLÍMAX): Impact Frame B&N limpio + cráter + mega onda + 4 rayos del cielo
+  if (at(1.70)) {
+    const gp = new V3(f.pos.x + F0.x * 1.15, c.baseY, f.pos.z + F0.z * 1.15);
     animeImpactSequence(col);
-    crackDecal(new V3(gp.x, gp.y + .02, gp.z), 4.6);
+    crackDecal(new V3(gp.x, gp.y + .02, gp.z), 4.8);
     animeMegaShockwave(gp, col, { r: 15.0, rimRocks: 14, rimR: 5.2, dur: .88, avoidYaw: f.yaw });
-    animeHitFlare(new V3(gp.x, gp.y + .18, gp.z), F0, '#ffffff', { heavy: false, size: 1.9, cross: true });
+    animeHitFlare(new V3(gp.x, gp.y + .20, gp.z), F0, '#ffffff', { heavy: false, size: 1.95, cross: true });
     for (let i = 0; i < 4; i++) {
-      const a = f.yaw + .78 + (i / 4) * TAU, rr = rand(3.2, 5.2);
+      const a = f.yaw + .78 + (i / 4) * TAU, rr = rand(3.0, 5.0);
       const strikeP = new V3(gp.x + Math.cos(a) * rr, gp.y, gp.z + Math.sin(a) * rr);
       animeLightning(new V3(strikeP.x + rand(-1.2, 1.2), gp.y + 18, strikeP.z + rand(-1.2, 1.2)), strikeP, col, { dur: .28, segs: 12, thick: .036, branches: 2 });
     }
-    G.shake = Math.max(G.shake, .78); CAMFX.ca = Math.max(CAMFX.ca, .45);
-    sfx('m1_4', f.pos, 1.0); sfx('boom', f.pos, 1.0); sfx('ult', f.pos, .85);
+    G.shake = Math.max(G.shake, .82); CAMFX.ca = Math.max(CAMFX.ca, .48);
+    sfx('m1_4', f.pos, 1.0); sfx('boom', f.pos, 1.0); sfx('ult', f.pos, .88);
   }
 
-  // 2.36-3.32s: Electricidad residual fina saliendo desde sus hombros y lanza al incorporarse
-  if (c.t > 2.36 && c.t < 3.32 && Math.random() < dt * 10) {
+  // 2.35s: Arranca la lanza del cráter con chispa limpia
+  if (at(2.35)) {
+    animeDustRing(new V3(f.pos.x + F0.x * 1.1, c.baseY, f.pos.z + F0.z * 1.1), 8, 1.8, '#8fa3b8');
+    sfx('draw', f.pos, .85); sfx('zap', f.pos, .48);
+  }
+
+  // 1.78-3.05s: Electricidad residual fina saliendo desde sus hombros y lanza al incorporarse
+  if (c.t > 1.78 && c.t < 3.05 && Math.random() < dt * 11) {
     const a1 = rand(0, TAU), a2 = a1 + rand(1.0, 2.4);
     animeLightning(
       new V3(wx + Math.cos(a1) * .65, wy + rand(.25, 1.45), wz + Math.sin(a1) * .65),
@@ -6495,7 +6574,7 @@ const CULL = {
   last: { x: 1e9, y: 1e9, z: 1e9, qx: 0, qy: 0, qz: 0, qw: 1, sx: 1e9, sz: 1e9, lvl: -1, sh: '', beta: -1, bbmN: -1, me: false, lod: false, outZ: -1 }
 };
 // no se dibuja lo que queda fuera de distancia o fuera de la cámara (frustum + zona + LOD instanciado + dirty-check)
-function cityCull() { cityCull0(); if (CULL.fresh) { CULL.fresh = false; mapGate(); } }
+function cityCull() { if (window.CF_PERF && !CULL.perfMark && CITY.modelsReady) { CULL.perfMark = 1; window.CF_PERF.estatico(SEA.root, MALL_BB.root, CITY.edges, CITY.grassMesh, CITY.flowerMesh, BEACH.water, CITY.ground, CITY.sunDisc, CITY.bldgLod && CITY.bldgLod.mesh); } cityCull0(); if (CULL.fresh) { CULL.fresh = false; mapGate(); } }
 // En el Valle Sakura todo lo de la ciudad, el mar profundo y el abismo desaparece (se vuelve a ver al regresar al otro mapa)
 function mapGate() {
   if (!worldBig() || MAPCUR.id === 'A') return;
@@ -6636,11 +6715,12 @@ function cityCull0() {
     }
   }
   if (CITY.propsCull) {
+    const propK = GFX.level >= 3 ? 0.6 : GFX.level >= 2 ? 0.8 : 1;   // bancos, conos, carteles: más cerca en calidades bajas
     for (let i = 0; i < CITY.propsCull.length; i++) {
       const m = CITY.propsCull[i], c = m.userData.propCull;
       const dSq = cp.distanceToSquared(c.center);
       CULL.sp.center.copy(c.center); CULL.sp.radius = c.radius + 8;
-      m.visible = dSq < (c.radius + range * c.rangeMul) ** 2 && (CULL.fr.intersectsSphere(CULL.sp) || dSq < (c.radius + 6) ** 2);
+      m.visible = !m.userData.edDel && dSq < (c.radius + range * propK * c.rangeMul) ** 2 && (CULL.fr.intersectsSphere(CULL.sp) || dSq < (c.radius + 6) ** 2);
     }
   }
   if (CITY.ground) CITY.ground.visible = CULL.fr.intersectsBox(CULL.groundBox);
@@ -7020,8 +7100,8 @@ function physics(f, dt) {
         const vn = (f.vel.x * dx + f.vel.z * dz) / d;
         if (vn < 0) {
           const b = f.ragdoll > 0 ? 1.7 : 1; f.vel.x -= vn * b * dx / d; f.vel.z -= vn * b * dz / d;
-          if (f.ragdoll > 0 && vn < -5.5) {
-            const pow = (f.ragPow || 1) * Math.min(2.5, -vn / 7);
+          if (f.ragdoll > 0 && vn < -4.2) {
+            const pow = (f.ragPow || 1) * Math.min(2.6, -vn / 6.5);
             burst(chestOf(f), 20, '#ffffff', 9, .22, .6);
             burst(chestOf(f), 18, '#8a8a8a', 8, .28, .7);
             ringAt(chestOf(f), '#ffffff', 2.6, .24);
@@ -7068,12 +7148,19 @@ function physics(f, dt) {
     const vn = f.vel.x * nx + f.vel.z * nz;
     if (vn > 0) {
       const b = f.ragdoll > 0 ? 1.7 : 1; f.vel.x -= vn * b * nx; f.vel.z -= vn * b * nz;
-      if (f.ragdoll > 0 && vn > 6) {
+      if (f.ragdoll > 0 && vn > 4.5) {
+        const powW = (f.ragPow || 1) * Math.min(2.4, vn / 7);
+        const wNrm = _ragNrm.set(-nx, 0, -nz);
+        const wPos = _platePos.set(f.pos.x, clamp(f.pos.y + .9, .5, 6), f.pos.z);
+        scarDecal(wPos, 2.0 * powW, wNrm);
         burst(chestOf(f), 18, '#8b8b8b', 8, .25, .6);
         ringAt(chestOf(f), '#ff3b30', 2.8, .28);
         shakeFrom(f.pos, .4);
         sfx('heavy', f.pos, .7);
-        worldDamage(chestOf(f), 1.8 * (f.ragPow || 1), .9);
+        worldDamage(chestOf(f), 1.8 * (f.ragPow || 1), .9, 14, 1.2, wNrm);
+        for (let si = 0; si < 7; si++) {
+          spawnDebris(f.pos.x - nx * .2, f.pos.y + rand(.4, 1.4), f.pos.z - nz * .2, rand(.3, .6), rand(.3, .6), rand(.3, .6), '#8d867c', -nx * rand(5, 11) + rand(-3, 3), rand(2, 7), -nz * rand(5, 11) + rand(-3, 3));
+        }
         f.vel.x = -nx * Math.min(12, vn * 0.55);
         f.vel.z = -nz * Math.min(12, vn * 0.55);
         f.vel.y = Math.max(f.vel.y, 4.0);
@@ -7084,8 +7171,8 @@ function physics(f, dt) {
   if (f.pos.y <= gy) {
     const vy = f.vel.y;
     f.pos.y = gy;
-    if (f.ragdoll > 0 && vy < -6) {
-      const pow = (f.ragPow || 1) * Math.min(2.5, -vy / 8);
+    if (f.ragdoll > 0 && vy < -4.8) {
+      const pow = (f.ragPow || 1) * Math.min(2.6, -vy / 7.2);
       f.vel.y *= -(.34 + .08 * pow);
       f.onGround = false;
       ringAt(new V3(f.pos.x, gy + .06, f.pos.z), '#e8dfcb', 2.4, .28);
@@ -7271,8 +7358,7 @@ function tickTimers(f, dt) {
       }
     }
   }
-  // los dummies recuperan toda la vida si pasan 3 segundos sin recibir golpes
-  if (f.dummy && f.alive && G.time - (f.lastHurtT || 0) > 3) f.hp = f.maxHp;
+  // Los dummies mantienen su vida actual (solo se reinician al morir y reaparecer)
   // Combat Tag estilo Battlegrounds: 0 regeneración durante 9 s en combate; fuera de combate recupera hasta 100% HP
   if (!f.dummy && !f.isBoss && f.alive && !G.over) {
     if (f.hp < (f._hp0 == null ? f.hp : f._hp0) - .01) f.combatT = Math.max(f.combatT || 0, 9);
@@ -7807,36 +7893,41 @@ function updateCamera(dt) {
     const P = f.pos, t = c.t, ez = k => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
     let px, py, pz, lx, ly, lz, roll = 0, useCustomUp = false;
     if (f.ch === CHARS.javi && c.inMap) {
-      // Cámara Sakuga multi-corte centrada con cuerpo completo visible y cráter épico (3.40s)
+      // Cámara TSB Battlegrounds sincronizada con "activar_ulti.mp3" (3.15s) y handoff suave atrás de Javi
       const wx = c.wx != null ? c.wx : P.x, wy = c.wy != null ? c.wy : c.baseY, wz = c.wz != null ? c.wz : P.z;
-      if (t < .48) {
-        const k = ez(t / .48), ang = f.yaw + .56 - k * .20, d = 3.65 - k * .50;
-        px = wx + Math.sin(ang) * d; py = c.baseY + .72 + k * .16; pz = wz + Math.cos(ang) * d;
-        lx = wx; ly = c.baseY + .92 + k * .08; lz = wz; cam.fov = 44 - k * 6; roll = -.03 * k;
-      } else if (t < .76) {
-        const k = ez((t - .48) / .28), ang = f.yaw + .36 - k * .14, d = 2.65 + k * .25;
-        px = wx + Math.sin(ang) * d; py = c.baseY + 1.22; pz = wz + Math.cos(ang) * d;
-        lx = wx; ly = c.baseY + 1.26; lz = wz; cam.fov = 34 + k * 4; roll = .035 * (1 - k);
-      } else if (t < 1.42) {
-        const k = (t - .76) / .66, ang = f.yaw + .22 - k * .95, d = 4.45 + Math.sin(k * Math.PI) * .45;
-        px = wx + Math.sin(ang) * d; py = c.baseY + 1.38 + k * .22; pz = wz + Math.cos(ang) * d;
-        lx = wx; ly = c.baseY + 1.15; lz = wz; cam.fov = 48 + k * 6; roll = -.04;
-      } else if (t < 2.16) {
-        const k = ez((t - 1.42) / .74), ang = f.yaw - .73 + k * .62, d = 4.25 - k * .88;
-        px = wx + Math.sin(ang) * d; py = c.baseY + .88; pz = wz + Math.cos(ang) * d;
-        lx = wx; ly = c.baseY + 1.20 + (wy - c.baseY) * .90; lz = wz; cam.fov = 46 - k * 10; roll = -.045;
+      const sm = k => { const u = clamp(k, 0, 1); return u * u * (3 - 2 * u); };
+      if (t < .55) {
+        // 0.00-0.55 ("¿Quieres..."): Dolly-in 3/4 frente-derecha elegante mientras apoya la lanza en el hombro
+        const k = ez(t / .55), ang = f.yaw + .48 - k * .24, d = 3.60 - k * 1.25;
+        px = wx + Math.sin(ang) * d; py = c.baseY + 1.08 + k * .16; pz = wz + Math.cos(ang) * d;
+        lx = wx; ly = c.baseY + 1.18 + k * .10; lz = wz; cam.fov = 44 - k * 10; roll = -.025 * k;
+      } else if (t < 1.12) {
+        // 0.55-1.12 ("...ju-GAR?" pico 0.80s): Barrido dinámico al frente-izquierda + FOV punch en el snap de lanza
+        const k = sm((t - .55) / .57), ang = f.yaw + .24 - k * .66, d = 2.35 + k * .70;
+        const punch = Math.sin(clamp((t - .68) / .32, 0, 1) * Math.PI);
+        px = wx + Math.sin(ang) * d; py = c.baseY + 1.24 - k * .22; pz = wz + Math.cos(ang) * d;
+        lx = wx; ly = c.baseY + 1.28 - k * .12; lz = wz; cam.fov = 34 + k * 6 + punch * 6; roll = -.025 + k * .06;
+      } else if (t < 1.58) {
+        // 1.12-1.58 (silencio tenso): Órbita contrapicada cerrando FOV mientras se agacha y el cielo se oscurece
+        const k = ez((t - 1.12) / .46), ang = f.yaw - .42 - k * .36, d = 3.05 - k * .45;
+        px = wx + Math.sin(ang) * d; py = c.baseY + 1.02 - k * .26; pz = wz + Math.cos(ang) * d;
+        lx = wx; ly = c.baseY + 1.16 - k * .08; lz = wz; cam.fov = 40 - k * 9; roll = .035 - k * .075;
+      } else if (t < 1.70) {
+        // 1.58-1.70 ("Ju-"): Sigue el salto corto y cae con Javi hacia el impacto
+        const k = clamp((t - 1.58) / .12, 0, 1), ang = f.yaw - .78 + k * .60, d = 2.60 + k * .95;
+        px = wx + Math.sin(ang) * d; py = c.baseY + .76 + (wy - c.baseY) * .35 + k * .16; pz = wz + Math.cos(ang) * d;
+        lx = wx; ly = c.baseY + 1.08 + (wy - c.baseY) * .75; lz = wz; cam.fov = 31 + k * 15; roll = -.04 + k * .07;
       } else if (t < 2.30) {
-        const k = clamp((t - 2.16) / .14, 0, 1), ang = f.yaw - .15 + k * .42, d = 3.85 + k * .45;
-        px = wx + Math.sin(ang) * d; py = c.baseY + .92 + k * .18; pz = wz + Math.cos(ang) * d;
-        lx = wx; ly = c.baseY + 1.10 + (wy - c.baseY) * .78; lz = wz; cam.fov = 42 + k * 22; roll = .035 * k;
-      } else if (t < 2.76) {
-        const k = ez((t - 2.30) / .46), ang = f.yaw + .28 - k * .38, d = 4.35 + k * 2.05;
-        px = P.x + Math.sin(ang) * d; py = c.baseY + 1.05 + k * .35; pz = P.z + Math.cos(ang) * d;
-        lx = P.x; ly = c.baseY + 1.06; lz = P.z; cam.fov = 68 - k * 22; roll = .04 * (1 - k);
+        // 1.70-2.30 ("-GUE-mos." CLÍMAX): Punch brutal de impacto y pullback heroico mostrando cráter + aura
+        const k = ez((t - 1.70) / .60), ang = f.yaw - .18 + k * .50, d = 3.55 + k * 2.10;
+        px = P.x + Math.sin(ang) * d; py = c.baseY + .92 + k * .46; pz = P.z + Math.cos(ang) * d;
+        lx = P.x; ly = c.baseY + 1.08 + k * .10; lz = P.z; cam.fov = 66 - k * 20; roll = .045 * (1 - k);
       } else {
-        const k = ez((t - 2.76) / Math.max(.1, c.dur - 2.76)), ang = f.yaw - .10 + k * .42, d = 6.40 - k * 2.10;
-        px = P.x + Math.sin(ang) * d; py = c.baseY + 1.40 - k * .15; pz = P.z + Math.cos(ang) * d;
-        lx = P.x; ly = c.baseY + 1.22; lz = P.z; cam.fov = 46 - k * 2; roll = .012 * (1 - k);
+        // 2.30-3.15: Arranca la lanza y la cámara orbita suave detrás de Javi (f.yaw + PI) para handoff sin corte
+        const k = sm((t - 2.30) / Math.max(.1, c.dur - 2.30));
+        const ang = f.yaw + .32 + k * (Math.PI - .32), d = 5.65 - k * 1.05;
+        px = P.x + Math.sin(ang) * d; py = c.baseY + 1.38 + k * .72; pz = P.z + Math.cos(ang) * d;
+        lx = P.x; ly = c.baseY + 1.18 + k * .10; lz = P.z; cam.fov = 46 + k * 16; roll = 0;
       }
     } else if (f.ch === CHARS.jesuluto && c.inMap) {
       // Cámara Despertar de Jesuluto (5.75s):
@@ -8010,7 +8101,7 @@ function updateCamera(dt) {
       ? clamp(-yawRate * 0.013, -0.036, 0.036)
       : clamp(-sideSpd * 0.0007, -0.012, 0.012);
   cam.dashRoll = (cam.dashRoll || 0) + (wantRoll - (cam.dashRoll || 0)) * Math.min(1, dt * 11);
-  if (Math.abs(cam.dashRoll) > 1e-4) camera.rotateZ(cam.dashRoll);
+  if (Math.abs(cam.dashRoll + CAMFX.roll) > 1e-4) camera.rotateZ(cam.dashRoll + CAMFX.roll);
   const veryClose=pos.distanceTo(new V3(p.pos.x,p.pos.y+1.5,p.pos.z))<1.15;
   if(veryClose){p._cameraHidden=true;p.model.root.visible=false;}else if(p._cameraHidden){p._cameraHidden=false;p.model.root.visible=true;}
   CITY_CUT.cam.value.copy(pos); CITY_CUT.pl.value.set(p.pos.x, p.pos.y + 1.4, p.pos.z); CITY_CUT.on.value = G.state === 'play' && p.alive ? 1 : 0;
@@ -8069,10 +8160,71 @@ function syncFriendsBtnPlace() {
 }
 
 // ===== Mejoras arquitectónicas de Ciudad Aurora y props con física 3D: vive en js/mundo/ciudad_pro.js =====
-const { CITY_PROPS, initCiudadPro, updateCityPro, cityPropsImpulse, tryTrashAction } = CF_MUNDO.crearCiudadPro({ V3, TAU, rand, clamp, scene, camera, CITY, CITY_PLAN, groundAt, pixTex, cityAnimeMaterial, addPropCull, emit, burst, sfx, G, COL, fwd, applyHit, chestOf, enemiesOf, popText, ringAt });
+const { CITY_PROPS, initCiudadPro, updateCityPro, cityPropsImpulse, tryTrashAction } = CF_MUNDO.crearCiudadPro({ V3, TAU, rand, clamp, scene, camera, CITY, CITY_PLAN, groundAt, pixTex, cityAnimeMaterial, addPropCull, emit, burst, sfx, G, COL, fwd, applyHit, chestOf, enemiesOf, popText, ringAt, registerEdit });
 // ===== Intro de entrada al mundo/partida: vive en js/combate/intro_entrada.js =====
-const { INTRO, INTROS, introStart, introTick, introStop, introActive } = CF_COMBATE.crearIntroEntrada({ V3, clamp, fwd, rightOf, scene, camera, groundAt, citySegment, buildSpear, setSpear, burst, animeSlash, animeEyeGlint, sfx, bbSet, javiBBTrack, buildTrack, G, cam, endCamScript });
+const { INTRO, INTROS, introStart, introTick, introStop, introActive } = CF_COMBATE.crearIntroEntrada({ V3, clamp, fwd, rightOf, scene, camera, groundAt, citySegment, buildSpear, setSpear, burst, animeSlash, animeEyeGlint, sfx, bbSet, javiBBTrack, buildTrack, G, cam, endCamScript, animeGroundSeal, animeDustRing, animeLightning, ringAt, camPunch, screenFlash, impactFrame, CAMFX });
 
+// ================= Precarga al empezar la pelea =================
+// La primera vez que algo se dibuja, WebGL compila su shader y sube sus texturas a la GPU: eso son los tirones de
+// 100-500 ms del primer golpe, la primera explosión o la primera vez que se ve un edificio. Mientras se muestra la
+// pantalla de carga (js/carga_partida.js) se hace todo eso de una vez. Solo la primera pelea de la sesión hace la
+// precarga completa; las siguientes solo recompilan lo nuevo (peleadores distintos), sin pantalla.
+const WARM = { done: false, ms: 0, progs: 0 };
+window.CF_PRECARGA = WARM;
+function warmTextures(root, out) {
+  const KEYS = ['map', 'normalMap', 'emissiveMap', 'alphaMap', 'gradientMap', 'aoMap', 'lightMap', 'envMap', 'matcap', 'specularMap', 'bumpMap', 'roughnessMap', 'metalnessMap'];
+  root.traverse(o => {
+    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    for (const m of ms) { for (const k of KEYS) if (m[k] && m[k].isTexture) out.add(m[k]); if (m.uniforms) for (const u in m.uniforms) { const v = m.uniforms[u] && m.uniforms[u].value; if (v && v.isTexture) out.add(v); } }
+  });
+  return out;
+}
+async function warmMatch(set, frame) {
+  const t0 = performance.now(), p0 = (renderer.info.programs || []).length;
+  const wasPaused = G.paused; if (!G.mp) G.paused = true;          // que nadie pelee mientras tanto
+  try {
+    // 1) texturas: subirlas ahora y no en el primer cuadro en que aparecen
+    set(10, 'Subiendo texturas a la GPU...'); await frame();
+    const texs = [...warmTextures(scene, new Set())];
+    for (let i = 0; i < texs.length; i++) {
+      try { renderer.initTexture(texs[i]); } catch (e) { }
+      if ((i & 63) === 63) { set(10 + 25 * i / texs.length); await frame(); }
+    }
+    // 2) shaders de todo lo que hay en la escena (también lo que el culling tiene oculto ahora)
+    set(38, 'Compilando shaders del mapa y los peleadores...'); await frame();
+    try { renderer.compile(scene, camera); } catch (e) { }
+    // 3) efectos: se disparan delante de la cámara (tapados por la pantalla de carga) para que compilen sus shaders
+    set(62, 'Preparando efectos de combate...'); await frame();
+    const dir = new V3(); camera.getWorldDirection(dir);
+    const at = camera.position.clone().addScaledVector(dir, 6), gp = new V3(at.x, groundAt(at.x, at.z), at.z);
+    const tryFx = fn => { try { fn(); } catch (e) { } };
+    tryFx(() => VFXTSB.explosion(at, { scale: .6 }));
+    tryFx(() => VFXTSB.small(at));
+    tryFx(() => VFXTSB.mangaHit(at, {}));
+    tryFx(() => { for (const n of (VFXTSB.RECETAS ? VFXTSB.RECETAS() : [])) VFXTSB.rbx(n, at, { scale: .5, count: .2 }); });
+    tryFx(() => { for (const n of ['hit_wind', 'hitfx', 'craterdust', 'elec', 'explosions_boom_1']) VFXTSB.play(n, at, { scale: .5, count: .3 }); });
+    tryFx(() => burst(at.clone(), 6, '#ffffff', 4, .1, .3, 0));
+    tryFx(() => ringAt(gp.clone(), '#ffffff', 2, .3));
+    tryFx(() => sphereFlash(at.clone(), '#ffffff', 1, .2));
+    tryFx(() => crackDecal(gp.clone(), 2));
+    tryFx(() => window.spawnRockCrater && window.spawnRockCrater(gp.clone(), 3, null, { siempre: true }));
+    // 4) un cuadro completo con sombras y posprocesado (compila profundidad de sombras, bloom y gradación)
+    set(80, 'Calculando sombras...'); await frame();
+    tryFx(() => { destUpdate(0); });
+    tryFx(() => { renderer.shadowMap.needsUpdate = true; renderView(scene, camera); });
+    await frame();
+    tryFx(() => { renderer.shadowMap.needsUpdate = true; renderView(scene, camera); });
+    // 5) limpiar: los efectos de prueba se adelantan hasta que terminan
+    set(92, 'Ordenando...');
+    for (let k = 0; k < 140; k++) { tryFx(() => updateFx(.05)); tryFx(() => VFXTSB.update(.05, [])); tryFx(() => PS.update(.05)); }
+    if (window.PHYSICS && window.PHYSICS.SLABS) window.PHYSICS.SLABS.a.length = 0;
+    tryFx(() => destUpdate(0));
+    renderer.shadowMap.needsUpdate = true;
+  } finally {
+    if (!G.mp) G.paused = wasPaused;
+    WARM.done = true; WARM.ms = Math.round(performance.now() - t0); WARM.progs = (renderer.info.programs || []).length - p0;
+  }
+}
 async function startMatch() {
   initAudio(); requestLock();
   if (G.mode === 'mp' && !NET.named && !(await joinRoom())) { unlock(); openTab('cfg'); return; }
@@ -8109,7 +8261,9 @@ async function startMatch() {
   $('ailbl').textContent = G.mp ? 'Sala' : 'IA nivel';
   showBanner('¡A PELEAR!', '#d7ff2f', G.mp ? CITY.name + ' · Sala con amigos' : `${CITY.name} · Primero en ${G.goal} K.O.`);
   statsMatch(G.charId, G.mp); ultMusicPreload(p.ch.id);
-  if (!IS_TEST_ARENA) introStart(p);
+  const go = () => { if (G.state === 'play' && G.player === p && !IS_TEST_ARENA) introStart(p); };
+  if (!WARM.done && window.CF_CARGA && CF_CARGA.partida) CF_CARGA.partida(warmMatch, go);   // primera pelea: pantalla de carga con precarga
+  else { try { renderer.compile(scene, camera); } catch (e) { } go(); }                    // las siguientes: solo lo nuevo, sin pantalla
   if (G.mp) { netSendPlay(); ROOM_UI.signature = ''; }
 }
 function toMenu() {
@@ -8334,6 +8488,8 @@ const CF_A = (() => {
     get wrapA() { return wrapA; },
     get angLerp() { return angLerp; },
     get cam() { return cam; },
+    get VFXTSB() { return VFXTSB; },
+    get VFX3D() { return VFX3D; },
     get keys() { return keys; },
     get yawTo() { return yawTo; },
     get dist2d() { return dist2d; },
@@ -8878,6 +9034,7 @@ const CF_A = (() => {
     get CHK_CAM() { return CHK_CAM; },
     get CAMFX() { return CAMFX; },
     camPunch,
+    camWarp,
     updateCamFx,
     choreShots,
     cineFramePoints,
@@ -9661,7 +9818,7 @@ loadFaceLib(); feInit();
 // ================= Multijugador con amigos (sala en tiempo real) =================
 // Cada jugador simula solo a su personaje y publica su estado en su "presence";
 // los golpes viajan dentro de ese estado y cada víctima se aplica el daño a sí misma.
-const GAME_VERSION = '1.15.0';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
+const GAME_VERSION = '1.16.0';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
 window.CF_VERSION = GAME_VERSION;
 // SERVIDOR GLOBAL: si la pagina esta en un sitio y el servidor de salas en otro (por ejemplo la pagina en Vercel y el servidor en Oracle),
 // la direccion del servidor sale de config/servidor.js (window.CF_SERVIDOR) o de ?srv=https://... en el link. En localhost se usa el servidor local salvo que pongas ?srv=.
@@ -9760,7 +9917,7 @@ addEventListener('visibilitychange', () => { if (document.hidden && stCount()) {
 const OW = { u: new Map(), on: new Map(), cl: [], el: null, tm: 0 };
 async function stHash(k) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(k)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
 // ===== Editor de mapa (modo desarrollador): mover, rotar, duplicar y borrar modelos: vive en js/editores/editor_mapa.js =====
-const { ME, PROP_DIMS, meBuild, meBuildGizmo, meClose, meDelete, meDraw, meDup, meExportJSON, meFit, meFocus, meHit, meInitMeshes, meList, meMsg, meOpen, meProps, mePush, meRect, meRedo, meReset, meRestore, meRotate, meS2W, meSave, meSelect, meSnap, meSrv, meUndo, meUpdateCam, meUpdateGizmo, meW2S } = CF_EDITORES.crearEditorMapa({ $, CITY, G, MAP_ITEMS, SHORE, TAU, camera, clamp, scene, sfx, get uiConfirm() { return uiConfirm; }, get DEV() { return DEV; } });
+const { ME, PROP_DIMS, meBuild, meBuildGizmo, meClose, meDelete, meDraw, meDup, meExportJSON, meFit, meFocus, meHit, meInitMeshes, meList, meMsg, meOpen, meProps, mePush, meRect, meRedo, meReset, meRestore, meRotate, meS2W, meSave, meSelect, meSnap, meSrv, meUndo, meUpdateCam, meUpdateGizmo, meW2S } = CF_EDITORES.crearEditorMapa({ $, CITY, G, MAP_ITEMS, roadItem, SHORE, TAU, camera, clamp, scene, sfx, get uiConfirm() { return uiConfirm; }, get DEV() { return DEV; } });
 // ===== Ventanitas propias (alert / confirm / prompt): algunos navegadores no las tienen: vive en js/ui/ventanitas.js =====
 const { uiAlert, uiConfirm, uiDialog, uiPrompt } = CF_UI.crearVentanitas({ $ });
 // ===== Editor de audio (modo desarrollador): sonidos, música, ambiente y voces: vive en js/editores/editor_audio.js =====
@@ -9770,6 +9927,18 @@ const { AE, AE_ACTIONS, AE_LABEL, SFX_NAMES, aeActionsOf, aeBuild, aeClips, aeCl
 // Ojo: esto es una puerta en tu navegador, no seguridad de servidor: las herramientas solo cambian tu copia y lo que publicás lo decidís vos.
 const DEV = { on: false, p: { salt: 'e1223a6e5d5ce1833853cbce67103fe2', iter: 150000, hash: '21dda3739d45c30713ac3333f8a0a349d17115890e2d965a0f95c7a5d28e7e28' } };
 const IS_LOCAL_HOST = /^(localhost|127\.|\[::1\])/.test(location.hostname) || location.protocol === 'file:';
+// Pagina del editor (editor.html -> index.html?editor=1): arranca el motor sin jugabilidad y abre CalFight Studio. Solo el dueno (localhost o clave de desarrollador).
+function editorBoot() {
+  if (!DEV.on) {
+    const d = document.createElement('div');
+    d.style.cssText = 'position:fixed;inset:0;z-index:100001;display:flex;align-items:center;justify-content:center;background:#17181c;color:#e6e8ee;font:15px "Segoe UI",system-ui,sans-serif;text-align:center;padding:24px';
+    d.innerHTML = '<div><b style="font-size:18px">CalFight Studio</b><p style="color:#9aa1b0;max-width:420px">El editor de mapa es solo para el dueño. Abre el juego, activa el modo desarrollador y vuelve a entrar.</p><p><a href="index.html" style="color:#3db4ff">Ir al juego</a></p></div>';
+    document.body.appendChild(d); return;
+  }
+  for (const id of ['title', 'menu', 'tmodal']) { const e = $(id); if (e) e.classList.add('hidden'); }
+  G.state = 'menu';
+  meOpen();
+}
 let OWNER_BETA_PREF = true, OWNER_AUTHED = false;
 // LANZAMIENTO: con true, todo lo que estaba en la vista privada (CF_BETA) lo ve TODO el mundo. Para volver a ocultarlo a los jugadores, ponla en false.
 const BETA_LANZADA = true;
@@ -10470,7 +10639,7 @@ function netDebug(dt) {
   if (!G.netDbg) { if (el) el.style.display = 'none'; return; }
   if (!el) { el = document.createElement('pre'); el.id = 'netdbg'; el.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:60;margin:0;padding:8px 10px;background:rgba(0,0,0,.72);color:#9dff9d;font:11px/1.35 ui-monospace,Consolas,monospace;border-radius:6px;pointer-events:none;max-width:60vw;white-space:pre'; document.body.appendChild(el); }
   el.style.display = 'block'; G.fpsEst = G.fpsEst ? G.fpsEst * .95 + (1 / Math.max(dt, .001)) * .05 : 60; _dbgT -= dt; if (_dbgT > 0) return; _dbgT = .5;
-  const L = [`RED (F3 oculta)  modo: ${NET_OLD ? 'viejo' : 'interpolación'}${NET.local ? ' · servidor local' : ''}  ping: ${NET.named && NET.named.ping != null ? Math.round(NET.named.ping) + ' ms' : '?'}  fps: ${Math.round(GFX.fps)}  calidad: ${GFX.names[GFX.level]}${GFX.auto ? ' (auto)' : ''} · resolución x${renderer.getPixelRatio()}${GFX.soft ? ' · SIN ACELERACIÓN GRÁFICA' : ''}`];
+  const L = [`RED (F3 oculta)  modo: ${NET_OLD ? 'viejo' : 'interpolación'}${NET.local ? ' · servidor local' : ''}  ping: ${NET.named && NET.named.ping != null ? Math.round(NET.named.ping) + ' ms' : '?'}  fps: ${Math.round(GFX.fps)}  calidad: ${GFX.nombre?GFX.nombre():GFX.names[GFX.level]}${GFX.auto ? ' (auto)' : ''} · resolución x${renderer.getPixelRatio()}${GFX.soft ? ' · SIN ACELERACIÓN GRÁFICA' : ''}`];
   for (const px of NET.proxies.values()) {
     const now = performance.now(), dtc = px.dbgT ? (now - px.dbgT) / 1000 : 0, rate = dtc > 0 ? ((px.netCnt || 0) - (px.dbgN || 0)) / dtc : 0; px.dbgT = now; px.dbgN = px.netCnt || 0;
     L.push(`${(px.name || '?').slice(0, 12).padEnd(12)} ${rate.toFixed(0).padStart(2)} paq/s  ${NET.named && NET.named.rtcOpen && NET.named.rtcOpen(px.peer) ? 'DIRECTO' : 'relay (' + (NET.named && NET.named.rtcInfo ? NET.named.rtcInfo(px.peer) : '?') + ')'}  intervalo ${Math.round(px.netIv || 0)} ms  jitter ${Math.round(px.netJit || 0)} ms  búfer ${px.netBuf ? px.netBuf.length : 0}  retraso ${Math.round(clamp((px.netIv || 50) * 2 + (px.netJit || 0) * 2, NET.local ? 60 : 90, 300))} ms`);
@@ -11098,6 +11267,7 @@ if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').ma
 // El último peleador que usaste, de espaldas, en una de dos escenas con el atardecer (apoyado en la barandilla del muelle o sentado en la arena).
 // Cámara fija con un leve temblor. Al pulsar algo: el personaje nota que estamos detrás, gira, la cámara se cae, todo negro y el menú cae poco a poco.
 const TITLE = { on: false, t: 0, idx: 0, fig: null, lt: null, prev: null, base: null, baseIdx: -1, mus: null, amb: [], gullT: 4, wreck: null };
+const TITLE_LP = new V3(0, 6.6, 0);   // el Cristal Aurora: el personaje lo mira y de ahí salen los rayos de luz
 // lista de la pantalla de inicio: se turnan las canciones (el disco muestra cuál suena)
 const TITLE_SONGS=['musica/calfight_arcade.mp3','musica/calfight_nocturno.mp3','musica/green_room.mp3','musica/calfight_intro.mp3'];
 function titleSong(i){
@@ -11111,7 +11281,7 @@ function titleAudio(on){
     let startSong=0;
     try{startSong=(parseInt(localStorage.getItem('bsb_title_song')||'-1')+1)%TITLE_SONGS.length;localStorage.setItem('bsb_title_song',String(startSong));}catch(e){}
     titleSong(startSong);
-    for(const [name,volume] of [['waves',.24],['breeze',.12]]){
+    for(const [name,volume] of [['breeze',.16]]){
       const el=new Audio(sndUrl(name));el.loop=true;
       const record=trackHtmlAudio(el,volume*(AUDIO_CFG.amb[name]?.vol??1),'ambient','title');
       TITLE.amb.push(record);playTrackedAudio(record,true);
@@ -11135,7 +11305,7 @@ function titleStart(force) {
   $('menu').classList.add('hidden'); $('title').classList.remove('hidden', 'leaving'); renderer.setSize(innerWidth, innerHeight); if (composer) { composer.setPixelRatio && composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(GFX.post?innerWidth:16, GFX.post?innerHeight:16); }
    $('tchar').textContent = CHARS[G.charId].name.toUpperCase() + ' · ' + CHARS[G.charId].title.toUpperCase();
   TITLE.prev = { hour: WX.hour, cycle: WX.cycle, mode: WX.mode }; if (bloomPass) { TITLE.bloom = bloomPass.enabled; bloomPass.enabled = false; }   // sin bloom en el inicio: difuminaba las siluetas
-  WX.mode = 'clear'; WX.hour = (window.CF_BETA && window.CF_BETA.on) ? 17.35 : 17.8; WX.cycle = false; updateCityWeather(0, true);   // atardecer despejado (más dorado en la vista privada)
+  WX.mode = 'clear'; WX.hour = 20.6; WX.cycle = false; updateCityWeather(0, true);   // noche despejada: el Cristal Aurora ilumina la plaza
   TITLE.graded = false; titleBuild(); titleAudio(true); titleGrade(true);
   const fl = $('tfall'); fl.className = 'black'; void fl.offsetWidth; setTimeout(() => { fl.className = 'fade'; }, 150);   // sale del negro
 }
@@ -11143,8 +11313,8 @@ function titleStart(force) {
 function titleGrade(on) {
   const beta = !!(window.CF_BETA && window.CF_BETA.on), g = $('tgrade');
   if (on && beta) {
-    renderer.domElement.style.filter = 'saturate(1.38) contrast(1.1) brightness(1.1)';
-    if (!TITLE.rim) { TITLE.rim = new THREE.PointLight(0xffa862, 3.4, 36, 1.5); TITLE.fill = new THREE.PointLight(0xa8ccff, 1.25, 18, 1.7); TITLE.top = new THREE.PointLight(0xffe2b0, 1.1, 22, 1.8); }
+    renderer.domElement.style.filter = 'saturate(1.22) contrast(1.08) brightness(.97)';
+    if (!TITLE.rim) { TITLE.rim = new THREE.PointLight(0x6fdcff, 1.7, 30, 1.6); TITLE.fill = new THREE.PointLight(0x8ea4ff, .7, 16, 1.8); TITLE.top = new THREE.PointLight(0xbfe9ff, .45, 18, 1.9); }
     scene.add(TITLE.rim, TITLE.fill, TITLE.top);
     if (!g) { const d = document.createElement('div'); d.id = 'tgrade'; $('title').insertBefore(d, $('title').firstChild); } else g.style.display = 'block';
   } else {
@@ -11326,14 +11496,15 @@ function titleUpdate(dt) {
   TITLE.t += dt; const t = TITLE.t, f = TITLE.fig, x = f.anim.x, m = f.model, sd = CITY.sunDisc.position, br = Math.sin(t * 1.5), L = TITLE.lt;
   if (L != null) TITLE.lt += dt;
   let px, pz, back, side, ch0, lh0, fov;
-  const pier = TITLE.idx === 0;
+  const pier = TITLE.idx === 1;   // 0: sentado en el piso de la plaza mirando el Cristal · 1: en una banca del borde (piernas colgando)
   // pose base de cada escena (todos los canales vuelven a su valor en cada cuadro: nada se acumula)
   const BASE = pier
     ? { tx: .5, hx: -.32, alx: -1.18, arx: -1.22, alz: .02, arz: -.02, llx: .1, lrx: -.06, llz: .03, lrz: -.03, by: -.4 }
     : { tx: -.1, hx: -.18, alx: -.95, arx: -.75, alz: -.08, arz: .06, llx: -1.5, lrx: -1.42, llz: .12, lrz: -.1, by: -10 };
-  if (pier) { px = -1.55; pz = 108.4; back = 4.6; side = 1.4; ch0 = 1.6; lh0 = 2.1; fov = 46; }
-  else { px = -10; pz = 91.5; back = 4.8; side = 1.5; ch0 = .85; lh0 = 1.35; fov = 44; }
-  const gy = groundAt(px, pz, 4), yaw = Math.atan2(sd.x - px, sd.z - pz);
+  let gy, aoff = .17;   // aoff: cuanto se corre la mirada (el personaje queda a la izquierda, el Cristal a la derecha)
+  if (pier) { px = -13.25; pz = 27.05; gy = .86; back = 3.0; side = 1.4; ch0 = 1.25; lh0 = 3.35; fov = 50; aoff = .19; }
+  else { px = 4.2; pz = 13.6; gy = .02; back = 3.0; side = 1.3; ch0 = .6; lh0 = 5.2; fov = 50; aoff = .05; }
+  const yaw = Math.atan2(TITLE_LP.x - px, TITLE_LP.z - pz);
   const P = d => Object.assign({}, BASE, d);
   // gestos de cada escena: [duración, poses clave [t, cambio sobre la base, curva]]
   const ACTS = pier ? {
@@ -11376,7 +11547,7 @@ function titleUpdate(dt) {
   $('tspeed').style.opacity = lines;
   // cámara fija (se calcula una vez) con un temblor muy leve
   if (TITLE.baseIdx !== TITLE.idx) {
-    const F = fwd(yaw), Rv = rightOf(yaw), a10 = .17;
+    const F = fwd(yaw), Rv = rightOf(yaw), a10 = aoff;
     TITLE.base = { cam: new V3(px - F.x * back + Rv.x * side, gy + ch0, pz - F.z * back + Rv.z * side), fov, gy };
     const c = TITLE.base.cam; TITLE.base.look = new V3(c.x + (F.x * Math.cos(a10) - Rv.x * Math.sin(a10)) * 20, gy + lh0, c.z + (F.z * Math.cos(a10) - Rv.z * Math.sin(a10)) * 20); TITLE.baseIdx = TITLE.idx;
   }
@@ -11394,21 +11565,15 @@ function titleUpdate(dt) {
   }
   camera.position.copy(cam); camera.up.set(0, 1, 0); camera.lookAt(look); camera.rotateZ(roll); camera.fov = (cameoFov ?? B.fov) - 9 * zoom; camera.updateProjectionMatrix();
   // ---- Sekza cruza el cielo con las gaviotas y se va hacia el sol
-  titleSky(dt, t, camera.position, yaw);
-  if (!TITLE.wreck?.repair) titleCameo(dt, t);
+  // (Sekza con las gaviotas y los cameos de la playa quedaron fuera: el inicio ahora es en la Plaza del Cristal)
   // ---- polvo flotando en la luz, rayos, destello de lente y grano
   if (Math.random() < dt * 14) { const F2 = fwd(yaw), R2 = rightOf(yaw), d = rand(3, 20), sd2 = rand(-9, 9); emit(camera.position.x + F2.x * d + R2.x * sd2, camera.position.y + rand(-1, 2.8), camera.position.z + F2.z * d + R2.z * sd2, rand(-.06, .06), rand(.03, .18), rand(-.06, .06), Math.random() < .3 ? '#ffffff' : '#ffd9a0', rand(.025, .06), rand(5, 9), 0, .5); }
-  { const v = CITY.sunDisc.position.clone().project(camera), vis = cameoFov == null && v.z < 1 && Math.abs(v.x) < 1.6 && Math.abs(v.y) < 1.6, sx = (v.x * .5 + .5) * 100, sy = (-v.y * .5 + .5) * 100;
+  { const v = TITLE_LP.clone().project(camera), vis = cameoFov == null && v.z < 1 && Math.abs(v.x) < 1.6 && Math.abs(v.y) < 1.6, sx = (v.x * .5 + .5) * 100, sy = (-v.y * .5 + .5) * 100;
     const ry = $('trays'); ry.style.setProperty('--sx', sx.toFixed(1) + '%'); ry.style.setProperty('--sy', sy.toFixed(1) + '%'); ry.style.opacity = vis ? .55 : 0;
     const fls = document.querySelectorAll('.tfl'), mx = 50 - sx, my = 50 - sy;
     fls.forEach((el, i) => { const k = [.35, .7, 1.15, 1.5][i]; el.style.left = (sx + mx * k).toFixed(1) + '%'; el.style.top = (sy + my * k).toFixed(1) + '%'; el.style.opacity = vis && !TITLE.lt ? .85 : 0; }); }
   if(TITLE.mus)fadeAudioTrack(TITLE.mus,MUS.vol*TITLE.mus.trim*MUS.duck*(SETTINGS_EXT?.65:1),dt);
-  TITLE.gullT-=dt;
-  if(TITLE.gullT<=0&&AC){
-    TITLE.gullT=rand(7,14);
-    if(WX.sound)playHtmlEffect(sndUrl(Math.random()<.5?'gull1':'gull2'),.22,'ambient','title');
-  }
-  if (TITLE.rim && TITLE.rim.parent) { const sdv = CITY.sunDisc.position, d = new V3(sdv.x - px, 0, sdv.z - pz).normalize(); TITLE.rim.position.set(px + d.x * 3.6, gy + 2.4, pz + d.z * 3.6); TITLE.fill.position.set(camera.position.x, camera.position.y + .5, camera.position.z); TITLE.top.position.set(px, gy + 6, pz - d.z * 2); }
+  if (TITLE.rim && TITLE.rim.parent) { const sdv = TITLE_LP, d = new V3(sdv.x - px, 0, sdv.z - pz).normalize(); TITLE.rim.position.set(px + d.x * 3.6, gy + 2.4, pz + d.z * 3.6); TITLE.fill.position.set(camera.position.x, camera.position.y + .5, camera.position.z); TITLE.top.position.set(px, gy + 6, pz - d.z * 2); }
   if (L != null && L > .95) { TITLE.thud = false; titleFinish(); }
 }
 $('tplay').addEventListener('click', e => { e.stopPropagation(); titleLeave(); });
@@ -11445,13 +11610,15 @@ function step(dt) {
     updateAwakeningAura(f, dt);
     if(f.remote)continue;frameTask('fisica:'+f.ch.id,()=>physics(f,dt));frameTask('tiempos:'+f.ch.id,()=>tickTimers(f,dt));frameTask('pose:'+f.ch.id,()=>animate(f,dt),()=>{cancelFailedAction(f);f.anim.reset();f.model.root.position.copy(f.pos);});}
   for(const f of G.fighters){if(!f.remote&&f.action&&f.action.postPose)frameTask('enlace:'+f.ch.id,()=>f.action.postPose(f.action,f.action.t,dt));}
+  frameTask('manchas',()=>SMEARS.update(dt,G.fighters));
+  frameTask('vfx_tsb',()=>VFXTSB.update(dt,G.fighters));   // smears anime de todos (también remotos: así otros ven el efecto)
   const F = G.fighters;
   for (let i = 0; i < F.length; i++) for (let j = i + 1; j < F.length; j++) {
     const a = F[i], b = F[j]; if (a.remote || b.remote || !a.alive || !b.alive || a.grabbed || b.grabbed || Math.abs(a.pos.y - b.pos.y) > 1.8) continue;
     const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz);
     if (d < .8 && d > 1e-4) { const push = (.8 - d) / 2; a.pos.x -= dx / d * push; a.pos.z -= dz / d * push; b.pos.x += dx / d * push; b.pos.z += dz / d * push; }
   }
-  frameTask('proyectiles',()=>updateProj(dt));frameTask('zonas',()=>updateZones(dt));updateFx(dt);updateSkillObjs(dt);frameTask('particulas',()=>PS.update(dt));
+  frameTask('proyectiles',()=>updateProj(dt));frameTask('zonas',()=>updateZones(dt));updateFx(dt);updateSkillObjs(dt);frameTask('particulas',()=>{PS.update(dt);window.CF_AURA_AAA&&window.CF_AURA_AAA.tick(dt);});
   updateSekzaSpecials(dt);
   updateSpearDrops(dt);
   autoBalance(dt);
@@ -11656,8 +11823,11 @@ function loop(now){
        Antes saltaba 3,3,4,3,3,4 refrescos (cuadros desiguales = "saltitos") cuando el limite no dividia justo la frecuencia. */
     const tNow = Number.isFinite(now) ? now : performance.now(), gap = tNow - (GFX_LIMIT.rafLast || tNow); GFX_LIMIT.rafLast = tNow;
     if (gap > 2 && gap < 50) GFX_LIMIT.hz = GFX_LIMIT.hz ? GFX_LIMIT.hz + (gap - GFX_LIMIT.hz) * .05 : gap;
-    if (GFX_LIMIT.minDt > 0 && GFX_LIMIT.hz) {
-      const every = Math.max(1, Math.round(GFX_LIMIT.minDt / GFX_LIMIT.hz));
+    // sin vsync (CalFight.exe abre Chrome con --disable-gpu-vsync) el navegador no tiene techo: si el jugador no eligió
+    // límite se deja en 240 FPS para no quemar la GPU dibujando cuadros que ningún monitor muestra
+    const capDt = GFX_LIMIT.minDt > 0 ? GFX_LIMIT.minDt : (GFX_LIMIT.hz && GFX_LIMIT.hz < 3.4 ? 1000 / 240 : 0);
+    if (capDt > 0 && GFX_LIMIT.hz) {
+      const every = Math.max(1, Math.round(capDt / GFX_LIMIT.hz));
       GFX_LIMIT.skip = (GFX_LIMIT.skip || 0) + 1; if (GFX_LIMIT.skip < every) return; GFX_LIMIT.skip = 0;
     }
   }
@@ -11665,7 +11835,7 @@ function loop(now){
   const rawDt=Number.isFinite(now)&&Number.isFinite(last)?Math.max(0,(now-last)/1000):0,rdt=Math.min(.05,rawDt);last=Number.isFinite(now)?now:performance.now();
   frameTask('contador',()=>{gfxWatch(rawDt);fpsTick(rawDt);});
   frameTask('caras',()=>updateFaceAnims(now/1000));
-  frameTask('aurora',()=>{const want=G.state==='play'&&MAPCUR.id==='A';if(want!==BEACH.off)playaApply(want);if(CITY.auroraRoot)CITY.auroraRoot.visible=want;if(want&&CITY.tick)CITY.tick(now/1000);});
+  frameTask('aurora',()=>{const want=(G.state==='play'||TITLE.on||(typeof ME!=='undefined'&&ME.open))&&MAPCUR.id==='A';if(want!==BEACH.off)playaApply(want);if(CITY.auroraRoot)CITY.auroraRoot.visible=want;if(want&&CITY.tick)CITY.tick(now/1000);});
   {
     const cp = camera.position, outCloud = cp.z > 560 || cp.y < -45 || cp.y > 480, cloudRangeSq = (CULL.range * 1.45 + 65) ** 2;
     for (const c of CLOUDS) {
@@ -11714,7 +11884,7 @@ function loop(now){
   if(G.over&&G.winner&&G.winner.victory&&G.fighters.includes(G.winner))frameTask('victoria',()=>animate(G.winner,rdt));
   frameTask('camara:efectos',()=>updateCamFx(rdt));frameTask('camara',()=>{updateCamera(rdt);if(GS.on)guideCam(rdt);});if(TRAVEL.on&&CF_A.MAPAS)frameTask('mapas:camara',()=>CF_A.MAPAS.cam(rdt));frameTask('cielo',skyFollow);frameTask('rayos_sol',()=>updateGodRays());
   frameTask('clima',()=>updateCityWeather(G.paused&&!G.mp?0:rdt));frameTask('ambiente',()=>updateAmbience(rdt));frameTask('musica',()=>updateMusic(rawDt>.5?.05:rdt));
-  frameTask('culling',()=>cityCull());frameTask('playa',()=>updateBeach(rdt));frameTask('mar',()=>updateSea(rdt));frameTask('cartel_mall',()=>updateMallBillboard(rdt));frameTask('ciudad_pro',()=>updateCityPro(G.paused&&!G.mp?0:rdt));frameTask('bajoagua',()=>updateUnderwater(rdt));frameTask('voley',()=>updateVolley(rdt),()=>{if(VB.on)vbEnd('error');});
+  frameTask('culling',()=>cityCull());frameTask('playa',()=>MR('playa',rdt,updateBeach));frameTask('mar',()=>MR('mar',rdt,updateSea));frameTask('cartel_mall',()=>MR('mall',rdt,updateMallBillboard));frameTask('ciudad_pro',()=>MR('cpro',G.paused&&!G.mp?0:rdt,updateCityPro));frameTask('bajoagua',()=>updateUnderwater(rdt));frameTask('voley',()=>updateVolley(rdt),()=>{if(VB.on)vbEnd('error');});
   if(G.hitstop>0&&G.chore&&G.chore.tg.model){const m=G.chore.tg.model.root;m.position.copy(G.chore.tg.pos);const pulse=Math.min(1,G.hitstop/.06);m.position.x+=Math.sin(now*.14)*.035*pulse;m.position.y+=Math.sin(now*.18)*.018*pulse;}
   else if(G.hitstop>0&&ZZZ_U.beta.value>.5&&G.hitVictim&&G.hitVictim.model&&G.hitVictim.alive){const m=G.hitVictim.model.root;m.position.copy(G.hitVictim.pos);const pulse=Math.min(1,G.hitstop/.06);m.position.x+=Math.sin(now*.16)*.042*pulse;m.position.y+=Math.sin(now*.21)*.02*pulse;}
   else if(G.hitstop<=0&&G.hitVictim){if(G.hitVictim.model)G.hitVictim.model.root.position.copy(G.hitVictim.pos);G.hitVictim=null;}

@@ -25,11 +25,12 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Bungee&family=Chakra+Petch:wght@400;600;700&display=swap">
 
 <!-- Estilos modulares del juego -->
-<link rel="stylesheet" href="css/style.css?v=7.7">
+<link rel="stylesheet" href="css/style.css?v=7.8">
 <link rel="stylesheet" href="css/mobile.css?v=6.8">
-<link rel="stylesheet" href="css/cuentas.css?v=2">
-<link rel="stylesheet" href="css/perfil.css?v=2">
+<link rel="stylesheet" href="css/cuentas.css?v=3">
+<link rel="stylesheet" href="css/perfil.css?v=3">
 <link rel="stylesheet" href="css/zzz_menu.css?v=2">
+<link rel="stylesheet" href="css/tema_bg.css?v=5">
 
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -37,30 +38,30 @@
 <link rel="apple-touch-icon" href="assets/calfight_icon.png">
 <!-- Estilos críticos inmediatos para pantalla de carga super artística anime -->
 <style>
-#loading-screen{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;font-family:'Chakra Petch',system-ui,sans-serif;color:#fff6ea;overflow:hidden;background:linear-gradient(180deg,#120a2e 0%,#3a1458 38%,#c4457a 70%,#ff9a62 100%);transition:opacity .75s cubic-bezier(.16,1,.3,1),transform .75s cubic-bezier(.16,1,.3,1),filter .75s ease}
+#loading-screen{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;font-family:'Chakra Petch',system-ui,sans-serif;color:#e8f6ff;overflow:hidden;background:linear-gradient(180deg,#030816 0%,#081a3d 40%,#0f3a76 74%,#1b65ad 100%);transition:opacity .75s cubic-bezier(.16,1,.3,1),transform .75s cubic-bezier(.16,1,.3,1),filter .75s ease}
 #loading-screen.loader-done{opacity:0;transform:scale(1.12);filter:blur(8px);pointer-events:none}
 #loading-flash{position:fixed;inset:0;z-index:100000;background:#fffdfa;opacity:0;pointer-events:none;transition:opacity .5s ease}
 #ld-sky{position:absolute;inset:0;width:100%;height:100%}
-.ld-sun{position:absolute;left:50%;bottom:24%;width:min(46vw,380px);aspect-ratio:1;transform:translateX(-50%);border-radius:50%;background:linear-gradient(180deg,#fff2b8,#ffb05a 55%,#ff5f7a);box-shadow:0 0 90px 30px rgba(255,150,90,.45);opacity:.95;animation:ldSun 7s ease-in-out infinite alternate}
-.ld-sun::after{content:"";position:absolute;inset:0;border-radius:50%;background:repeating-linear-gradient(180deg,transparent 0 9px,rgba(196,69,122,.9) 9px 13px);-webkit-mask:linear-gradient(180deg,transparent 40%,#000 100%);mask:linear-gradient(180deg,transparent 40%,#000 100%)}
+.ld-sun{position:absolute;left:50%;bottom:24%;width:min(46vw,380px);aspect-ratio:1;transform:translateX(-50%);border-radius:50%;background:linear-gradient(180deg,#f2fdff,#8fe6ff 50%,#2f7dff);box-shadow:0 0 90px 30px rgba(80,190,255,.45);opacity:.95;animation:ldSun 7s ease-in-out infinite alternate}
+.ld-sun::after{content:"";position:absolute;inset:0;border-radius:50%;background:repeating-linear-gradient(180deg,transparent 0 9px,rgba(12,50,105,.9) 9px 13px);-webkit-mask:linear-gradient(180deg,transparent 40%,#000 100%);mask:linear-gradient(180deg,transparent 40%,#000 100%)}
 .ld-cubes i{position:absolute;display:block;width:var(--s);height:var(--s);left:var(--x);top:var(--y);background:var(--c);box-shadow:inset -4px -4px 0 rgba(0,0,0,.22),inset 3px 3px 0 rgba(255,255,255,.3);animation:ldBob var(--d) ease-in-out infinite alternate;animation-delay:var(--l);opacity:.8}
 .ld-shell{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;text-align:center;width:min(520px,90vw);gap:18px}
 .ld-logo{position:relative;display:flex;align-items:center;justify-content:center;padding:6px 0}
 .ld-logo img,.ld-cubes i,.ld-sun,.ld-bar::before,.ld-title span i{will-change:transform,opacity}
-.ld-logo img{width:min(300px,72vw);backface-visibility:hidden;filter:drop-shadow(0 8px 0 rgba(20,8,40,.55)) drop-shadow(0 0 28px rgba(255,190,120,.6));animation:ldFloat 4.5s ease-in-out infinite alternate}
-.ld-tag{letter-spacing:.42em;font-size:11px;color:#ffe3c4;opacity:.9;text-shadow:0 2px 0 rgba(40,10,50,.7)}
-.ld-title{margin:0;font-size:22px;letter-spacing:.5em;font-weight:700;text-shadow:0 3px 0 rgba(40,10,50,.75)}
+.ld-logo img{width:min(300px,72vw);backface-visibility:hidden;filter:drop-shadow(0 8px 0 rgba(3,8,24,.6)) drop-shadow(0 0 28px rgba(110,210,255,.6));animation:ldFloat 4.5s ease-in-out infinite alternate}
+.ld-tag{letter-spacing:.42em;font-size:11px;color:#9fe4ff;opacity:.9;text-shadow:0 2px 0 rgba(3,8,24,.7)}
+.ld-title{margin:0;font-size:22px;letter-spacing:.5em;font-weight:700;text-shadow:0 3px 0 rgba(3,8,24,.75)}
 .ld-title span i{font-style:normal;animation:ldDot 2.4s infinite}.ld-title span i:nth-child(2){animation-delay:.2s}.ld-title span i:nth-child(3){animation-delay:.4s}
-.ld-bar{width:100%;height:26px;padding:4px;box-sizing:border-box;background:rgba(18,8,40,.78);border:3px solid #ffe3c4;box-shadow:0 5px 0 rgba(40,10,50,.7),0 0 24px rgba(255,170,110,.4);position:relative;overflow:hidden}
-.ld-bar #loading-bar-fill{height:100%;background:repeating-linear-gradient(90deg,#ffd166 0 14px,#ff7a59 14px 28px);box-shadow:0 0 14px #ffb066;transition:width .25s ease;position:relative}
+.ld-bar{width:100%;height:26px;padding:4px;box-sizing:border-box;background:rgba(4,10,28,.8);border:3px solid #9fe4ff;box-shadow:0 5px 0 rgba(3,8,24,.7),0 0 24px rgba(90,200,255,.4);position:relative;overflow:hidden}
+.ld-bar #loading-bar-fill{height:100%;background:repeating-linear-gradient(90deg,#ffd400 0 14px,#ffb300 14px 28px);box-shadow:0 0 14px #ffd400;transition:width .25s ease;position:relative}
 .ld-bar #loading-bar-fill::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.45),transparent 55%)}
-.ld-bar::before{content:"";position:absolute;left:4px;right:4px;top:4px;bottom:4px;transform-origin:left;background:linear-gradient(90deg,rgba(255,209,102,.35),rgba(255,122,89,.35));animation:ldCreep 14s cubic-bezier(.15,.7,.3,1) forwards}
+.ld-bar::before{content:"";position:absolute;left:4px;right:4px;top:4px;bottom:4px;transform-origin:left;background:linear-gradient(90deg,rgba(255,212,0,.28),rgba(90,210,255,.3));animation:ldCreep 14s cubic-bezier(.15,.7,.3,1) forwards}
 .ld-bar #loading-bar-fill{z-index:1}
-.ld-bar::after{z-index:2;content:"";position:absolute;inset:4px;background:repeating-linear-gradient(90deg,transparent 0 12px,rgba(18,8,40,.55) 12px 14px);pointer-events:none}
-.ld-meta{display:flex;justify-content:space-between;width:100%;font-size:13px;letter-spacing:.06em;color:#ffe9d2;text-shadow:0 2px 0 rgba(40,10,50,.7)}
-.ld-tip{width:100%;box-sizing:border-box;padding:12px 16px;background:rgba(18,8,40,.62);border-left:5px solid #ffd166;text-align:left;backdrop-filter:blur(3px)}
-.ld-tip small{display:block;font-size:10px;letter-spacing:.32em;color:#ffd166;margin-bottom:4px}
-.ld-tip p{margin:0;font-size:13px;line-height:1.5;color:#fff6ea}.ld-tip b{color:#ffd166}
+.ld-bar::after{z-index:2;content:"";position:absolute;inset:4px;background:repeating-linear-gradient(90deg,transparent 0 12px,rgba(4,10,28,.55) 12px 14px);pointer-events:none}
+.ld-meta{display:flex;justify-content:space-between;width:100%;font-size:13px;letter-spacing:.06em;color:#cfeeff;text-shadow:0 2px 0 rgba(3,8,24,.7)}
+.ld-tip{width:100%;box-sizing:border-box;padding:12px 16px;background:rgba(4,10,28,.68);border-left:5px solid #ffd400;text-align:left;backdrop-filter:blur(3px)}
+.ld-tip small{display:block;font-size:10px;letter-spacing:.32em;color:#ffd400;margin-bottom:4px}
+.ld-tip p{margin:0;font-size:13px;line-height:1.5;color:#e8f6ff}.ld-tip b{color:#ffd400}
 @keyframes ldSun{from{transform:translate3d(-50%,0,0)}to{transform:translate3d(-50%,-10px,0)}}
 @keyframes ldBob{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,-16px,0)}}
 @keyframes ldFloat{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,-7px,0)}}
@@ -76,7 +77,7 @@
 <div id="loading-screen" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="15" aria-label="Cargando CalFight">
   <canvas id="ld-sky"></canvas>
   <div class="ld-sun"></div>
-  <div class="ld-cubes"><i style="--s:10px;--x:0%;--y:35%;--c:#ffd166;--d:9s;--l:-0.5s"></i><i style="--s:13px;--x:37%;--y:14%;--c:#ff7a59;--d:10s;--l:-1.2s"></i><i style="--s:16px;--x:74%;--y:43%;--c:#8ecae6;--d:10s;--l:-1.9s"></i><i style="--s:19px;--x:15%;--y:22%;--c:#cdb4ff;--d:11s;--l:-2.8s"></i><i style="--s:22px;--x:52%;--y:51%;--c:#ff9ec4;--d:11s;--l:-3.8s"></i><i style="--s:25px;--x:89%;--y:30%;--c:#ffd166;--d:12s;--l:-4.9s"></i><i style="--s:12px;--x:30%;--y:9%;--c:#ff7a59;--d:12s;--l:-6.2s"></i><i style="--s:15px;--x:67%;--y:38%;--c:#8ecae6;--d:9s;--l:-4.2s"></i><i style="--s:18px;--x:8%;--y:17%;--c:#cdb4ff;--d:10s;--l:-5.3s"></i><i style="--s:21px;--x:45%;--y:46%;--c:#ff9ec4;--d:10s;--l:-6.5s"></i><i style="--s:24px;--x:82%;--y:25%;--c:#ffd166;--d:11s;--l:-7.8s"></i><i style="--s:11px;--x:23%;--y:54%;--c:#ff7a59;--d:11s;--l:-9.2s"></i><i style="--s:14px;--x:60%;--y:33%;--c:#8ecae6;--d:12s;--l:-10.7s"></i><i style="--s:17px;--x:1%;--y:12%;--c:#cdb4ff;--d:12s;--l:-12.4s"></i><i style="--s:20px;--x:38%;--y:41%;--c:#ff9ec4;--d:9s;--l:-7.9s"></i><i style="--s:23px;--x:75%;--y:20%;--c:#ffd166;--d:10s;--l:-9.4s"></i></div>
+  <div class="ld-cubes"><i style="--s:10px;--x:0%;--y:35%;--c:#ffd400;--d:9s;--l:-0.5s"></i><i style="--s:13px;--x:37%;--y:14%;--c:#5fd8ff;--d:10s;--l:-1.2s"></i><i style="--s:16px;--x:74%;--y:43%;--c:#8ecae6;--d:10s;--l:-1.9s"></i><i style="--s:19px;--x:15%;--y:22%;--c:#bfeaff;--d:11s;--l:-2.8s"></i><i style="--s:22px;--x:52%;--y:51%;--c:#9fb4ff;--d:11s;--l:-3.8s"></i><i style="--s:25px;--x:89%;--y:30%;--c:#ffd400;--d:12s;--l:-4.9s"></i><i style="--s:12px;--x:30%;--y:9%;--c:#5fd8ff;--d:12s;--l:-6.2s"></i><i style="--s:15px;--x:67%;--y:38%;--c:#8ecae6;--d:9s;--l:-4.2s"></i><i style="--s:18px;--x:8%;--y:17%;--c:#bfeaff;--d:10s;--l:-5.3s"></i><i style="--s:21px;--x:45%;--y:46%;--c:#9fb4ff;--d:10s;--l:-6.5s"></i><i style="--s:24px;--x:82%;--y:25%;--c:#ffd400;--d:11s;--l:-7.8s"></i><i style="--s:11px;--x:23%;--y:54%;--c:#5fd8ff;--d:11s;--l:-9.2s"></i><i style="--s:14px;--x:60%;--y:33%;--c:#8ecae6;--d:12s;--l:-10.7s"></i><i style="--s:17px;--x:1%;--y:12%;--c:#bfeaff;--d:12s;--l:-12.4s"></i><i style="--s:20px;--x:38%;--y:41%;--c:#9fb4ff;--d:9s;--l:-7.9s"></i><i style="--s:23px;--x:75%;--y:20%;--c:#ffd400;--d:10s;--l:-9.4s"></i></div>
   <div class="ld-shell">
     <div class="ld-logo"><img src="assets/calfight_logo.png" alt="CalFight"></div>
     <div class="ld-tag">PELEAS ANIME · CIUDAD DE BLOQUES</div>
@@ -91,7 +92,7 @@
 (function(){var c=document.getElementById('ld-sky');if(!c)return;var g=c.getContext('2d'),W,H,B=[],St=[];
 function seed(){W=c.width=innerWidth;H=c.height=innerHeight;B=[];var x=-10,r=1;while(x<W+20){r=(r*16807)%2147483647;var w=34+r%46,h=H*.16+(r%1000)/1000*H*.3;B.push({x:x,w:w,h:h,s:r});x+=w-2}St=[];for(var i=0;i<70;i++){r=(r*48271)%2147483647;St.push([r%W,(r>>5)%(H*.5),(r>>3)%3+1,r%7])}}
 function draw(t){g.clearRect(0,0,W,H);g.fillStyle='#fff';St.forEach(function(s){g.globalAlpha=.7;g.fillRect(s[0],s[1],s[2],s[2])});g.globalAlpha=1;
-for(var L=0;L<2;L++){B.forEach(function(b,i){var k=L?1:.62,bh=b.h*k,by=H-bh-(L?0:H*.04);g.fillStyle=L?'#1b0f35':'#4a1f5e';g.fillRect(b.x,by,b.w,bh+H*.1);if(L){for(var wy=by+10;wy<H-14;wy+=14)for(var wx=b.x+6;wx<b.x+b.w-8;wx+=11){var v=(b.s+wx*7+wy*13)%11;if(v<4){g.fillStyle=(v<2?'#ffd98a':'#ff9e7a');g.fillRect(wx,wy,5,7)}}}})}}
+for(var L=0;L<2;L++){B.forEach(function(b,i){var k=L?1:.62,bh=b.h*k,by=H-bh-(L?0:H*.04);g.fillStyle=L?'#06122b':'#0f2a55';g.fillRect(b.x,by,b.w,bh+H*.1);if(L){for(var wy=by+10;wy<H-14;wy+=14)for(var wx=b.x+6;wx<b.x+b.w-8;wx+=11){var v=(b.s+wx*7+wy*13)%11;if(v<4){g.fillStyle=(v<2?'#ffe27a':'#7fe0ff');g.fillRect(wx,wy,5,7)}}}})}}
 addEventListener('resize',function(){seed();draw()});seed();draw()})();
 </script>
 <div id="loading-flash"></div>
@@ -374,7 +375,7 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
           <div class="field"><label for="nbots">Rivales <output id="nbots-o">5</output></label><input id="nbots" type="range" min="1" max="9" value="5"></div>
           <div class="field"><label for="lvl">Nivel de los bots <output id="lvl-o">5 · Peleador</output></label><input id="lvl" type="range" min="1" max="10" step="1" value="5"></div>
           <label class="chk"><input id="auto" type="checkbox" checked><span>Auto-equilibrio<small>Si vas ganando muy fácil los bots suben de nivel; si perdés seguido, bajan (hasta 3 niveles).</small></span></label>
-          <div class="field"><label>Calidad gráfica (si va lento, bájala)</label><select class="gfxsel" aria-label="Calidad gráfica"><option value="auto">Auto (recomendado)</option><option value="0">Alta</option><option value="1">Media</option><option value="2">Baja</option><option value="3">Mínima</option><option value="4">Ultra baja (PC muy modesta)</option><option value="custom">Personalizada</option></select></div>
+          <div class="field"><label>Calidad gráfica (si va lento, bájala)</label><select class="gfxsel" aria-label="Calidad gráfica"><option value="auto">Auto (recomendado)</option><option value="ultra">Ultra (PC potente)</option><option value="0">Alta</option><option value="1">Media</option><option value="2">Baja</option><option value="3">Mínima</option><option value="4">Ultra baja (PC muy modesta)</option><option value="custom">Personalizada</option></select></div>
           <div class="field"><label for="goalsel">Meta de K.O.</label><select id="goalsel"><option>5</option><option selected>10</option><option>20</option></select></div>
         </div>
       </div>
@@ -502,15 +503,17 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
         <div class="field">
           <label for="pause-quality">Preajuste general</label>
           <select id="pause-quality" class="gfxsel" aria-label="Calidad gráfica">
-            <option value="auto">Auto (Adaptable según tu PC)</option>
+            <option value="auto">Auto (detecta tu equipo y se adapta)</option>
+            <option value="ultra">Ultra (PC potente: sombras 2048, nitidez retina, más efectos)</option>
             <option value="0">Alta (Estilo Anime Completo)</option>
             <option value="1">Media (Equilibrada)</option>
-            <option value="2">Baja (Rápida)</option>
-            <option value="3">Mínima (Modo 200 FPS Competitivo)</option>
-            <option value="4">Ultra baja</option>
+            <option value="2">Baja (Rápida, sin sombras)</option>
+            <option value="3">Mínima (PC lenta o teléfono)</option>
+            <option value="4">Ultra baja (PC muy vieja o teléfono básico)</option>
             <option value="custom">Personalizada</option>
           </select>
-          <small class="set-note">Auto baja la calidad sola si el juego va lento. Podés configurar cada opción abajo.</small>
+          <small class="set-note">Auto elige según tu equipo y, si va lento en plena pelea, primero recorta distancia y efectos (sin tirones) antes de bajar de nivel.</small>
+          <small class="set-note" id="gfx-hw" style="opacity:.85"></small>
         </div>
         <div class="field">
           <label for="gfx-style">Estilo Visual (Gráficos)</label>
@@ -523,14 +526,17 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
         <div class="field">
           <label for="gfx-fps-limit">Límite de FPS / Tasa de refresco</label>
           <select id="gfx-fps-limit">
-            <option value="0">Ilimitado (Máximos FPS)</option>
-            <option value="200" selected>200 FPS (Recomendado para tu pantalla 200 Hz)</option>
+            <option value="0" selected>Sin límite (lo que dé tu pantalla: 60, 144, 200 Hz...)</option>
+            <option value="240">240 FPS</option>
+            <option value="200">200 FPS</option>
             <option value="165">165 FPS</option>
             <option value="144">144 FPS</option>
             <option value="120">120 FPS</option>
+            <option value="90">90 FPS</option>
             <option value="60">60 FPS</option>
+            <option value="30">30 FPS (ahorro de batería)</option>
           </select>
-          <small class="set-note">Sincroniza con los 200 Hz de tu pantalla para máxima fluidez y cero tirones.</small>
+          <small class="set-note">El navegador nunca pasa la frecuencia de tu monitor: si ves 60 FPS fijos, revisá que Windows tenga la pantalla en su frecuencia máxima (Configuración → Pantalla → Pantalla avanzada).</small>
         </div>
         <div class="field">
           <label for="gfx-shadows">Sombras en tiempo real</label>
@@ -557,9 +563,40 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
             <option value="1.0" selected>100% Nativa (Nítida)</option>
             <option value="0.85">85% Equilibrada</option>
             <option value="0.75">75% Rendimiento Competitivo</option>
+            <option value="0.6">60% Muy rápida</option>
+            <option value="0.5">50% Teléfono o PC antigua</option>
           </select>
           <small class="set-note">85% o 75% aumenta los FPS en pantallas de alta resolución.</small>
         </div>
+        <div class="field">
+          <label for="gfx-draw">Distancia de dibujado</label>
+          <select id="gfx-draw">
+            <option value="400">Máxima (400 m)</option>
+            <option value="280">Lejana (280 m)</option>
+            <option value="200">Media (200 m)</option>
+            <option value="150">Corta (150 m)</option>
+            <option value="115">Muy corta (115 m)</option>
+          </select>
+          <small class="set-note">Lo que queda más lejos se tapa con niebla y no se dibuja: es lo que más ayuda en equipos lentos.</small>
+        </div>
+        <div class="field">
+          <label for="gfx-particles">Partículas y efectos</label>
+          <select id="gfx-particles">
+            <option value="1.3">Ultra (más chispas, humo y escombros)</option>
+            <option value="1">Altos</option>
+            <option value="0.8">Medios</option>
+            <option value="0.55">Bajos</option>
+            <option value="0.35">Mínimos</option>
+            <option value="0.2">Esenciales</option>
+          </select>
+          <small class="set-note">Cantidad de partículas, humo, rocas y escombros de los golpes.</small>
+        </div>
+        <label class="chk">
+          <input id="gfx-drs" type="checkbox" checked>
+          <span>Resolución dinámica
+            <small>Si los FPS bajan, la resolución interna baja un poco por un rato en vez de trabarse.</small>
+          </span>
+        </label>
         <label class="chk">
           <input id="gfx-outlines" type="checkbox" checked>
           <span>Contornos de Cómic / Manga
@@ -710,17 +747,18 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
 <script defer src="js/graficos/motor_escena.js?v=7"></script>
 <script defer src="js/graficos/materiales_peleador.js?v=3"></script>
 <script defer src="js/graficos/escenario_ulti.js?v=2"></script>
-<script defer src="js/graficos/efectos_combate.js?v=24"></script>
-<script defer src="js/graficos/calidad_post.js?v=9"></script>
+<script defer src="js/graficos/efectos_combate.js?v=26"></script>
+<script defer src="js/graficos/rendimiento.js?v=4"></script>
+<script defer src="js/graficos/calidad_post.js?v=14"></script>
 
 <!-- ==================================================================== -->
 <!-- Scripts modulares del juego                                          -->
 <!-- ==================================================================== -->
-<script defer src="js/physics.js?v=6.9"></script>
-<script defer src="js/destruction.js?v=7.0"></script>
-<script defer src="js/animations.js?v=7.36"></script>
-<script defer src="js/personajes.js?v=8.10"></script>
-<script defer src="js/habilidades.js?v=7.35"></script>
+<script defer src="js/physics.js?v=7.7"></script>
+<script defer src="js/destruction.js?v=7.4"></script>
+<script defer src="js/animations.js?v=7.48"></script>
+<script defer src="js/personajes.js?v=8.22"></script>
+<script defer src="js/habilidades.js?v=7.53"></script>
 <script defer src="personajes/soru/personaje.js?v=3"></script>
 <script defer src="personajes/soru/habilidades.js?v=4"></script>
 <script defer src="personajes/frann/personaje.js?v=3"></script>
@@ -742,8 +780,8 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
 <script defer src="js/mapas.js?v=5"></script>
 <script defer src="personajes/javi/Accesorios/capucha/capucha.js?v=1"></script>
 <script defer src="js/capucha.js?v=5"></script>
-<script defer src="js/titulo.js?v=6"></script>
-<script defer src="js/carga_partida.js?v=2"></script>
+<script defer src="js/titulo.js?v=11"></script>
+<script defer src="js/carga_partida.js?v=4"></script>
 <script defer src="config/servidor.js?v=3"></script>
 <script defer src="config/anuncios.js?v=2"></script>
 <script defer src="js/ui/anuncios.js?v=2"></script>
@@ -751,25 +789,32 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
 <!-- partes del juego separadas de game.js (cada una es una fábrica que game.js crea en su lugar) -->
 <script defer src="js/ui/ventanitas.js?v=1"></script>
 <script defer src="js/ui/minimapa.js?v=4"></script>
-<script defer src="js/editores/editor_mapa.js?v=2"></script>
+<script defer src="js/editores/exportar_roblox.js?v=2"></script>
+<script defer src="js/editores/editor_mapa.js?v=8"></script>
 <script defer src="js/editores/editor_audio.js?v=4"></script>
 <script defer src="js/modos/voley.js?v=1"></script>
 <script defer src="js/editores/editor_animaciones.js?v=2"></script>
 <script defer src="js/editores/editor_expresiones.js?v=1"></script>
 <script defer src="js/graficos/armas.js?v=2"></script>
+<script defer src="js/graficos/manchas_anime.js?v=1"></script>
+<script defer src="js/graficos/vfx_rbx_datos.js?v=1"></script>
+<script defer src="js/graficos/emisor_rbx.js?v=6"></script>
+<script defer src="js/graficos/vfx_tsb.js?v=3"></script>
 <script defer src="js/graficos/jesuluto_ulti_clip.js?v=2"></script>
 <script defer src="js/graficos/jesuluto_glitch.js?v=1"></script>
 <script defer src="js/graficos/jesuluto_fx.js?v=7"></script>
 <script defer src="js/graficos/despertar_fx.js?v=1"></script>
+<script defer src="js/graficos/aura_aaa.js?v=3"></script>
+<script defer src="js/graficos/vfx_3d_anime.js?v=2"></script>
 <script defer src="js/graficos/expresiones.js?v=1"></script>
-<script defer src="js/clima/atmosfera.js?v=4"></script>
+<script defer src="js/clima/atmosfera.js?v=5"></script>
 <script defer src="js/combate/destello_negro.js?v=3"></script>
 <script defer src="js/combate/secuencias.js?v=14"></script>
 <script defer src="js/combate/intro_entrada.js?v=3"></script>
 <script defer src="js/mundo/vida_marina.js?v=1"></script>
 <script defer src="js/mundo/cartel_mall.js?v=2"></script>
-<script defer src="js/mundo/ciudad_pro.js?v=8"></script>
-<script defer src="js/mundo/ciudad_aurora_bg.js?v=15"></script>
+<script defer src="js/mundo/ciudad_pro.js?v=9"></script>
+<script defer src="js/mundo/ciudad_aurora_bg.js?v=17"></script>
 <script defer src="js/mundo/arena_pruebas.js?v=4"></script>
 <script defer src="js/mundo/cameos_playa.js?v=1"></script>
 <script defer src="js/red/cuentas_social.js?v=1"></script>
@@ -778,9 +823,9 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
 <script defer src="js/ui/visor_cinematicas.js?v=1"></script>
 <script defer src="js/ui/libro_habilidades.js?v=1"></script>
 <script defer src="js/audio/sfx_anime.js?v=3"></script>
-<script defer src="js/game.js?v=14.82"></script>
+<script defer src="js/game.js?v=15.09"></script>
 
-<div id="gamever" aria-hidden="true">v1.15.0</div>
+<div id="gamever" aria-hidden="true">v1.16.0</div>
 </body>
 </html>
 

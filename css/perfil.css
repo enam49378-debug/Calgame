@@ -97,7 +97,7 @@
 /* 4. CYBER: Holograma cyberpunk */
 .pf-deco[data-deco=cyber]::before{display:block;inset:6px;border-radius:50%;border:2px solid #00f5d4;box-shadow:0 0 12px #00f5d4,inset 0 0 10px #00f5d488;animation:pfNeonRing 2.4s ease-in-out infinite}
 .pf-deco[data-deco=cyber]::after{display:block;inset:0px;border-radius:50%;border:3px dashed #ff007f;animation:pfSpin 14s linear infinite reverse}
-.pf-deco[data-deco=cyber] i:nth-child(-n+4){display:block;width:16px;height:16px;border:3px solid #d7ff2f;animation:pfPulse 1.5s ease-in-out infinite alternate}
+.pf-deco[data-deco=cyber] i:nth-child(-n+4){display:block;width:16px;height:16px;border:3px solid #ffd400;animation:pfPulse 1.5s ease-in-out infinite alternate}
 .pf-deco[data-deco=cyber] i:nth-child(1){left:8px;top:8px;border-right:0;border-bottom:0}
 .pf-deco[data-deco=cyber] i:nth-child(2){right:8px;top:8px;border-left:0;border-bottom:0}
 .pf-deco[data-deco=cyber] i:nth-child(3){left:8px;bottom:8px;border-right:0;border-top:0}
@@ -358,16 +358,16 @@
 .pe-decos [data-choice=comic]::before{box-shadow:0 0 0 3px #ffd700,0 0 10px #ff2d55;background:#ff2d55!important}
 .pe-decos [data-choice=garabatos]::before{border:2px dashed #ff9ec4;box-shadow:0 0 0 2px #151924,0 0 8px #ff9ec4;background:#ffe680!important}
 .pe-decos [data-choice=graffiti]::before{box-shadow:0 0 0 3px #00f5d4,0 0 10px #ff007f;background:#ff007f!important}
-.pe-decos [data-choice=cyber]::before{box-shadow:0 0 0 2px #00f5d4,0 0 8px #d7ff2f;background:#060810!important}
+.pe-decos [data-choice=cyber]::before{box-shadow:0 0 0 2px #00f5d4,0 0 8px #ffd400;background:#060810!important}
 .pe-decos [data-choice=sparkles]::before{box-shadow:0 0 0 3px #ffe680,0 0 10px #ff9ec4;background:#ffe680!important}
 .pe-decos [data-choice=orbita]::before{box-shadow:0 0 0 2px #151924,0 0 0 4px #b39dff}
 .pe-decos [data-choice=fuego]::before{box-shadow:0 0 0 3px #ff6d00,0 0 10px #ffb300}
-.pe-decos [data-choice=neon]::before{box-shadow:0 0 0 3px #d7ff2f,0 0 10px #d7ff2f}
+.pe-decos [data-choice=neon]::before{box-shadow:0 0 0 3px #ffd400,0 0 10px #ffd400}
 .pe-decos [data-choice=corona]::before{box-shadow:0 -6px 0 -2px #ffd54f}
 .pe-decos [data-choice=orejas]::before{box-shadow:-8px -8px 0 -6px #ffb3c7,8px -8px 0 -6px #ffb3c7}
 .pe-decos [data-choice=halo]::before{box-shadow:0 -9px 0 -5px #ffe680}
 .pe-decos [data-choice=petalos]::before{box-shadow:0 0 0 3px #ff9ec4}
-.pe-decos [data-choice=pixel]::before{border-radius:0!important;box-shadow:0 0 0 3px #d7ff2f}
+.pe-decos [data-choice=pixel]::before{border-radius:0!important;box-shadow:0 0 0 3px #ffd400}
 
 .pe-cardfx [data-choice]::before{background:#151924!important}
 .pe-cardfx [data-choice=comic]::before{background:conic-gradient(from 0deg,#ffd700,#ff2d55,#ffd700,#00f5d4,#ffd700)!important}
@@ -378,13 +378,13 @@
 .pe-cardfx [data-choice=petalos]::before{background:radial-gradient(ellipse,#ff9ec4 0 2px,transparent 3px) 0 0/8px 7px,#2a1a26!important}
 .pe-cardfx [data-choice=burbujas]::before{background:radial-gradient(circle,transparent 2px,#7ee0ff 2.5px,transparent 3.5px) 0 0/10px 10px,#10222b!important}
 .pe-cardfx [data-choice=confeti]::before{background:linear-gradient(90deg,#ff6b9d 0 3px,transparent 3px 6px,#ffd166 6px 9px,transparent 9px 12px,#7ee0ff 12px 15px,transparent 15px) 0 0/18px 9px,#151924!important}
-.pe-cardfx [data-choice=pixeles]::before{background:linear-gradient(#d7ff2f,#d7ff2f) 0 0/4px 4px,#151924!important;background-size:8px 8px!important}
+.pe-cardfx [data-choice=pixeles]::before{background:linear-gradient(#ffd400,#ffd400) 0 0/4px 4px,#151924!important;background-size:8px 8px!important}
 .pe-cardfx [data-choice=luciernagas]::before{background:radial-gradient(circle,#fff6a0 0 1.5px,#ffe75844 3px,transparent 4px) 0 0/11px 10px,#121a14!important}
 .pe-cardfx [data-choice=corazones]::before{background:radial-gradient(circle,#ff5c93 0 2px,transparent 3px) 0 0/9px 9px,#2a141e!important}
 
 .pe-names [data-choice]::before{display:none}
 .pe-names button{grid-template-rows:auto!important;min-height:38px;font:italic 900 13px var(--display)!important}
-.pe-names [data-choice=neon]{text-shadow:0 0 6px #d7ff2f}
+.pe-names [data-choice=neon]{text-shadow:0 0 6px #ffd400}
 .pe-names [data-choice=arcoiris]{background:linear-gradient(90deg,#ff6b9d,#ffd166,#7ee0ff,#b39dff)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important}
 .pe-names [data-choice=dorado]{color:#ffd75a!important}
 .pe-names [data-choice=glitch]{text-shadow:2px 0 #ff2d6f,-2px 0 #2de2ff}

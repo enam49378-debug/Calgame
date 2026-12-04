@@ -7,7 +7,7 @@ window.CF_MUNDO.crearCiudadPro = function crearCiudadPro(D) {
   const {
     V3, TAU, rand, clamp, scene, camera, CITY, CITY_PLAN, groundAt, pixTex,
     cityAnimeMaterial, addPropCull, emit, burst, sfx, G, COL,
-    fwd, applyHit, chestOf, enemiesOf, popText, ringAt
+    fwd, applyHit, chestOf, enemiesOf, popText, ringAt, registerEdit
   } = D;
 
   const PROPS = [];
@@ -345,6 +345,11 @@ window.CF_MUNDO.crearCiudadPro = function crearCiudadPro(D) {
     p.solid = { x, z, hx: meta.r, hz: meta.r, h: meta.r * 2.6, y0: 0, ceiling: false, nocam: false };
     COL.push(p.solid);
     PROPS.push(p);
+    if (registerEdit) {   // el editor (CalFight Studio) lo puede elegir y mover
+      const NOM = { hydrant: 'Hidrante', cone: 'Cono de transito', trash: 'Tacho de basura', crate: 'Caja de madera', pot: 'Maceta', cafe_chair: 'Silla' };
+      registerEdit({ key: 'o:' + kind + '@' + x.toFixed(1) + ',' + z.toFixed(1), name: NOM[kind] || kind, model: kind, obj: mesh, x, z, ry, cols: [p.solid],
+        onSync: it => { p.homeX = it.x; p.homeZ = it.z; p.homeRy = it.ry; p.pos.set(it.x, p.homeY, it.z); } });
+    }
     return p;
   }
   // el prop es macizo mientras esta en su lugar; si lo lanzan, deja de bloquear hasta que vuelve

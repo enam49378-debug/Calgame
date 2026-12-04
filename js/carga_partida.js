@@ -14,12 +14,12 @@
       'Esquivar en el momento justo te deja contraatacar antes que el rival se recupere.'
     ];
     const css = document.createElement('style');
-    css.textContent = '#ld2{position:fixed;inset:0;z-index:99990;display:flex;align-items:center;justify-content:center;font-family:"Chakra Petch",system-ui,sans-serif;color:#fff6ea;'
-      + 'background:radial-gradient(ellipse at 50% 70%,rgba(255,154,98,.35),transparent 60%),linear-gradient(180deg,#120a2e 0%,#3a1458 45%,#7a2a6a 100%);opacity:0;transition:opacity .45s ease;pointer-events:none}'
+    css.textContent = '#ld2{position:fixed;inset:0;z-index:99990;display:flex;align-items:center;justify-content:center;font-family:"Chakra Petch",system-ui,sans-serif;color:#e8f6ff;'
+      + 'background:radial-gradient(ellipse at 50% 70%,rgba(80,190,255,.28),transparent 60%),linear-gradient(180deg,#030816 0%,#081a3d 45%,#123a75 100%);opacity:0;transition:opacity .45s ease;pointer-events:none}'
       + '#ld2.on{opacity:1;pointer-events:auto}#ld2.out{opacity:0;transition:opacity .6s ease}'
       + '#ld2 .ld-shell{transform:translate3d(0,14px,0);transition:transform .6s cubic-bezier(.2,.9,.3,1)}#ld2.on .ld-shell{transform:none}'
       + '#ld2 .ld-logo img{width:min(220px,56vw)}'
-      + '#ld2 #ld2-fill{height:100%;width:0;background:repeating-linear-gradient(90deg,#ffd166 0 14px,#ff7a59 14px 28px);box-shadow:0 0 14px #ffb066;transition:width .35s ease;position:relative;z-index:1}'
+      + '#ld2 #ld2-fill{height:100%;width:0;background:repeating-linear-gradient(90deg,#ffd400 0 14px,#ffb300 14px 28px);box-shadow:0 0 14px #ffd400;transition:width .35s ease;position:relative;z-index:1}'
       + '#ld2 .ld-bar::before{display:none}';
     document.head.appendChild(css);
     const el = document.createElement('div'); el.id = 'ld2'; el.setAttribute('role', 'progressbar'); el.setAttribute('aria-label', 'Preparando la pelea');
@@ -58,6 +58,19 @@
       try { listo(); } catch (e) { }
       setTimeout(() => { el.classList.remove('out'); busy = false; }, 650);
     }
-    window.CF_CARGA = { run };
+    // Pantalla de carga al empezar la pelea: game.js le pasa el trabajo (precarga de shaders, texturas y efectos)
+    async function partida(trabajo, listo) {
+      if (busy) { listo(); return; } busy = true;
+      const t0 = performance.now();
+      el.querySelector('#ld2-tip').innerHTML = TIPS[Math.random() * TIPS.length | 0];
+      set(0, 'Preparando el mapa...'); el.classList.remove('out'); el.classList.add('on'); await frame(); await frame();
+      try { await trabajo(set, frame); } catch (e) { }
+      set(100, 'Listo'); await frame();
+      const rest = 700 - (performance.now() - t0); if (rest > 0) await wait(rest);
+      el.classList.add('out'); el.classList.remove('on');
+      try { listo(); } catch (e) { }
+      setTimeout(() => { el.classList.remove('out'); busy = false; }, 650);
+    }
+    window.CF_CARGA = { run, partida };
   }
 });

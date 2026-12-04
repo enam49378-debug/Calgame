@@ -427,6 +427,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
   function bench(x, z, turn = false, force = false) {
     const betaSt = getBetaState();
     if (!force && !betaSt.beta && onRoad(x, z, 1.2)) return;
+    const n0 = D.colLen ? D.colLen() : 0;
     const S = 1.5, w = turn ? 0.72 * S : 2.5 * S, d = turn ? 2.5 * S : 0.72 * S;
     const g = new THREE.Group();
     g.position.set(x, 0, z);
@@ -445,6 +446,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     if (betaSt.beta > 0 && D.pushBetaObj) { g.visible = false; g.userData.map = betaSt.map; D.pushBetaObj(g); }   // solo en la vista privada de ese mapa
     else addPropCull(g, x, 0.8, z, 3.2, 1.2, true);
     solid(x, z, w, d, 1.0);
+    regObj('o:banca@' + x.toFixed(1) + ',' + z.toFixed(1), 'Banca', g, x, z, D.colSince ? D.colSince(n0) : []);
   }
 
   // ===== 3. Plaza Battlegrounds PBR, Pasarelas, Parques, Monumento y Fuente =====
@@ -553,6 +555,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       [-7.2, -45.5], [7.2, -45.5], [-7.2, 45.5], [7.2, 45.5]
     ].forEach(([lx, lz]) => {
       CITY.lamps.push({ x: lx, z: lz });
+      const n0 = D.colLen ? D.colLen() : 0;
       const grp = new THREE.Group();
       grp.position.set(lx, 0, lz);
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 0.5, 8), trimMat);
@@ -566,6 +569,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       scene.add(grp);
       addPropCull(grp, lx, 3.0, lz, 3.6, 1.2, true);
       solid(lx, lz, 0.6, 0.6, 6.0);
+      regObj('o:farola_plaza@' + lx.toFixed(1) + ',' + lz.toFixed(1), 'Farola de la plaza', grp, lx, lz, D.colSince ? D.colSince(n0) : []);
     });
 
     buildAuroraLandmarks();
@@ -575,6 +579,119 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
   const auroraRoot = new THREE.Group();
   scene.add(auroraRoot);
   CITY.auroraRoot = auroraRoot;
+
+  // ---- objetos que el editor (CalFight Studio) puede elegir y mover ----
+  // grp(): lo que se construye adentro queda en un grupo centrado en (cx,cz), con su colision, registrado en el editor.
+  let cur = auroraRoot;
+  const SLUG = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_');
+  function regObj(key, name, obj, x, z, cols) { if (D.registerEdit && getBetaState().beta === 0) D.registerEdit({ key, name, obj, x, z, cols: cols || [] }); }
+
+  // ---- arboles editables: cada arbol (tronco, raiz y copas) vive en instancias; el editor las mueve, gira y escala una por una ----
+  const _M4 = new THREE.Matrix4(), _Q = new THREE.Quaternion(), _E = new THREE.Euler(), _P = new THREE.Vector3(), _S = new THREE.Vector3();
+  function regTree(x, z, parts, cols) {
+    if (!D.registerEdit) return;
+    const proxy = new THREE.Group();
+    const box = new THREE.Mesh(new THREE.BoxGeometry(4.2, 9, 4.2), new THREE.MeshBasicMaterial({ visible: false }));   // caja invisible: solo sirve para elegirlo con el clic
+    box.position.y = 4.5; proxy.add(box); proxy.position.set(x, 0, z); scene.add(proxy);
+    D.registerEdit({ key: 'o:arbol@' + x.toFixed(1) + ',' + z.toFixed(1), name: 'Arbol', model: 'arbol', obj: proxy, x, z, cols: cols || [],
+      onSync: it => {
+        const d = it.ry - it.ory, c0 = Math.cos(d), s0 = Math.sin(d);
+        for (const p of parts) {
+          const b = p.b, ox = (b.x - x) * it.sx, oz = (b.z - z) * it.sz;
+          _P.set(it.x + ox * c0 + oz * s0, b.y * it.sy, it.z - ox * s0 + oz * c0);
+          _E.set(b.rx || 0, (b.ry || 0) + d, b.rz || 0); _Q.setFromEuler(_E);
+          if (it.del) _S.set(0, 0, 0); else _S.set(b.sx * it.sx, b.sy * it.sy, b.sz * it.sz);
+          _M4.compose(_P, _Q, _S); p.im.setMatrixAt(p.idx, _M4); p.im.instanceMatrix.needsUpdate = true;
+        }
+      } });
+  }
+
+  // ---- caminos editables: una cinta que sigue una lista de puntos (relativos al centro del camino) ----
+  const roadMatCache = {};
+  function roadMat(name) {
+    if (roadMatCache[name]) return roadMatCache[name];
+    const base = { asfalto: new THREE.MeshStandardMaterial({ color: 0x4a5160, roughness: 0.55, metalness: 0.15 }), losas: plazaMat, concreto: walkMat, tierra: dirtMat, cesped: grassMat }[name] || plazaMat;
+    const m = base.clone(); m.side = THREE.DoubleSide; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2;
+    return (roadMatCache[name] = m);
+  }
+  const roadEdgeMat = new THREE.MeshStandardMaterial({ color: 0x6ce8ff, emissive: 0x2fb8ff, emissiveIntensity: 1.2, roughness: 0.25, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  const roadMarkMat = new THREE.MeshStandardMaterial({ color: 0xf4c844, emissive: 0xd9a21c, emissiveIntensity: 0.9, roughness: 0.3, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  // cinta entre dos desplazamientos laterales a y b (en metros) de la linea central; uvs en metros / uvs
+  function ribbonGeo(lp, closed, a, b, y, uvs) {
+    const n = lp.length, pos = [], uv = [], idx = [], nrm = [], cum = [0];
+    const unit = (dx, dz) => { const l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; };
+    for (let i = 0; i < n; i++) {
+      const p0 = lp[closed ? (i - 1 + n) % n : Math.max(0, i - 1)], p1 = lp[i], p2 = lp[closed ? (i + 1) % n : Math.min(n - 1, i + 1)];
+      let t1 = unit(p1[0] - p0[0], p1[1] - p0[1]), t2 = unit(p2[0] - p1[0], p2[1] - p1[1]);
+      if (!closed && i === 0) t1 = t2; if (!closed && i === n - 1) t2 = t1;
+      let tx = t1[0] + t2[0], tz = t1[1] + t2[1]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+      const nx = -tz, nz = tx, dot = Math.max(0.5, nx * (-t2[1]) + nz * t2[0]);
+      nrm.push([nx / dot, nz / dot]);
+      if (i > 0) cum.push(cum[i - 1] + Math.hypot(p1[0] - lp[i - 1][0], p1[1] - lp[i - 1][1]));
+    }
+    const push = (i, v) => { const p = lp[i % n], q = nrm[i % n]; pos.push(p[0] + q[0] * a, y, p[1] + q[1] * a, p[0] + q[0] * b, y, p[1] + q[1] * b); uv.push(a / uvs, v / uvs, b / uvs, v / uvs); };
+    for (let i = 0; i < n; i++) push(i, cum[i]);
+    if (closed) push(0, cum[n - 1] + Math.hypot(lp[0][0] - lp[n - 1][0], lp[0][1] - lp[n - 1][1]));
+    const m = closed ? n + 1 : n;
+    for (let i = 0; i < m - 1; i++) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length).fill(0).map((_, i) => i % 3 === 1 ? 1 : 0), 3));
+    g.setIndex(idx);
+    return g;
+  }
+  // marcas centrales: rayitas de 3.2 m cada 8 m siguiendo el camino
+  function dashGeo(lp, closed, y) {
+    const pts = closed ? lp.concat([lp[0]]) : lp, pos = [], idx = [];
+    let walked = 0, nextDash = 4;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.01) continue;
+      const tx = (b[0] - a[0]) / L, tz = (b[1] - a[1]) / L, nx = -tz * 0.25, nz = tx * 0.25;
+      while (nextDash + 3.2 <= walked + L) {
+        const s0 = nextDash - walked, s1 = s0 + 3.2, k = pos.length / 3;
+        pos.push(a[0] + tx * s0 + nx, y, a[1] + tz * s0 + nz, a[0] + tx * s0 - nx, y, a[1] + tz * s0 - nz, a[0] + tx * s1 + nx, y, a[1] + tz * s1 + nz, a[0] + tx * s1 - nx, y, a[1] + tz * s1 - nz);
+        idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); nextDash += 8;
+      }
+      walked += L;
+    }
+    if (!pos.length) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length).fill(0).map((_, i) => i % 3 === 1 ? 1 : 0), 3));
+    g.setIndex(idx);
+    return g;
+  }
+  function roadMeshes(lp, def) {
+    const out = [];
+    if (!lp || lp.length < 2) return out;
+    const closed = !!def.closed, w = Math.max(1, def.w || 6);
+    const road = new THREE.Mesh(ribbonGeo(lp, closed, -w / 2, w / 2, 0.06, 8), roadMat(def.mat)); road.receiveShadow = true; road.frustumCulled = false; out.push(road);
+    if (def.edge) for (const [a, b] of [[-w / 2 - 0.1, -w / 2 + 0.3], [w / 2 - 0.3, w / 2 + 0.1]]) { const m = new THREE.Mesh(ribbonGeo(lp, closed, a, b, 0.075, 8), roadEdgeMat); m.frustumCulled = false; out.push(m); }
+    if (def.marks) { const g = dashGeo(lp, closed, 0.076); if (g) { const m = new THREE.Mesh(g, roadMarkMat); m.frustumCulled = false; out.push(m); } }
+    return out;
+  }
+  CITY.roadBuild = roadMeshes;
+  const ROAD_DEFAULTS = () => ({
+    'r:sur': { name: 'Paseo sur', pts: [[0, 61], [0, 101]], w: 12.2, mat: 'asfalto', edge: true, marks: true },
+    'r:este': { name: 'Calle este', pts: [[62.5, 0], [97.1, 0]], w: 12.2, mat: 'asfalto', edge: true, marks: true },
+    'r:oeste': { name: 'Calle oeste', pts: [[-62.5, 0], [-97.1, 0]], w: 12.2, mat: 'asfalto', edge: true, marks: true },
+    'r:anillo': { name: 'Camino perimetral', pts: Array.from({ length: 72 }, (_, i) => [+(Math.cos(i / 72 * TAU) * 98.75).toFixed(2), +(Math.sin(i / 72 * TAU) * 98.75).toFixed(2)]), closed: true, w: 5.5, mat: 'asfalto', edge: true, marks: false }
+  });
+  function buildRoads() {
+    if (!D.roadItem || getBetaState().beta !== 0) return;
+    const M = D.MAPED || { roads: {}, del: [] }, defs = ROAD_DEFAULTS();
+    for (const id in defs) { if ((M.del || []).includes(id)) continue; D.roadItem(id, M.roads[id] || defs[id], false, defs[id]); }
+    for (const id in (M.roads || {})) if (!defs[id]) D.roadItem(id, M.roads[id], true);
+  }
+  function grp(name, cx, cz, fn) {
+    if (!D.registerEdit || !D.colLen) { fn(); return; }
+    const g = new THREE.Group(), prev = cur, n0 = D.colLen();
+    cur = g; try { fn(); } finally { cur = prev; }
+    for (const c of g.children) { c.position.x -= cx; c.position.z -= cz; }
+    g.position.set(cx, 0, cz); prev.add(g);
+    regObj('o:' + SLUG(name) + '@' + cx.toFixed(1) + ',' + cz.toFixed(1), name, g, cx, cz, D.colSince(n0));
+  }
 
   function buildAuroraLandmarks() {
     const tickFns = [];
@@ -586,7 +703,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     const plasticLight = new THREE.MeshStandardMaterial({ color: 0xcfd8e6, roughness: 0.45, metalness: 0.1 });
     const crystalMat = new THREE.MeshStandardMaterial({ color: 0x9af0ff, emissive: 0x39c6ff, emissiveIntensity: 1.3, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.93 });
     const glowBasic = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
-    const put = (geo, mat, x, y, z, sh = false) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = sh; m.receiveShadow = true; auroraRoot.add(m); return m; };
+    const put = (geo, mat, x, y, z, sh = false) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = sh; m.receiveShadow = true; cur.add(m); return m; };
     const gem = (r, h, seg = 8) => new THREE.LatheGeometry([[0, -h], [r, -h * 0.28], [r * 0.9, h * 0.28], [0, h]].map(p => new THREE.Vector2(p[0], p[1])), seg);
 
     // Lineas de energia en el suelo
@@ -658,7 +775,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     });
 
     // Arcos redondeados en las 4 puertas de la plaza
-    const arch = (cx, cz, alongX) => {
+    const arch = (cx, cz, alongX) => grp('Arco de acceso', cx, cz, () => {
       const span = 7.0, ph = 5.4, ry = alongX ? 0 : Math.PI / 2;
       for (const s of [-1, 1]) {
         const px = alongX ? cx + s * span : cx, pz = alongX ? cz : cz + s * span;
@@ -672,18 +789,18 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       const arc = (r, tb, mat, y) => { const m = put(new THREE.TorusGeometry(r, tb, 12, 48, Math.PI), mat, cx, y, cz, true); m.rotation.y = ry; return m; };
       arc(span, 0.55, plastic, ph + 0.2); arc(span - 0.35, 0.13, glowBlue, ph + 0.2); arc(span + 0.5, 0.1, glowGold, ph + 0.2);
       put(gem(0.55, 1.05, 6), crystalMat, cx, ph + 0.2 + span + 1.1, cz);
-    };
+    });
     arch(0, -33.5, true); arch(0, 33.5, true); arch(-33.5, 0, false); arch(33.5, 0, false);
 
     // Obeliscos lisos de cristal en las esquinas
     const obs = [];
-    [[-24, -24], [24, -24], [-24, 24], [24, 24]].forEach(([x, z]) => {
+    [[-24, -24], [24, -24], [-24, 24], [24, 24]].forEach(([x, z]) => grp('Obelisco de cristal', x, z, () => {
       put(new THREE.CylinderGeometry(1.2, 1.4, 0.5, 20), plasticLight, x, 0.25, z, true);
       put(new THREE.LatheGeometry([[0.95, 0], [0.62, 1.4], [0.5, 2.6]].map(p => new THREE.Vector2(p[0], p[1])), 20), plastic, x, 0.5, z, true);
       put(new THREE.CylinderGeometry(0.7, 0.7, 0.14, 20), glowGold, x, 3.15, z);
       const c = put(gem(0.5, 1.0, 6), crystalMat, x, 4.4, z); obs.push(c);
       solid(x, z, 1.9, 1.9, 3.1);
-    });
+    }));
     tickFns.push(t => { for (const c of obs) { c.rotation.y = t * 1.1; c.position.y = 4.4 + Math.sin(t * 1.5 + c.position.x) * 0.18; } });
 
     // Cintas de aurora boreal en el cielo (se desplazan)
@@ -745,8 +862,10 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       part(new THREE.CylinderGeometry(0.12, 0.17, 5.6, 8), metalMat, 3.1);
       part(new THREE.BoxGeometry(1.0, 0.2, 1.0), metalMat, 5.95);
       part(new THREE.BoxGeometry(0.64, 0.4, 0.64), lampGlass, 5.65, false);
-      auroraRoot.add(g);
+      cur.add(g);
+      const n0 = D.colLen ? D.colLen() : 0;
       solid(x, z, 0.6, 0.6, 6.0);
+      regObj('o:farola@' + x.toFixed(1) + ',' + z.toFixed(1), 'Farola', g, x, z, D.colSince ? D.colSince(n0) : []);
     };
 
     // textura de panel liso (plastico oscuro con costuras y vetas de neon)
@@ -788,7 +907,6 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     const a0 = 0, len = TAU;
     const roadMat = new THREE.MeshStandardMaterial({ color: 0x4a5160, roughness: 0.55, metalness: 0.15 });
     const strip = (r0, r1, mat, y) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 96, 1, a0, len), mat); m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; m.frustumCulled = false; auroraRoot.add(m); };
-    strip(96, 101.5, roadMat, 0.02); strip(95.7, 96.1, glowBlue, 0.03); strip(101.4, 101.8, glowBlue, 0.03);
 
     // farolas a lo largo del camino perimetral (desfasadas para no caer en los cruces con las calles)
     for (let i = 0; i < 16; i++) { const a = (i + 0.5) / 16 * TAU; lamp(Math.cos(a) * 94.6, -Math.sin(a) * 94.6); }
@@ -796,9 +914,11 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     // arboles con el mismo modelo TSB de la ciudad (tronco ahusado + raiz + 5 cubos rotados) en la franja entre el camino y la muralla
     const rt = rngOf(9091), trunkL = [], rootL = [], leafL = [];
     const E = new THREE.Euler();
+    const treeRecs = [];
     const plant = (x, z, sc, force = false, leaves = leafL) => {
       if (!force && (onRoad(x, z, 2.6) || SPAWNS.some(q => Math.hypot(q.x - x, q.z - z) < 4.8))) return;
       const trunkH = (4.6 + rt() * 1.4) * sc, yaw0 = rt() * TAU;
+      const n0 = D.colLen ? D.colLen() : 0, ti = trunkL.length, ri = rootL.length, li = leaves.length;
       trunkL.push({ x, y: trunkH * 0.5, z, sx: sc, sy: trunkH, sz: sc, ry: yaw0 });
       rootL.push({ x, y: 0.5 * sc, z, sx: sc, sy: sc, sz: sc, ry: yaw0 * 0.7 });
       const blobs = [
@@ -811,6 +931,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       const c = Math.cos(yaw0), sn = Math.sin(yaw0);
       for (const [bx, by, bz, bw, bh, bd, rx, ry, rz] of blobs) leaves.push({ x: x + bx * c - bz * sn, y: by, z: z + bx * sn + bz * c, sx: bw * sc, sy: bh * sc, sz: bd * sc, rx, ry: yaw0 + ry, rz });
       solid(x, z, 0.72 * sc, 0.72 * sc, trunkH + 0.2);
+      treeRecs.push({ x, z, ti, ri, li, leaves, cols: D.colSince ? D.colSince(n0) : [] });
     };
     for (let i = 0; i < 90; i++) { const a = rt() * TAU, r = 104 + rt() * 9; plant(Math.cos(a) * r, -Math.sin(a) * r, 0.85 + rt() * 0.4); }
     // hileras de arboles a lo largo del Paseo Sur y en el parque sur
@@ -829,7 +950,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
         g.fillStyle = fg; g.font = 'bold 64px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 68);
       });
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 }));
-      m.position.set(x, y, z); m.rotation.y = ry; auroraRoot.add(m); return m;
+      m.position.set(x, y, z); m.rotation.y = ry; cur.add(m); return m;
     };
     const square = (cx, cz, half) => {
       bx(half * 2, 0.06, half * 2, walkMat, cx, 0.03, cz, 0, false);
@@ -847,12 +968,12 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       flames.push({ a, b, s, ph: x * 1.7 + z });
     };
     tickFns.push(t => { for (const f of flames) { const k = 1 + Math.sin(t * 9 + f.ph) * 0.12 + Math.sin(t * 15.3 + f.ph) * 0.06; f.a.scale.set(1, k, 1); f.b.scale.set(1, 2 - k, 1); } });
-    const torch = (x, z) => {
+    const torch = (x, z) => grp('Antorcha', x, z, () => {
       cylL(0.11, 0.14, 2.6, barkMat, x, 1.3, z, 0, 0, 0, 8);
       cylL(0.28, 0.18, 0.3, metalMat, x, 2.7, z, 0, 0, 0, 10);
       flame(x, 2.8, z, 0.8);
       solid(x, z, 0.4, 0.4, 3.0);
-    };
+    });
 
     // --- Oeste: Puerta Sakura (al final de la calle oeste, contra la muralla)
     {
@@ -861,6 +982,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       bx(1.4, 0.06, 12.2, walkMat, -102.6, 0.03, 0, 0, false);   // une la plaza con el camino perimetral
       const red = new THREE.MeshStandardMaterial({ color: 0xc8473f, roughness: 0.55 });
       const dark = new THREE.MeshStandardMaterial({ color: 0x2a2f3a, roughness: 0.6 });
+      grp('Torii del Jardin Sakura', -103.6, 0, () => {
       for (const sz of [-4.2, 4.2]) {   // torii de entrada
         bx(1.0, 0.4, 1.0, stepDarkMat, -103.6, 0.2, sz);
         bx(0.6, 6.0, 0.6, red, -103.6, 3.0, sz);
@@ -870,6 +992,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       bx(0.6, 0.4, 9.8, red, -103.6, 5.55, 0);
       bx(0.3, 0.9, 0.35, red, -103.6, 5.95, 0);
       textSign('JARDÍN SAKURA', 3.4, 0.85, -103.2, 4.7, 0, Math.PI / 2, '#7a2f3a', '#ffe9f0');
+      });
       // cerezo central sobre jardinera
       bx(4.6, 0.6, 4.6, stepMat, cx, 0.3, cz); bx(4.1, 0.1, 4.1, bushMat, cx, 0.65, cz, 0, false);
       solid(cx, cz, 4.6, 4.6, 0.6);
@@ -877,11 +1000,11 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       // farolillos de piedra
       const stone = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.85 });
       const glow = new THREE.MeshStandardMaterial({ color: 0xffe2a8, emissive: 0xffb54a, emissiveIntensity: 0.9 });
-      for (const [lx, lz] of [[-106.2, 5.4], [-106.2, -5.4], [-114.6, 5.4], [-114.6, -5.4]]) {
+      for (const [lx, lz] of [[-106.2, 5.4], [-106.2, -5.4], [-114.6, 5.4], [-114.6, -5.4]]) grp('Farolillo de piedra', lx, lz, () => {
         bx(1.0, 0.3, 1.0, stone, lx, 0.15, lz); bx(0.4, 1.2, 0.4, stone, lx, 0.9, lz);
         bx(0.75, 0.6, 0.75, glow, lx, 1.8, lz, 0, false); bx(1.2, 0.25, 1.2, stone, lx, 2.22, lz); bx(0.4, 0.3, 0.4, stone, lx, 2.48, lz);
         solid(lx, lz, 1.0, 1.0, 2.6);
-      }
+      });
       bench(cx, 5.3, false, true); bench(cx, -5.3, false, true);
       // petalos que caen del cerezo
       const NP = 36, pp = new Float32Array(NP * 3), sd = [], rp = rngOf(515);
@@ -900,6 +1023,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       const cx = 110, cz = 0;
       square(cx, cz, 7);
       bx(1.4, 0.06, 12.2, walkMat, 102.6, 0.03, 0, 0, false);
+      grp('Portal de la Selva', 103.6, 0, () => {
       for (const sz of [-4.2, 4.2]) {   // portal de troncos
         cylL(0.42, 0.5, 6.0, barkMat, 103.6, 3.0, sz, 0, 0, 0);
         solid(103.6, sz, 1.0, 1.0, 6.2);
@@ -908,12 +1032,15 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       for (const sz of [-0.9, 0.9]) bx(0.06, 0.8, 0.06, metalMat, 103.45, 5.15, sz, 0, false);
       bx(0.16, 0.95, 3.0, woodMat, 103.55, 4.55, 0);
       textSign('LA SELVA', 2.8, 0.8, 103.45, 4.55, 0, -Math.PI / 2, '#4a3220', '#ffe9b0');
+      });
       // arbol anciano en el centro, rodeado de piedras
       plant(cx, cz, 1.75, true);
+      grp('Piedras del arbol anciano', cx, cz, () => {
       for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + 0.3, r = 3.2; const m = put(new THREE.DodecahedronGeometry(0.55 + (i % 3) * 0.15, 0), rockMat, cx + Math.cos(a) * r, 0.35, cz + Math.sin(a) * r, true); m.rotation.set(i, i * 2, 0); }
       solid(cx, cz, 7.0, 7.0, 0.7);
+      });
       for (const [tx, tz] of [[106, 5.6], [106, -5.6], [114.4, 5.6], [114.4, -5.6]]) torch(tx, tz);
-      for (const sz of [-5.4, 5.4]) { cylL(0.36, 0.36, 2.8, barkMat, cx, 0.36, sz, 0, 0, Math.PI / 2); solid(cx, sz, 2.8, 0.75, 0.72); }
+      for (const sz of [-5.4, 5.4]) grp('Tronco para sentarse', cx, sz, () => { cylL(0.36, 0.36, 2.8, barkMat, cx, 0.36, sz, 0, 0, Math.PI / 2); solid(cx, sz, 2.8, 0.75, 0.72); });
     }
 
     // --- Claro de las Ruinas (noroeste): columnata rota alrededor de un altar
@@ -924,17 +1051,23 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       for (let k = 0; k < 8; k++) {
         if (k === 1 || k === 5) continue;   // dos huecos: hacia la ciudad y hacia el punto de aparicion (-62,-62)
         const a = k / 8 * TAU, x = cx + Math.cos(a) * 7.2, z = cz + Math.sin(a) * 7.2, h = hs[k];
+        grp('Columna en ruinas', x, z, () => {
         bx(1.9, 0.4, 1.9, trimMat, x, 0.2, z, a);
         bx(1.3, h, 1.3, wallMat, x, 0.4 + h / 2, z, a);
         if (h > 3.5) bx(1.75, 0.36, 1.75, trimMat, x, 0.4 + h + 0.18, z, a);
         solid(x, z, 1.9, 1.9, h + 0.6);
+        });
       }
+      grp('Altar de las ruinas', cx, cz, () => {
       bx(4.8, 0.3, 4.8, stepDarkMat, cx, 0.15, cz); bx(3.3, 0.3, 3.3, stepMat, cx, 0.45, cz);
       solid(cx, cz, 4.8, 4.8, 0.3); solid(cx, cz, 3.3, 3.3, 0.6);
       const ob = bx(0.9, 2.4, 0.9, wallMat, cx, 1.8, cz, 0.4); ob.rotation.z = 0.1;
       solid(cx, cz, 1.0, 1.0, 3.0);
+      });
+      grp('Columna caida', cx - 3.6, cz + 3.8, () => {
       const fallen = bx(1.3, 1.3, 5.2, wallMat, cx - 3.6, 0.65, cz + 3.8, 0.7);
       solid(cx - 3.6, cz + 3.8, 4.2, 4.2, 1.3);
+      });
       for (let i = 0; i < 6; i++) { const a = i * 1.1 + 0.4, r = 4.6 + (i % 2) * 1.6; bx(0.5 + (i % 3) * 0.2, 0.35, 0.6, wallMat, cx + Math.cos(a) * r, 0.17, cz + Math.sin(a) * r, i); }
     }
 
@@ -942,31 +1075,37 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     {
       const cx = 58, cz = -58;
       put(new THREE.CylinderGeometry(9, 9, 0.04, 40), dirtMat, cx, 0.012, cz, false);
+      grp('Fogata', cx, cz, () => {
       for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; bx(0.5, 0.32, 0.45, stepDarkMat, cx + Math.cos(a) * 1.1, 0.16, cz + Math.sin(a) * 1.1, a); }
       for (let i = 0; i < 3; i++) cylL(0.13, 0.13, 1.6, barkMat, cx, 0.2, cz, Math.PI / 2, i * 1.05, 0, 8);
       flame(cx, 0.25, cz, 1.4); flame(cx + 0.35, 0.22, cz + 0.2, 0.8); flame(cx - 0.3, 0.22, cz - 0.25, 0.75);
       put(new THREE.CylinderGeometry(0.75, 0.75, 0.05, 16), new THREE.MeshBasicMaterial({ color: 0xff6a1a }), cx, 0.1, cz);
       solid(cx, cz, 2.6, 2.6, 0.5);
+      });
       for (let i = 0; i < 3; i++) {   // troncos para sentarse
         const a = [1.6, 3.4, 4.6][i], x = cx + Math.cos(a) * 3.4, z = cz + Math.sin(a) * 3.4;
+        grp('Tronco para sentarse', x, z, () => {
         cylL(0.36, 0.36, 2.4, barkMat, x, 0.36, z, 0, -a, Math.PI / 2);
         solid(x, z, 2.0, 2.0, 0.72);
+        });
       }
-      const tent = (x, z, ry, col) => {
+      const tent = (x, z, ry, col) => grp('Carpa', x, z, () => {
         // prisma triangular: cylinder de 3 lados acostado con el vertice hacia arriba (alto 2 m, base 2.3 m, largo 3.4 m)
         const prism = (r, len) => { const geo = new THREE.CylinderGeometry(r, r, len, 3); geo.rotateZ(Math.PI / 2); geo.rotateX(-Math.PI / 2); return geo; };
         const cloth = new THREE.MeshStandardMaterial({ color: col, roughness: 0.75, flatShading: true });
         const door = new THREE.MeshStandardMaterial({ color: 0x1c2230, roughness: 0.9, flatShading: true });
-        const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; auroraRoot.add(g);
+        const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; cur.add(g);
         const body = new THREE.Mesh(prism(1.333, 3.4), cloth); body.position.y = 0.667; body.castShadow = true; body.receiveShadow = true; g.add(body);
         const hole = new THREE.Mesh(prism(0.8, 0.06), door); hole.position.set(1.71, 0.4, 0); g.add(hole);
         for (const sz of [-1, 1]) { const peg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.3, 0.08), metalMat); peg.position.set(1.9, 0.15, sz * 1.3); g.add(peg); }
         solid(x, z, 3.2, 3.2, 2.0);
-      };
+      });
       tent(cx - 5.8, cz - 3.2, 0.5, 0x3d7fd6);
       tent(cx - 1.0, cz - 6.0, -0.4, 0xd9534f);
+      grp('Cajas de madera', cx + 6.1, cz + 2.9, () => {
       bx(1.0, 1.0, 1.0, woodMat, cx + 5.6, 0.5, cz + 2.4, 0.3); bx(0.8, 0.8, 0.8, woodMat, cx + 5.9, 1.4, cz + 2.3, 0.6); bx(1.0, 1.0, 1.0, woodMat, cx + 6.7, 0.5, cz + 3.4, 0.1);
       solid(cx + 6.1, cz + 2.9, 2.4, 2.4, 1.8);
+      });
       torch(cx - 4, cz + 5); torch(cx + 2.5, cz + 6);
     }
 
@@ -980,6 +1119,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     {
       const RX = 70, RZ = 30;
       put(new THREE.CylinderGeometry(13, 13, 0.04, 40), dirtMat, RX, 0.012, RZ, false);
+      grp('Ring de practica', RX, RZ, () => {
       bx(12, 0.3, 12, stepMat, RX, 0.15, RZ); bx(11, 0.05, 11, new THREE.MeshStandardMaterial({ color: 0x2d5fa8, roughness: 0.6 }), RX, 0.32, RZ, 0, false);
       solid(RX, RZ, 12, 12, 0.3);
       const ropeR = new THREE.MeshStandardMaterial({ color: 0xd9534f, roughness: 0.5 }), ropeW = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.5 });
@@ -995,6 +1135,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       for (const s2 of [-1, 1]) {
         [[8.8, 0.4], [9.6, 0.8], [10.4, 1.2]].forEach(([gx, gh]) => { bx(0.8, gh, 10, stepMat, RX + s2 * gx, gh / 2, RZ); solid(RX + s2 * gx, RZ, 0.8, 10, gh); });
       }
+      });
       lamp(RX - 12, RZ - 7.5); lamp(RX + 12, RZ + 7.5);
     }
 
@@ -1003,10 +1144,16 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       list.forEach((it, i) => { E.set(it.rx || 0, it.ry || 0, it.rz || 0); Q.setFromEuler(E); P.set(it.x, it.y, it.z); S.set(it.sx, it.sy, it.sz); M4.compose(P, Q, S); im.setMatrixAt(i, M4); });
       im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; im.castShadow = sh; im.receiveShadow = true; auroraRoot.add(im); return im;
     };
-    instE(new THREE.CylinderGeometry(0.42, 0.72, 1, 7), barkMat, trunkL);
-    instE(new THREE.CylinderGeometry(0.68, 1.08, 1, 6), barkMat, rootL);
-    instE(new THREE.BoxGeometry(1, 1, 1), leafMat, leafL);
-    if (sakuraLeaf.length) instE(new THREE.BoxGeometry(1, 1, 1), sakuraMat, sakuraLeaf);
+    const imT2 = instE(new THREE.CylinderGeometry(0.42, 0.72, 1, 7), barkMat, trunkL);
+    const imR2 = instE(new THREE.CylinderGeometry(0.68, 1.08, 1, 6), barkMat, rootL);
+    const imL2 = instE(new THREE.BoxGeometry(1, 1, 1), leafMat, leafL);
+    const imS2 = sakuraLeaf.length ? instE(new THREE.BoxGeometry(1, 1, 1), sakuraMat, sakuraLeaf) : null;
+    for (const r of treeRecs) {
+      const imLeaf = r.leaves === leafL ? imL2 : imS2; if (!imLeaf) continue;
+      const parts = [{ im: imT2, idx: r.ti, b: trunkL[r.ti] }, { im: imR2, idx: r.ri, b: rootL[r.ri] }];
+      for (let k = 0; k < 5; k++) parts.push({ im: imLeaf, idx: r.li + k, b: r.leaves[r.li + k] });
+      regTree(r.x, r.z, parts, r.cols);
+    }
     const plasticVC = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0.02 });
 
     // lomas verdes al pie de la muralla: suavizan el borde del mundo
@@ -1021,15 +1168,10 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     fill.rotation.x = -Math.PI / 2; fill.position.set(0, -0.02, 98); fill.receiveShadow = true; fill.frustumCulled = false; auroraRoot.add(fill);
     // Red de caminos: paseo sur y calles este/oeste salen de la plaza y desembocan en el camino perimetral (nada choca con la muralla)
     const blvd = (w, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), mat); m.position.set(x, y, z); m.receiveShadow = true; m.frustumCulled = false; auroraRoot.add(m); };
-    blvd(12.2, 40, roadMat, 0, 0.055, 81);   // sur: z 61..101 (encima del asfalto de la calle transversal)
-    blvd(0.4, 40, glowBlue, -6.0, 0.075, 81); blvd(0.4, 40, glowBlue, 6.0, 0.075, 81);
-    for (let z = 68; z < 100; z += 8) if (z < 60 || z > 73) blvd(0.5, 3.2, glowGold, 0, 0.075, z);
+    buildRoads();   // paseo sur, calles este y oeste y camino perimetral: ahora son caminos editables (y se pueden crear mas desde CalFight Studio)
     for (let z = 66; z <= 96; z += 12) for (const sx of [-1, 1]) lamp(sx * 7.6, z);
     for (const sx of [-1, 1]) {   // este y oeste: x 62.5..97
       const xc = sx * 79.8;
-      blvd(34.6, 12.2, roadMat, xc, 0.02, 0);
-      blvd(34.6, 0.4, glowBlue, xc, 0.05, -6.0); blvd(34.6, 0.4, glowBlue, xc, 0.05, 6.0);
-      for (let x = 66; x < 96; x += 8) blvd(3.2, 0.5, glowGold, sx * x, 0.05, 0);
       for (let x = 68; x <= 92; x += 12) for (const sz of [-1, 1]) lamp(sx * x, sz * 7.6);
     }
     arch(0, 84, true);
@@ -1043,6 +1185,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
   }
 
   function buildChampionMonument(mx, mz) {
+    const n0 = D.colLen ? D.colLen() : 0;
     solid(mx, mz, 9.6, 9.6, 0.32);
     solid(mx, mz, 7.2, 7.2, 0.6);
     solid(mx, mz, 4.8, 4.8, 0.92);
@@ -1099,9 +1242,9 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       new THREE.PlaneGeometry(2.1, 0.52),
       new THREE.MeshStandardMaterial({ map: plaqueTex, roughness: 0.7, metalness: 0.1 })
     );
-    plaque.position.set(mx, 1.85, mz + 1.13);
-    scene.add(plaque);
-    addPropCull(plaque, mx, 1.85, mz + 1.13, 2.0, 1.2);
+    plaque.position.set(0, 1.85, 1.13);
+    grp.add(plaque);   // el cartel va dentro del grupo para moverse con el monumento
+    regObj('o:monumento@' + mx.toFixed(1) + ',' + mz.toFixed(1), 'Monumento de campeones', grp, mx, mz, D.colSince ? D.colSince(n0) : []);
   }
 
   // ===== 4. Muros Perimetrales de Wall Combo y Monolitos con acabado Roblox PBR =====
@@ -1135,7 +1278,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
   const NATURE_BUCKETS = new Map();
   function getNatureBucket(tag) {
     if (!NATURE_BUCKETS.has(tag)) {
-      NATURE_BUCKETS.set(tag, { trunks: [], roots: [], leaves: [], bushes: [], rocks: [] });
+      NATURE_BUCKETS.set(tag, { trunks: [], roots: [], leaves: [], bushes: [], rocks: [], recs: [] });
     }
     return NATURE_BUCKETS.get(tag);
   }
@@ -1172,7 +1315,9 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     const yaw0 = hRnd(3) * TAU;
 
     // Colisión sólida del tronco
+    const n0 = D.colLen ? D.colLen() : 0;
     solid(x, z, 0.72 * sc, 0.72 * sc, trunkH + 0.2);
+    if (tag === 'main' && D.colSince) bucket.recs.push({ x, z, ti: bucket.trunks.length, ri: bucket.roots.length, li: bucket.leaves.length, nl: 5, cols: D.colSince(n0) });
 
     bucket.trunks.push({ x, y: trunkH * 0.5, z, sx: sc, sy: trunkH, sz: sc, rx: 0, ry: yaw0, rz: 0 });
     bucket.roots.push({ x, y: 0.5 * sc, z, sx: sc, sy: sc, sz: sc, rx: 0, ry: yaw0 * 0.7, rz: 0 });
@@ -1272,13 +1417,19 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
         im.userData.map = mapTag || 'A';
         pushPubMesh(im);
       }
+      return im;
     };
 
     for (const [tag, b] of NATURE_BUCKETS) {
       const pubOwn = tag.startsWith('pub:') ? tag.slice(4) : null;
-      buildInst(b.trunks, trunkGeo, barkMat, 'A', pubOwn);
-      buildInst(b.roots, rootGeo, barkMat, 'A', pubOwn);
-      buildInst(b.leaves, boxGeo, leafMat, 'A', pubOwn);
+      const imT = buildInst(b.trunks, trunkGeo, barkMat, 'A', pubOwn);
+      const imR = buildInst(b.roots, rootGeo, barkMat, 'A', pubOwn);
+      const imL = buildInst(b.leaves, boxGeo, leafMat, 'A', pubOwn);
+      if (tag === 'main' && imT && imR && imL) for (const r of b.recs) {
+        const parts = [{ im: imT, idx: r.ti, b: b.trunks[r.ti] }, { im: imR, idx: r.ri, b: b.roots[r.ri] }];
+        for (let k = 0; k < r.nl; k++) parts.push({ im: imL, idx: r.li + k, b: b.leaves[r.li + k] });
+        regTree(r.x, r.z, parts, r.cols);
+      }
       buildInst(b.bushes, boxGeo, bushMat, 'A', pubOwn);
       buildInst(b.rocks, rockGeo, rockMat, 'A', pubOwn);
     }

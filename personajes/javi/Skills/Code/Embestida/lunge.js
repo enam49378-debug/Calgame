@@ -409,9 +409,239 @@ CF.mover('lunge', function (f, o) {
       return;
     }
 
-    // VARIANTE EN SUELO: Lanza Relámpago (Combo Extender veloz -> barrido eléctrico 180° -> M1×3)
+    // VARIANTE EN SUELO: Lanza Relámpago (Combo Extender veloz -> barrido eléctrico 180° -> M1×3
+    //                    + Variante de Muerte "Caza en el Aire" si conecta sobre víctima con poca vida!)
     let caught = null, hit1T = -1, hit2Done = false, stopped = false, dashStarted = false, trailT = 0;
-    startAction(f, {
+    let finActive = false, finTg = null, finT0 = 0, finBase = null, finImpactPt = null, finDir = null;
+    let finB1 = false, finB2 = false, finB3 = false, finB4 = false, finSlam = false;
+    let finCamPos = null, finCamLook = null, finCamRoll = 0;
+    const smFin = u => { const c = clamp(u, 0, 1); return c * c * (3 - 2 * c); };
+    const ezFin = u => 1 - Math.pow(1 - clamp(u, 0, 1), 3);
+
+    const releaseFinisherVictim = () => {
+      if (finTg && !finTg.remote) {
+        finTg.grabbed = false;
+        finTg.cineLock = null;
+        finTg.forcePose = null;
+        finTg.choreTrack = null;
+        finTg.choreTime = 0;
+        finTg.choreFrame = 0;
+        if (finTg.anim) finTg.anim.bbR6 = false;
+      }
+      finTg = null;
+    };
+    const stopFinisherCam = () => {
+      if (G.camScript && G.camScript._javiH1Fin) G.camScript = null;
+    };
+
+    const computeFinisherPos = (fk) => {
+      const F0 = finDir;
+      const R0 = new V3(-F0.z, 0, F0.x);
+      const baseP = finBase;
+      const impP = finImpactPt;
+
+      // Posición víctima (solo hasta t=1.06s, luego queda liberada por el impacto)
+      const vp = new V3();
+      if (fk < 0.14) {
+        const u = smFin(fk / 0.14);
+        vp.set(baseP.x + F0.x * (1.7 + u * 0.35), 0, baseP.z + F0.z * (1.7 + u * 0.35));
+        vp.y = groundAt(vp.x, vp.z, baseP.y + 0.5) + u * 0.35;
+      } else if (fk < 0.34) {
+        const u = ezFin((fk - 0.14) / 0.20);
+        const cx = baseP.x + F0.x * (2.05 + u * 1.35);
+        const cz = baseP.z + F0.z * (2.05 + u * 1.35);
+        const gy = groundAt(cx, cz, baseP.y + 0.8);
+        vp.set(cx, gy + 0.35 + u * 4.25, cz);
+      } else if (fk < 0.82) {
+        let sx = 0, sy = 4.6;
+        if (fk >= 0.42 && fk < 0.66) {
+          const u1 = ezFin(Math.min(1, (fk - 0.42) / 0.14));
+          sx = -0.55 * u1;
+          sy = 4.6 + 0.18 * Math.sin(u1 * Math.PI);
+        } else if (fk >= 0.66) {
+          const u2 = ezFin(Math.min(1, (fk - 0.66) / 0.14));
+          sx = -0.55 + 0.90 * u2;
+          sy = 4.6 + 0.45 * u2;
+        }
+        const cx = baseP.x + F0.x * 3.4 + R0.x * sx;
+        const cz = baseP.z + F0.z * 3.4 + R0.z * sx;
+        vp.set(cx, groundAt(cx, cz, baseP.y + 0.8) + sy, cz);
+      } else {
+        const u = clamp((fk - 0.82) / 0.24, 0, 1);
+        const k2 = u * u;
+        const sx = 0.35 * (1 - k2);
+        const cx = (baseP.x + F0.x * 3.4) * (1 - k2) + impP.x * k2 + R0.x * sx;
+        const cz = (baseP.z + F0.z * 3.4) * (1 - k2) + impP.z * k2 + R0.z * sx;
+        const gy = groundAt(cx, cz, impP.y + 0.8);
+        vp.set(cx, (gy + 5.05) * (1 - k2) + gy * k2, cz);
+      }
+      const vc = clampArena(vp, 0.9);
+      vp.x = vc.x; vp.z = vc.z;
+
+      // Posición atacante Javi (0..1.68s)
+      const ap = new V3();
+      if (fk < 0.14) {
+        const u = smFin(fk / 0.14);
+        ap.set(baseP.x + F0.x * (u * 0.65), 0, baseP.z + F0.z * (u * 0.65));
+        ap.y = groundAt(ap.x, ap.z, baseP.y + 0.5);
+      } else if (fk < 0.34) {
+        // Flash step detrás de la víctima en el aire
+        const u = ezFin((fk - 0.14) / 0.20);
+        const goalX = vp.x + F0.x * 1.45, goalZ = vp.z + F0.z * 1.45;
+        ap.set(
+          (baseP.x + F0.x * 0.65) * (1 - u) + goalX * u,
+          (baseP.y) * (1 - u) + (vp.y + 0.25) * u,
+          (baseP.z + F0.z * 0.65) * (1 - u) + goalZ * u
+        );
+      } else if (fk < 0.52) {
+        // Corte aéreo #1: cruza por la derecha-frente hacia la izquierda
+        const u = smFin((fk - 0.34) / 0.18);
+        ap.set(vp.x + F0.x * (1.45 - 1.9 * u) + R0.x * (u * 1.45), vp.y + 0.25 - 0.15 * u, vp.z + F0.z * (1.45 - 1.9 * u) + R0.z * (u * 1.45));
+      } else if (fk < 0.72) {
+        // Corte aéreo #2: pivotea al otro lado y sube por encima
+        const u = smFin((fk - 0.52) / 0.20);
+        ap.set(vp.x - F0.x * (0.45 + 0.75 * u) + R0.x * (1.45 - 2.65 * u), vp.y + 0.10 + 0.65 * u, vp.z - F0.z * (0.45 + 0.75 * u) + R0.z * (1.45 - 2.65 * u));
+      } else if (fk < 0.86) {
+        // Ápex encima-detrás cargando la lanza hacia abajo
+        const u = smFin((fk - 0.72) / 0.14);
+        const hx = impP.x - F0.x * 1.15, hz = impP.z - F0.z * 1.15;
+        const hy = groundAt(hx, hz, impP.y + 0.8) + 6.1;
+        ap.set(
+          (vp.x - F0.x * 1.2 - R0.x * 1.2) * (1 - u) + hx * u,
+          (vp.y + 0.75) * (1 - u) + hy * u,
+          (vp.z - F0.z * 1.2 - R0.z * 1.2) * (1 - u) + hz * u
+        );
+      } else if (fk < 1.06) {
+        // Picada meteórica al suelo
+        const u = clamp((fk - 0.86) / 0.20, 0, 1);
+        const k2 = u * u;
+        const lx = impP.x - F0.x * 1.15, lz = impP.z - F0.z * 1.15;
+        const gy = groundAt(lx, lz, impP.y + 0.8);
+        ap.set(lx, (gy + 6.1) * (1 - k2) + gy * k2, lz);
+      } else {
+        const lx = impP.x - F0.x * 1.15, lz = impP.z - F0.z * 1.15;
+        ap.set(lx, groundAt(lx, lz, impP.y + 0.8), lz);
+      }
+      const ac = clampArena(ap, 0.9);
+      ap.x = ac.x; ap.z = ac.z;
+      return { ap, vp };
+    };
+
+    const syncFinisherActors = (fk, dt2) => {
+      if (!finActive || !finBase) return;
+      const { ap, vp } = computeFinisherPos(fk);
+      f.pos.copy(ap);
+      f.vel.set(0, 0, 0);
+      f.onGround = (fk <= 0.14 || fk >= 1.05);
+      if (finTg && finTg.alive && fk < 1.06) {
+        if (Math.hypot(vp.x - f.pos.x, vp.z - f.pos.z) > 0.25) {
+          f.yaw = yawTo(f, { pos: vp });
+        }
+      } else if (fk >= 1.06) {
+        f.yaw = Math.atan2(finDir.x, finDir.z);
+      }
+      if (f.model && f.model.root) {
+        f.model.root.position.copy(f.pos);
+        f.model.root.rotation.y = f.yaw;
+        f.model.root.updateMatrixWorld(true);
+      }
+      if (finTg && !finTg.remote && finTg.alive && fk < 1.06) {
+        finTg.pos.copy(vp);
+        finTg.vel.set(0, 0, 0);
+        finTg.onGround = (fk <= 0.14);
+        finTg.stun = Math.max(finTg.stun, 1.8);
+        finTg.yaw = Math.atan2(-finDir.x, -finDir.z);
+        if (finTg.choreTrack && finTg.anim && dt2 > 0) {
+          finTg.anim.bbR6 = true;
+          finTg.anim.play(finTg.choreTrack, Math.min(1.68, fk), dt2, true);
+          finTg.choreTime = Math.min(1.68, fk);
+          finTg.choreFrame = G.time;
+        }
+        if (finTg.model && finTg.model.root) {
+          finTg.model.root.position.copy(finTg.pos);
+          finTg.model.root.rotation.y = finTg.yaw;
+          finTg.model.root.updateMatrixWorld(true);
+        }
+      }
+    };
+
+    const startFinisherCam = () => {
+      if (!f.isPlayer || G.camScript) return;
+      finCamPos = camera.position.clone();
+      finCamLook = chestOf(f).clone();
+      finCamRoll = 0;
+      G.camScript = {
+        _javiH1Fin: true,
+        fn(dt) {
+          if (!finActive || !f.alive || !f.action) return false;
+          const fk = Math.max(0, f.action.t - finT0);
+          const F0 = finDir, R0 = new V3(-F0.z, 0, F0.x);
+          const focusP = (finTg && finTg.alive && fk < 1.06)
+            ? f.pos.clone().lerp(finTg.pos, 0.55).add(new V3(0, 1.0, 0))
+            : finImpactPt.clone().add(new V3(0, 1.2, 0));
+          const wantPos = new V3(), wantLook = focusP.clone();
+          let wantFov = 60, wantRoll = 0, lerpSpd = 12;
+
+          if (fk < 0.34) {
+            // Contrapicado lateral siguiendo el gancho y el salto eléctrico al cielo
+            const u = smFin(fk / 0.34);
+            wantPos.copy(focusP).addScaledVector(R0, 5.2 + u * 1.2).addScaledVector(F0, -2.0 + u * 0.8);
+            wantPos.y = Math.max(finBase.y + 1.4, focusP.y - 1.4 + u * 0.8);
+            wantFov = 58 + u * 8;
+            wantRoll = -0.04 * u;
+            lerpSpd = 14;
+          } else if (fk < 0.84) {
+            // Órbita lateral rápida en el aire mostrando los 2 cortes eléctricos cruzados
+            const u = smFin((fk - 0.34) / 0.50);
+            const ang = (u - 0.5) * 0.85;
+            const sideD = 5.8 * Math.cos(ang), backD = 5.8 * Math.sin(ang);
+            wantPos.copy(focusP).addScaledVector(R0, sideD).addScaledVector(F0, backD);
+            wantPos.y = focusP.y + 0.55 - u * 0.3;
+            wantFov = 66 - u * 4;
+            wantRoll = 0.035 * Math.sin(u * Math.PI);
+            lerpSpd = 13;
+          } else if (fk < 1.06) {
+            // Baja con la picada meteórica hacia la zona del cráter
+            const u = ezFin((fk - 0.84) / 0.22);
+            wantPos.copy(focusP).addScaledVector(R0, 5.8 + u * 1.4).addScaledVector(F0, -2.2);
+            wantPos.y = Math.max(finImpactPt.y + 2.0, focusP.y + 1.0 - u * 1.4);
+            wantFov = 64 + u * 12;
+            wantRoll = 0.05 * u;
+            lerpSpd = 15;
+          } else {
+            // Cráter final y arranque heroico de lanza
+            const u = ezFin((fk - 1.06) / 0.62);
+            wantPos.copy(finImpactPt).addScaledVector(R0, 7.2 - u * 2.4).addScaledVector(F0, -3.4 - u * 0.8);
+            wantPos.y = finImpactPt.y + 2.5 - u * 0.4;
+            wantLook.copy(finImpactPt).lerp(chestOf(f), 0.35).add(new V3(0, 0.85, 0));
+            wantFov = 74 - u * 14;
+            wantRoll = 0.03 * (1 - u);
+            lerpSpd = 9.5;
+          }
+
+          const lk = Math.min(1, dt * lerpSpd);
+          finCamPos.lerp(wantPos, lk);
+          finCamLook.lerp(wantLook, lk);
+          finCamRoll += (wantRoll - finCamRoll) * Math.min(1, dt * 10);
+          camera.position.copy(finCamPos);
+          if (G.shake > 0) {
+            const sh = G.shake * 0.28;
+            camera.position.x += rand(-sh, sh); camera.position.y += rand(-sh, sh); camera.position.z += rand(-sh, sh);
+          }
+          camera.up.set(0, 1, 0);
+          camera.lookAt(finCamLook);
+          const tr = finCamRoll + (CAMFX.roll || 0);
+          if (Math.abs(tr) > 1e-4) camera.rotateZ(tr);
+          cam.fov += (wantFov - cam.fov) * Math.min(1, dt * 11);
+          camera.fov = cam.fov;
+          camera.updateProjectionMatrix();
+          return true;
+        },
+        cleanup: stopFinisherCam,
+      };
+    };
+
+    const lungeAct = {
       name: 'lunge', bbClip: 'habilidad_1_embestida', bbStart: 0, dur: .64, aim: true, noControl: true, lockYaw: true, ghost: true,
       start: () => {
         f.vel.x *= .18; f.vel.z *= .18;
@@ -425,6 +655,126 @@ CF.mover('lunge', function (f, o) {
       },
       tick: (a, t, dt) => {
         const F = fwd(f.yaw);
+
+        // ---------------------------------------------------------------------
+        // VARIANTE DE MUERTE (OPCIÓN C): CAZA EN EL AIRE (1.68s)
+        // ---------------------------------------------------------------------
+        if (finActive) {
+          const fk = t - finT0;
+          syncFinisherActors(fk, 0);
+
+          // Beat 1 (t=0.14s): Gancho ascendente que catapulta a la víctima al aire
+          if (!finB1 && fk >= 0.12) {
+            finB1 = true;
+            const launchPos = finTg ? chestOf(finTg) : front(f, 1.8, 1.3);
+            sfx('an_swing_heavy', f.pos, 1.0); sfx('an_jump_air', f.pos, .95); sfx('an_zap', f.pos, .85);
+            animeSlash(f, '#7ef6ff', { tilt: -1.15, r: 2.8, w: .72, len: 3.1, dur: .24, dir: -1 });
+            if (typeof VFX3D !== 'undefined') VFX3D.slashArc3D(chestOf(f), f.yaw, '#7ef6ff', { scale: 1.35, tilt: -1.05, dir: -1, dur: .26 });
+            animeDustRing(finBase, 14, 3.2, '#8fa3b8');
+            animeLightning(finBase, launchPos.clone().add(new V3(0, 4.2, 0)), '#9ef9ff', { dur: .22, segs: 9, thick: .034, branches: 2 });
+            if (f.isPlayer) G.shake = Math.max(G.shake, .28);
+          }
+
+          // Beat 2 (t=0.22s): Despegue relámpago apareciendo detrás en el aire
+          if (!finB2 && fk >= 0.20) {
+            finB2 = true;
+            sfx('tsb_whoosh', f.pos, .90); sfx('an_elec_charge', f.pos, .75);
+            ghost(f, '#7ef6ff', .50, .20);
+            animeNeedles(chestOf(f), '#7ef6ff', { n: 8, dir: new V3(0, -1, 0), speed: 14, len: 1.4, spread: .45, dur: .20 });
+            if (typeof VFX3D !== 'undefined') VFX3D.sonicCone3D(chestOf(f), new V3(0, 1, 0), '#7be9ff', { scale: .95, dur: .28 });
+          }
+
+          // Estela eléctrica mientras caza en el aire
+          if (fk >= 0.18 && fk < 1.05) {
+            trailT -= dt;
+            if (trailT <= 0) {
+              trailT = .052;
+              ghost(f, '#6ef3ff', .36, .16);
+              animeLightning(spearPt(24), chestOf(f), '#8ff7ff', { dur: .12, segs: 5, thick: .022, branches: 1 });
+            }
+          }
+
+          // Beat 3 (t=0.42s): Corte aéreo #1 (D -> I)
+          if (!finB3 && fk >= 0.42) {
+            finB3 = true;
+            sfx('an_swing', f.pos, 1.0); sfx('an_zap', f.pos, .90); sfx('an_hit_mid', f.pos, .90);
+            animeSlash(f, '#7ef6ff', { tilt: .52, r: 2.75, w: .70, len: 3.1, dur: .22, dir: 1 });
+            if (typeof VFX3D !== 'undefined') VFX3D.slashArc3D(chestOf(f), f.yaw, '#7ef6ff', { scale: 1.4, tilt: .55, dir: 1, dur: .24 });
+            if (finTg && finTg.alive) {
+              const vc = chestOf(finTg);
+              applyHit(f, finTg, { dmg: 0.15, kb: 0, up: 0, stun: 1.8, otg: true, dir: finDir, color: '#7ef6ff', hitstop: .045, shake: .26, sound: 'm1_2' });
+              hab2ImpactPrism(vc, finDir, '#ffd86b', { size: 2.2, dur: .22 });
+              animeHitFlare(vc, finDir, '#7ef6ff', { heavy: false, cross: true, size: 2.4, dur: .22 });
+            }
+          }
+
+          // Beat 4 (t=0.66s): Corte / estocada aérea #2 (I -> D)
+          if (!finB4 && fk >= 0.66) {
+            finB4 = true;
+            sfx('an_pierce', f.pos, .95); sfx('an_thunder', f.pos, .75); sfx('an_zap', f.pos, .90);
+            hab2RazorCross(f, '#7ef6ff', { tilt: -.42, r: 2.85, dir: -1, dur: .26 });
+            if (typeof VFX3D !== 'undefined') VFX3D.slashArc3D(chestOf(f), f.yaw, '#ffd86b', { scale: 1.5, tilt: -.42, dir: -1, dur: .26 });
+            if (finTg && finTg.alive) {
+              const vc = chestOf(finTg);
+              applyHit(f, finTg, { dmg: 0.15, kb: 0, up: 0, stun: 1.8, otg: true, dir: finDir, color: '#ffd86b', hitstop: .055, shake: .30, sound: 'm1_3' });
+              animeNeedles(vc, '#ffd86b', { n: 10, dir: finDir, speed: 14, len: 1.5, spread: .55, dur: .24 });
+              animeHitFlare(vc, finDir, '#ffd86b', { heavy: true, cross: true, size: 2.6, dur: .24 });
+            }
+            sfx('an_meteor', f.pos, .85);
+          }
+
+          // Beat 5 (t=1.06s): ¡IMPACTO METEÓRICO EN EL CRÁTER Y EJECUCIÓN FINAL!
+          if (!finSlam && fk >= 1.06) {
+            finSlam = true;
+            a.ghost = false;
+            const tgSnap = finTg;
+            const gp = new V3(finImpactPt.x, groundAt(finImpactPt.x, finImpactPt.z, finImpactPt.y + 0.8), finImpactPt.z);
+            releaseFinisherVictim();
+
+            if (tgSnap) {
+              tgSnap.pos.copy(gp);
+              if (tgSnap.alive) {
+                applyHit(f, tgSnap, { dmg: 22, kb: 17, up: 9.2, ragdoll: 1.6, guardBreak: true, noRC: true, otg: true, dir: finDir, color: '#6ef3ff', hitstop: .095, shake: .58, sound: 'm1_4' });
+              }
+            }
+
+            crackDecal(new V3(gp.x, gp.y + .02, gp.z), 4.6);
+            if (typeof VFX3D !== 'undefined') {
+              VFX3D.awakenBurst3D(gp, col, { scale: 1.15, dur: .82 });
+              VFX3D.pillar3D(gp, '#7be9ff', { height: 20, radius: 1.45, dur: .66 });
+              VFX3D.slashArc3D(new V3(gp.x, gp.y + 1.0, gp.z), f.yaw, '#ffd86b', { scale: 1.75, tilt: -.12, dir: 1, dur: .30 });
+            }
+            animeImpactSequence('#6ef3ff');
+            animeGroundSeal(gp, '#ffd86b', 4.6, 1.3);
+            lightColumn(gp, '#7be9ff', 24, { r: 2.6, dur: .65 });
+            animeSlam(gp, col, { r: 4.0, shards: 10, needles: 16, fins: 10 });
+            animeDustRing(gp, 20, 5.4, '#8d99a8');
+            animeHitFlare(new V3(gp.x, gp.y + .45, gp.z), new V3(0, 1, 0), '#ffffff', { heavy: true, size: 3.5, cross: true });
+            for (let b = 0; b < 4; b++) {
+              const ang = (b / 4) * TAU + rand(-.3, .3), rr = rand(1.8, 3.6);
+              const sp = new V3(gp.x + Math.cos(ang) * rr, gp.y, gp.z + Math.sin(ang) * rr);
+              animeLightning(new V3(sp.x + rand(-.8, .8), gp.y + 18, sp.z + rand(-.8, .8)), sp, '#9ef9ff', { dur: .28, segs: 10, thick: .042, branches: 2 });
+            }
+            worldDamage(gp, 4.8, 1.5, 16, f.destPow || 1);
+            sfx('tsb_boom_epic', gp, 1.0);
+            sfx('an_explosion', gp, 1.0);
+            sfx('an_thunder', gp, 1.0);
+            sfx('an_debris', gp, .95);
+            sfx('tsb_spear_plant', gp, .95);
+            popText(new V3(gp.x, gp.y + 2.1, gp.z), '¡CAZA RELÁMPAGO!', '#ffd86b', 28);
+            if (f.isPlayer) {
+              impactFrame('#5ff0ff', .11);
+              screenFlash(.20);
+              camWarp(.78, 1);
+              G.fovKick = Math.max(G.fovKick || 0, 14);
+              G.shake = Math.max(G.shake, .72);
+              G.linesI = 1;
+              G.slowT = Math.max(G.slowT || 0, .24);
+            }
+          }
+          return;
+        }
+
         if (!stopped && t >= .11 && t < .32) {
           if (!dashStarted) {
             dashStarted = true;
@@ -449,18 +799,42 @@ CF.mover('lunge', function (f, o) {
             if (d < 1.65 + (g.hitR || 0)) {
               stopped = true; a.ghost = false; hit1T = t;
               f.vel.x = F.x * 2.5; f.vel.z = F.z * 2.5;
-              const r = applyHit(f, g, { dmg: 5.5, stun: .72, kb: 2.0, up: 0, dir: F, color: col, hitstop: .055, shake: .24, sound: 'm1_2' });
+              const lowHpFinisher = !g.remote && g.hp <= 14;
+              const hit1Dmg = lowHpFinisher ? Math.max(0.15, Math.min(3.5, g.hp * 0.35)) : 5.5;
+              const r = applyHit(f, g, { dmg: hit1Dmg, stun: .72, kb: lowHpFinisher ? 0 : 2.0, up: 0, dir: F, color: col, hitstop: .055, shake: .24, sound: 'm1_2' });
               const gc = chestOf(g);
               animeHitFlare(gc, F, col, { heavy: true, cross: true, size: 2.25, dur: .24 });
               animeLightning(spearPt(24), gc, '#8ff7ff', { dur: .18, segs: 8, thick: .030, branches: 2 });
               animeSigilFlash(gc, '#7ef6ff', { r: 1.9, dur: .24, mode: 'vert', yaw: f.yaw });
               if (r === true) {
-                caught = g;
                 if (g.ragdoll > 0) g.ragdoll = 0;
                 f.lastM1Target = g; f.lastM1Time = G.time;
-                f.s1LinkTarget = g; f.s1LinkUntil = G.time + 2.8;
-                a.bbClip = 'habilidad_1_combo'; a.bbStart = t;
-                a.dur = Math.max(a.dur, t + .46);
+                if (lowHpFinisher && g.alive) {
+                  // Activa Variante de Muerte: Caza en el Aire!
+                  finActive = true; finTg = g; finT0 = t;
+                  finDir = F.clone();
+                  finBase = new V3(f.pos.x, groundAt(f.pos.x, f.pos.z, f.pos.y + 0.5), f.pos.z);
+                  const impRaw = clampArena(new V3(finBase.x + F.x * 3.8, finBase.y, finBase.z + F.z * 3.8), 1.0);
+                  finImpactPt = new V3(impRaw.x, groundAt(impRaw.x, impRaw.z, finBase.y + 0.8), impRaw.z);
+                  a.ghost = true; a.armor = true; a.lockYaw = false;
+                  a.bbClip = 'habilidad_1_finisher'; a.bbStart = t;
+                  a.dur = t + 1.68;
+                  f.iframes = Math.max(f.iframes, 1.75);
+                  a.postPose = (_act, _t, dt2) => {
+                    if (finActive) syncFinisherActors(Math.max(0, _t - finT0), dt2);
+                  };
+                  endAction(g);
+                  g.blocking = false; g.grabbed = true; g.cineLock = f; g.ragdoll = 0; g.stun = 2.6;
+                  g.choreTrack = javiBBTrack('habilidad_1_finisher_victima', 'javi');
+                  g.choreTime = 0; g.choreFrame = G.time;
+                  if (g.anim) g.anim.bbR6 = true;
+                  startFinisherCam();
+                } else {
+                  caught = g;
+                  f.s1LinkTarget = g; f.s1LinkUntil = G.time + 2.8;
+                  a.bbClip = 'habilidad_1_combo'; a.bbStart = t;
+                  a.dur = Math.max(a.dur, t + .46);
+                }
               } else {
                 // Bloqueada: breve castigo Battlegrounds
                 f.cantBlockT = Math.max(f.cantBlockT || 0, .72);
@@ -503,6 +877,12 @@ CF.mover('lunge', function (f, o) {
           }
         }
       },
-      onEnd: () => { f.vel.x *= .25; f.vel.z *= .25; },
-    });
+      onEnd: () => {
+        finActive = false;
+        stopFinisherCam();
+        releaseFinisherVictim();
+        f.vel.x *= .25; f.vel.z *= .25;
+      },
+    };
+    startAction(f, lungeAct);
   });

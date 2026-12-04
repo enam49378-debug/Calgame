@@ -62,8 +62,14 @@
   }
 
   // Estampa una calcomanía de impacto y grietas sobre muros o el suelo
-  function scarDecal(p, r, n) {
-    if (SCAR_N > 70) return;
+  function scarDecal(p, r, n, hole, power) {
+    // losas del cráter + humo del material (no dependen del decal)
+    if (n && r >= 1.1 && window.spawnRockCrater) {
+      window.spawnRockCrater(p, Math.min(4.8, r * 0.92), n, { hole: hole || 0, power });
+    } else if (!n && r >= 1.25 && window.spawnRockCrater) {
+      window.spawnRockCrater(p, Math.min(5.2, r * 0.95), null, { hole: hole || 0, power });
+    }
+    if (!window.addFx || SCAR_N > 70) return;   // sin addFx el decal nunca se liberaba y a los 70 impactos se cortaba todo
     SCAR_N++;
     const rnd = window.rand || ((a, b) => a + Math.random() * (b - a));
     const mat = acquireScarMat();
@@ -275,7 +281,9 @@
     if (comp && window.DESTR) window.DESTR = window.DESTR.filter(x => !x.dead);
     if (all) {
       const DEB = window.PHYSICS ? window.PHYSICS.DEB : null;
-      if (DEB) { DEB.a.length = 0; if (DEB.m) DEB.m.count = 0; }
+      if (DEB) { DEB.a.length = 0; if (DEB.m) { DEB.m.count = 0; DEB.m.visible = false; } }
+      const SLABS = window.PHYSICS ? window.PHYSICS.SLABS : null;
+      if (SLABS) { SLABS.a.length = 0; if (SLABS.m) { SLABS.m.count = 0; SLABS.m.visible = false; } }
       HOLES.length = 0;
       for (let i = COL.length - 1; i >= 0; i--) if (COL[i].rubble) { COL.splice(i, 1); colChanged = true; }
     }
@@ -658,7 +666,41 @@
     }
   }
 
-  // Función principal de daño estructural en un punto del mapa
+  // Marcas del impacto (decal + losas de cráter + humo del material) en el suelo y en los muros cercanos.
+  // Va aparte de worldDamage para que funcione siempre: game.js la llama desde su worldDamage.
+  function impactMarks(c, r, power, dmg, dest, rulesDest) {
+    if (r < 1.0 || dest === 0 || rulesDest === 0) return;
+    const PERF_DEST = window.PERF_DEST || 1, rd = rulesDest != null ? rulesDest : 1;
+    if (dmg != null) dmg *= (dest != null ? dest : 1) * rd * PERF_DEST;
+    else power *= rd * PERF_DEST;
+    if (dmg != null && dmg < 1.5) return;
+    const rr = dmg != null ? Math.min(r * .9, .8 + dmg * .16) : r * .85 * power;
+    const groundAt = window.groundAt || ((x, z) => 0);
+    const gy = groundAt(c.x, c.z);
+
+    if (c.y < gy + 2.5) {
+      scarDecal(new THREE.Vector3(c.x, gy, c.z), Math.min(6.5, rr * 1.25), null, Math.max(0, rr - Math.max(0, c.y - gy)), power);
+    }
+
+    // muros cercanos (los edificios del mapa, nocam, solo reciben losas + humo: su cara visual no coincide exacta con la caja)
+    const COL = window.COL || [];
+    const clamp = window.clamp || ((v, min, max) => Math.max(min, Math.min(max, v)));
+    let k = 0;
+    for (const b of COL) {
+      if (k >= 2) break;
+      if (b.ceiling || b.h < 2.5 || (b.y0 && c.y < b.y0 - .5) || c.y > b.h + .5) continue;
+      const qx = clamp(c.x, b.x - b.hx, b.x + b.hx);
+      const qz = clamp(c.z, b.z - b.hz, b.z + b.hz);
+      const dx = c.x - qx, dz = c.z - qz, d = Math.hypot(dx, dz);
+      if (d < .05 || d > r + .6) continue;
+      const wp = new THREE.Vector3(qx, clamp(c.y, .9, b.h - .7), qz), wn = new THREE.Vector3(dx / d, 0, dz / d);
+      if (b.nocam) { if (rr >= 1.1 && window.spawnRockCrater) window.spawnRockCrater(wp, Math.min(4.4, r * .74), wn, { hole: Math.max(0, rr - d), power }); }
+      else scarDecal(wp, Math.min(3.4, r * .8), wn, Math.max(0, rr - d), power);
+      k++;
+    }
+  }
+
+  // Función principal de daño estructural en un punto del mapa (las marcas van en impactMarks)
   function worldDamage(c, r, power, dmg, dest, dir) {
     if (NETREP.on) return;
     const G = window.G;
@@ -672,27 +714,6 @@
     if (dmg != null && dmg < 1.5) return;
 
     const rr = dmg != null ? Math.min(r * .9, .8 + dmg * .16) : r * .85 * power;
-    const groundAt = window.groundAt || ((x, z) => 0);
-    const gy = groundAt(c.x, c.z);
-
-    if (c.y < gy + 2.5) {
-      scarDecal(new THREE.Vector3(c.x, gy, c.z), Math.min(6.5, rr * 1.25));
-    }
-
-    // Estampado de calcomanía en muros cercanos
-    const COL = window.COL || [];
-    let k = 0;
-    for (const b of COL) {
-      if (k >= 2) break;
-      if (b.ceiling || b.nocam || b.h < 2.5 || (b.y0 && c.y < b.y0 - .5) || c.y > b.h + .5) continue;
-      const clamp = window.clamp || ((v, min, max) => Math.max(min, Math.min(max, v)));
-      const qx = clamp(c.x, b.x - b.hx, b.x + b.hx);
-      const qz = clamp(c.z, b.z - b.hz, b.z + b.hz);
-      const dx = c.x - qx, dz = c.z - qz, d = Math.hypot(dx, dz);
-      if (d < .05 || d > r + .6) continue;
-      scarDecal(new THREE.Vector3(qx, clamp(c.y, .9, b.h - .7), qz), Math.min(3.4, r * .8), new THREE.Vector3(dx / d, 0, dz / d));
-      k++;
-    }
 
     if (r >= 1.0) {
       const big = (dmg != null ? rr >= 1.2 : r >= 2.0 && power >= .8);
@@ -705,6 +726,7 @@
   // Exportar API del módulo de destrucción
   const DESTRUCTION = {
     worldDamage,
+    impactMarks,
     worldBreak,
     carveBox,
     colCarve,

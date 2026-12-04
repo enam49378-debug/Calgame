@@ -5,6 +5,701 @@
   with (A) {
     const CF = { mover: function (nombre, fn) { MOVES[nombre] = fn; }, habilidad: function (nombre, fab) { MOVES[nombre] = fab(); } };
 
+/* ===== personajes/javi/Skills/Code/Cadena de Lanza/javiSpearArmy.js ===== */
+/* Habilidad Despierta 2: Ejército de Lanzas (Salto a las nubes -> Apuntado -> Lluvia -> Caída con cráter)
+   personaje: javi · movimiento: javiSpearArmy · vive en personajes/javi/Skills/Code/Cadena de Lanza/
+   Optimizado sin tirones (geometrías/materiales cacheados una sola vez), VFX 3D volumétricos (VFX3D),
+   efecto de suspensión aérea épico (halo de viento, arcos eléctricos y partículas) y cámara lateral anime! */
+CF.habilidad('javiSpearArmy', function () {
+  const T3 = window.THREE;
+  const shared = g => { g.userData.shared = true; return g; };
+
+  // Cache único de geometrías y materiales ligeros (evita recompilar shaders / trabas al lanzar!)
+  const CACHE = {
+    shaftGeo: (() => { const g = new T3.CylinderGeometry(.055, .055, 2.75, 6); g.rotateX(Math.PI * .5); return shared(g); })(),
+    tipGeo: (() => { const g = new T3.ConeGeometry(.16, .88, 4); g.rotateX(Math.PI * .5); g.translate(0, 0, 1.72); return shared(g); })(),
+    collarGeo: (() => { const g = new T3.CylinderGeometry(.11, .11, .16, 6); g.rotateX(Math.PI * .5); g.translate(0, 0, 1.26); return shared(g); })(),
+    cloudGeo: shared(new T3.BoxGeometry(1, 1, 1)),
+    retOuterGeo: (() => { const g = new T3.RingGeometry(5.9, 6.7, 40); g.rotateX(-Math.PI * .5); return shared(g); })(),
+    retInnerGeo: (() => { const g = new T3.CircleGeometry(5.9, 32); g.rotateX(-Math.PI * .5); return shared(g); })(),
+    retTimeGeo: (() => { const g = new T3.RingGeometry(1.2, 1.65, 28); g.rotateX(-Math.PI * .5); return shared(g); })(),
+    beamGeo: (() => { const g = new T3.CylinderGeometry(.55, 1.35, 58, 10, 1, true); g.translate(0, 29, 0); return shared(g); })(),
+    hoverRingGeo: (() => { const g = new T3.TorusGeometry(1.55, .06, 8, 32); g.rotateX(Math.PI * .5); return shared(g); })(),
+    slabGeo: shared(new T3.BoxGeometry(.95, .28, .75)),
+    rockGeo: shared(new T3.DodecahedronGeometry(.38, 0)),
+
+    shaftMat: new T3.MeshLambertMaterial({ color: 0x6b4a2b }),
+    tipMat: new T3.MeshBasicMaterial({ color: 0x7be9ff }),
+    collarMat: new T3.MeshBasicMaterial({ color: 0xffd54f }),
+    cloudMat: new T3.MeshLambertMaterial({ color: 0xf4f9ff, transparent: true, opacity: .78 }),
+    slabMat: new T3.MeshLambertMaterial({ color: 0x4b5563 }),
+    rockMat: new T3.MeshLambertMaterial({ color: 0x374151 }),
+    glowDebrisMat: new T3.MeshBasicMaterial({ color: 0x38c8ff, transparent: true, opacity: .82, blending: T3.AdditiveBlending }),
+  };
+
+  function makeArmySpear() {
+    const g = new T3.Group();
+    g.add(new T3.Mesh(CACHE.shaftGeo, CACHE.shaftMat));
+    g.add(new T3.Mesh(CACHE.tipGeo, CACHE.tipMat));
+    g.add(new T3.Mesh(CACHE.collarGeo, CACHE.collarMat));
+    return g;
+  }
+
+  return function (f, o) {
+    const col = (o && o.color) || f.ch.color || '#38c8ff';
+    const T_LEAP = .90;
+    const AIM_MAX = 3.10;
+    const T_BARRAGE = 1.68;
+    const T_DROP = 1.20;
+    const SKY_H = 54.0;
+    const N_SPEARS = 16;
+
+    prepWeapon(f);
+    f.vel.set(0, 0, 0);
+    f.blocking = false;
+    f.onGround = false;
+
+    const startPos = f.pos.clone();
+    const baseY = groundAt(startPos.x, startPos.z);
+    // Empieza apuntando 18m adelante de donde mira Javi (evita mirar 90° vertical y encuadra genial!)
+    const initFwd = fwd(f.yaw);
+    const tx0 = clamp(startPos.x + initFwd.x * 18, -(ARENA - 6), ARENA - 6);
+    const tz0 = clamp(startPos.z + initFwd.z * 18, -(ARENA - 6), ARENA - 6);
+    const targetPos = new V3(tx0, groundAt(tx0, tz0), tz0);
+    const savedCamPitch = f.isPlayer ? cam.pitch : .25;
+
+    // Anillo de 12 nubes altas alrededor de Javi en Y ≈ 51m (material cacheado = 0 tirones)
+    const cloudGroup = new T3.Group();
+    const cloudPuffs = [];
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * TAU + rand(-.18, .18);
+      const rr = rand(9.5, 19.0);
+      const m = new T3.Mesh(CACHE.cloudGeo, CACHE.cloudMat);
+      m.scale.set(rand(5.5, 11.0), rand(1.6, 3.0), rand(4.5, 9.0));
+      m.position.set(startPos.x + Math.cos(ang) * rr, baseY + SKY_H - rand(2.5, 7.0), startPos.z + Math.sin(ang) * rr);
+      m.rotation.y = rand(0, TAU);
+      cloudGroup.add(m);
+      cloudPuffs.push({ m, ang, rr });
+    }
+    cloudGroup.visible = false;
+    scene.add(cloudGroup);
+
+    // Halo 3D giratorio de sustentación aérea bajo los pies de Javi (efecto de estar flotando!)
+    const hoverGroup = new T3.Group();
+    const hoverMat1 = new T3.MeshBasicMaterial({ color: 0x7be9ff, transparent: true, opacity: .88, blending: T3.AdditiveBlending, depthWrite: false });
+    const hoverMat2 = new T3.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .72, blending: T3.AdditiveBlending, depthWrite: false });
+    const hoverRing1 = new T3.Mesh(CACHE.hoverRingGeo, hoverMat1);
+    const hoverRing2 = new T3.Mesh(CACHE.hoverRingGeo, hoverMat2);
+    hoverRing2.scale.setScalar(.66);
+    hoverRing2.position.y = -.28;
+    hoverGroup.add(hoverRing1, hoverRing2);
+    hoverGroup.visible = false;
+    scene.add(hoverGroup);
+
+    // Retícula táctica + haz de luz vertical en el suelo
+    const retGroup = new T3.Group();
+    const retOuterMat = new T3.MeshBasicMaterial({ color: 0x38c8ff, transparent: true, opacity: .92, side: T3.DoubleSide, depthWrite: false });
+    const retInnerMat = new T3.MeshBasicMaterial({ color: 0x38c8ff, transparent: true, opacity: .20, side: T3.DoubleSide, depthWrite: false });
+    const retTimeMat = new T3.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .92, side: T3.DoubleSide, depthWrite: false });
+    const beamMat = new T3.MeshBasicMaterial({ color: 0x7be9ff, transparent: true, opacity: .18, side: T3.DoubleSide, depthWrite: false });
+    const retOuter = new T3.Mesh(CACHE.retOuterGeo, retOuterMat);
+    const retInner = new T3.Mesh(CACHE.retInnerGeo, retInnerMat);
+    const retTime = new T3.Mesh(CACHE.retTimeGeo, retTimeMat);
+    const retBeam = new T3.Mesh(CACHE.beamGeo, beamMat);
+    retGroup.add(retOuter, retInner, retTime, retBeam);
+    retGroup.visible = false;
+    scene.add(retGroup);
+
+    const st = {
+      phase: 'leap',
+      pt: 0,
+      skyPos: new V3(startPos.x, baseY + SKY_H, startPos.z),
+      spears: [],
+      launchedCount: 0,
+      dropImpactDone: false,
+      camPos: camera.position.clone(),
+      camLook: chestOf(f).clone(),
+      camRoll: 0,
+      airFxT: 0,
+      vortexT: 0,
+      hoverSfxT: 0,
+      cleaned: false,
+    };
+
+    // Viento de gran altura (WebAudio suave que acompaña el salto, la suspensión en las nubes y la picada)
+    const SKY_WIND = {};
+    const skyWindStart = () => {
+      if (!f.isPlayer || SKY_WIND.g || !AC || AC.state !== 'running') return;
+      try {
+        const bus = gameAudioBus || AC.destination;
+        const len = AC.sampleRate * 2, buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+        let b = 0; for (let i = 0; i < len; i++) { b = b * .965 + (Math.random() * 2 - 1) * .08; d[i] = b; }
+        const src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
+        const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 520; bp.Q.value = .65;
+        const g = AC.createGain(); g.gain.value = 0;
+        src.connect(bp); bp.connect(g); g.connect(bus); src.start();
+        Object.assign(SKY_WIND, { src, bp, g });
+      } catch (e) { }
+    };
+    const skyWindSet = (gain, freq) => {
+      if (!SKY_WIND.g || !AC) return;
+      const t = AC.currentTime;
+      SKY_WIND.g.gain.setTargetAtTime(gain, t, .08);
+      SKY_WIND.bp.frequency.setTargetAtTime(freq, t, .10);
+    };
+    const skyWindStop = () => {
+      if (!SKY_WIND.g || !AC) return;
+      const t = AC.currentTime, src = SKY_WIND.src;
+      SKY_WIND.g.gain.setTargetAtTime(0, t, .16);
+      setTimeout(() => { try { src.stop(); } catch (e) { } }, 600);
+      delete SKY_WIND.g; delete SKY_WIND.src; delete SKY_WIND.bp;
+    };
+
+    // Escombros 3D (losas y piedras) usando geometrías y materiales cacheados (cero tirones!)
+    const spawnCraterDebris = (gp) => {
+      for (let i = 0; i < 18; i++) {
+        const isSlab = i < 10;
+        const isGlow = i >= 14;
+        const m = new T3.Mesh(isSlab ? CACHE.slabGeo : CACHE.rockGeo, isGlow ? CACHE.glowDebrisMat : (isSlab ? CACHE.slabMat : CACHE.rockMat));
+        const baseScale = isSlab ? new V3(rand(.85, 1.65), rand(.65, 1.35), rand(.85, 1.55)) : new V3(1, rand(.7, 1.2), 1).multiplyScalar(rand(.75, 1.65));
+        const ang = (i / 18) * TAU + rand(-.20, .20);
+        const r0 = rand(.7, 2.8);
+        const x0 = gp.x + Math.cos(ang) * r0, y0 = gp.y + rand(.25, .85), z0 = gp.z + Math.sin(ang) * r0;
+        const spd = rand(6.2, 15.0), vx = Math.cos(ang) * spd, vz = Math.sin(ang) * spd, vy0 = rand(11.0, 22.0);
+        const rx = rand(-8, 8), ry = rand(-8, 8), rz = rand(-8, 8);
+        const life = rand(1.45, 2.15);
+        m.position.set(x0, y0, z0);
+        addFx(m, life, (obj, k) => {
+          const t = k * life;
+          const px = x0 + vx * t, pz = z0 + vz * t;
+          const gy = groundAt(px, pz) + .18;
+          let py = y0 + vy0 * t - 16 * t * t;
+          if (py < gy) py = gy + Math.abs(py - gy) * .28;
+          obj.position.set(px, py, pz);
+          obj.rotation.set(rx * t, ry * t, rz * t);
+          const s = k > .72 ? Math.max(.001, 1 - (k - .72) / .28) : 1;
+          obj.scale.copy(baseScale).multiplyScalar(s);
+        });
+      }
+    };
+
+    const spawnArmy = () => {
+      const dir = fwd(f.yaw), R = rightOf(f.yaw);
+      for (let i = 0; i < N_SPEARS; i++) {
+        const u = i / (N_SPEARS - 1);
+        const arc = (u - .5) * Math.PI * 1.15;
+        const ring = i % 2 === 0 ? 4.2 : 5.8;
+        const ox = Math.sin(arc) * ring;
+        const oy = Math.cos(arc) * (ring * .62) + 1.8;
+        const oz = -2.4 - (i % 2) * .9;
+        const mesh = makeArmySpear();
+        mesh.scale.setScalar(.01);
+        mesh.position.set(
+          st.skyPos.x + R.x * ox + dir.x * oz,
+          st.skyPos.y + oy,
+          st.skyPos.z + R.z * ox + dir.z * oz
+        );
+        scene.add(mesh);
+        st.spears.push({
+          mesh, ox, oy, oz, phase: rand(0, TAU),
+          state: 'hover', startP: mesh.position.clone(), endP: new V3(),
+          flyT: 0, flyDur: .32,
+        });
+      }
+    };
+
+    const cleanup = () => {
+      if (st.cleaned) return;
+      st.cleaned = true;
+      skyWindStop();
+      scene.remove(retGroup);
+      scene.remove(cloudGroup);
+      scene.remove(hoverGroup);
+      for (const sp of st.spears) scene.remove(sp.mesh);
+      st.spears.length = 0;
+      hoverMat1.dispose(); hoverMat2.dispose();
+      retOuterMat.dispose(); retInnerMat.dispose(); retTimeMat.dispose(); beamMat.dispose();
+      if (f.isPlayer) cam.pitch = clamp(savedCamPitch, -.15, .45);
+      if (G.camScript && G.camScript._javiArmy) G.camScript = null;
+    };
+
+    // =========================================================================
+    // CÁMARA LATERAL ANIME ÉPICA (al lado del jugador viendo el ejército y el mapa!)
+    // =========================================================================
+    if (f.isPlayer) {
+      const ez = k => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
+      const sm = k => { const u = clamp(k, 0, 1); return u * u * (3 - 2 * u); };
+      G.camScript = {
+        _javiArmy: true,
+        fn(dt) {
+          if (st.cleaned || !f.alive) return false;
+          const dir = fwd(f.yaw), R = rightOf(f.yaw);
+          const wantPos = new V3(), wantLook = new V3();
+          let wantFov = 60, wantRoll = 0, lerpSpd = 8.5;
+
+          if (st.phase === 'leap') {
+            // Plano lateral-bajo subiendo pegado al costado derecho de Javi hasta las nubes!
+            const u = clamp(st.pt / T_LEAP, 0, 1);
+            const sideD = 5.4 + u * 1.4;
+            const backD = 2.6 + u * 1.2;
+            wantPos.set(
+              f.pos.x + R.x * sideD - dir.x * backD,
+              f.pos.y - .8 + u * 2.2,
+              f.pos.z + R.z * sideD - dir.z * backD
+            );
+            wantLook.set(f.pos.x + dir.x * 1.2, f.pos.y + 1.35, f.pos.z + dir.z * 1.2);
+            wantFov = 54 + ez(u) * 14;
+            wantRoll = -.04 * Math.sin(u * Math.PI);
+            lerpSpd = 10.0;
+          } else if (st.phase === 'aim') {
+            // GEOMETRÍA OVER-THE-SHOULDER CONTROLADA CON LA CÁMARA (360°):
+            // Coloca la cámara sobre el mismo rayo (targetPos -> cabeza de Javi -> atrás-arriba)
+            // desplazada +1.18m al costado derecho de la vista actual: Javi siempre queda al tercio
+            // izquierdo mientras rotas libremente la cámara para apuntar en todo el mapa!
+            const headP = new V3(f.pos.x, f.pos.y + 1.65, f.pos.z);
+            const toT = targetPos.clone().sub(headP);
+            const ray = toT.lengthSq() > 1 ? toT.normalize() : new V3(dir.x * .4, -.9, dir.z * .4).normalize();
+            const sideV = rightOf(f.isPlayer ? cam.yaw : f.yaw);
+            const sway = Math.sin(st.pt * 1.8) * .05;
+
+            wantPos.copy(headP).addScaledVector(ray, -3.65).addScaledVector(sideV, 1.18 + sway);
+            wantLook.copy(targetPos).add(new V3(0, .6, 0));
+            wantFov = 64;
+            wantRoll = -.02;
+            lerpSpd = 14.0;
+          } else if (st.phase === 'barrage') {
+            // Mantiene el plano exacto al lado de su cabeza en el lanzamiento -> baja siguiendo las 16 lanzas!
+            const sideV = rightOf(f.yaw);
+            if (st.pt < .48) {
+              const k = ez(st.pt / .48);
+              const headP = new V3(f.pos.x, f.pos.y + 1.65, f.pos.z);
+              const toT = targetPos.clone().sub(headP);
+              const ray = toT.lengthSq() > 1 ? toT.normalize() : new V3(dir.x * .4, -.9, dir.z * .4).normalize();
+              wantPos.copy(headP).addScaledVector(ray, -(3.65 + k * 1.1)).addScaledVector(sideV, 1.22 + k * .35);
+              wantLook.copy(targetPos).add(new V3(0, .6, 0));
+              wantFov = 64 + k * 10;
+              wantRoll = .035 * (1 - k);
+              lerpSpd = 11.0;
+            } else {
+              const k = sm((st.pt - .52) / (T_BARRAGE - .52));
+              const sideD = 12.5 - k * 2.0;
+              const h = baseY + 28.0 * (1 - k) + 6.5 * k;
+              wantPos.set(
+                targetPos.x + R.x * sideD - dir.x * (6.0 - k * 2.0),
+                h,
+                targetPos.z + R.z * sideD - dir.z * (6.0 - k * 2.0)
+              );
+              wantLook.set(targetPos.x, targetPos.y + 1.4, targetPos.z);
+              wantFov = 68 - k * 10;
+              wantRoll = -.025 * (1 - k);
+              lerpSpd = 7.2;
+            }
+          } else {
+            // Plano lateral-contrapicado viendo caer a Javi desde las nubes -> pullback lateral épico en el cráter!
+            if (!st.dropImpactDone) {
+              const k = clamp(st.pt / .45, 0, 1);
+              wantPos.set(targetPos.x + R.x * 9.5 - dir.x * 4.2, targetPos.y + 2.4 + k * 1.2, targetPos.z + R.z * 9.5 - dir.z * 4.2);
+              wantLook.set(
+                f.pos.x * .5 + targetPos.x * .5,
+                Math.min(targetPos.y + 22, f.pos.y * .55 + (targetPos.y + 1.0) * .45),
+                f.pos.z * .5 + targetPos.z * .5
+              );
+              wantFov = 58 + k * 16;
+              wantRoll = .035 * k;
+              lerpSpd = 12.0;
+            } else {
+              const k = ez((st.pt - .45) / Math.max(.1, T_DROP - .45));
+              wantPos.set(
+                targetPos.x + R.x * (11.5 * (1 - k * .68)) - dir.x * (4.5 + k * 2.2),
+                targetPos.y + 4.4 - k * 2.0,
+                targetPos.z + R.z * (11.5 * (1 - k * .68)) - dir.z * (4.5 + k * 2.2)
+              );
+              wantLook.set(targetPos.x, targetPos.y + 1.35, targetPos.z);
+              wantFov = 76 - k * 12;
+              wantRoll = .045 * (1 - k);
+              lerpSpd = 9.0;
+            }
+          }
+
+          const lerpK = Math.min(1, dt * lerpSpd);
+          st.camPos.lerp(wantPos, lerpK);
+          st.camLook.lerp(wantLook, lerpK);
+          st.camRoll += (wantRoll - st.camRoll) * Math.min(1, dt * 8);
+          camera.position.copy(st.camPos);
+          if (G.shake > 0) {
+            const sh = G.shake * .32;
+            camera.position.x += rand(-sh, sh); camera.position.y += rand(-sh, sh); camera.position.z += rand(-sh, sh);
+          }
+          camera.up.set(0, 1, 0);
+          camera.lookAt(st.camLook);
+          const totalRoll = st.camRoll + (CAMFX.roll || 0);
+          if (Math.abs(totalRoll) > 1e-4) camera.rotateZ(totalRoll);
+          cam.fov += (wantFov - cam.fov) * Math.min(1, dt * 10);
+          camera.fov = cam.fov;
+          camera.updateProjectionMatrix();
+          return true;
+        },
+        cleanup,
+      };
+    }
+
+    // Despegue 3D al cielo (sonido en capas: lanzamiento TSB + salto aéreo + trueno + viento de altura)
+    skyWindStart();
+    skyWindSet(.65, 950);
+    sfx('tsb_launch', startPos, 1.0);
+    sfx('an_jump_air', startPos, 1.0);
+    sfx('an_thunder', startPos, .78);
+    sfx('tsb_whoosh', startPos, .92);
+    if (typeof VFX3D !== 'undefined') {
+      VFX3D.pillar3D(startPos, col, { height: 26, radius: 1.5, dur: .62 });
+      VFX3D.sonicCone3D(startPos.clone().add(new V3(0, 1.2, 0)), new V3(0, 1, 0), '#7be9ff', { scale: 1.35, dur: .42 });
+    }
+    animeDustRing(startPos, 16, 4.2, '#8fa3b8');
+    animeLightning(startPos, new V3(startPos.x, baseY + 34, startPos.z), '#7be9ff', { dur: .28, segs: 12, thick: .05, branches: 2 });
+    if (f.isPlayer) { camWarp(.52, 1); G.shake = Math.max(G.shake, .30); G.linesI = 1; }
+
+    const MAX_DUR = T_LEAP + AIM_MAX + T_BARRAGE + T_DROP + .6;
+    f.iframes = Math.max(f.iframes, MAX_DUR);
+
+    startAction(f, {
+      name: 'javiSpearArmy',
+      bbClip: 'awk2_ejercito_salto',
+      bbTime: 0,
+      dur: MAX_DUR,
+      noControl: true,
+      armor: true,
+      aim: true,
+      speedMul: 0,
+      eyes: true,
+      flags: {},
+      ghostT: 0,
+      tick(a, t, dt) {
+        st.pt += dt;
+
+        // =====================================================================
+        // FASE 1: SALTO A LAS NUBES (0.90s -> Y ≈ 54m)
+        // =====================================================================
+        if (st.phase === 'leap') {
+          a.bbClip = 'awk2_ejercito_salto';
+          a.bbTime = Math.min(.70, st.pt * .78);
+          const u = clamp(st.pt / T_LEAP, 0, 1);
+          const ez = 1 - Math.pow(1 - u, 3);
+          f.pos.set(startPos.x, baseY + ez * SKY_H, startPos.z);
+          f.vel.set(0, 0, 0);
+          f.onGround = false;
+          a.ghostT += dt;
+          if (u > .14 && a.ghostT >= .055) {
+            a.ghostT = 0;
+            ghost(f, '#7be9ff', .46, .18);
+            animeNeedles(f.pos, col, { n: 3, dir: new V3(0, -1, 0), speed: 16, len: 1.4, spread: .38, dur: .18 });
+          }
+          if (u > .55 && !cloudGroup.visible) {
+            cloudGroup.visible = true;
+            sfx('tsb_whoosh', f.pos, .85);
+            if (typeof VFX3D !== 'undefined') VFX3D.sonicCone3D(f.pos, new V3(0, 1, 0), '#ffffff', { scale: 1.6, dur: .40 });
+            ringAt(new V3(startPos.x, baseY + SKY_H - 4, startPos.z), '#ffffff', 10.5, .45);
+          }
+
+          if (st.pt >= T_LEAP) {
+            st.phase = 'aim';
+            st.pt = 0;
+            st.skyPos.copy(f.pos);
+            spawnArmy();
+            hoverGroup.visible = true;
+            retGroup.visible = true;
+            retGroup.position.set(targetPos.x, targetPos.y + .08, targetPos.z);
+            skyWindSet(.30, 540);
+            sfx('tsb_charge', f.pos, .95);
+            sfx('an_elec_charge', f.pos, 1.0);
+            sfx('an_shing', f.pos, 1.0);
+            sfx('tsb_glint', f.pos, .85);
+            ringAt(chestOf(f), '#7be9ff', 6.2, .38);
+            if (f.isPlayer) {
+              cam.yaw = f.yaw;
+              cam.pitch = .55;
+              popText(chestOf(f), 'MUEVE CÁMARA APUNTAR · CLIC LANZAR', '#7be9ff', 22);
+            }
+          }
+          return;
+        }
+
+        // =====================================================================
+        // FASE 2: SUSPENSIÓN ÉPICA EN EL AIRE + EJÉRCITO DE 16 LANZAS + APUNTADO
+        // =====================================================================
+        if (st.phase === 'aim') {
+          a.bbClip = 'awk2_ejercito_lanzar';
+          a.bbTime = .12 + Math.sin(st.pt * 5) * .08;
+          f.pos.set(st.skyPos.x, st.skyPos.y + Math.sin(st.pt * 3.8) * .32, st.skyPos.z);
+          f.vel.set(0, 0, 0);
+          f.onGround = false;
+
+          // Efecto limpio de estar suspendido en el aire (anillos giratorios + partículas + arcos, sin rocas en el lente)
+          hoverGroup.position.set(f.pos.x, f.pos.y - .18, f.pos.z);
+          hoverRing1.rotation.z += dt * 4.5;
+          hoverRing2.rotation.z -= dt * 6.5;
+          const pulse = 1 + Math.sin(st.pt * 9) * .12;
+          hoverRing1.scale.setScalar(pulse);
+
+          st.airFxT += dt;
+          if (st.airFxT >= .09) {
+            st.airFxT = 0;
+            // Partículas de viento hacia abajo sosteniendo a Javi + chispas alrededor del ejército
+            const a1 = rand(0, TAU), r1 = rand(.9, 2.2);
+            animeNeedles(new V3(f.pos.x + Math.cos(a1) * r1, f.pos.y + rand(-.2, 1.8), f.pos.z + Math.sin(a1) * r1), '#7be9ff', { n: 2, dir: new V3(0, -1, 0), speed: 12, len: 1.1, spread: .32, dur: .22 });
+            if (Math.random() < .42 && st.spears.length) {
+              const sp = st.spears[Math.floor(Math.random() * st.spears.length)];
+              animeLightning(chestOf(f), sp.mesh.position, '#7be9ff', { dur: .12, segs: 7, thick: .024, branches: 1 });
+            }
+          }
+
+          for (const cp of cloudPuffs) {
+            const push = Math.min(3.8, st.pt * 1.4);
+            cp.m.position.x = startPos.x + Math.cos(cp.ang) * (cp.rr + push);
+            cp.m.position.z = startPos.z + Math.sin(cp.ang) * (cp.rr + push);
+          }
+
+          if (f.isPlayer) {
+            // Apuntado 100% con la cámara (mouse / giro de vista):
+            // cam.yaw rota 360° y cam.pitch [-0.35..1.20] controla la distancia (arriba = lejos, abajo = cerca)
+            const pNorm = clamp((cam.pitch + .35) / 1.55, 0, 1);
+            const aimPitch = .86 + pNorm * .62;
+            const headY = st.skyPos.y + 1.65;
+            const dist = clamp((headY - baseY) / Math.tan(aimPitch), 4.0, 46.0);
+            const aimF = fwd(cam.yaw);
+            targetPos.x = st.skyPos.x + aimF.x * dist;
+            targetPos.z = st.skyPos.z + aimF.z * dist;
+          } else {
+            const tg = pickTarget(f);
+            if (tg && tg.alive) {
+              targetPos.x += (tg.pos.x - targetPos.x) * Math.min(1, dt * 6);
+              targetPos.z += (tg.pos.z - targetPos.z) * Math.min(1, dt * 6);
+            }
+          }
+          const dFromStart = Math.hypot(targetPos.x - startPos.x, targetPos.z - startPos.z);
+          if (dFromStart > 46) {
+            targetPos.x = startPos.x + (targetPos.x - startPos.x) * (46 / dFromStart);
+            targetPos.z = startPos.z + (targetPos.z - startPos.z) * (46 / dFromStart);
+          }
+          const dArena = Math.hypot(targetPos.x, targetPos.z);
+          if (dArena > ARENA - 4) {
+            targetPos.x *= (ARENA - 4) / dArena;
+            targetPos.z *= (ARENA - 4) / dArena;
+          }
+          targetPos.y = groundAt(targetPos.x, targetPos.z);
+
+          if (f.isPlayer) {
+            f.yaw += wrapA(cam.yaw - f.yaw) * Math.min(1, dt * 14);
+          } else if (Math.hypot(targetPos.x - f.pos.x, targetPos.z - f.pos.z) > .8) {
+            const wy = Math.atan2(targetPos.x - f.pos.x, targetPos.z - f.pos.z);
+            f.yaw += wrapA(wy - f.yaw) * Math.min(1, dt * 8);
+          }
+
+          const rem = clamp(1 - st.pt / AIM_MAX, 0, 1);
+          retGroup.position.set(targetPos.x, targetPos.y + .08, targetPos.z);
+          retOuter.rotation.z += dt * 2.4;
+          retTime.scale.setScalar(.40 + rem * 4.0);
+          beamMat.opacity = .14 + Math.sin(st.pt * 10) * .05;
+
+          const dir = fwd(f.yaw), R = rightOf(f.yaw);
+          for (const sp of st.spears) {
+            const sc = Math.min(1.12, st.pt / .24);
+            sp.mesh.scale.setScalar(sc);
+            const bob = Math.sin(st.pt * 5.0 + sp.phase) * .26;
+            sp.mesh.position.set(
+              f.pos.x + R.x * sp.ox + dir.x * sp.oz,
+              f.pos.y + sp.oy + bob,
+              f.pos.z + R.z * sp.ox + dir.z * sp.oz
+            );
+            sp.mesh.lookAt(targetPos.x, targetPos.y + .5, targetPos.z);
+          }
+
+          st.hoverSfxT += dt;
+          if (st.hoverSfxT >= .55) {
+            st.hoverSfxT = 0;
+            sfx('an_zap', f.pos, .36);
+          }
+
+          const confirm = f.isPlayer
+            ? (st.pt > .38 && (mouse.left || keys[BINDS.jump] || pressed.has(BINDS.skill2)))
+            : (st.pt >= .95);
+          if (confirm || st.pt >= AIM_MAX) {
+            st.phase = 'barrage';
+            st.pt = 0;
+            retOuterMat.color.setHex(0xffd54f);
+            beamMat.color.setHex(0xffd54f);
+            retInnerMat.opacity = .26;
+            const tDir = targetPos.clone().sub(f.pos).normalize();
+            if (typeof VFX3D !== 'undefined') {
+              VFX3D.sonicCone3D(chestOf(f), tDir, '#7be9ff', { scale: 1.45, dur: .42 });
+              VFX3D.slashArc3D(chestOf(f), f.yaw, '#7be9ff', { scale: 1.5, tilt: .55, dir: 1, dur: .28 });
+            }
+            skyWindSet(.52, 860);
+            sfx('tsb_glint', f.pos, .95);
+            sfx('tsb_spin', f.pos, .92);
+            sfx('an_swing_heavy', f.pos, .95);
+            sfx('an_pierce', f.pos, 1.0);
+            sfx('an_thunder', f.pos, .90);
+            if (f.isPlayer) { camWarp(.68, 1); G.shake = Math.max(G.shake, .34); G.linesI = 1; }
+          }
+          return;
+        }
+
+        // =====================================================================
+        // FASE 3: LANZAMIENTO Y LLUVIA DEL EJÉRCITO DE 16 LANZAS (1.68s)
+        // =====================================================================
+        if (st.phase === 'barrage') {
+          a.bbClip = 'awk2_ejercito_lanzar';
+          a.bbTime = Math.min(1.35, .26 + st.pt * .68);
+          f.pos.set(st.skyPos.x, st.skyPos.y + Math.sin(st.pt * 3) * .15, st.skyPos.z);
+          f.vel.set(0, 0, 0);
+          f.onGround = false;
+          hoverGroup.position.set(f.pos.x, f.pos.y - .18, f.pos.z);
+          hoverRing1.rotation.z += dt * 5.5;
+
+          if (st.pt >= .12) {
+            const wantLaunched = Math.min(N_SPEARS, Math.floor((st.pt - .12) / .066) + 1);
+            while (st.launchedCount < wantLaunched) {
+              const sp = st.spears[st.launchedCount++];
+              sp.state = 'fly';
+              sp.startP.copy(sp.mesh.position);
+              const isCenter = st.launchedCount > N_SPEARS - 3;
+              const ang = rand(0, TAU), rr = isCenter ? rand(0, 1.5) : rand(1.1, 6.0);
+              const ex = targetPos.x + Math.cos(ang) * rr;
+              const ez = targetPos.z + Math.sin(ang) * rr;
+              sp.endP.set(ex, groundAt(ex, ez), ez);
+              sp.flyT = 0;
+              sp.flyDur = rand(.26, .36);
+              sp.mesh.lookAt(sp.endP);
+              sfx(st.launchedCount % 2 === 0 ? 'an_spear_fall' : 'tsb_whoosh', sp.startP, .52);
+            }
+          }
+
+          for (const sp of st.spears) {
+            if (sp.state === 'fly') {
+              sp.flyT += dt;
+              const u = clamp(sp.flyT / sp.flyDur, 0, 1);
+              sp.mesh.position.lerpVectors(sp.startP, sp.endP, u * u);
+              if (u >= 1) {
+                sp.state = 'stuck';
+                sp.mesh.position.copy(sp.endP);
+                ringAt(new V3(sp.endP.x, sp.endP.y + .06, sp.endP.z), col, 2.5, .24);
+                animeHitFlare(new V3(sp.endP.x, sp.endP.y + .35, sp.endP.z), new V3(0, 1, 0), '#7be9ff', { size: 1.25, dur: .14 });
+                animeNeedles(sp.endP, col, { n: 5, dir: new V3(0, 1, 0), speed: 12, len: .9, spread: .55, dur: .18 });
+                sfx('tsb_spear_plant', sp.endP, .55);
+                sfx('an_zap', sp.endP, .48);
+                if (f.isPlayer) G.shake = Math.max(G.shake, .18);
+                for (const g of enemiesOf(f)) {
+                  if (!g.alive || g.remote || g.iframes > 0) continue;
+                  const d = Math.hypot(g.pos.x - sp.endP.x, g.pos.z - sp.endP.z);
+                  if (d <= 3.0 && Math.abs(g.pos.y - sp.endP.y) <= 2.8) {
+                    applyHit(f, g, { dmg: 5, kb: 2.5, up: 1.8, stun: .30, hitstop: .01, shake: .12, color: col });
+                  }
+                }
+              }
+            }
+          }
+
+          if (st.pt >= T_BARRAGE) {
+            st.phase = 'drop';
+            st.pt = 0;
+            retGroup.visible = false;
+            cloudGroup.visible = false;
+            hoverGroup.visible = false;
+            st.dropStart = f.pos.clone();
+            const dDir = targetPos.clone().sub(f.pos).normalize();
+            if (typeof VFX3D !== 'undefined') VFX3D.sonicCone3D(f.pos, dDir, '#7be9ff', { scale: 1.5, dur: .45 });
+            skyWindSet(.92, 1550);
+            sfx('an_meteor', f.pos, 1.0);
+            sfx('an_pierce', f.pos, 1.0);
+            sfx('tsb_whoosh', f.pos, 1.0);
+            if (f.isPlayer) { camWarp(.60, -1); G.linesI = 1; }
+          }
+          return;
+        }
+
+        // =====================================================================
+        // FASE 4: CAÍDA METEÓRICA -> CRÁTER 3D ÉPICO CON PIEDRAS Y LOSAS! (1.20s)
+        // =====================================================================
+        a.bbClip = 'awk2_ejercito_caida';
+        a.bbTime = Math.min(1.10, st.pt * .92);
+        const T_IMPACT = .45;
+        if (!st.dropImpactDone) {
+          const u = clamp(st.pt / T_IMPACT, 0, 1);
+          f.pos.lerpVectors(st.dropStart, targetPos, u * u);
+          f.vel.set(0, 0, 0);
+          f.onGround = false;
+          a.ghostT += dt;
+          if (a.ghostT >= .04) {
+            a.ghostT = 0;
+            ghost(f, '#7be9ff', .50, .18);
+            animeNeedles(f.pos, '#7be9ff', { n: 3, dir: new V3(0, 1, 0), speed: 18, len: 1.4, spread: .35, dur: .16 });
+          }
+
+          if (u >= 1) {
+            st.dropImpactDone = true;
+            const gp = new V3(targetPos.x, groundAt(targetPos.x, targetPos.z), targetPos.z);
+            f.pos.copy(gp);
+            f.onGround = true;
+
+            for (const sp of st.spears) scene.remove(sp.mesh);
+            st.spears.length = 0;
+
+            // CRÁTER 3D VOLUMÉTRICO + PIEDRAS Y LOSAS + 6 RAYOS (rápido y sin tirones!)
+            crackDecal(new V3(gp.x, gp.y + .02, gp.z), 7.2);
+            if (typeof VFX3D !== 'undefined') {
+              VFX3D.awakenBurst3D(gp, col, { scale: 1.55, dur: 1.05 });
+              VFX3D.pillar3D(gp, col, { height: 24, radius: 1.85, dur: .78 });
+              VFX3D.slashArc3D(new V3(gp.x, gp.y + 1.2, gp.z), f.yaw, '#7be9ff', { scale: 2.0, tilt: -.12, dir: -1, dur: .32 });
+            }
+            animeHitFlare(new V3(gp.x, gp.y + .55, gp.z), new V3(0, 1, 0), '#ffffff', { heavy: true, size: 3.6, cross: true });
+            animeDustRing(gp, 24, 6.8, '#8d99a8');
+            spawnCraterDebris(gp);
+            for (let i = 0; i < 6; i++) {
+              const ang = (i / 6) * TAU, rr = rand(3.0, 5.8);
+              const sp = new V3(gp.x + Math.cos(ang) * rr, gp.y, gp.z + Math.sin(ang) * rr);
+              animeLightning(new V3(sp.x + rand(-1.2, 1.2), gp.y + 22, sp.z + rand(-1.2, 1.2)), sp, col, { dur: .30, segs: 11, thick: .042, branches: 2 });
+            }
+            if (f.isPlayer) {
+              impactFrame(col, .10);
+              screenFlash(.22);
+              camWarp(1.08, 1);
+              G.fovKick = Math.max(G.fovKick, 18);
+              G.shake = Math.max(G.shake, .88);
+              G.linesI = 1;
+            }
+            skyWindStop();
+            sfx('tsb_boom_epic', gp, 1.0);
+            sfx('an_explosion', gp, 1.0);
+            sfx('an_thunder', gp, 1.0);
+            sfx('an_debris', gp, .95);
+            sfx('tsb_spear_plant', gp, .95);
+            worldDamage(gp, 7.0, 2.4, f);
+
+            for (const g of enemiesOf(f)) {
+              if (!g.alive || g.remote || g.iframes > 0) continue;
+              const d = Math.hypot(g.pos.x - gp.x, g.pos.z - gp.z);
+              if (d <= 7.2 && Math.abs(g.pos.y - gp.y) <= 4.0) {
+                const kDir = d > 1e-3 ? new V3((g.pos.x - gp.x) / d, 0, (g.pos.z - gp.z) / d) : fwd(f.yaw);
+                applyHit(f, g, { dmg: 28, kb: 22, up: 10.5, ragdoll: 1.3, guardBreak: true, hitstop: .08, shake: .55, color: col, dir: kDir });
+              }
+            }
+          }
+          return;
+        }
+
+        f.vel.x *= Math.exp(-14 * dt);
+        f.vel.z *= Math.exp(-14 * dt);
+        if (st.pt >= T_DROP) a.dur = a.t;
+      },
+      onEnd() {
+        cleanup();
+        f.pos.y = groundAt(f.pos.x, f.pos.z);
+        f.onGround = true;
+      },
+    });
+  };
+});
+
 /* ===== personajes/javi/Skills/Code/Destello Negro/blackFlash.js ===== */
 /* Habilidad: Destello Negro  ·  personaje: javi  ·  movimiento: blackFlash
    Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
@@ -462,9 +1157,239 @@ CF.mover('lunge', function (f, o) {
       return;
     }
 
-    // VARIANTE EN SUELO: Lanza Relámpago (Combo Extender veloz -> barrido eléctrico 180° -> M1×3)
+    // VARIANTE EN SUELO: Lanza Relámpago (Combo Extender veloz -> barrido eléctrico 180° -> M1×3
+    //                    + Variante de Muerte "Caza en el Aire" si conecta sobre víctima con poca vida!)
     let caught = null, hit1T = -1, hit2Done = false, stopped = false, dashStarted = false, trailT = 0;
-    startAction(f, {
+    let finActive = false, finTg = null, finT0 = 0, finBase = null, finImpactPt = null, finDir = null;
+    let finB1 = false, finB2 = false, finB3 = false, finB4 = false, finSlam = false;
+    let finCamPos = null, finCamLook = null, finCamRoll = 0;
+    const smFin = u => { const c = clamp(u, 0, 1); return c * c * (3 - 2 * c); };
+    const ezFin = u => 1 - Math.pow(1 - clamp(u, 0, 1), 3);
+
+    const releaseFinisherVictim = () => {
+      if (finTg && !finTg.remote) {
+        finTg.grabbed = false;
+        finTg.cineLock = null;
+        finTg.forcePose = null;
+        finTg.choreTrack = null;
+        finTg.choreTime = 0;
+        finTg.choreFrame = 0;
+        if (finTg.anim) finTg.anim.bbR6 = false;
+      }
+      finTg = null;
+    };
+    const stopFinisherCam = () => {
+      if (G.camScript && G.camScript._javiH1Fin) G.camScript = null;
+    };
+
+    const computeFinisherPos = (fk) => {
+      const F0 = finDir;
+      const R0 = new V3(-F0.z, 0, F0.x);
+      const baseP = finBase;
+      const impP = finImpactPt;
+
+      // Posición víctima (solo hasta t=1.06s, luego queda liberada por el impacto)
+      const vp = new V3();
+      if (fk < 0.14) {
+        const u = smFin(fk / 0.14);
+        vp.set(baseP.x + F0.x * (1.7 + u * 0.35), 0, baseP.z + F0.z * (1.7 + u * 0.35));
+        vp.y = groundAt(vp.x, vp.z, baseP.y + 0.5) + u * 0.35;
+      } else if (fk < 0.34) {
+        const u = ezFin((fk - 0.14) / 0.20);
+        const cx = baseP.x + F0.x * (2.05 + u * 1.35);
+        const cz = baseP.z + F0.z * (2.05 + u * 1.35);
+        const gy = groundAt(cx, cz, baseP.y + 0.8);
+        vp.set(cx, gy + 0.35 + u * 4.25, cz);
+      } else if (fk < 0.82) {
+        let sx = 0, sy = 4.6;
+        if (fk >= 0.42 && fk < 0.66) {
+          const u1 = ezFin(Math.min(1, (fk - 0.42) / 0.14));
+          sx = -0.55 * u1;
+          sy = 4.6 + 0.18 * Math.sin(u1 * Math.PI);
+        } else if (fk >= 0.66) {
+          const u2 = ezFin(Math.min(1, (fk - 0.66) / 0.14));
+          sx = -0.55 + 0.90 * u2;
+          sy = 4.6 + 0.45 * u2;
+        }
+        const cx = baseP.x + F0.x * 3.4 + R0.x * sx;
+        const cz = baseP.z + F0.z * 3.4 + R0.z * sx;
+        vp.set(cx, groundAt(cx, cz, baseP.y + 0.8) + sy, cz);
+      } else {
+        const u = clamp((fk - 0.82) / 0.24, 0, 1);
+        const k2 = u * u;
+        const sx = 0.35 * (1 - k2);
+        const cx = (baseP.x + F0.x * 3.4) * (1 - k2) + impP.x * k2 + R0.x * sx;
+        const cz = (baseP.z + F0.z * 3.4) * (1 - k2) + impP.z * k2 + R0.z * sx;
+        const gy = groundAt(cx, cz, impP.y + 0.8);
+        vp.set(cx, (gy + 5.05) * (1 - k2) + gy * k2, cz);
+      }
+      const vc = clampArena(vp, 0.9);
+      vp.x = vc.x; vp.z = vc.z;
+
+      // Posición atacante Javi (0..1.68s)
+      const ap = new V3();
+      if (fk < 0.14) {
+        const u = smFin(fk / 0.14);
+        ap.set(baseP.x + F0.x * (u * 0.65), 0, baseP.z + F0.z * (u * 0.65));
+        ap.y = groundAt(ap.x, ap.z, baseP.y + 0.5);
+      } else if (fk < 0.34) {
+        // Flash step detrás de la víctima en el aire
+        const u = ezFin((fk - 0.14) / 0.20);
+        const goalX = vp.x + F0.x * 1.45, goalZ = vp.z + F0.z * 1.45;
+        ap.set(
+          (baseP.x + F0.x * 0.65) * (1 - u) + goalX * u,
+          (baseP.y) * (1 - u) + (vp.y + 0.25) * u,
+          (baseP.z + F0.z * 0.65) * (1 - u) + goalZ * u
+        );
+      } else if (fk < 0.52) {
+        // Corte aéreo #1: cruza por la derecha-frente hacia la izquierda
+        const u = smFin((fk - 0.34) / 0.18);
+        ap.set(vp.x + F0.x * (1.45 - 1.9 * u) + R0.x * (u * 1.45), vp.y + 0.25 - 0.15 * u, vp.z + F0.z * (1.45 - 1.9 * u) + R0.z * (u * 1.45));
+      } else if (fk < 0.72) {
+        // Corte aéreo #2: pivotea al otro lado y sube por encima
+        const u = smFin((fk - 0.52) / 0.20);
+        ap.set(vp.x - F0.x * (0.45 + 0.75 * u) + R0.x * (1.45 - 2.65 * u), vp.y + 0.10 + 0.65 * u, vp.z - F0.z * (0.45 + 0.75 * u) + R0.z * (1.45 - 2.65 * u));
+      } else if (fk < 0.86) {
+        // Ápex encima-detrás cargando la lanza hacia abajo
+        const u = smFin((fk - 0.72) / 0.14);
+        const hx = impP.x - F0.x * 1.15, hz = impP.z - F0.z * 1.15;
+        const hy = groundAt(hx, hz, impP.y + 0.8) + 6.1;
+        ap.set(
+          (vp.x - F0.x * 1.2 - R0.x * 1.2) * (1 - u) + hx * u,
+          (vp.y + 0.75) * (1 - u) + hy * u,
+          (vp.z - F0.z * 1.2 - R0.z * 1.2) * (1 - u) + hz * u
+        );
+      } else if (fk < 1.06) {
+        // Picada meteórica al suelo
+        const u = clamp((fk - 0.86) / 0.20, 0, 1);
+        const k2 = u * u;
+        const lx = impP.x - F0.x * 1.15, lz = impP.z - F0.z * 1.15;
+        const gy = groundAt(lx, lz, impP.y + 0.8);
+        ap.set(lx, (gy + 6.1) * (1 - k2) + gy * k2, lz);
+      } else {
+        const lx = impP.x - F0.x * 1.15, lz = impP.z - F0.z * 1.15;
+        ap.set(lx, groundAt(lx, lz, impP.y + 0.8), lz);
+      }
+      const ac = clampArena(ap, 0.9);
+      ap.x = ac.x; ap.z = ac.z;
+      return { ap, vp };
+    };
+
+    const syncFinisherActors = (fk, dt2) => {
+      if (!finActive || !finBase) return;
+      const { ap, vp } = computeFinisherPos(fk);
+      f.pos.copy(ap);
+      f.vel.set(0, 0, 0);
+      f.onGround = (fk <= 0.14 || fk >= 1.05);
+      if (finTg && finTg.alive && fk < 1.06) {
+        if (Math.hypot(vp.x - f.pos.x, vp.z - f.pos.z) > 0.25) {
+          f.yaw = yawTo(f, { pos: vp });
+        }
+      } else if (fk >= 1.06) {
+        f.yaw = Math.atan2(finDir.x, finDir.z);
+      }
+      if (f.model && f.model.root) {
+        f.model.root.position.copy(f.pos);
+        f.model.root.rotation.y = f.yaw;
+        f.model.root.updateMatrixWorld(true);
+      }
+      if (finTg && !finTg.remote && finTg.alive && fk < 1.06) {
+        finTg.pos.copy(vp);
+        finTg.vel.set(0, 0, 0);
+        finTg.onGround = (fk <= 0.14);
+        finTg.stun = Math.max(finTg.stun, 1.8);
+        finTg.yaw = Math.atan2(-finDir.x, -finDir.z);
+        if (finTg.choreTrack && finTg.anim && dt2 > 0) {
+          finTg.anim.bbR6 = true;
+          finTg.anim.play(finTg.choreTrack, Math.min(1.68, fk), dt2, true);
+          finTg.choreTime = Math.min(1.68, fk);
+          finTg.choreFrame = G.time;
+        }
+        if (finTg.model && finTg.model.root) {
+          finTg.model.root.position.copy(finTg.pos);
+          finTg.model.root.rotation.y = finTg.yaw;
+          finTg.model.root.updateMatrixWorld(true);
+        }
+      }
+    };
+
+    const startFinisherCam = () => {
+      if (!f.isPlayer || G.camScript) return;
+      finCamPos = camera.position.clone();
+      finCamLook = chestOf(f).clone();
+      finCamRoll = 0;
+      G.camScript = {
+        _javiH1Fin: true,
+        fn(dt) {
+          if (!finActive || !f.alive || !f.action) return false;
+          const fk = Math.max(0, f.action.t - finT0);
+          const F0 = finDir, R0 = new V3(-F0.z, 0, F0.x);
+          const focusP = (finTg && finTg.alive && fk < 1.06)
+            ? f.pos.clone().lerp(finTg.pos, 0.55).add(new V3(0, 1.0, 0))
+            : finImpactPt.clone().add(new V3(0, 1.2, 0));
+          const wantPos = new V3(), wantLook = focusP.clone();
+          let wantFov = 60, wantRoll = 0, lerpSpd = 12;
+
+          if (fk < 0.34) {
+            // Contrapicado lateral siguiendo el gancho y el salto eléctrico al cielo
+            const u = smFin(fk / 0.34);
+            wantPos.copy(focusP).addScaledVector(R0, 5.2 + u * 1.2).addScaledVector(F0, -2.0 + u * 0.8);
+            wantPos.y = Math.max(finBase.y + 1.4, focusP.y - 1.4 + u * 0.8);
+            wantFov = 58 + u * 8;
+            wantRoll = -0.04 * u;
+            lerpSpd = 14;
+          } else if (fk < 0.84) {
+            // Órbita lateral rápida en el aire mostrando los 2 cortes eléctricos cruzados
+            const u = smFin((fk - 0.34) / 0.50);
+            const ang = (u - 0.5) * 0.85;
+            const sideD = 5.8 * Math.cos(ang), backD = 5.8 * Math.sin(ang);
+            wantPos.copy(focusP).addScaledVector(R0, sideD).addScaledVector(F0, backD);
+            wantPos.y = focusP.y + 0.55 - u * 0.3;
+            wantFov = 66 - u * 4;
+            wantRoll = 0.035 * Math.sin(u * Math.PI);
+            lerpSpd = 13;
+          } else if (fk < 1.06) {
+            // Baja con la picada meteórica hacia la zona del cráter
+            const u = ezFin((fk - 0.84) / 0.22);
+            wantPos.copy(focusP).addScaledVector(R0, 5.8 + u * 1.4).addScaledVector(F0, -2.2);
+            wantPos.y = Math.max(finImpactPt.y + 2.0, focusP.y + 1.0 - u * 1.4);
+            wantFov = 64 + u * 12;
+            wantRoll = 0.05 * u;
+            lerpSpd = 15;
+          } else {
+            // Cráter final y arranque heroico de lanza
+            const u = ezFin((fk - 1.06) / 0.62);
+            wantPos.copy(finImpactPt).addScaledVector(R0, 7.2 - u * 2.4).addScaledVector(F0, -3.4 - u * 0.8);
+            wantPos.y = finImpactPt.y + 2.5 - u * 0.4;
+            wantLook.copy(finImpactPt).lerp(chestOf(f), 0.35).add(new V3(0, 0.85, 0));
+            wantFov = 74 - u * 14;
+            wantRoll = 0.03 * (1 - u);
+            lerpSpd = 9.5;
+          }
+
+          const lk = Math.min(1, dt * lerpSpd);
+          finCamPos.lerp(wantPos, lk);
+          finCamLook.lerp(wantLook, lk);
+          finCamRoll += (wantRoll - finCamRoll) * Math.min(1, dt * 10);
+          camera.position.copy(finCamPos);
+          if (G.shake > 0) {
+            const sh = G.shake * 0.28;
+            camera.position.x += rand(-sh, sh); camera.position.y += rand(-sh, sh); camera.position.z += rand(-sh, sh);
+          }
+          camera.up.set(0, 1, 0);
+          camera.lookAt(finCamLook);
+          const tr = finCamRoll + (CAMFX.roll || 0);
+          if (Math.abs(tr) > 1e-4) camera.rotateZ(tr);
+          cam.fov += (wantFov - cam.fov) * Math.min(1, dt * 11);
+          camera.fov = cam.fov;
+          camera.updateProjectionMatrix();
+          return true;
+        },
+        cleanup: stopFinisherCam,
+      };
+    };
+
+    const lungeAct = {
       name: 'lunge', bbClip: 'habilidad_1_embestida', bbStart: 0, dur: .64, aim: true, noControl: true, lockYaw: true, ghost: true,
       start: () => {
         f.vel.x *= .18; f.vel.z *= .18;
@@ -478,6 +1403,126 @@ CF.mover('lunge', function (f, o) {
       },
       tick: (a, t, dt) => {
         const F = fwd(f.yaw);
+
+        // ---------------------------------------------------------------------
+        // VARIANTE DE MUERTE (OPCIÓN C): CAZA EN EL AIRE (1.68s)
+        // ---------------------------------------------------------------------
+        if (finActive) {
+          const fk = t - finT0;
+          syncFinisherActors(fk, 0);
+
+          // Beat 1 (t=0.14s): Gancho ascendente que catapulta a la víctima al aire
+          if (!finB1 && fk >= 0.12) {
+            finB1 = true;
+            const launchPos = finTg ? chestOf(finTg) : front(f, 1.8, 1.3);
+            sfx('an_swing_heavy', f.pos, 1.0); sfx('an_jump_air', f.pos, .95); sfx('an_zap', f.pos, .85);
+            animeSlash(f, '#7ef6ff', { tilt: -1.15, r: 2.8, w: .72, len: 3.1, dur: .24, dir: -1 });
+            if (typeof VFX3D !== 'undefined') VFX3D.slashArc3D(chestOf(f), f.yaw, '#7ef6ff', { scale: 1.35, tilt: -1.05, dir: -1, dur: .26 });
+            animeDustRing(finBase, 14, 3.2, '#8fa3b8');
+            animeLightning(finBase, launchPos.clone().add(new V3(0, 4.2, 0)), '#9ef9ff', { dur: .22, segs: 9, thick: .034, branches: 2 });
+            if (f.isPlayer) G.shake = Math.max(G.shake, .28);
+          }
+
+          // Beat 2 (t=0.22s): Despegue relámpago apareciendo detrás en el aire
+          if (!finB2 && fk >= 0.20) {
+            finB2 = true;
+            sfx('tsb_whoosh', f.pos, .90); sfx('an_elec_charge', f.pos, .75);
+            ghost(f, '#7ef6ff', .50, .20);
+            animeNeedles(chestOf(f), '#7ef6ff', { n: 8, dir: new V3(0, -1, 0), speed: 14, len: 1.4, spread: .45, dur: .20 });
+            if (typeof VFX3D !== 'undefined') VFX3D.sonicCone3D(chestOf(f), new V3(0, 1, 0), '#7be9ff', { scale: .95, dur: .28 });
+          }
+
+          // Estela eléctrica mientras caza en el aire
+          if (fk >= 0.18 && fk < 1.05) {
+            trailT -= dt;
+            if (trailT <= 0) {
+              trailT = .052;
+              ghost(f, '#6ef3ff', .36, .16);
+              animeLightning(spearPt(24), chestOf(f), '#8ff7ff', { dur: .12, segs: 5, thick: .022, branches: 1 });
+            }
+          }
+
+          // Beat 3 (t=0.42s): Corte aéreo #1 (D -> I)
+          if (!finB3 && fk >= 0.42) {
+            finB3 = true;
+            sfx('an_swing', f.pos, 1.0); sfx('an_zap', f.pos, .90); sfx('an_hit_mid', f.pos, .90);
+            animeSlash(f, '#7ef6ff', { tilt: .52, r: 2.75, w: .70, len: 3.1, dur: .22, dir: 1 });
+            if (typeof VFX3D !== 'undefined') VFX3D.slashArc3D(chestOf(f), f.yaw, '#7ef6ff', { scale: 1.4, tilt: .55, dir: 1, dur: .24 });
+            if (finTg && finTg.alive) {
+              const vc = chestOf(finTg);
+              applyHit(f, finTg, { dmg: 0.15, kb: 0, up: 0, stun: 1.8, otg: true, dir: finDir, color: '#7ef6ff', hitstop: .045, shake: .26, sound: 'm1_2' });
+              hab2ImpactPrism(vc, finDir, '#ffd86b', { size: 2.2, dur: .22 });
+              animeHitFlare(vc, finDir, '#7ef6ff', { heavy: false, cross: true, size: 2.4, dur: .22 });
+            }
+          }
+
+          // Beat 4 (t=0.66s): Corte / estocada aérea #2 (I -> D)
+          if (!finB4 && fk >= 0.66) {
+            finB4 = true;
+            sfx('an_pierce', f.pos, .95); sfx('an_thunder', f.pos, .75); sfx('an_zap', f.pos, .90);
+            hab2RazorCross(f, '#7ef6ff', { tilt: -.42, r: 2.85, dir: -1, dur: .26 });
+            if (typeof VFX3D !== 'undefined') VFX3D.slashArc3D(chestOf(f), f.yaw, '#ffd86b', { scale: 1.5, tilt: -.42, dir: -1, dur: .26 });
+            if (finTg && finTg.alive) {
+              const vc = chestOf(finTg);
+              applyHit(f, finTg, { dmg: 0.15, kb: 0, up: 0, stun: 1.8, otg: true, dir: finDir, color: '#ffd86b', hitstop: .055, shake: .30, sound: 'm1_3' });
+              animeNeedles(vc, '#ffd86b', { n: 10, dir: finDir, speed: 14, len: 1.5, spread: .55, dur: .24 });
+              animeHitFlare(vc, finDir, '#ffd86b', { heavy: true, cross: true, size: 2.6, dur: .24 });
+            }
+            sfx('an_meteor', f.pos, .85);
+          }
+
+          // Beat 5 (t=1.06s): ¡IMPACTO METEÓRICO EN EL CRÁTER Y EJECUCIÓN FINAL!
+          if (!finSlam && fk >= 1.06) {
+            finSlam = true;
+            a.ghost = false;
+            const tgSnap = finTg;
+            const gp = new V3(finImpactPt.x, groundAt(finImpactPt.x, finImpactPt.z, finImpactPt.y + 0.8), finImpactPt.z);
+            releaseFinisherVictim();
+
+            if (tgSnap) {
+              tgSnap.pos.copy(gp);
+              if (tgSnap.alive) {
+                applyHit(f, tgSnap, { dmg: 22, kb: 17, up: 9.2, ragdoll: 1.6, guardBreak: true, noRC: true, otg: true, dir: finDir, color: '#6ef3ff', hitstop: .095, shake: .58, sound: 'm1_4' });
+              }
+            }
+
+            crackDecal(new V3(gp.x, gp.y + .02, gp.z), 4.6);
+            if (typeof VFX3D !== 'undefined') {
+              VFX3D.awakenBurst3D(gp, col, { scale: 1.15, dur: .82 });
+              VFX3D.pillar3D(gp, '#7be9ff', { height: 20, radius: 1.45, dur: .66 });
+              VFX3D.slashArc3D(new V3(gp.x, gp.y + 1.0, gp.z), f.yaw, '#ffd86b', { scale: 1.75, tilt: -.12, dir: 1, dur: .30 });
+            }
+            animeImpactSequence('#6ef3ff');
+            animeGroundSeal(gp, '#ffd86b', 4.6, 1.3);
+            lightColumn(gp, '#7be9ff', 24, { r: 2.6, dur: .65 });
+            animeSlam(gp, col, { r: 4.0, shards: 10, needles: 16, fins: 10 });
+            animeDustRing(gp, 20, 5.4, '#8d99a8');
+            animeHitFlare(new V3(gp.x, gp.y + .45, gp.z), new V3(0, 1, 0), '#ffffff', { heavy: true, size: 3.5, cross: true });
+            for (let b = 0; b < 4; b++) {
+              const ang = (b / 4) * TAU + rand(-.3, .3), rr = rand(1.8, 3.6);
+              const sp = new V3(gp.x + Math.cos(ang) * rr, gp.y, gp.z + Math.sin(ang) * rr);
+              animeLightning(new V3(sp.x + rand(-.8, .8), gp.y + 18, sp.z + rand(-.8, .8)), sp, '#9ef9ff', { dur: .28, segs: 10, thick: .042, branches: 2 });
+            }
+            worldDamage(gp, 4.8, 1.5, 16, f.destPow || 1);
+            sfx('tsb_boom_epic', gp, 1.0);
+            sfx('an_explosion', gp, 1.0);
+            sfx('an_thunder', gp, 1.0);
+            sfx('an_debris', gp, .95);
+            sfx('tsb_spear_plant', gp, .95);
+            popText(new V3(gp.x, gp.y + 2.1, gp.z), '¡CAZA RELÁMPAGO!', '#ffd86b', 28);
+            if (f.isPlayer) {
+              impactFrame('#5ff0ff', .11);
+              screenFlash(.20);
+              camWarp(.78, 1);
+              G.fovKick = Math.max(G.fovKick || 0, 14);
+              G.shake = Math.max(G.shake, .72);
+              G.linesI = 1;
+              G.slowT = Math.max(G.slowT || 0, .24);
+            }
+          }
+          return;
+        }
+
         if (!stopped && t >= .11 && t < .32) {
           if (!dashStarted) {
             dashStarted = true;
@@ -502,18 +1547,42 @@ CF.mover('lunge', function (f, o) {
             if (d < 1.65 + (g.hitR || 0)) {
               stopped = true; a.ghost = false; hit1T = t;
               f.vel.x = F.x * 2.5; f.vel.z = F.z * 2.5;
-              const r = applyHit(f, g, { dmg: 5.5, stun: .72, kb: 2.0, up: 0, dir: F, color: col, hitstop: .055, shake: .24, sound: 'm1_2' });
+              const lowHpFinisher = !g.remote && g.hp <= 14;
+              const hit1Dmg = lowHpFinisher ? Math.max(0.15, Math.min(3.5, g.hp * 0.35)) : 5.5;
+              const r = applyHit(f, g, { dmg: hit1Dmg, stun: .72, kb: lowHpFinisher ? 0 : 2.0, up: 0, dir: F, color: col, hitstop: .055, shake: .24, sound: 'm1_2' });
               const gc = chestOf(g);
               animeHitFlare(gc, F, col, { heavy: true, cross: true, size: 2.25, dur: .24 });
               animeLightning(spearPt(24), gc, '#8ff7ff', { dur: .18, segs: 8, thick: .030, branches: 2 });
               animeSigilFlash(gc, '#7ef6ff', { r: 1.9, dur: .24, mode: 'vert', yaw: f.yaw });
               if (r === true) {
-                caught = g;
                 if (g.ragdoll > 0) g.ragdoll = 0;
                 f.lastM1Target = g; f.lastM1Time = G.time;
-                f.s1LinkTarget = g; f.s1LinkUntil = G.time + 2.8;
-                a.bbClip = 'habilidad_1_combo'; a.bbStart = t;
-                a.dur = Math.max(a.dur, t + .46);
+                if (lowHpFinisher && g.alive) {
+                  // Activa Variante de Muerte: Caza en el Aire!
+                  finActive = true; finTg = g; finT0 = t;
+                  finDir = F.clone();
+                  finBase = new V3(f.pos.x, groundAt(f.pos.x, f.pos.z, f.pos.y + 0.5), f.pos.z);
+                  const impRaw = clampArena(new V3(finBase.x + F.x * 3.8, finBase.y, finBase.z + F.z * 3.8), 1.0);
+                  finImpactPt = new V3(impRaw.x, groundAt(impRaw.x, impRaw.z, finBase.y + 0.8), impRaw.z);
+                  a.ghost = true; a.armor = true; a.lockYaw = false;
+                  a.bbClip = 'habilidad_1_finisher'; a.bbStart = t;
+                  a.dur = t + 1.68;
+                  f.iframes = Math.max(f.iframes, 1.75);
+                  a.postPose = (_act, _t, dt2) => {
+                    if (finActive) syncFinisherActors(Math.max(0, _t - finT0), dt2);
+                  };
+                  endAction(g);
+                  g.blocking = false; g.grabbed = true; g.cineLock = f; g.ragdoll = 0; g.stun = 2.6;
+                  g.choreTrack = javiBBTrack('habilidad_1_finisher_victima', 'javi');
+                  g.choreTime = 0; g.choreFrame = G.time;
+                  if (g.anim) g.anim.bbR6 = true;
+                  startFinisherCam();
+                } else {
+                  caught = g;
+                  f.s1LinkTarget = g; f.s1LinkUntil = G.time + 2.8;
+                  a.bbClip = 'habilidad_1_combo'; a.bbStart = t;
+                  a.dur = Math.max(a.dur, t + .46);
+                }
               } else {
                 // Bloqueada: breve castigo Battlegrounds
                 f.cantBlockT = Math.max(f.cantBlockT || 0, .72);
@@ -556,9 +1625,277 @@ CF.mover('lunge', function (f, o) {
           }
         }
       },
-      onEnd: () => { f.vel.x *= .25; f.vel.z *= .25; },
-    });
+      onEnd: () => {
+        finActive = false;
+        stopFinisherCam();
+        releaseFinisherVictim();
+        f.vel.x *= .25; f.vel.z *= .25;
+      },
+    };
+    startAction(f, lungeAct);
   });
+
+/* ===== personajes/javi/Skills/Code/Embestida Relámpago/javiAwkDash.js ===== */
+/* Habilidad Despierta 1: Embestida Relámpago (Relámpago Zig-Zag · Triple Blitz)
+   personaje: javi · movimiento: javiAwkDash · SIN cinemática (cámara 100% libre estilo TSB)
+   - En suelo (1.58s, awk1_relampago_zigzag): 3 embestidas relámpago seguidas hacia donde miras
+     con la cámara (re-apunta al lanzar cada blitz), atravesando rivales con rayos y rematando con
+     una onda giratoria rompe-guardia + distorsión de campo (camWarp).
+   - En el aire (1.05s, awk1_relampago_aereo): suspensión breve apuntando y picada diagonal
+     meteórica con cráter eléctrico rompe-guardia al impactar el suelo. */
+CF.mover('javiAwkDash', function (f, o) {
+  const col = (o && o.color) || f.ch.color || '#38c8ff';
+  const airH = f.pos.y - groundAt(f.pos.x, f.pos.z);
+  const inAir = !f.onGround && airH >= 1.35;
+
+  prepWeapon(f);
+
+  // =========================================================================
+  // VARIANTE AÉREA: Picada Diagonal Meteórica (1.05s)
+  // =========================================================================
+  if (inAir) {
+    sfx('an_elec_charge', f.pos, .90);
+    sfx('an_zap', f.pos, .80);
+    animeGroundSeal(new V3(f.pos.x, f.pos.y - .2, f.pos.z), col, 2.4, .26, undefined, { noCrack: true });
+    ringAt(chestOf(f), '#7be9ff', 2.8, .22);
+
+    startAction(f, {
+      name: 'javiAwkDashAir',
+      bbClip: 'awk1_relampago_aereo',
+      dur: 1.05,
+      noControl: true,
+      armor: true,
+      aim: true,
+      speedMul: 0,
+      eyes: true,
+      landed: false,
+      flags: {},
+      ghostT: 0,
+      tick(a, t, dt) {
+        const once = (k, T) => { if (!a.flags[k] && t >= T) { a.flags[k] = true; return true; } return false; };
+        if (t < .22) {
+          f.yaw = aimYawFor(f);
+          f.vel.x *= Math.exp(-10 * dt);
+          f.vel.z *= Math.exp(-10 * dt);
+          f.vel.y = 1.6;
+          return;
+        }
+        if (once('dive', .22)) {
+          f.yaw = aimYawFor(f);
+          const dir = fwd(f.yaw);
+          f.vel.set(dir.x * 24, -34, dir.z * 24);
+          animeSpearRibbon(
+            () => f.spear && f.spearOut ? (f.model.root.updateMatrixWorld(true), f.spear.localToWorld(new V3(0, 0, 25 * PX))) : null,
+            () => f.spear && f.spearOut ? f.spear.localToWorld(new V3(0, 0, 19 * PX)) : null,
+            col, .48
+          );
+          animePierce(chestOf(f), new V3(dir.x, -.9, dir.z).normalize(), col, { len: 4.5, r: .95, dur: .24, needles: 10 });
+          sfx('an_pierce', f.pos, 1.0);
+          sfx('whoosh', f.pos, 1.0);
+          if (f.isPlayer) { camWarp(.55, 1); G.fovKick = Math.max(G.fovKick, 11); G.linesI = Math.max(G.linesI, .90); }
+        }
+        if (!a.landed) {
+          a.ghostT += dt;
+          if (a.ghostT >= .045) { a.ghostT = 0; ghost(f, '#7be9ff', .42, .18); }
+          const gY = groundAt(f.pos.x, f.pos.z);
+          if (f.onGround || f.pos.y <= gY + .35 || t >= .58) {
+            a.landed = true;
+            f.pos.y = gY;
+            f.vel.set(0, 0, 0);
+            f.onGround = true;
+            a.bbTime = .62;
+            const gp = new V3(f.pos.x, gY, f.pos.z);
+            crackDecal(new V3(gp.x, gp.y + .02, gp.z), 4.6);
+            animeSlam(gp, col, { r: 5.8, shards: 12, needles: 20, fins: 12, dur: .40, noDome: true });
+            animeHitFlare(new V3(gp.x, gp.y + .35, gp.z), fwd(f.yaw), '#ffffff', { heavy: true, size: 2.8, cross: true });
+            for (let i = 0; i < 4; i++) {
+              const ang = f.yaw + (i / 4) * TAU, rr = rand(2.2, 4.2);
+              const sp = new V3(gp.x + Math.cos(ang) * rr, gp.y, gp.z + Math.sin(ang) * rr);
+              animeLightning(new V3(sp.x + rand(-.9, .9), gp.y + 14, sp.z + rand(-.9, .9)), sp, col, { dur: .24, segs: 11, thick: .034, branches: 2 });
+            }
+            if (f.isPlayer) {
+              impactFrame(col, .08);
+              camWarp(.85, -1);
+              G.fovKick = Math.max(G.fovKick, 14);
+              G.shake = Math.max(G.shake, .72);
+              G.linesI = 1;
+            }
+            sfx('an_thunder', gp, 1.0);
+            sfx('boom', gp, 1.0);
+            worldDamage(gp, 4.2, 1.4, f);
+            for (const g of enemiesOf(f)) {
+              if (!g.alive || g.remote || g.iframes > 0) continue;
+              const d = Math.hypot(g.pos.x - gp.x, g.pos.z - gp.z);
+              if (d <= 5.5 && Math.abs(g.pos.y - gp.y) <= 3.2) {
+                const dir = d > 1e-3 ? new V3((g.pos.x - gp.x) / d, 0, (g.pos.z - gp.z) / d) : fwd(f.yaw);
+                applyHit(f, g, { dmg: 24, kb: 17, up: 8.5, ragdoll: 1.1, guardBreak: true, hitstop: .06, shake: .45, color: col, dir });
+              }
+            }
+          }
+        } else {
+          a.bbTime = Math.min(1.05, (a.bbTime || .62) + dt);
+          f.vel.x *= Math.exp(-14 * dt);
+          f.vel.z *= Math.exp(-14 * dt);
+        }
+      },
+    });
+    return;
+  }
+
+  // =========================================================================
+  // VERSIÓN TERRESTRE: Relámpago Zig-Zag · Triple Blitz (1.58s)
+  // =========================================================================
+  const DASHES = [
+    { id: 'd1', t0: .18, t1: .42, spd: 28, dmg: 10, stun: .42, kb: 7, up: 1.5, warp: .42, bank:  1, tilt:  .28 },
+    { id: 'd2', t0: .56, t1: .80, spd: 31, dmg: 11, stun: .45, kb: 8, up: 2.0, warp: .56, bank: -1, tilt: -.32 },
+    { id: 'd3', t0: .96, t1: 1.22, spd: 35, dmg: 10, stun: .50, kb: 9, up: 2.5, warp: .76, bank:  1, tilt:  .22 },
+  ];
+
+  sfx('an_elec_charge', f.pos, .85);
+  animeGroundSeal(f.pos, col, 2.8, .35, undefined, { noCrack: true });
+  animeDustRing(f.pos, 10, 2.2, '#8fa3b8');
+
+  startAction(f, {
+    name: 'javiAwkDash',
+    bbClip: 'awk1_relampago_zigzag',
+    dur: 1.58,
+    noControl: true,
+    armor: true,
+    aim: true,
+    speedMul: 0,
+    eyes: true,
+    flags: {},
+    hitSets: { d1: new Set(), d2: new Set(), d3: new Set() },
+    ghostT: 0,
+    arcT: 0,
+    tick(a, t, dt) {
+      const once = (k, T) => { if (!a.flags[k] && t >= T) { a.flags[k] = true; return true; } return false; };
+
+      // Carga inicial (0.00 - 0.18s)
+      if (t < .18) {
+        f.yaw = aimYawFor(f);
+        const fr = Math.exp(-12 * dt);
+        f.vel.x *= fr; f.vel.z *= fr;
+        if (Math.random() < dt * 24) {
+          const ang = rand(0, TAU), r = rand(1.4, 2.6);
+          const p0 = new V3(f.pos.x + Math.cos(ang) * r, f.pos.y + rand(.2, 1.2), f.pos.z + Math.sin(ang) * r);
+          animeNeedles(p0, col, { n: 1, dir: chestOf(f).sub(p0), speed: 14, len: .8, spread: .1, dur: .14 });
+        }
+        return;
+      }
+
+      // Cinta luminosa continua en la hoja durante los 3 blitz
+      if (once('ribbon', .18)) {
+        animeSpearRibbon(
+          () => f.spear && f.spearOut ? (f.model.root.updateMatrixWorld(true), f.spear.localToWorld(new V3(0, 0, 25 * PX))) : null,
+          () => f.spear && f.spearOut ? f.spear.localToWorld(new V3(0, 0, 19 * PX)) : null,
+          col, 1.15
+        );
+      }
+
+      // Buscar si estamos en alguno de los 3 blitz activos
+      let cur = null;
+      for (const ds of DASHES) {
+        if (once(ds.id, ds.t0)) {
+          // Re-apunta libremente hacia donde mira la cámara en el inicio de cada blitz!
+          f.yaw = aimYawFor(f);
+          const dir = fwd(f.yaw);
+          animePierce(chestOf(f), dir, col, { len: 3.6 + ds.warp * 2.0, r: .85, dur: .20, needles: 10 });
+          animeSlash(f, '#7be9ff', { tilt: ds.tilt, r: 2.35, w: .28, len: 2.6, dur: .18, dir: ds.bank, y: 1.15 });
+          animeDustRing(f.pos, 10, 2.2, '#8fa3b8');
+          sfx('dash_side', f.pos, 1.0);
+          sfx('an_pierce', f.pos, .95);
+          sfx('an_zap', f.pos, .85);
+          if (f.isPlayer) {
+            camWarp(ds.warp, ds.bank);
+            G.fovKick = Math.max(G.fovKick, 10 + ds.warp * 10);
+            G.shake = Math.max(G.shake, .22 + ds.warp * .18);
+            G.linesI = Math.max(G.linesI, .88);
+          }
+        }
+        if (t >= ds.t0 && t < ds.t1) cur = ds;
+      }
+
+      if (cur) {
+        // Permite girar suavemente con la cámara incluso en pleno blitz
+        const want = aimYawFor(f);
+        f.yaw += wrapA(want - f.yaw) * Math.min(1, dt * 4.5);
+        const dir = fwd(f.yaw);
+        f.vel.x = dir.x * cur.spd;
+        f.vel.z = dir.z * cur.spd;
+
+        a.ghostT += dt;
+        if (a.ghostT >= .042) { a.ghostT = 0; ghost(f, '#7be9ff', .42, .16); }
+        a.arcT += dt;
+        if (a.arcT >= .07) {
+          a.arcT = 0;
+          const a1 = rand(0, TAU);
+          animeLightning(
+            new V3(f.pos.x + Math.cos(a1) * .6, f.pos.y + rand(.3, 1.4), f.pos.z + Math.sin(a1) * .6),
+            new V3(f.pos.x - dir.x * 1.8 + rand(-.4, .4), f.pos.y + rand(.2, 1.5), f.pos.z - dir.z * 1.8 + rand(-.4, .4)),
+            col, { dur: .12, segs: 7, thick: .024, branches: 1 }
+          );
+        }
+
+        // Hitbox perforante a lo largo del blitz
+        const hitSet = a.hitSets[cur.id];
+        for (const g of enemiesOf(f)) {
+          if (!g.alive || g.remote || g.iframes > 0 || hitSet.has(g)) continue;
+          const dx = g.pos.x - f.pos.x, dz = g.pos.z - f.pos.z, dy = Math.abs(g.pos.y - f.pos.y);
+          if (dy > 2.3) continue;
+          const d = Math.hypot(dx, dz);
+          if (d > 3.35) continue;
+          const dot = d > 1e-3 ? (dx * dir.x + dz * dir.z) / d : 1;
+          if (dot < .05 && d > 1.55) continue;
+          hitSet.add(g);
+          applyHit(f, g, { dmg: cur.dmg, kb: cur.kb, up: cur.up, stun: cur.stun, hitstop: .03, shake: .24, color: col, dir });
+          animeHitFlare(chestOf(g), dir, '#7be9ff', { heavy: true, size: 1.65, cross: true });
+          animeLightning(chestOf(f), chestOf(g), '#ffffff', { dur: .14, segs: 8, thick: .026, branches: 1 });
+          sfx('an_zap', g.pos, .85);
+        }
+        return;
+      }
+
+      // REMATE BARRIDO 360° ROMPE-GUARDIA al terminar Blitz #3 (1.22s)
+      if (once('finisher', 1.22)) {
+        const gp = new V3(f.pos.x, groundAt(f.pos.x, f.pos.z), f.pos.z);
+        const dir = fwd(f.yaw);
+        crackDecal(new V3(gp.x, gp.y + .02, gp.z), 4.2);
+        animeSlash(f, '#38c8ff', { tilt: -.12, r: 3.1, w: .38, len: 4.8, dur: .24, dir: -1, y: 1.1 });
+        animeSlam(gp, col, { r: 5.2, shards: 10, needles: 18, fins: 10, dur: .36, noDome: true });
+        animeHitFlare(front(f, 1.4, 1.2), dir, '#ffffff', { heavy: true, size: 2.5, cross: true });
+        for (let i = 0; i < 3; i++) {
+          const ang = f.yaw + (i / 3) * TAU, rr = rand(2.2, 3.8);
+          const sp = new V3(gp.x + Math.cos(ang) * rr, gp.y, gp.z + Math.sin(ang) * rr);
+          animeLightning(new V3(sp.x + rand(-.8, .8), gp.y + 13, sp.z + rand(-.8, .8)), sp, col, { dur: .22, segs: 10, thick: .032, branches: 2 });
+        }
+        if (f.isPlayer) {
+          impactFrame(col, .07);
+          camWarp(.84, -1);
+          G.fovKick = Math.max(G.fovKick, 15);
+          G.shake = Math.max(G.shake, .65);
+          G.linesI = 1;
+        }
+        sfx('an_thunder', gp, 1.0);
+        sfx('m1_4', gp, 1.0);
+        worldDamage(gp, 4.0, 1.2, f);
+        for (const g of enemiesOf(f)) {
+          if (!g.alive || g.remote || g.iframes > 0) continue;
+          const d = Math.hypot(g.pos.x - gp.x, g.pos.z - gp.z);
+          if (d <= 4.8 && Math.abs(g.pos.y - gp.y) <= 2.6) {
+            const kDir = d > 1e-3 ? new V3((g.pos.x - gp.x) / d, 0, (g.pos.z - gp.z) / d) : dir;
+            applyHit(f, g, { dmg: 14, kb: 18, up: 7.5, ragdoll: 1.0, guardBreak: true, hitstop: .055, shake: .42, color: col, dir: kDir });
+          }
+        }
+      }
+
+      // Pivotes entre dashes y frenada final: fricción suave manteniendo control de mira
+      if (t < 1.22) f.yaw = aimYawFor(f);
+      const fr = Math.exp(-10 * dt);
+      f.vel.x *= fr; f.vel.z *= fr;
+    },
+  });
+});
 
 /* ===== personajes/javi/Skills/Code/Embestida de Hombro/shoulderDash.js ===== */
 /* Habilidad: Embestida de Hombro  ·  personaje: javi  ·  movimiento: shoulderDash
@@ -592,6 +1929,9 @@ CF.mover('spearThrow', function (f, o) {
     let dragTg = null, dragStart = -1, dragThrown = false, scrapeIdx = 0;
     let slamDone = false, chargeFxDone = false, brakeFxDone = false, pantFxDone = false, stepFxT = 0, ghostFxT = 0, dragSndT = 0, stepSndT = 0;
     let dragSnap = null; // { k, yawTarget, flatOnGround, liftY }
+    let finTg = null, finStart = -1, finThrown = false, finDrillT = 0, finRingDone = false, finShingDone = false;
+    let finCamPos = null, finCamLook = null, finCamRoll = 0, finBaseYaw = f.yaw;
+    let dragFinActive = false, dragFinT0 = 0, dragFinSpinSfx = false, dragFinRageFx = false, dragFinGlint = false;
 
     const smooth = u => { const c = clamp(u, 0, 1); return c * c * (3 - 2 * c); };
     const spearPt = zOff => {
@@ -617,6 +1957,171 @@ CF.mover('spearThrow', function (f, o) {
         if (dragTg.anim) dragTg.anim.bbR6 = false;
       }
     };
+    const releaseH2Finisher = () => {
+      if (finTg && !finTg.remote) {
+        finTg.grabbed = false;
+        finTg.cineLock = null;
+        finTg.forcePose = null;
+        finTg.choreTrack = null;
+        finTg.choreTime = 0;
+        finTg.choreFrame = 0;
+        if (finTg.anim) finTg.anim.bbR6 = false;
+      }
+      finTg = null;
+    };
+    const stopH2FinCam = () => {
+      if (G.camScript && (G.camScript._javiH2Fin || G.camScript._javiH2DragFin)) G.camScript = null;
+    };
+    const startDragFinCam = () => {
+      if (!f.isPlayer || G.camScript) return;
+      finCamPos = camera.position.clone();
+      finCamLook = chestOf(f).clone();
+      finCamRoll = 0;
+      finBaseYaw = f.yaw;
+      G.camScript = {
+        _javiH2DragFin: true,
+        fn(dt) {
+          if (!dragFinActive || !f.alive || !f.action) return false;
+          const fk = Math.max(0, f.action.t - dragFinT0);
+          const F0 = fwd(f.yaw), R0 = rightOf(f.yaw);
+          const wantPos = new V3(), wantLook = chestOf(f).clone();
+          let wantFov = 60, wantRoll = 0, lerpSpd = 11;
+
+          if (fk < 0.56) {
+            // Plano orbital bajo viendo a Javi frenar y girar en martillo 360° con la víctima
+            const u = smooth(fk / 0.56);
+            const ang = (u - 0.3) * 1.4;
+            wantPos.copy(f.pos).addScaledVector(R0, 5.4 * Math.cos(ang)).addScaledVector(F0, 5.4 * Math.sin(ang));
+            wantPos.y = f.pos.y + 1.85;
+            wantFov = 62 + u * 6;
+            wantRoll = -0.045 * Math.sin(u * Math.PI);
+            lerpSpd = 12;
+          } else if (fk < 0.78) {
+            // Plano cerrado cargado de rabia mientras estira el brazo atrás
+            const u = smooth((fk - 0.56) / 0.22);
+            wantPos.copy(f.pos).addScaledVector(R0, 4.2 - u * 0.7).addScaledVector(F0, -2.2 + u * 0.4);
+            wantPos.y = f.pos.y + 1.75;
+            wantLook.copy(chestOf(f));
+            wantFov = 64 - u * 6;
+            wantRoll = -0.05 * u;
+            lerpSpd = 14;
+          } else {
+            // Pullback épico viendo volar lejos a la víctima atravesando edificios/paredes!
+            const u = Math.min(1, (fk - 0.78) / 0.88);
+            const ezU = 1 - Math.pow(1 - u, 3);
+            wantPos.copy(f.pos).addScaledVector(R0, 3.5 + ezU * 2.2).addScaledVector(F0, -3.2 - ezU * 1.2);
+            wantPos.y = f.pos.y + 2.1 + ezU * 0.6;
+            if (dragTg && !dragTg.alive && dist2d(f, dragTg) < 42) {
+              wantLook.copy(chestOf(f)).lerp(chestOf(dragTg), 0.55 * (1 - ezU * 0.4));
+            } else {
+              wantLook.copy(chestOf(f)).addScaledVector(F0, 8.0 * (1 - ezU * 0.6));
+            }
+            wantFov = 74 - ezU * 14;
+            wantRoll = 0.04 * (1 - ezU);
+            lerpSpd = 9.5;
+          }
+          const lk = Math.min(1, dt * lerpSpd);
+          finCamPos.lerp(wantPos, lk);
+          finCamLook.lerp(wantLook, lk);
+          finCamRoll += (wantRoll - finCamRoll) * Math.min(1, dt * 10);
+          camera.position.copy(finCamPos);
+          if (G.shake > 0) {
+            const sh = G.shake * 0.28;
+            camera.position.x += rand(-sh, sh); camera.position.y += rand(-sh, sh); camera.position.z += rand(-sh, sh);
+          }
+          camera.up.set(0, 1, 0);
+          camera.lookAt(finCamLook);
+          const tr = finCamRoll + (CAMFX.roll || 0);
+          if (Math.abs(tr) > 1e-4) camera.rotateZ(tr);
+          cam.fov += (wantFov - cam.fov) * Math.min(1, dt * 11);
+          camera.fov = cam.fov;
+          camera.updateProjectionMatrix();
+          return true;
+        },
+        cleanup: stopH2FinCam,
+      };
+    };
+    const startH2FinCam = () => {
+      if (!f.isPlayer || G.camScript) return;
+      finCamPos = camera.position.clone();
+      finCamLook = chestOf(f).clone();
+      finCamRoll = 0;
+      finBaseYaw = f.yaw;
+      G.camScript = {
+        _javiH2Fin: true,
+        fn(dt) {
+          if (!finTg && !finThrown) return false;
+          if (!f.alive || !f.action || finStart < 0) return false;
+          const k = Math.max(0, f.action.t - finStart);
+          const F0 = fwd(finBaseYaw), R0 = rightOf(finBaseYaw);
+          const anchorP = chestOf(f).clone().addScaledVector(F0, 1.35);
+          const wantPos = new V3(), wantLook = anchorP.clone();
+          let wantFov = 58, wantRoll = 0, lerpSpd = 12;
+
+          if (k < 0.74) {
+            // Plano cerrado 3/4 acercándose mientras el taladro sónico gira dentro de la víctima
+            const u = smooth(k / 0.74);
+            wantPos.copy(anchorP).addScaledVector(R0, 4.4 - u * 1.05).addScaledVector(F0, -1.6 + u * 0.6);
+            wantPos.y = anchorP.y + 0.35 + u * 0.45;
+            wantLook.copy(anchorP).add(new V3(0, 0.35 * u, 0));
+            wantFov = 58 - u * 8;
+            wantRoll = -0.04 * u;
+            lerpSpd = 14;
+          } else {
+            // Pullback explosivo en la detonación espiral -> calma épica con el floreo
+            const u = smooth((k - 0.74) / 0.64);
+            wantPos.copy(anchorP).addScaledVector(R0, 3.35 + u * 3.2).addScaledVector(F0, -1.0 - u * 1.4);
+            wantPos.y = anchorP.y + 0.8 + u * 0.5;
+            wantFov = 68 - u * 10;
+            wantRoll = 0.03 * (1 - u);
+            lerpSpd = 10;
+          }
+          const lk = Math.min(1, dt * lerpSpd);
+          finCamPos.lerp(wantPos, lk);
+          finCamLook.lerp(wantLook, lk);
+          finCamRoll += (wantRoll - finCamRoll) * Math.min(1, dt * 10);
+          camera.position.copy(finCamPos);
+          if (G.shake > 0) {
+            const sh = G.shake * 0.25;
+            camera.position.x += rand(-sh, sh); camera.position.y += rand(-sh, sh); camera.position.z += rand(-sh, sh);
+          }
+          camera.up.set(0, 1, 0);
+          camera.lookAt(finCamLook);
+          const tr = finCamRoll + (CAMFX.roll || 0);
+          if (Math.abs(tr) > 1e-4) camera.rotateZ(tr);
+          cam.fov += (wantFov - cam.fov) * Math.min(1, dt * 11);
+          camera.fov = cam.fov;
+          camera.updateProjectionMatrix();
+          return true;
+        },
+        cleanup: stopH2FinCam,
+      };
+    };
+    const alignH2FinVictim = (k, dt) => {
+      if (!finTg || finThrown || finTg.remote || !finTg.alive) return;
+      const F0 = fwd(f.yaw);
+      const liftU = k < 0.18 ? smooth(k / 0.18) : 1;
+      const dist = 2.05 - 0.12 * liftU;
+      const vx = f.pos.x + F0.x * dist, vz = f.pos.z + F0.z * dist;
+      const gy = groundAt(vx, vz, f.pos.y + 0.5);
+      const jitter = k >= 0.18 ? Math.sin(k * 58) * 0.045 : 0;
+      finTg.pos.set(vx, gy + liftU * 1.05 + jitter, vz);
+      finTg.yaw = f.yaw + Math.PI;
+      finTg.vel.set(0, 0, 0);
+      finTg.onGround = false;
+      finTg.stun = Math.max(finTg.stun, 1.8);
+      if (finTg.choreTrack && finTg.anim && dt > 0) {
+        finTg.anim.bbR6 = true;
+        finTg.anim.play(finTg.choreTrack, Math.min(1.38, k), dt, true);
+        finTg.choreTime = Math.min(1.38, k);
+        finTg.choreFrame = G.time;
+      }
+      if (finTg.model && finTg.model.root) {
+        finTg.model.root.position.copy(finTg.pos);
+        finTg.model.root.rotation.y = finTg.yaw;
+        finTg.model.root.updateMatrixWorld(true);
+      }
+    };
 
     const triggerFinisher = (g, F) => {
       const gc = chestOf(g);
@@ -639,7 +2144,14 @@ CF.mover('spearThrow', function (f, o) {
         if (!hitOpts.otg && g.ragdoll > 0 && g.onGround) continue;
         if (chestOf(g).distanceTo(center) < rad + (g.hitR || 0)) {
           const wasAlive = g.alive;
-          const res = applyHit(f, g, { ...hitOpts, dir: F, color: col });
+          // Si no es el golpe final y la víctima tiene poca vida (<=15 HP), suavizamos golpes 1-3 para
+          // no matarla antes del beat 4 y así lucir la Variante de Muerte en el golpe sónico final!
+          let opts = { ...hitOpts, dir: F, color: col };
+          if (!isFinal && !g.remote && g.hp <= 16) {
+            const safeDmg = g.hp > 1.8 ? Math.min(opts.dmg, Math.max(0.25, g.hp - 1.5)) : Math.max(0.1, g.hp * 0.25);
+            opts = { ...opts, dmg: safeDmg, kb: Math.min(opts.kb || 0, 0.45), up: 0 };
+          }
+          const res = applyHit(f, g, opts);
           const gc = chestOf(g);
           hab2ImpactPrism(gc, F, isFinal ? '#7ef6ff' : col, {
             heavy: !!isFinal,
@@ -673,12 +2185,15 @@ CF.mover('spearThrow', function (f, o) {
     const alignVictimPostPose = dt => {
       if (!dragSnap || !dragTg || dragThrown || dragTg.remote || !dragTg.alive) return;
       if (!f.model || !f.model.armL || !dragTg.model || !dragTg.model.armR) return;
-      const { k, yawTarget, flatOnGround, liftY } = dragSnap;
+      const { k, animT, yawTarget, flatOnGround, liftY } = dragSnap;
 
-      const attTrack = javiBBTrack('habilidad_2_arrastre', 'javi');
+      const attClipName = dragFinActive ? 'habilidad_2_arrastre_finisher' : 'habilidad_2_arrastre';
+      const maxT = dragFinActive ? 1.66 : 3.75;
+      const playT = Math.min(maxT, animT != null ? animT : k);
+      const attTrack = javiBBTrack(attClipName, 'javi');
       if (attTrack && f.anim) {
         f.anim.bbR6 = true;
-        f.anim.play(attTrack, Math.min(3.75, k), dt, true);
+        f.anim.play(attTrack, playT, dt, true);
       }
       f.model.root.position.copy(f.pos);
       f.model.root.rotation.y = f.yaw;
@@ -690,8 +2205,8 @@ CF.mover('spearThrow', function (f, o) {
       dragTg.stun = Math.max(dragTg.stun, 1.5);
       if (dragTg.choreTrack && dragTg.anim) {
         dragTg.anim.bbR6 = true;
-        dragTg.anim.play(dragTg.choreTrack, Math.min(3.75, k), dt, true);
-        dragTg.choreTime = k;
+        dragTg.anim.play(dragTg.choreTrack, playT, dt, true);
+        dragTg.choreTime = playT;
         dragTg.choreFrame = G.time;
       }
       dragTg.model.root.position.copy(dragTg.pos);
@@ -771,6 +2286,7 @@ CF.mover('spearThrow', function (f, o) {
             if (caught && caught.alive) {
               dragTg = caught;
               dragStart = a.t;
+              dragFinActive = false; dragFinSpinSfx = false; dragFinRageFx = false; dragFinGlint = false;
               scrapeIdx = 0;
               slamDone = false;
               chargeFxDone = false;
@@ -804,6 +2320,52 @@ CF.mover('spearThrow', function (f, o) {
               return;
             }
           }
+          // Variante de Muerte H2 ("Ejecución en Espiral"): si conecta el golpe 4 sobre víctima con poca vida (<= 9 HP)
+          let deathCand = null;
+          for (const g of enemiesOf(f)) {
+            if (!g.alive || g.remote || g.iframes > 0 || Math.abs(g.pos.y - f.pos.y) > 2.3) continue;
+            if (g.hp <= 9.0 && chestOf(g).distanceTo(front(f, 2.55, 1.15)) < 1.90 + (g.hitR || 0)) {
+              deathCand = g; break;
+            }
+          }
+          if (deathCand) {
+            const stageDmg = Math.max(0.1, Math.min(1.5, deathCand.hp * 0.35));
+            const res = applyHit(f, deathCand, { dmg: stageDmg, stun: 2.2, kb: 0, up: 0, otg: true, dir: F, color: '#7ef6ff', hitstop: .05, shake: .28, sound: 'm1_3' });
+            if (res === true && deathCand.alive) {
+              finTg = deathCand;
+              finStart = a.t;
+              finThrown = false;
+              finDrillT = 0;
+              finRingDone = false;
+              finShingDone = false;
+              a.bbClip = 'habilidad_2_finisher';
+              a.bbStart = a.t;
+              a.dur = a.t + 1.38;
+              a.noControl = true;
+              a.lockYaw = true;
+              a.armor = true;
+              f.iframes = Math.max(f.iframes, 1.45);
+              a.postPose = (_act, _t, dt2) => {
+                if (finTg && !finThrown) alignH2FinVictim(Math.max(0, _t - finStart), dt2);
+              };
+              endAction(finTg);
+              finTg.blocking = false;
+              finTg.cineLock = f;
+              finTg.grabbed = true;
+              finTg.ragdoll = 0;
+              finTg.stun = 2.4;
+              finTg.choreTrack = javiBBTrack('habilidad_2_finisher_victima', 'javi');
+              finTg.choreTime = 0;
+              finTg.choreFrame = G.time;
+              if (finTg.anim) finTg.anim.bbR6 = true;
+              const gc = chestOf(finTg);
+              hab2GrabLockFx(spearPt(22), gc, '#7ef6ff');
+              if (typeof VFX3D !== 'undefined') VFX3D.sonicCone3D(gc, F, '#7be9ff', { scale: 1.25, dur: .34 });
+              sfx('an_pierce', f.pos, 1.0); sfx('an_elec_charge', f.pos, .88);
+              startH2FinCam();
+              return;
+            }
+          }
           strikeFront(2.55, 1.85, { dmg: 6.2, kb: 19, up: 5.8, ragdoll: 1.0, hitstop: .08, shake: .36, sound: 'm1_4' }, true);
         },
       },
@@ -819,6 +2381,58 @@ CF.mover('spearThrow', function (f, o) {
       },
       steps,
       tick: (a, t, dt) => {
+        // Variante de Muerte H2 ("Ejecución en Espiral", 1.38s)
+        if (finStart >= 0) {
+          const k = t - finStart;
+          const F = fwd(f.yaw);
+          f.vel.x *= .82; f.vel.z *= .82;
+          if (!finThrown && finTg && finTg.alive) {
+            alignH2FinVictim(k, 0);
+            const gc = chestOf(finTg);
+            if (!finRingDone && k >= 0.22) {
+              finRingDone = true;
+              if (typeof VFX3D !== 'undefined') VFX3D.vortexCharge3D(gc, '#38c8ff', { scale: 1.15, dur: .52 });
+            }
+            if (k >= 0.18 && k < 0.72) {
+              finDrillT -= dt;
+              if (finDrillT <= 0) {
+                finDrillT = 0.08;
+                hab2SpiralThrust(chestOf(f), F, '#7ef6ff', { len: 4.6, r: .88, dur: .22, rings: 3 });
+                animeNeedles(gc, '#ffd86b', { n: 6, dir: F, speed: 12, len: 1.3, spread: .65, dur: .20 });
+                animeLightning(spearPt(8), gc, '#9ef9ff', { dur: .12, segs: 6, thick: .028, branches: 1 });
+                sfx('an_zap', gc, .52);
+              }
+            }
+            if (k >= 0.74) {
+              finThrown = true;
+              const tgSnap = finTg;
+              releaseH2Finisher();
+              if (tgSnap && tgSnap.alive) {
+                applyHit(f, tgSnap, { dmg: 22, kb: 27, up: 10.5, ragdoll: 1.85, guardBreak: true, noRC: true, otg: true, dir: F, color: '#6ef3ff', hitstop: .095, shake: .55, sound: 'm1_4' });
+              }
+              if (typeof VFX3D !== 'undefined') {
+                VFX3D.awakenBurst3D(gc, col, { scale: 1.15, dur: .78 });
+                VFX3D.sonicCone3D(gc, F, '#7be9ff', { scale: 1.65, dur: .48 });
+                VFX3D.slashArc3D(chestOf(f), f.yaw, '#ffd86b', { scale: 1.65, tilt: .16, dir: 1, dur: .28 });
+              }
+              triggerFinisher(tgSnap, F);
+              sfx('tsb_boom_epic', gc, 1.0); sfx('an_explosion', gc, 1.0); sfx('an_thunder', gc, 1.0);
+              if (f.isPlayer) {
+                impactFrame('#5ff0ff', .10);
+                screenFlash(.18);
+                camWarp(.76, 1);
+                G.fovKick = Math.max(G.fovKick || 0, 14);
+                G.shake = Math.max(G.shake, .64);
+                G.linesI = 1;
+              }
+            }
+          } else if (!finShingDone && k >= 0.94) {
+            finShingDone = true;
+            sfx('an_shing', f.pos, .85);
+            sfx('tsb_glint', f.pos, .75);
+          }
+          return;
+        }
         if (!dragTg) return;
         const k = t - dragStart;
 
@@ -924,9 +2538,93 @@ CF.mover('spearThrow', function (f, o) {
           if (scrapeIdx < scrapeTimes.length && k >= scrapeTimes[scrapeIdx]) {
             scrapeIdx++;
             const sp = new V3(dragTg.pos.x, dragTg.pos.y + .10, dragTg.pos.z);
-            applyHit(f, dragTg, { dmg: 1.0, stun: 2.0, kb: 0, up: 0, guardBreak: true, dir: F, color: col, hitstop: .018, shake: sprintPhase ? .18 : .10, sound: 'm1_1' });
+            const scrapeDmg = (!dragTg.remote && dragTg.hp <= 15)
+              ? (dragTg.hp > 1.8 ? Math.min(1.0, Math.max(0.2, dragTg.hp - 1.5)) : Math.max(0.1, dragTg.hp * 0.25))
+              : 1.0;
+            applyHit(f, dragTg, { dmg: scrapeDmg, stun: 2.0, kb: 0, up: 0, guardBreak: true, dir: F, color: col, hitstop: .018, shake: sprintPhase ? .18 : .10, sound: 'm1_1' });
             crackDecal(sp, sprintPhase ? 1.55 : 1.15); sfx('an_debris', sp, sprintPhase ? .9 : .6);
             hab2DragGroundFx(sp, back, col, { sprint: sprintPhase, smoke: sprintPhase ? 6 : 4, rocks: sprintPhase ? 9 : 5, sparks: sprintPhase ? 6 : 3 });
+          }
+          return;
+        }
+
+        // Variante de Muerte de 1+2 (Arrastre): si al terminar la carrera la víctima tiene poca vida (<= 11.5 HP)
+        if (!dragFinActive && !dragTg.remote && dragTg.alive && dragTg.hp <= 11.5) {
+          dragFinActive = true;
+          dragFinT0 = t;
+          a.bbClip = 'habilidad_2_arrastre_finisher';
+          a.bbStart = t;
+          a.dur = t + 1.66;
+          a.armor = true;
+          a.lockYaw = true;
+          f.iframes = Math.max(f.iframes, 1.75);
+          dragTg.choreTrack = javiBBTrack('habilidad_2_arrastre_finisher_victima', 'javi');
+          dragTg.choreTime = 0;
+          dragTg.choreFrame = G.time;
+          if (dragTg.anim) dragTg.anim.bbR6 = true;
+          startDragFinCam();
+        }
+        if (dragFinActive) {
+          const fk = t - dragFinT0;
+          const F = fwd(f.yaw);
+          if (fk < 0.78) {
+            if (!dragFinSpinSfx && fk >= 0.14) {
+              dragFinSpinSfx = true;
+              sfx('tsb_whoosh', f.pos, 1.0); sfx('an_elec_charge', f.pos, .95);
+            }
+            const dec = Math.max(0, 1 - fk / 0.24);
+            f.vel.x = F.x * (18.0 * dec); f.vel.z = F.z * (18.0 * dec);
+            if (fk >= 0.16 && fk < 0.56) {
+              stepFxT -= dt;
+              if (stepFxT <= 0) {
+                stepFxT = .065;
+                hab2DragGroundFx(f.pos, F.clone().negate(), '#7ef6ff', { sprint: true, smoke: 4, rocks: 5 });
+              }
+            }
+            if (!dragFinRageFx && fk >= 0.56) {
+              dragFinRageFx = true;
+              sfx('tsb_charge', f.pos, .95); sfx('an_zap', f.pos, .85);
+              animeEyeGlint(front(f, .20, 1.54), '#ff6b6b', .30);
+              if (typeof VFX3D !== 'undefined') VFX3D.vortexCharge3D(chestOf(f), '#ff5252', { scale: 1.25, dur: .34 });
+              hab2GrabLockFx(leftHandPt(), chestOf(dragTg), '#ff6b6b');
+            }
+            const u = smooth(fk / 0.78);
+            dragSnap = { k: fk, animT: fk, yawTarget: f.yaw + u * 0.4, flatOnGround: false, liftY: 0.42 + 0.48 * Math.sin(Math.min(1, fk / 0.58) * Math.PI) };
+            return;
+          }
+          if (!dragThrown) {
+            dragThrown = true;
+            const tgSnap = dragTg;
+            releaseDrag();
+            f.vel.set(0, 0, 0);
+            crackDecal(new V3(f.pos.x, groundAt(f.pos.x, f.pos.z) + .02, f.pos.z), 4.2);
+            const gc = chestOf(tgSnap);
+            hab2ThrowLaunchFx(f.pos, chestOf(f), new V3(F.x, .30, F.z), '#ff6b6b', {});
+            if (typeof VFX3D !== 'undefined') {
+              VFX3D.sonicCone3D(chestOf(f), new V3(F.x, .24, F.z), '#5ff0ff', { scale: 2.2, dur: .55 });
+              VFX3D.awakenBurst3D(gc, '#ff5252', { scale: 1.25, dur: .80 });
+            }
+            animeImpactSequence('#ff5252');
+            applyHit(f, tgSnap, { dmg: 26, kb: 48, up: 13.5, ragdoll: 2.8, guardBreak: true, noRC: true, otg: true, dir: F, color: '#ff6b6b', hitstop: .10, shake: .65, sound: 'm1_4' });
+            popText(gc, '¡FURIA RELÁMPAGO!', '#ff6b6b', 30);
+            sfx('tsb_boom_epic', gc, 1.0); sfx('an_explosion', gc, 1.0); sfx('an_thunder', gc, 1.0); sfx('an_swing_heavy', f.pos, 1.0);
+            if (f.isPlayer) {
+              impactFrame('#ff5252', .12);
+              screenFlash(.22);
+              camWarp(.90, 1);
+              G.fovKick = Math.max(G.fovKick || 0, 16);
+              G.shake = Math.max(G.shake, .80);
+              G.linesI = 1;
+              G.slowT = Math.max(G.slowT || 0, .24);
+            }
+          } else {
+            f.vel.x *= .80; f.vel.z *= .80;
+            if (!dragFinGlint && fk >= 1.24) {
+              dragFinGlint = true;
+              sfx('an_shing', f.pos, .85);
+              sfx('tsb_glint', f.pos, .75);
+              hab2SlideBrakeFx(f.pos, F, col, { exhale: true });
+            }
           }
           return;
         }
@@ -977,149 +2675,102 @@ CF.mover('spearThrow', function (f, o) {
         if (res === true && wasAlive && !dragTg.alive) triggerFinisher(dragTg, F);
       },
       onEnd: () => {
+        dragFinActive = false;
         releaseDrag();
+        releaseH2Finisher();
+        stopH2FinCam();
         f.vel.x *= .25; f.vel.z *= .25;
       },
     });
   });
 
 /* ===== personajes/javi/Skills/Code/Parry del Dragón/javiParry.js ===== */
-/* Habilidad: Parry del Dragón · personaje: javi · ranura: awk 1 · id: javiParry
-   Pose de guardia diagonal a dos manos inspirada en el modelo de Blockbench, con movimiento vivo,
-   respiración marcial, giro de entrada y destellos de energía mientras espera el golpe. */
+/* Habilidad: Parry del Dragón · personaje: javi · ranura: awk 4 · id: javiParry
+   Usa el clip BBS/R6 parry_del_dragon_inicio.json (2.00s) + entrada marcial estilo TSB:
+   paso atrás de anticipación -> chasquido diagonal de guardia con sello celeste, destello ocular
+   y energía convergente -> si lo golpean, distorsión de campo (camWarp), impact frame y duelo anime. */
 CF.habilidad('javiParry', function () {
-  // Compensamos ix + tx + arx para que `up` sea la inclinación real de la lanza respecto al horizonte
-  const U = (o, up = 0) => (o.sx = -(o.ix || 0) - (o.tx || 0) - (o.arx || 0) - up, o);
-
-  // 1) Anticipación: recoge la lanza en diagonal baja flexionando rodillas
-  const WIND = U({
-    ix: .06, tx: .06, ty: -.42, tz: -.05, hx: -.04, hy: .38, by: -2.4, bz: -.8,
-    arx: -.68, arz: .32, ary: -.12, sy: .72, sz: .18, spx: .6, spy: .3, spz: 1.0,
-    alx: -1.08, alz: -.28, aly: .24,
-    llx: -.46, lrx: .44, llz: .14, lrz: -.14,
-    tpx: -.4, tpz: -.5, arpx: -.9, arpy: -.2, arpz: .8, alpx: .8, alpz: 1.2,
-    llpz: 1.0, lrpz: -1.0, tscx: 1.04, tscy: .96
-  }, .22);
-
-  // 2) Latigazo diagonal: cruza la lanza frente al pecho con smear de velocidad
-  const SNAP = U({
-    ix: .16, tx: .14, ty: .34, tz: .05, hx: -.12, hy: -.30, by: -4.2, bz: .8,
-    arx: -.92, arz: .14, ary: -.24, sy: 1.10, sz: .34, spx: 1.2, spy: .6, spz: 1.8,
-    alx: -1.36, alz: -.48, aly: .38,
-    llx: -.78, lrx: .66, llz: .18, lrz: -.18,
-    tpx: .5, tpz: .8, arpx: -.8, arpy: -.4, arpz: 1.6, ars: 1.12,
-    alpx: 1.1, alpy: -.2, alpz: 1.9, als: 1.06,
-    llpx: .6, llpz: 1.8, lrpx: -.6, lrpz: -1.8, tscx: 1.07, tscy: .93
-  }, .36);
-
-  // 3) Pose principal de Parry (Blockbench mejorada): lanza cruzada en diagonal de abajo-derecha
-  //    a arriba-izquierda (~22° arriba), mano derecha abajo, mano izquierda sujetando detrás del collar dorado
-  const GUARD = U({
-    ix: .11, tx: .09, ty: .24, tz: .03, hx: -.08, hy: -.22, by: -3.2, bz: .4,
-    arx: -.82, arz: .16, ary: -.18, sy: 1.04, sz: .28, spx: 1.0, spy: .5, spz: 1.5,
-    alx: -1.28, alz: -.42, aly: .34,
-    llx: -.64, lrx: .54, llz: .15, lrz: -.15,
-    tpx: .3, tpz: .4, arpx: -.7, arpy: -.3, arpz: 1.4,
-    alpx: .9, alpy: -.1, alpz: 1.7,
-    llpx: .5, llpz: 1.5, lrpx: -.5, lrpz: -1.5, tscx: 1.03, tscy: .97
-  }, .30);
-
-  // 4) Oscilaciones vivas durante la ventana de parry (cambio de peso, torsión y altura de lanza)
-  const COIL = U({
-    ix: .16, tx: .14, ty: .36, tz: .06, hx: -.14, hy: -.34, by: -4.1, bz: .8,
-    arx: -.90, arz: .12, ary: -.24, sy: 1.12, sz: .34, spx: 1.1, spy: .6, spz: 1.7,
-    alx: -1.36, alz: -.46, aly: .38,
-    llx: -.76, lrx: .64, llz: .17, lrz: -.17,
-    tpx: .5, tpz: .7, arpx: -.8, arpy: -.4, arpz: 1.6,
-    alpx: 1.0, alpy: -.2, alpz: 1.9,
-    llpx: .6, llpz: 1.8, lrpx: -.6, lrpz: -1.8, tscx: 1.06, tscy: .94
-  }, .38);
-
-  const SWAY = U({
-    ix: .07, tx: .06, ty: .12, tz: -.02, hx: -.04, hy: -.10, by: -2.5, bz: 0,
-    arx: -.74, arz: .20, ary: -.12, sy: .94, sz: .22, spx: .8, spy: .4, spz: 1.3,
-    alx: -1.18, alz: -.36, aly: .28,
-    llx: -.52, lrx: .46, llz: .14, lrz: -.14,
-    tpx: 0, tpz: .2, arpx: -.5, arpy: -.2, arpz: 1.2,
-    alpx: .7, alpy: 0, alpz: 1.5,
-    llpx: .4, llpz: 1.2, lrpx: -.4, lrpz: -1.2, tscx: .98, tscy: 1.03
-  }, .22);
-
-  const SINK = U({
-    ix: .15, tx: .13, ty: .30, tz: .05, hx: -.11, hy: -.28, by: -3.9, bz: .7,
-    arx: -.88, arz: .14, ary: -.22, sy: 1.08, sz: .30, spx: 1.1, spy: .5, spz: 1.6,
-    alx: -1.32, alz: -.44, aly: .36,
-    llx: -.72, lrx: .60, llz: .16, lrz: -.16,
-    tpx: .4, tpz: .6, arpx: -.8, arpy: -.4, arpz: 1.5,
-    alpx: 1.0, alpy: -.1, alpz: 1.8,
-    llpx: .5, llpz: 1.6, lrpx: -.5, lrpz: -1.6, tscx: 1.05, tscy: .95
-  }, .35);
-
-  // 5) Salida suave manteniendo la lanza en diagonal
-  const OPEN = U({
-    ix: .06, tx: .06, ty: .10, hx: -.04, hy: -.08, by: -1.8, bz: .1,
-    arx: -.68, arz: .22, ary: -.12, sy: .76, sz: .16, spx: .6, spy: .3, spz: 1.0,
-    alx: -.96, alz: -.26, aly: .20,
-    llx: -.42, lrx: .36, llz: .12, lrz: -.12
-  }, .18);
-
   return function (f, o) {
-    const WINDOW = (o && o.window) || 1.8;
+    const WINDOW = (o && o.window) || 1.85;
+    const col = '#38c8ff';
     prepWeapon(f);
-    sfx('an_shing', f.pos);
-    sfx('an_elec_charge', f.pos, .45);
-    startTwirl(f, 1, .10);
-    for (const k in WIND) if (f.anim && f.anim.x && k in f.anim.x) f.anim.x[k] = WIND[k] * .65;
-    const sparkTip = () => {
+    sfx('an_shing', f.pos, .95);
+    sfx('an_elec_charge', f.pos, .55);
+    if (f.isPlayer) CAMFX.zoom = Math.max(CAMFX.zoom, .22);
+
+    const sparkSpear = () => {
       if (!f.spear || !f.spearOut) return;
-      const tip = anchorPoint(f, 'tip'), mid = f.spear.localToWorld(new V3(0, 0, 12 * PX));
-      burst(tip, 5, '#4fc3f7', 2.8, .09, .26, -.2);
-      burst(mid, 3, '#ffd54f', 2.0, .07, .22, -.15);
+      f.model.root.updateMatrixWorld(true);
+      const tip = anchorPoint(f, 'tip');
+      const mid = f.spear.localToWorld(new V3(0, 0, 12 * PX));
+      animeLightning(mid, tip, '#7be9ff', { dur: .14, segs: 7, thick: .022, branches: 1 });
+      animeNeedles(tip, '#ffd54f', { n: 4, dir: fwd(f.yaw), speed: 8, len: .65, spread: .7, dur: .16 });
+      sfx('an_zap', tip, .35);
     };
+
     startAction(f, {
-      name: 'javiParry', dur: WINDOW, counter: true, aim: true, speedMul: .22, eyes: true,
-      grips: [{ arm: 'armL', z: 11, t0: 0 }],
-      anim: [
-        [0, WIND, 2200],
-        [.10, SNAP, 1500],
-        [.20, GUARD, 1000],
-        [.50, COIL, 560],
-        [.80, SWAY, 560],
-        [1.10, SINK, 560],
-        [1.38, GUARD, 580],
-        [1.60, OPEN, 650],
-      ],
+      name: 'javiParry',
+      bbClip: 'parry_del_dragon_inicio',
+      dur: WINDOW,
+      counter: true,
+      armor: true,
+      aim: true,
+      speedMul: .18,
+      eyes: true,
       steps: [
         {
-          at: .12, fn: () => {
-            arcSlash(f, '#4fc3f7', { tilt: .42, r: 1.85, len: 2.7, dir: 1, w: .62, dur: .22 });
-            ringAt(new V3(f.pos.x, f.pos.y + .1, f.pos.z), '#4fc3f7', 2.4, .28);
-            burst(front(f, 1.0, 1.25), 12, '#ffd54f', 4.5, .11, .32, 0);
-            sfx('an_swing', f.pos, .75);
-            popText(chestOf(f), '¡GUARDIA DRAGÓN!', '#4fc3f7', 20);
-          }
+          at: .20,
+          fn: () => {
+            const Fy = fwd(f.yaw);
+            animeGroundSeal(f.pos, col, 3.1, Math.max(.5, WINDOW - .24), undefined, { noCrack: true });
+            animeDustRing(f.pos, 14, 2.5, '#8fa3b8');
+            animeSlash(f, '#7be9ff', { tilt: .45, r: 2.05, w: .26, len: 2.5, dur: .20, dir: 1, y: 1.15 });
+            animeHitFlare(front(f, .95, 1.25), Fy, '#ffd54f', { size: 1.25, dur: .16 });
+            f.model.root.updateMatrixWorld(true);
+            const hp = headPos(f);
+            animeEyeGlint(new V3(hp.x + Fy.x * .28, hp.y - .02, hp.z + Fy.z * .28), '#7be9ff', .26);
+            sfx('an_swing', f.pos, .88);
+            sfx('an_zap', f.pos, .62);
+            if (f.isPlayer) G.shake = Math.max(G.shake, .18);
+          },
         },
-        { at: .35, fn: sparkTip },
-        { at: .68, fn: sparkTip },
-        { at: 1.02, fn: sparkTip },
-        { at: 1.32, fn: sparkTip },
+        { at: .52, fn: sparkSpear },
+        { at: .94, fn: sparkSpear },
+        { at: 1.36, fn: sparkSpear },
       ],
+      tick: (a, t, dt) => {
+        // Agujas de aire convergiendo hacia la guardia durante la ventana activa
+        if (t > .24 && t < WINDOW - .22 && Math.random() < dt * 16) {
+          const ang = rand(0, TAU), r = rand(1.9, 3.2);
+          const p0 = new V3(f.pos.x + Math.cos(ang) * r, f.pos.y + rand(.25, 1.55), f.pos.z + Math.sin(ang) * r);
+          animeNeedles(p0, col, { n: 1, dir: chestOf(f).sub(p0), speed: 12, len: .75, spread: .10, dur: .16 });
+        }
+      },
       onCounter: (t, att) => {
         if (!att || !att.alive || att.cineLock || att.grabbed) { counterHit(t, att); return; }
         f.yaw = yawTo(f, att);
         f.iframes = Math.max(f.iframes, 2.5);
         const clash = front(f, 1.05, 1.28);
-        impactFrame('#4fc3f7', .08);
-        G.shake = Math.max(G.shake, .65);
-        sphereFlash(clash, '#ffffff', 1.7, .18);
-        impactStar(clash, '#ffd54f', 2.5, .24);
-        ringAt(clash, '#4fc3f7', 3.2, .28, 'face', f.yaw);
-        ringAt(new V3(f.pos.x, f.pos.y + .1, f.pos.z), '#ffd54f', 3.4, .32);
-        burst(clash, 24, '#ffd54f', 9, .15, .38, .1);
-        burst(clash, 18, '#4fc3f7', 8, .14, .36, 0);
+        const Fy = fwd(f.yaw);
+        impactFrame(col, .09);
+        if (f.isPlayer) {
+          camWarp(.82, 1);
+          G.slowT = Math.max(G.slowT, .16);
+          G.fovKick = Math.max(G.fovKick, 9);
+          G.linesI = 1;
+        }
+        G.shake = Math.max(G.shake, .68);
+        animeHitFlare(clash, Fy, '#ffffff', { heavy: true, size: 2.6, cross: true });
+        animeSlam(f.pos, col, { r: 4.6, shards: 8, needles: 16, fins: 10, dur: .30, noDome: true, noCrack: true });
+        ringAt(clash, '#7be9ff', 3.4, .26, 'face', f.yaw);
+        for (let i = 0; i < 2; i++) {
+          const a = f.yaw + (i ? .9 : -.9);
+          animeLightning(clash, new V3(clash.x + Math.sin(a) * 2.4, clash.y + rand(.6, 1.8), clash.z + Math.cos(a) * 2.4), '#ffd54f', { dur: .18, segs: 9, thick: .028, branches: 1 });
+        }
         sfx('an_shing', clash, 1.0);
-        sfx('counter', f.pos); sfx('an_zap', f.pos, .8);
-        popText(chestOf(f), '¡PARRY DEL DRAGÓN!', '#4fc3f7', 24);
+        sfx('counter', f.pos);
+        sfx('an_zap', f.pos, .95);
+        popText(chestOf(f), '¡PARRY DEL DRAGÓN!', '#7be9ff', 26);
         runChore(f, att, CHORE.javiParry);
       },
     });
@@ -1160,6 +2811,140 @@ CF.mover('javiDive', function (f, o) {
     let jumped = false, charged = false, thrown = false, caught = false, exploded = false, finisherDone = false, handedOff = false;
     let spearMesh = null, launchPos = null, impactPos = null, aimPt = null, directTarget = null;
     let flightT = 0, flightDur = 0.18, trailAcc = 0;
+    let finActive = false, finT0 = 0, finTg = null, finStartPos = null, finPinPos = null, finDir = null;
+    let finLand = false, finBlast = false, finPull = false, finSpkT = 0;
+    let finCamPos = null, finCamLook = null, finCamRoll = 0;
+    const smooth = u => { const c = clamp(u, 0, 1); return c * c * (3 - 2 * c); };
+    const ez = u => 1 - Math.pow(1 - clamp(u, 0, 1), 3);
+
+    const releaseH4Fin = () => {
+      if (finTg && !finTg.remote) {
+        finTg.grabbed = false;
+        finTg.cineLock = null;
+        finTg.forcePose = null;
+        finTg.choreTrack = null;
+        finTg.choreTime = 0;
+        finTg.choreFrame = 0;
+        if (finTg.anim) finTg.anim.bbR6 = false;
+      }
+      finTg = null;
+    };
+    const stopH4FinCam = () => {
+      if (G.camScript && G.camScript._javiH4Fin) G.camScript = null;
+    };
+    const startH4FinCam = () => {
+      if (!f.isPlayer || G.camScript) return;
+      finCamPos = camera.position.clone();
+      finCamLook = chestOf(f).clone();
+      finCamRoll = 0;
+      G.camScript = {
+        _javiH4Fin: true,
+        fn(dt) {
+          if (!finActive || !f.alive || !f.action) return false;
+          const fk = Math.max(0, f.action.t - finT0);
+          const F0 = finDir, R0 = new V3(-F0.z, 0, F0.x);
+          const wantPos = new V3(), wantLook = finPinPos.clone().add(new V3(0, 0.9, 0));
+          let wantFov = 60, wantRoll = 0, lerpSpd = 12;
+
+          if (fk < 0.34) {
+            // Sigue la caída directa de Javi hasta clavarse sobre la jabalina
+            const u = ez(fk / 0.34);
+            wantPos.copy(finPinPos).addScaledVector(R0, 5.2 - u * 0.9).addScaledVector(F0, -2.4 + u * 0.4);
+            wantPos.y = mix(finStartPos.y + 1.4, finPinPos.y + 1.85, u);
+            wantLook.copy(finPinPos).lerp(chestOf(f), 0.35 * (1 - u)).add(new V3(0, 0.85, 0));
+            wantFov = 66 - u * 6;
+            wantRoll = -0.035 * u;
+            lerpSpd = 13;
+          } else if (fk < 0.72) {
+            // Contrapicado cerrado mostrando a Javi hundiendo la estaca dorada
+            const u = smooth((fk - 0.34) / 0.38);
+            wantPos.copy(finPinPos).addScaledVector(R0, 4.3 - u * 0.85).addScaledVector(F0, -2.0 + u * 0.4);
+            wantPos.y = finPinPos.y + 1.65 - u * 0.35;
+            wantLook.copy(finPinPos).add(new V3(0, 0.95, 0));
+            wantFov = 60 - u * 8;
+            wantRoll = -0.04 * u;
+            lerpSpd = 11;
+          } else {
+            // Pullback amplio mostrando el pilar dorado + mortal atrás arrancando la lanza
+            const u = ez((fk - 0.72) / 0.84);
+            wantPos.copy(finPinPos).addScaledVector(R0, 3.45 + u * 4.2).addScaledVector(F0, -1.6 - u * 2.2);
+            wantPos.y = finPinPos.y + 1.3 + u * 1.4;
+            wantLook.copy(finPinPos).lerp(chestOf(f), 0.45).add(new V3(0, 1.0, 0));
+            wantFov = 74 - u * 14;
+            wantRoll = 0.04 * (1 - u);
+            lerpSpd = 9.5;
+          }
+          const lk = Math.min(1, dt * lerpSpd);
+          finCamPos.lerp(wantPos, lk);
+          finCamLook.lerp(wantLook, lk);
+          finCamRoll += (wantRoll - finCamRoll) * Math.min(1, dt * 10);
+          camera.position.copy(finCamPos);
+          if (G.shake > 0) {
+            const sh = G.shake * 0.28;
+            camera.position.x += rand(-sh, sh); camera.position.y += rand(-sh, sh); camera.position.z += rand(-sh, sh);
+          }
+          camera.up.set(0, 1, 0);
+          camera.lookAt(finCamLook);
+          const tr = finCamRoll + (CAMFX.roll || 0);
+          if (Math.abs(tr) > 1e-4) camera.rotateZ(tr);
+          cam.fov += (wantFov - cam.fov) * Math.min(1, dt * 11);
+          camera.fov = cam.fov;
+          camera.updateProjectionMatrix();
+          return true;
+        },
+        cleanup: stopH4FinCam,
+      };
+    };
+    const syncH4FinActors = (fk, dt) => {
+      if (!finActive || !finPinPos) return;
+      const F0 = finDir;
+      const standRaw = clampArena(new V3(finPinPos.x - F0.x * 0.65, finPinPos.y, finPinPos.z - F0.z * 0.65), 0.9);
+      standRaw.y = groundAt(standRaw.x, standRaw.z, finPinPos.y + 0.6);
+      const backRaw = clampArena(new V3(finPinPos.x - F0.x * 2.55, finPinPos.y, finPinPos.z - F0.z * 2.55), 0.9);
+      backRaw.y = groundAt(backRaw.x, backRaw.z, finPinPos.y + 0.6);
+
+      if (fk < 0.34) {
+        const u = clamp(fk / 0.34, 0, 1);
+        const k2 = u * u;
+        f.pos.set(mix(finStartPos.x, standRaw.x, u), mix(finStartPos.y, standRaw.y, k2), mix(finStartPos.z, standRaw.z, u));
+        f.onGround = false;
+      } else if (fk < 0.94) {
+        f.pos.copy(standRaw);
+        f.onGround = true;
+      } else if (fk < 1.28) {
+        const u = smooth((fk - 0.94) / 0.34);
+        f.pos.set(mix(standRaw.x, backRaw.x, u), mix(standRaw.y, backRaw.y, u) + 1.65 * Math.sin(u * Math.PI), mix(standRaw.z, backRaw.z, u));
+        f.onGround = false;
+      } else {
+        f.pos.copy(backRaw);
+        f.onGround = true;
+      }
+      f.vel.set(0, 0, 0);
+      f.yaw = Math.atan2(F0.x, F0.z);
+      if (f.model && f.model.root) {
+        f.model.root.position.copy(f.pos);
+        f.model.root.rotation.y = f.yaw;
+        f.model.root.updateMatrixWorld(true);
+      }
+      if (finTg && !finTg.remote && finTg.alive && fk < 0.72) {
+        finTg.pos.copy(finPinPos);
+        finTg.vel.set(0, 0, 0);
+        finTg.onGround = true;
+        finTg.stun = Math.max(finTg.stun, 1.8);
+        finTg.yaw = Math.atan2(-F0.x, -F0.z);
+        if (finTg.choreTrack && finTg.anim && dt > 0) {
+          finTg.anim.bbR6 = true;
+          finTg.anim.play(finTg.choreTrack, Math.min(1.56, fk), dt, true);
+          finTg.choreTime = Math.min(1.56, fk);
+          finTg.choreFrame = G.time;
+        }
+        if (finTg.model && finTg.model.root) {
+          finTg.model.root.position.copy(finTg.pos);
+          finTg.model.root.rotation.y = finTg.yaw;
+          finTg.model.root.updateMatrixWorld(true);
+        }
+      }
+    };
 
     const mix = (a, b, u) => a + (b - a) * u;
 
@@ -1214,42 +2999,107 @@ CF.mover('javiDive', function (f, o) {
       if (exploded) return;
       exploded = true;
       const hitCenter = new V3(gp.x, gp.y, gp.z);
-      hab4MeteorExplosion(hitCenter, col, rad);
-      sfx('an_explosion', hitCenter); sfx('an_debris', hitCenter, 1.0);
-      sfx('an_hit_heavy', hitCenter);
-      shakeFrom(hitCenter, 0.64);
-      if (typeof worldDamage === 'function') worldDamage(hitCenter, rad, 1, dmg, f.destPow || 1);
-
+      const victims = [];
       for (const g of enemiesOf(f)) {
         if (!g.alive) continue;
         const c = chestOf(g);
         const horizDist = Math.hypot(c.x - hitCenter.x, c.z - hitCenter.z);
         const vertDist = Math.abs(c.y - hitCenter.y);
         if (horizDist <= rad + 0.65 && vertDist <= rad + 2.2) {
-          const outDir = new V3(g.pos.x - hitCenter.x, 0, g.pos.z - hitCenter.z);
-          if (outDir.lengthSq() < 0.01) outDir.copy(fwd(f.yaw));
-          const wasAlive = g.alive;
-          applyHit(f, g, {
-            dmg,
-            kb: 16,
-            up: 9.8,
-            ragdoll: 1.3,
-            guardBreak: true,
-            noRC: true,
-            otg: true,
-            color: col,
-            hitstop: 0.11,
-            shake: 0.52,
-            sound: 'm1_4',
-            dir: outDir
-          });
-          if (wasAlive && !g.alive && !finisherDone) {
-            finisherDone = true;
-            impactFrame('#38e8ff', 0.12);
-            lightColumn(hitCenter, '#ffd86b', 24, { r: 2.8, dur: 0.65 });
-            popText(new V3(hitCenter.x, hitCenter.y + 2.2, hitCenter.z), '¡LANZA METEÓRICA!', '#ffd86b');
-            if (G) G.slowT = Math.max(G.slowT || 0, 0.28);
+          victims.push({ g, dist: horizDist });
+        }
+      }
+      victims.sort((a, b) => a.dist - b.dist);
+      // Variante de Muerte H4 ("Estaca Celestial"): si la jabalina impacta directamente a una víctima con poca vida (<= 19 HP)
+      let finCand = null;
+      if (!handedOff && !finActive && act.t > 0) {
+        const bestEntry = victims.find(v => !v.g.remote && v.g.hp <= 19 && !v.g.blocking);
+        if (bestEntry) finCand = bestEntry.g;
+      }
+      if (finCand) {
+        const pinRaw = clampArena(finCand.pos.clone(), 0.9);
+        const pinY = groundAt(pinRaw.x, pinRaw.z, gp.y + 0.6);
+        const pinPt = new V3(pinRaw.x, pinY, pinRaw.z);
+        const stageDmg = Math.max(0.15, Math.min(3.5, finCand.hp * 0.35));
+        const resPin = applyHit(f, finCand, { dmg: stageDmg, kb: 0, up: 0, guardBreak: true, otg: true, stun: 2.6, color: '#ffd86b', hitstop: .065, shake: .36, sound: 'm1_3', dir: fwd(f.yaw) });
+        if (resPin === true && finCand.alive) {
+          // Dañar normalmente a cualquier otro enemigo secundario en el área
+          for (const { g } of victims) {
+            if (g === finCand || !g.alive) continue;
+            const outDir = new V3(g.pos.x - hitCenter.x, 0, g.pos.z - hitCenter.z);
+            if (outDir.lengthSq() < 0.01) outDir.copy(fwd(f.yaw));
+            applyHit(f, g, { dmg, kb: 16, up: 9.8, ragdoll: 1.3, guardBreak: true, noRC: true, otg: true, color: col, hitstop: 0.11, shake: 0.52, sound: 'm1_4', dir: outDir });
           }
+          if (typeof worldDamage === 'function') worldDamage(pinPt, rad * 0.75, 1, dmg * 0.5, f.destPow || 1);
+          hab4JumpHalo(pinPt, '#ffd86b');
+          sfx('an_pierce', pinPt, 1.0); sfx('an_hit_heavy', pinPt, .95);
+          // Deja la jabalina gigante clavada verticalmente en el cuerpo/pecho de la víctima
+          if (spearMesh) {
+            spearMesh.position.set(pinPt.x, pinPt.y + 1.15, pinPt.z);
+            spearMesh.quaternion.setFromUnitVectors(new V3(0, 0, 1), new V3(0, -1, 0));
+          }
+          if (f.spear) f.spear.visible = false;
+          f.spearOut = false;
+
+          finActive = true;
+          finT0 = act.t;
+          finTg = finCand;
+          finStartPos = f.pos.clone();
+          finPinPos = pinPt;
+          const toPin = pinPt.clone().sub(f.pos); toPin.y = 0;
+          finDir = toPin.lengthSq() > 0.05 ? toPin.normalize() : fwd(f.yaw);
+          finLand = finBlast = finPull = false; finSpkT = 0;
+
+          act.bbClip = 'habilidad_4_finisher';
+          act.bbStart = act.t;
+          act.dur = act.t + 1.56;
+          act.armor = true;
+          f.iframes = Math.max(f.iframes, 1.65);
+          caught = true;
+          act.postPose = (_a, _t, dt2) => {
+            if (finActive) syncH4FinActors(Math.max(0, _t - finT0), dt2);
+          };
+          endAction(finTg);
+          finTg.blocking = false; finTg.cineLock = f; finTg.grabbed = true; finTg.ragdoll = 0; finTg.stun = 2.6;
+          finTg.choreTrack = javiBBTrack('habilidad_4_finisher_victima', 'javi');
+          finTg.choreTime = 0; finTg.choreFrame = G.time;
+          if (finTg.anim) finTg.anim.bbR6 = true;
+          startH4FinCam();
+          return;
+        }
+      }
+
+      hab4MeteorExplosion(hitCenter, col, rad);
+      sfx('an_explosion', hitCenter); sfx('an_debris', hitCenter, 1.0);
+      sfx('an_hit_heavy', hitCenter);
+      shakeFrom(hitCenter, 0.64);
+      if (typeof worldDamage === 'function') worldDamage(hitCenter, rad, 1, dmg, f.destPow || 1);
+
+      for (const { g } of victims) {
+        if (!g.alive) continue;
+        const outDir = new V3(g.pos.x - hitCenter.x, 0, g.pos.z - hitCenter.z);
+        if (outDir.lengthSq() < 0.01) outDir.copy(fwd(f.yaw));
+        const wasAlive = g.alive;
+        applyHit(f, g, {
+          dmg,
+          kb: 16,
+          up: 9.8,
+          ragdoll: 1.3,
+          guardBreak: true,
+          noRC: true,
+          otg: true,
+          color: col,
+          hitstop: 0.11,
+          shake: 0.52,
+          sound: 'm1_4',
+          dir: outDir
+        });
+        if (wasAlive && !g.alive && !finisherDone) {
+          finisherDone = true;
+          impactFrame('#38e8ff', 0.12);
+          lightColumn(hitCenter, '#ffd86b', 24, { r: 2.8, dur: 0.65 });
+          popText(new V3(hitCenter.x, hitCenter.y + 2.2, hitCenter.z), '¡LANZA METEÓRICA!', '#ffd86b');
+          if (G) G.slowT = Math.max(G.slowT || 0, 0.28);
         }
       }
     };
@@ -1328,6 +3178,64 @@ CF.mover('javiDive', function (f, o) {
         }
       },
       tick(a, t, dt) {
+        if (finActive) {
+          const fk = t - finT0;
+          syncH4FinActors(fk, 0);
+          if (!finLand && fk >= 0.34) {
+            finLand = true;
+            sfx('tsb_spear_plant', finPinPos, 1.0); sfx('an_elec_charge', finPinPos, .95);
+            if (typeof VFX3D !== 'undefined') VFX3D.vortexCharge3D(finPinPos, '#ffd86b', { scale: 1.25, dur: .42 });
+            animeDustRing(finPinPos, 14, 3.4, '#ffd86b');
+            if (f.isPlayer) G.shake = Math.max(G.shake, .34);
+          }
+          if (fk >= 0.34 && fk < 0.72) {
+            finSpkT -= dt;
+            if (finSpkT <= 0) {
+              finSpkT = 0.085;
+              animeLightning(new V3(finPinPos.x + rand(-.9, .9), finPinPos.y + 2.4, finPinPos.z + rand(-.9, .9)), finPinPos, '#ffd86b', { dur: .14, segs: 6, thick: .03, branches: 1 });
+              sfx('an_zap', finPinPos, .52);
+            }
+          }
+          if (!finBlast && fk >= 0.72) {
+            finBlast = true;
+            const tgSnap = finTg;
+            const gp = finPinPos.clone();
+            releaseH4Fin();
+            if (tgSnap) {
+              tgSnap.pos.copy(gp);
+              if (tgSnap.alive) {
+                applyHit(f, tgSnap, { dmg: 26, kb: 19, up: 10.5, ragdoll: 1.85, guardBreak: true, noRC: true, otg: true, dir: finDir, color: '#ffd86b', hitstop: .11, shake: .62, sound: 'm1_4' });
+              }
+            }
+            crackDecal(new V3(gp.x, gp.y + .02, gp.z), 5.2);
+            hab4MeteorExplosion(gp, '#ffd86b', rad * 1.2);
+            if (typeof VFX3D !== 'undefined') {
+              VFX3D.awakenBurst3D(gp, '#ffd86b', { scale: 1.35, dur: .90 });
+              VFX3D.pillar3D(gp, '#ffd86b', { height: 28, radius: 1.9, dur: .78 });
+              VFX3D.slashArc3D(new V3(gp.x, gp.y + 1.0, gp.z), f.yaw, '#7be9ff', { scale: 1.9, tilt: -.10, dir: 1, dur: .30 });
+            }
+            animeImpactSequence('#ffd86b');
+            lightColumn(gp, '#ffd86b', 28, { r: 3.1, dur: .72 });
+            worldDamage(gp, rad * 1.1, 1.5, 18, f.destPow || 1);
+            sfx('tsb_boom_epic', gp, 1.0); sfx('an_explosion', gp, 1.0); sfx('an_thunder', gp, 1.0); sfx('an_debris', gp, 1.0);
+            popText(new V3(gp.x, gp.y + 2.3, gp.z), '¡JUICIO DEL DRAGÓN!', '#ffd86b', 30);
+            if (f.isPlayer) {
+              impactFrame('#ffd86b', .12);
+              screenFlash(.24);
+              camWarp(.88, 1);
+              G.fovKick = Math.max(G.fovKick || 0, 16);
+              G.shake = Math.max(G.shake, .82);
+              G.linesI = 1;
+              G.slowT = Math.max(G.slowT || 0, .26);
+            }
+          }
+          if (!finPull && fk >= 0.92) {
+            finPull = true;
+            cleanupSpear();
+            sfx('an_shing', f.pos, .95); sfx('an_jump_air', f.pos, .90); sfx('tsb_glint', f.pos, .80);
+          }
+          return;
+        }
         if ((airStart ? t >= 0.08 : jumped && t >= 0.18) && !f.onGround) {
           f.s4LinkUntil = G.time + 0.90;
           f.s4LinkCtx = { aimPt: impactPos || aimPt, thrown, direct: directTarget };
@@ -1434,6 +3342,9 @@ CF.mover('javiDive', function (f, o) {
         }
       },
       onEnd() {
+        finActive = false;
+        stopH4FinCam();
+        releaseH4Fin();
         cleanupSpear();
         if (!handedOff) {
           if (!f.onGround && (airStart || jumped)) {
@@ -1516,6 +3427,10 @@ CF.mover('whirl', function (f, o) {
     let hitTg = null, kickAt = -1, kickDir = null, vStartPos = null, chaseStartPos = null;
     let b2 = false, b3 = false, b4 = false, apexDone = false, b5 = false, finisherDone = false;
     let pairOrigin = null, pairDir = null, advCur = 0, advTarget = 0, gapCur = 1.85, gapTarget = 1.85;
+    let finActive = false, finT0 = 0, finOrigin = null, finImpactPt = null, finDir = null;
+    let finB1 = false, finB2 = false, finB3 = false, finApex = false, finSlam = false, finPull = false;
+    let finCamPos = null, finCamLook = null, finCamRoll = 0, finTrailT = 0;
+    const ez = u => 1 - Math.pow(1 - clamp(u, 0, 1), 3);
 
     const smooth = u => { const c = clamp(u, 0, 1); return c * c * (3 - 2 * c); };
     const mix = (a, b, u) => a + (b - a) * u;
@@ -1545,6 +3460,144 @@ CF.mover('whirl', function (f, o) {
         if (hitTg.anim) hitTg.anim.bbR6 = false;
       }
     };
+    const stopH3FinCam = () => {
+      if (G.camScript && G.camScript._javiH3Fin) G.camScript = null;
+    };
+    const startH3FinCam = () => {
+      if (!f.isPlayer || G.camScript) return;
+      finCamPos = camera.position.clone();
+      finCamLook = chestOf(f).clone();
+      finCamRoll = 0;
+      G.camScript = {
+        _javiH3Fin: true,
+        fn(dt) {
+          if (!finActive || !f.alive || !f.action) return false;
+          const fk = Math.max(0, f.action.t - finT0);
+          const F0 = finDir, R0 = new V3(-F0.z, 0, F0.x);
+          const focusP = (hitTg && hitTg.alive && fk < 1.00)
+            ? finImpactPt.clone().add(new V3(0, 0.85, 0))
+            : chestOf(f).clone().addScaledVector(F0, 1.4);
+          const wantPos = new V3(), wantLook = focusP.clone();
+          let wantFov = 60, wantRoll = 0, lerpSpd = 12;
+
+          if (fk < 0.78) {
+            // Plano orbital bajo a ras del piso mostrando el tornado en pértiga (3 vueltas)
+            const u = smooth(fk / 0.78);
+            const ang = (u - 0.25) * 1.45;
+            wantPos.copy(finImpactPt).addScaledVector(R0, 5.4 * Math.cos(ang)).addScaledVector(F0, 5.4 * Math.sin(ang));
+            wantPos.y = finImpactPt.y + 1.9 + u * 0.6;
+            wantFov = 60 + u * 6;
+            wantRoll = -0.05 * Math.sin(u * Math.PI);
+            lerpSpd = 13;
+          } else if (fk < 1.02) {
+            // Se pega al costado izquierdo de Javi viendo cargar y detonar el batazo horizontal
+            const u = smooth((fk - 0.78) / 0.24);
+            wantPos.copy(finImpactPt).addScaledVector(R0, 4.8 - u * 0.6).addScaledVector(F0, -2.6 + u * 0.6);
+            wantPos.y = finImpactPt.y + 1.85;
+            wantFov = 64 - u * 4;
+            wantRoll = -0.04 * u;
+            lerpSpd = 14;
+          } else {
+            // Sigue la dirección del misil horizontal + pullback con shockwave
+            const u = ez((fk - 1.02) / 0.46);
+            wantPos.copy(finImpactPt).addScaledVector(R0, 4.2 + u * 2.4).addScaledVector(F0, -2.0 - u * 1.4);
+            wantPos.y = finImpactPt.y + 1.85 + u * 0.45;
+            wantLook.copy(finImpactPt).addScaledVector(F0, 2.2 * (1 - u * 0.6)).add(new V3(0, 0.9, 0));
+            wantFov = 74 - u * 14;
+            wantRoll = 0.04 * (1 - u);
+            lerpSpd = 10;
+          }
+          const lk = Math.min(1, dt * lerpSpd);
+          finCamPos.lerp(wantPos, lk);
+          finCamLook.lerp(wantLook, lk);
+          finCamRoll += (wantRoll - finCamRoll) * Math.min(1, dt * 10);
+          camera.position.copy(finCamPos);
+          if (G.shake > 0) {
+            const sh = G.shake * 0.28;
+            camera.position.x += rand(-sh, sh); camera.position.y += rand(-sh, sh); camera.position.z += rand(-sh, sh);
+          }
+          camera.up.set(0, 1, 0);
+          camera.lookAt(finCamLook);
+          const tr = finCamRoll + (CAMFX.roll || 0);
+          if (Math.abs(tr) > 1e-4) camera.rotateZ(tr);
+          cam.fov += (wantFov - cam.fov) * Math.min(1, dt * 11);
+          camera.fov = cam.fov;
+          camera.updateProjectionMatrix();
+          return true;
+        },
+        cleanup: stopH3FinCam,
+      };
+    };
+    const computeH3FinPos = (fk) => {
+      const F0 = finDir, R0 = new V3(-F0.z, 0, F0.x);
+      const imp = finImpactPt;
+      const impGy = groundAt(imp.x, imp.z, imp.y + 0.8);
+      // Víctima SIEMPRE en el suelo hasta el batazo horizontal en 1.00s (cero elevación aérea!)
+      const vp = new V3(imp.x, impGy, imp.z);
+
+      const ap = new V3();
+      if (fk < 0.16) {
+        const u = smooth(fk / 0.16);
+        const sx = mix(finOrigin.x, imp.x - F0.x * 1.45, u);
+        const sz = mix(finOrigin.z, imp.z - F0.z * 1.45, u);
+        ap.set(sx, groundAt(sx, sz, finOrigin.y + 0.6), sz);
+      } else if (fk < 0.76) {
+        // 3 vueltas horizontales en órbita cerrada alrededor de la víctima caída
+        const u = clamp((fk - 0.16) / 0.60, 0, 1);
+        const ang = Math.PI + u * TAU * 1.85;
+        const rad = 1.55;
+        const ax = imp.x + F0.x * Math.cos(ang) * rad + R0.x * Math.sin(ang) * rad;
+        const az = imp.z + F0.z * Math.cos(ang) * rad + R0.z * Math.sin(ang) * rad;
+        ap.set(ax, groundAt(ax, az, impGy + 0.6) + 0.35 * Math.sin(u * Math.PI), az);
+      } else {
+        // Planta los pies atrás-izquierda para meter el batazo horizontal homerun hacia `finDir`
+        const u = smooth(Math.min(1, (fk - 0.76) / 0.24));
+        const lastAng = Math.PI + TAU * 1.85;
+        const sx = imp.x + F0.x * Math.cos(lastAng) * 1.55 + R0.x * Math.sin(lastAng) * 1.55;
+        const sz = imp.z + F0.z * Math.cos(lastAng) * 1.55 + R0.z * Math.sin(lastAng) * 1.55;
+        const gx = imp.x - F0.x * 1.55, gz = imp.z - F0.z * 1.55;
+        const px = mix(sx, gx, u), pz = mix(sz, gz, u);
+        ap.set(px, groundAt(px, pz, impGy + 0.6), pz);
+      }
+      const ac = clampArena(ap, 0.9), vc = clampArena(vp, 0.9);
+      ap.x = ac.x; ap.z = ac.z; vp.x = vc.x; vp.z = vc.z;
+      return { ap, vp };
+    };
+    const syncH3FinActors = (fk, dt) => {
+      if (!finActive || !finImpactPt) return;
+      const { ap, vp } = computeH3FinPos(fk);
+      f.pos.copy(ap);
+      f.vel.set(0, 0, 0);
+      f.onGround = (fk <= 0.18 || fk >= 0.74);
+      if (fk < 0.78 && Math.hypot(vp.x - f.pos.x, vp.z - f.pos.z) > 0.20) {
+        f.yaw = yawTo(f, { pos: vp });
+      } else {
+        f.yaw = Math.atan2(finDir.x, finDir.z);
+      }
+      if (f.model && f.model.root) {
+        f.model.root.position.copy(f.pos);
+        f.model.root.rotation.y = f.yaw;
+        f.model.root.updateMatrixWorld(true);
+      }
+      if (hitTg && !hitTg.remote && hitTg.alive && fk < 1.00) {
+        hitTg.pos.copy(vp);
+        hitTg.vel.set(0, 0, 0);
+        hitTg.onGround = true;
+        hitTg.stun = Math.max(hitTg.stun, 1.8);
+        hitTg.yaw = Math.atan2(-finDir.x, -finDir.z);
+        if (hitTg.choreTrack && hitTg.anim && dt > 0) {
+          hitTg.anim.bbR6 = true;
+          hitTg.anim.play(hitTg.choreTrack, Math.min(1.48, fk), dt, true);
+          hitTg.choreTime = Math.min(1.48, fk);
+          hitTg.choreFrame = G.time;
+        }
+        if (hitTg.model && hitTg.model.root) {
+          hitTg.model.root.position.copy(hitTg.pos);
+          hitTg.model.root.rotation.y = hitTg.yaw;
+          hitTg.model.root.updateMatrixWorld(true);
+        }
+      }
+    };
 
     const triggerFinisher = (g, F) => {
       if (finisherDone || !g) return;
@@ -1568,7 +3621,12 @@ CF.mover('whirl', function (f, o) {
         hitSet.add(g);
         const wasAlive = g.alive;
         if (g.ragdoll > 0 && !isFinal) g.ragdoll = 0;
-        const res = applyHit(f, g, hitOpts);
+        let opts = hitOpts;
+        if (!isFinal && !g.remote && g.hp <= 22) {
+          const safeDmg = g.hp > 2.0 ? Math.min(opts.dmg || 0, Math.max(0.25, g.hp - 1.5)) : Math.max(0.1, g.hp * 0.25);
+          opts = { ...opts, dmg: safeDmg };
+        }
+        const res = applyHit(f, g, opts);
         if (res === true) {
           f.lastM1Target = g;
           f.lastM1Time = G.time;
@@ -1604,11 +3662,14 @@ CF.mover('whirl', function (f, o) {
         for (const g of G.fighters) if (g !== f && g.alive && dist2d(f, g) < 14) javiSpeak(g, 'reac_torbellino');
       },
       onEnd: () => {
+        finActive = false;
+        stopH3FinCam();
         unplantSpear();
         releaseVictim();
         f.vel.x = 0; f.vel.z = 0;
       },
       postPose: (_act, _t, dt) => {
+        if (finActive) { syncH3FinActors(Math.max(0, _act.t - finT0), dt); return; }
         if (!hitTg || !hitTg.alive || !hitTg.choreTrack || hitTg.remote) return;
         // Mantiene 0.000s de desfase entre el clip de Javi (t>=1.32s) y los impactos de la víctima!
         const vk = _act.t < 1.32
@@ -1630,6 +3691,94 @@ CF.mover('whirl', function (f, o) {
         }
       },
       tick: (a, t, dt) => {
+        if (finActive) {
+          const fk = t - finT0;
+          syncH3FinActors(fk, 0);
+          // 0.16s: Barrido rasante derribando al rival + vórtice ciclónico alrededor
+          if (!finB1 && fk >= 0.16) {
+            finB1 = true;
+            sfx('an_swing_heavy', f.pos, 1.0); sfx('tsb_whoosh', f.pos, .90);
+            hab3WhirlBlade(f, '#38f5d2', { tilt: .08, r: 2.8, y: .45, len: TAU * .80, dur: .24, dir: -1 });
+            hab3CycloneVortex(finImpactPt, '#38f5d2', { r: 3.4, h: 4.0, dur: .80 });
+            if (typeof VFX3D !== 'undefined') VFX3D.vortexCharge3D(finImpactPt, '#38f5d2', { scale: 1.25, dur: .62 });
+            if (hitTg && hitTg.alive) applyHit(f, hitTg, { dmg: 0.15, kb: 0, up: 0, stun: 2.0, otg: true, dir: finDir, color: '#38f5d2', hitstop: .035, shake: .22, sound: 'm1_2' });
+          }
+          // Estela continua mientras orbita en el suelo
+          if (fk >= 0.18 && fk < 0.78) {
+            finTrailT -= dt;
+            if (finTrailT <= 0) {
+              finTrailT = .052;
+              ghost(f, '#38f5d2', .34, .14);
+              animeDustRing(finImpactPt, 8, 2.6, '#7ef6ff');
+            }
+          }
+          // 0.36s y 0.56s: Golpes 2 y 3 del tornado orbital al ras del suelo
+          if (!finB2 && fk >= 0.36) {
+            finB2 = true;
+            sfx('an_swing', f.pos, .98); sfx('an_zap', f.pos, .85);
+            hab3WhirlBlade(f, '#6ef3ff', { tilt: .12, r: 2.9, y: .55, len: TAU * .88, dur: .24, dir: 1 });
+            if (typeof VFX3D !== 'undefined') VFX3D.slashArc3D(chestOf(f), f.yaw, '#38f5d2', { scale: 1.4, tilt: .12, dir: 1, dur: .22 });
+            if (hitTg && hitTg.alive) {
+              applyHit(f, hitTg, { dmg: 0.15, kb: 0, up: 0, stun: 2.0, otg: true, dir: finDir, color: '#38f5d2', hitstop: .035, shake: .24, sound: 'm1_3' });
+              hab3CycloneCatch(chestOf(hitTg), finDir, '#38f5d2', { size: 2.1, dur: .20 });
+            }
+          }
+          if (!finB3 && fk >= 0.56) {
+            finB3 = true;
+            sfx('an_swing_heavy', f.pos, .98); sfx('an_zap', f.pos, .90);
+            hab3WhirlBlade(f, '#38f5d2', { tilt: -.12, r: 3.0, y: .60, len: TAU * .90, dur: .24, dir: -1 });
+            if (typeof VFX3D !== 'undefined') VFX3D.slashArc3D(chestOf(f), f.yaw, '#6ef3ff', { scale: 1.45, tilt: -.12, dir: -1, dur: .22 });
+            if (hitTg && hitTg.alive) {
+              applyHit(f, hitTg, { dmg: 0.15, kb: 0, up: 0, stun: 2.0, otg: true, dir: finDir, color: '#38f5d2', hitstop: .04, shake: .28, sound: 'm1_3' });
+              hab3CycloneCatch(chestOf(hitTg), finDir, '#ffd86b', { heavy: true, size: 2.4, dur: .22 });
+            }
+          }
+          // 0.78s: Frena cargando el batazo homerun a dos manos
+          if (!finApex && fk >= 0.78) {
+            finApex = true;
+            sfx('an_elec_charge', f.pos, .95); sfx('an_shing', f.pos, .85);
+            hab3ApexHalo(spearPt(22), '#38f5d2');
+            animeEyeGlint(front(f, .18, 1.54), '#ffffff', .24);
+          }
+          // 1.00s: ¡BATAZO HORIZONTAL HOMERUN! Dispara a la víctima en línea recta con túnel sónico!
+          if (!finSlam && fk >= 1.00) {
+            finSlam = true;
+            const tgSnap = hitTg;
+            const gp = finImpactPt.clone();
+            releaseVictim();
+            if (tgSnap) {
+              tgSnap.pos.copy(gp);
+              if (tgSnap.alive) {
+                applyHit(f, tgSnap, { dmg: 24, kb: 36, up: 5.2, ragdoll: 1.9, guardBreak: true, noRC: true, otg: true, dir: finDir, color: '#38f5d2', hitstop: .10, shake: .58, sound: 'm1_4' });
+              }
+            }
+            if (typeof VFX3D !== 'undefined') {
+              VFX3D.sonicCone3D(chestOf(f).clone().addScaledVector(finDir, .8), finDir, '#38f5d2', { scale: 1.8, dur: .48 });
+              VFX3D.slashArc3D(chestOf(f), f.yaw, '#ffd86b', { scale: 1.9, tilt: .08, dir: 1, dur: .30 });
+              VFX3D.awakenBurst3D(gp, '#38f5d2', { scale: 1.1, dur: .74 });
+            }
+            animeImpactSequence('#38f5d2');
+            hab3GroundCrater(f.pos.clone(), finDir.clone().negate(), col, { r: 3.4, dur: .55, rocks: 12 });
+            hab3CycloneCatch(chestOf(f).clone().addScaledVector(finDir, 1.4), finDir, '#ffffff', { heavy: true, size: 3.2, dur: .36 });
+            lightColumn(gp, '#38f5d2', 22, { r: 2.5, dur: .58 });
+            sfx('tsb_boom_epic', gp, 1.0); sfx('an_explosion', gp, .95); sfx('an_thunder', gp, .95); sfx('an_swing_heavy', f.pos, 1.0);
+            popText(new V3(gp.x, gp.y + 2.0, gp.z), '¡TORBELLINO IMPARABLE!', '#38f5d2', 28);
+            if (f.isPlayer) {
+              impactFrame('#38f5d2', .11);
+              screenFlash(.20);
+              camWarp(.80, 1);
+              G.fovKick = Math.max(G.fovKick || 0, 14);
+              G.shake = Math.max(G.shake, .72);
+              G.linesI = 1;
+              G.slowT = Math.max(G.slowT || 0, .22);
+            }
+          }
+          if (!finPull && fk >= 1.24) {
+            finPull = true;
+            sfx('tsb_glint', f.pos, .75);
+          }
+          return;
+        }
         if (t < .34) f.yaw = angLerp(f.yaw, aimYawFor(f), Math.min(1, dt * 8));
         const F = fwd(f.yaw);
 
@@ -1706,7 +3855,9 @@ CF.mover('whirl', function (f, o) {
             if (best.ragdoll > 0) best.ragdoll = 0;
             f.yaw = yawTo(f, best);
             const dAim = fwd(f.yaw);
-            const res = applyHit(f, best, { dmg: 4.5, stun: 3.3, kb: 0, up: 0, otg: true, dir: dAim, color: col, hitstop: .075, shake: .32, sound: 'm1_4' });
+            const lowHpKick = !best.remote && best.hp <= 22;
+            const kickDmg = lowHpKick ? (best.hp > 2.0 ? Math.min(4.5, Math.max(0.25, best.hp - 1.5)) : Math.max(0.1, best.hp * 0.25)) : 4.5;
+            const res = applyHit(f, best, { dmg: kickDmg, stun: 3.3, kb: 0, up: 0, otg: true, dir: dAim, color: col, hitstop: .075, shake: .32, sound: 'm1_4' });
             if (res === true) {
               f.lastM1Target = best; f.lastM1Time = G.time;
               hab3CycloneCatch(chestOf(best), dAim, '#6ef3ff', { heavy: true, size: 2.5, dur: .34 });
@@ -1865,6 +4016,28 @@ CF.mover('whirl', function (f, o) {
           sfx('an_elec_charge', f.pos, .8);
         }
 
+        // Rama de Muerte H3 ("Ciclón de Pértiga") tras la carga 2.88s si la víctima tiene poca vida (<= 13 HP)
+        if (!finActive && apexDone && !b5 && t >= 3.00 && hitTg && !hitTg.remote && hitTg.alive && hitTg.hp <= 13.0) {
+          finActive = true;
+          finT0 = t;
+          finOrigin = f.pos.clone();
+          finDir = fwd(f.yaw);
+          const impRaw = clampArena(hitTg.pos.clone().addScaledVector(finDir, 0.35), 1.0);
+          finImpactPt = new V3(impRaw.x, groundAt(impRaw.x, impRaw.z, impRaw.y + 0.6), impRaw.z);
+          a.bbClip = 'habilidad_3_finisher';
+          a.bbStart = t;
+          a.dur = t + 1.48;
+          a.armor = true;
+          f.iframes = Math.max(f.iframes, 1.68);
+          hitTg.choreTrack = javiBBTrack('habilidad_3_finisher_victima', 'javi');
+          hitTg.choreTime = 0;
+          hitTg.choreFrame = G.time;
+          hitTg.stun = 2.6;
+          if (hitTg.anim) hitTg.anim.bbR6 = true;
+          startH3FinCam();
+          return;
+        }
+
         // Proyección firme adelante hacia la estocada final (2.94s -> 3.08s)
         if (apexDone && !b5 && t >= 2.94) {
           advTarget = Math.max(advTarget, 1.55);
@@ -1883,6 +4056,571 @@ CF.mover('whirl', function (f, o) {
       },
     });
   });
+
+/* ===== personajes/javi/Skills/Ulti/Code/despertar_javi.js ===== */
+/* Despertar jugable (Ulti): Javicubito  ·  movimiento: javiDespertar
+   Vive en personajes/javi/Skills/Ulti/Code/ para mantener game.js limpio y modular.
+   Usa 5 clips separados en personajes/javi/Skills/Ulti/Animation/:
+     1) ulti_intro   (0.00 - 3.40s): se estira -> 2 saltitos -> saca lanza -> pose de velocista
+     2) ulti_correr  (loop 0.66s)  : carrera anime escalada (14 -> 27 m/s + arranque) que se dirige con la CÁMARA (mouse) + hitbox frontal
+     3) ulti_impulso (0.55s)       : 4 impulsos sónicos con distorsión de campo en cámara (camWarp)
+     4) ulti_cansado (2.20s)       : frenada derrapando fuerte -> apoyado en la lanza con 3 jadeos
+     5) ulti_serio   (1.60s)       : pausa fría -> mirada seria con ojos encendidos -> estallido despierto
+   Cámara: el intro tiene planos cinematográficos (G.camScript) y empalma detrás de Javi al arrancar a correr. */
+CF.mover('javiDespertar', function (f) {
+  javiActivateVoice(f, true);
+  const col = f.ch.color || '#38c8ff';
+  const T_INTRO = 3.40;
+  const T_SPRINT_END = 8.40; // 5.00s de carrera escalada
+  const T_TIRED_END = 10.60; // 2.20s frenada + 3 jadeos
+  const DUR = 12.20;         // 1.60s ponerse serio + estallido
+
+  const SURGES = [
+    { id: 's1', t0: 4.20, t1: 4.75, bank:  1, str: .74, bonus: 8.5 },
+    { id: 's2', t0: 5.40, t1: 5.95, bank: -1, str: .86, bonus: 9.5 },
+    { id: 's3', t0: 6.60, t1: 7.15, bank:  1, str: .98, bonus: 10.5 },
+    { id: 's4', t0: 7.70, t1: 8.25, bank: -1, str: 1.12, bonus: 11.5 },
+  ];
+
+  // Empieza con la lanza guardada en la espalda mientras se estira y da los 2 saltitos
+  if (f.spear && f.spearOut) setSpear(f, false);
+  f.vel.x = f.vel.z = 0;
+  f.blocking = false;
+  f.iframes = Math.max(f.iframes, DUR + .35);
+  sfx('ult', f.pos, .75);
+
+  // ---------------------------------------------------------------------------
+  // Cámara cinematográfica (solo el jugador local). cineCam(t0, t1, shot) instala un
+  // guion de cámara entre los segundos t0 y t1 del Ulti; shot(t) coloca la cámara con
+  // place(...) y devuelve { fov, roll }. Al terminar queda justo detrás de Javi.
+  // ---------------------------------------------------------------------------
+  const CS = { t: 0, on: !!f.isPlayer };
+  const _p = new V3(), _l = new V3();
+  const ez = k => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
+  const sm = k => { const u = clamp(k, 0, 1); return u * u * (3 - 2 * u); };
+  // ang 0 = de frente a Javi, PI/2 = a su derecha, PI = detrás
+  // El guion se puede espejar (SIDE: izquierda/derecha) y dar vuelta (FLIP: frente/espalda)
+  // para usar el lado con menos paredes. La última toma siempre termina detrás de Javi.
+  let SIDE = 1, FLIP = 0;
+  const xf = ang => (FLIP ? Math.PI - ang : ang) * SIDE;
+  const placeRaw = (ang, d, h, lookH) => {
+    const F = fwd(f.yaw), R = rightOf(f.yaw), P = f.pos, c = Math.cos(ang), s = Math.sin(ang);
+    _p.set(P.x + (F.x * c + R.x * s) * d, P.y + h, P.z + (F.z * c + R.z * s) * d);
+    _l.set(P.x, P.y + lookH, P.z);
+  };
+  const place = (ang, d, h, lookH) => placeRaw(xf(ang), d, h, lookH);
+  // última toma de cada guion: rodea a Javi hasta la posición exacta de la cámara de juego
+  const toGameplay = (k, ang0, d0, h0, l0) => {
+    const pitch = .22, dG = cam.dist * Math.cos(pitch), hG = 1.7 + Math.sin(pitch) * cam.dist;
+    const a0 = Math.atan2(Math.sin(xf(ang0)), Math.cos(xf(ang0)));   // ángulo real de partida
+    const a1 = a0 >= 0 ? Math.PI : -Math.PI;                          // rodea por el lado más corto hasta la espalda
+    placeRaw(a0 + k * (a1 - a0), d0 + k * (dG - d0), h0 + k * (hG - h0), l0 + k * (1.7 - l0));
+  };
+  // sin meterse bajo el suelo ni detrás de paredes; un "suelo" mucho más alto que Javi es un muro
+  const fitShot = () => {
+    const gy = groundAt(_p.x, _p.z, f.pos.y + 1.8);
+    if (gy > f.pos.y + 1.2) _p.lerpVectors(_l, _p, .35);
+    else if (_p.y < gy + .25) _p.y = gy + .25;
+    const wt = citySegment(_l, _p, .25, true);
+    if (wt < 1) _p.lerpVectors(_l, _p, Math.max(.28, wt - .06));
+  };
+  // cuánto se tapa un guion de cada lado: prueba varias tomas y elige el lado más despejado
+  const shotBlock = (shot, len, side, flip) => {
+    SIDE = side; FLIP = flip; let bad = flip ? .3 : 0;   // de frente se prefiere si no hay paredes
+    for (let i = 0; i <= 8; i++) {
+      shot(len * i / 8);
+      const gy = groundAt(_p.x, _p.z, f.pos.y + 1.8);
+      if (gy > f.pos.y + 1.2) bad += 1;
+      bad += 1 - citySegment(_l, _p, .25, true);
+    }
+    return bad;
+  };
+  const cineCam = (t0, t1, shot) => {
+    if (!CS.on) return;
+    try {
+      let best = null;
+      for (const [sd, fl] of [[1, 0], [-1, 0], [1, 1], [-1, 1]]) { const b = shotBlock(shot, t1 - t0, sd, fl); if (!best || b < best[0] - .2) best = [b, sd, fl]; }
+      SIDE = best[1]; FLIP = best[2];
+    } catch (e) { SIDE = 1; FLIP = 0; }
+    document.body.classList.add('cine');
+    G.camScript = {
+      fn(dt) {
+        const t = CS.t;
+        if (!f.alive || !f.action || f.action.name !== 'javiAwaken' || t >= t1 || t < t0) return false;
+        const r = shot(t - t0) || {};
+        let fov = r.fov || 45;
+        fitShot();
+        // temblor y golpes de FOV (la cámara normal no corre mientras hay guion)
+        if (G.shake > 0) { const s = G.shake * .3; _p.x += rand(-s, s); _p.y += rand(-s, s); _p.z += rand(-s, s); G.shake = Math.max(0, G.shake - dt * 2.2); }
+        fov += G.fovKick; G.fovKick = Math.max(0, G.fovKick - dt * 13);
+        camera.position.copy(_p);
+        camera.up.set(0, 1, 0);
+        camera.lookAt(_l);
+        if (r.roll || CAMFX.roll) camera.rotateZ((r.roll || 0) + CAMFX.roll);
+        fov = clamp(fov * (1 - CAMFX.zoom * .1), 18, 100);
+        cam.fov = fov; camera.fov = fov; camera.updateProjectionMatrix();
+        return true;
+      },
+      cleanup() {
+        document.body.classList.remove('cine');
+        cam.yaw = f.yaw; cam.pitch = .22;   // la cámara de juego queda justo detrás
+      },
+    };
+  };
+
+  // Intro: estiramiento -> saltitos -> saca la lanza -> se agacha -> barrido a la espalda
+  const hop = t => {   // la mirada sigue los dos saltitos de la animación
+    const a = (t0, t1, h) => (t > t0 && t < t1) ? h * Math.sin(Math.PI * (t - t0) / (t1 - t0)) : 0;
+    return a(1.30, 1.58, .22) + a(1.72, 2.04, .32);
+  };
+  const SHOT_INTRO = t => {
+    if (t < 1.25) {        // estiramiento: plano medio 3/4 de frente, órbita lenta y tranquila
+      const k = sm(t / 1.25);
+      place(.72 - k * .46, 4.4 - k * .7, 1.45 - k * .1, 1.30); return { fov: 40 - k * 4, roll: -.02 * k };
+    }
+    if (t < 2.08) {        // saltitos: plano lateral bajo (contrapicado) que sigue los saltos
+      const k = sm((t - 1.25) / .83);
+      place(1.45 - k * .25, 5.0 - k * .4, .45, 1.32 + hop(t)); return { fov: 46, roll: .015 };
+    }
+    if (t < 2.42) {        // saca la lanza: sobre el hombro, latigazo de cámara con el giro de la lanza
+      const k = ez((t - 2.08) / .34), w = sm((t - 2.27) / .13);
+      place(Math.PI + .72 - w * 1.35, 2.5 + k * .3, 2.05 - w * .2, 1.55); return { fov: 38 + w * 10, roll: -.03 + w * .07 };
+    }
+    if (t < 3.16) {        // se tira abajo: plano a ras del suelo, acercándose (tensión)
+      const k = ez((t - 2.42) / .74);
+      place(-.62 + k * .14, 4.4 - k * 1.0, .42 + k * .05, .72); return { fov: 52 - k * 12, roll: .012 * Math.sin(t * 7) * k };
+    }
+    const k = sm((t - 3.16) / (T_INTRO - 3.16));
+    toGameplay(k, -.48, 3.4, .47, .72); return { fov: 40 + k * 34 };
+  };
+
+  // Despertar final (ulti_serio, 1.60s): de rodillas jadeando -> mirada furiosa -> se levanta con la
+  // lanza como bastón -> ruge al cielo -> ESTALLIDO -> guardia
+  const SHOT_SERIO = t => {
+    if (t < .45) {         // de rodillas, agotado: plano lateral bajo que se acerca despacio
+      const k = sm(t / .45);
+      place(1.05, 3.4 - k * .4, .8, .75); return { fov: 42 - k * 4, roll: .02 };
+    }
+    if (t < .64) {         // primer plano de la cara: la cabeza sube de golpe (brillo de ojos en .52)
+      const k = ez((t - .45) / .19);
+      place(-.18, 1.8 - k * .2, .85 + k * .15, .85 + k * .2); return { fov: 34 - k * 6, roll: -.03 };
+    }
+    if (t < .96) {         // se levanta apoyado en la lanza: contrapicado que sube con él
+      const k = sm((t - .64) / .32);
+      place(-.45 + k * .2, 2.6 + k * .8, .35, .95 + k * .65); return { fov: 46 + k * 6, roll: -.02 + k * .03 };
+    }
+    if (t < 1.08) {        // ruge al cielo: contrapicado heroico abierto
+      const k = sm((t - .96) / .12);
+      place(.4, 3.6 + k * .4, .3, 1.75); return { fov: 54 + k * 4, roll: .02 };
+    }
+    if (t < 1.38) {        // ESTALLIDO: plano general bajo y ancho, la cámara retrocede con la onda
+      const k = ez((t - 1.08) / .30);
+      place(.30 + k * .15, 4.6 + k * 1.6, .55 + k * .35, 1.1); return { fov: 62 - k * 8, roll: -.04 * (1 - k) };
+    }
+    const k = sm((t - 1.38) / (SER_REAL - 1.38));
+    toGameplay(k, .45, 6.2, .9, 1.1); return { fov: 54 + k * 20 };
+  };
+  const SER_REAL = DUR - T_TIRED_END;
+
+  if (f.isPlayer) {
+    f.yaw = cam.yaw;   // arranca a correr hacia donde mira la cámara
+    cineCam(0, T_INTRO, SHOT_INTRO);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Viento de velocidad: ruido filtrado continuo (+ wind_strong.mp3 si está cargado)
+  // que sube de volumen y de tono con la velocidad. Solo lo oye el jugador local.
+  // ---------------------------------------------------------------------------
+  const WIND = {};
+  const windStart = () => {
+    if (!f.isPlayer || WIND.g || !AC || AC.state !== 'running') return;
+    try {
+      const bus = gameAudioBus || AC.destination;
+      const len = AC.sampleRate * 2, buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+      let b = 0; for (let i = 0; i < len; i++) { b = b * .97 + (Math.random() * 2 - 1) * .07; d[i] = b; }   // ruido grave tipo ráfaga
+      const src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
+      const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 420; bp.Q.value = .55;
+      const g = AC.createGain(); g.gain.value = 0;
+      src.connect(bp); bp.connect(g); g.connect(bus); src.start();
+      Object.assign(WIND, { src, bp, g });
+      if (SND && SND.buf && SND.buf.wind_strong) {
+        const s2 = AC.createBufferSource(); s2.buffer = SND.buf.wind_strong; s2.loop = true;
+        const g2 = AC.createGain(); g2.gain.value = 0; s2.connect(g2); g2.connect(bus); s2.start();
+        Object.assign(WIND, { s2, g2 });
+      }
+      WIND.iv = setInterval(() => { if (!f.alive || !f.action || f.action.name !== 'javiAwaken') windStop(); }, 250);
+    } catch (e) { }
+  };
+  const windSet = k => {
+    if (!WIND.g) return;
+    const t = AC.currentTime;
+    WIND.g.gain.setTargetAtTime(k * .9, t, .08);
+    WIND.bp.frequency.setTargetAtTime(380 + k * 1400, t, .12);
+    if (WIND.g2) WIND.g2.gain.setTargetAtTime(k * .55, t, .1);
+  };
+  const windStop = () => {
+    if (!WIND.g) return;
+    const t = AC.currentTime, src = WIND.src, s2 = WIND.s2;
+    WIND.g.gain.setTargetAtTime(0, t, .22); if (WIND.g2) WIND.g2.gain.setTargetAtTime(0, t, .22);
+    clearInterval(WIND.iv);
+    setTimeout(() => { try { src.stop(); if (s2) s2.stop(); } catch (e) { } }, 1500);
+    for (const k of Object.keys(WIND)) delete WIND[k];
+  };
+
+  startAction(f, {
+    name: 'javiAwaken',
+    bbClip: 'ulti_intro',
+    bbTime: 0,
+    dur: DUR,
+    noControl: true,
+    armor: true,
+    speedMul: 0,
+    eyes: false,
+    drawn: false,
+    hitMap: new Map(),
+    sprintPhase: 0,
+    yawV: 0,        // velocidad de giro (rad/s): el giro tiene inercia, no es instantáneo
+    spd: 0,         // velocidad actual de carrera (sube y baja suave)
+    stepN: -1,      // último paso de la animación (para sincronizar polvo y temblor con los pies)
+    ghostT: 0,
+    stepT: 0,
+    arcT: 0,
+    flags: {},
+    tick(a, t, dt) {
+      const once = (k, T) => { if (!a.flags[k] && t >= T) { a.flags[k] = true; return true; } return false; };
+      CS.t = t;
+      a.eyes = (t >= 2.66 && t < T_SPRINT_END + .06) || t >= T_TIRED_END + .52;
+
+      // =====================================================================
+      // FASE 1 (0.00 - 3.40s): ulti_intro — Estiramiento + 2 saltitos + velocista
+      // =====================================================================
+      if (t < T_INTRO) {
+        a.bbClip = 'ulti_intro';
+        a.bbTime = t;
+        const fr = Math.exp(-12 * dt);
+        f.vel.x *= fr; f.vel.z *= fr;
+
+        if (once('hop1', 1.30)) sfx('jump', f.pos, .55);
+        if (once('land1', 1.58)) { animeDustRing(f.pos, 7, 1.35, '#8d99a8'); sfx('tsb_step', f.pos, .9); if (f.isPlayer) { G.shake = Math.max(G.shake, .10); G.fovKick = Math.max(G.fovKick, 3); } }
+        if (once('hop2', 1.72)) sfx('jump', f.pos, .62);
+        if (once('land2', 2.04)) { animeDustRing(f.pos, 8, 1.55, '#8d99a8'); sfx('tsb_step', f.pos, 1.0); sfx('tsb_impact', f.pos, .35); if (f.isPlayer) { G.shake = Math.max(G.shake, .16); G.fovKick = Math.max(G.fovKick, 5); } }
+
+        if (f.spear && !a.drawn && t >= 2.16) {
+          a.drawn = true;
+          setSpear(f, true);
+          sfx('draw', f.pos, .90);
+        }
+        if (once('whip', 2.36)) {
+          sfx('tsb_spin', f.pos, .9);
+          animeNeedles(chestOf(f), '#7be9ff', { n: 8, dir: fwd(f.yaw), speed: 13, len: .95, spread: .38, dur: .18 });
+          if (f.isPlayer) { camPunch(.35, -1); G.fovKick = Math.max(G.fovKick, 6); }
+        }
+        if (once('crouch', 2.66)) {
+          animeGroundSeal(f.pos, col, 2.8, .60, undefined, { noCrack: true });
+          animeDustRing(f.pos, 12, 2.2, '#7b8391');
+          sfx('tsb_impact', f.pos, .8); sfx('tsb_charge', f.pos, .9);   // golpe al suelo + carga de poder que sube
+          if (f.isPlayer) { camPunch(.5, 1); screenFlash(.07); G.shake = Math.max(G.shake, .26); }
+        }
+        if (t > 2.66) {
+          if (f.isPlayer) {
+            const k = clamp((t - 2.66) / .74, 0, 1);
+            CAMFX.ca = Math.max(CAMFX.ca, k * .35);              // la imagen se "tensa" mientras carga
+            G.shake = Math.max(G.shake, .03 + k * .05);           // retumbo creciente
+          }
+          if (Math.random() < dt * 24) {
+            const ang = rand(0, TAU), r = rand(1.6, 3.2);
+            const p0 = new V3(f.pos.x + Math.cos(ang) * r, f.pos.y + rand(.15, 1.2), f.pos.z + Math.sin(ang) * r);
+            animeNeedles(p0, col, { n: 1, dir: chestOf(f).sub(p0), speed: 15, len: .85, spread: .1, dur: .14 });
+          }
+        }
+        if (once('z1', 2.80) || once('z2', 2.98) || once('z3', 3.14) || once('z4', 3.30)) {
+          const ang = rand(0, TAU), r = rand(1.5, 2.8);
+          animeLightning(
+            new V3(f.pos.x + Math.cos(ang) * r, f.pos.y + .08, f.pos.z + Math.sin(ang) * r),
+            new V3(f.pos.x + Math.cos(ang) * .6, f.pos.y + .65, f.pos.z + Math.sin(ang) * .6),
+            col, { dur: .13, segs: 9, thick: .024, branches: 1 }
+          );
+          sfx(a.flags.z4 ? 'an_thunder' : 'zap', f.pos, a.flags.z4 ? .7 : .58);
+          if (f.isPlayer) G.shake = Math.max(G.shake, .10);
+        }
+        return;
+      }
+
+      // =====================================================================
+      // FASE 2 (3.40 - 8.40s): ulti_correr (loop) + ulti_impulso (4 impulsos!)
+      // =====================================================================
+      if (t < T_SPRINT_END) {
+        if (once('launch', T_INTRO)) {
+          if (f.spear && !a.drawn) { a.drawn = true; setSpear(f, true); }
+          animeSlam(f.pos, col, { r: 3.8, shards: 7, needles: 16, fins: 10, dur: .26, noDome: true, noCrack: true });
+          animeSpearRibbon(
+            () => f.spear && f.spearOut ? (f.model.root.updateMatrixWorld(true), f.spear.localToWorld(new V3(0, 0, 25 * PX))) : null,
+            () => f.spear && f.spearOut ? f.spear.localToWorld(new V3(0, 0, 19 * PX)) : null,
+            col, 5.05
+          );
+          sfx('tsb_launch', f.pos, 1.0); sfx('zap', f.pos, .6);
+          animeGroundSeal(f.pos, col, 2.4, .5);                                  // cráter con grietas donde arranca
+          ringAt(new V3(f.pos.x, f.pos.y + .08, f.pos.z), '#ffffff', 3.6, .3);
+          windStart();
+          a.spd = 24;   // sale disparado: arranca rápido y se asienta en la velocidad de crucero
+          if (f.isPlayer) {
+            cam.yaw = f.yaw; cam.pitch = .22;
+            camWarp(.75, 1); camPunch(.55, 1); screenFlash(.12);
+            G.fovKick = Math.max(G.fovKick, 20); G.shake = Math.max(G.shake, .38); G.linesI = 1;
+          }
+        }
+
+        // Dirección: el jugador corre hacia donde mira la CÁMARA (mouse / arrastre táctil).
+        // El giro tiene inercia: acelera y frena suave, y a más velocidad gira un poco más abierto.
+        let wantYaw = f.yaw;
+        if (f.isPlayer) wantYaw = cam.yaw;
+        else {
+          const tg = pickTarget(f);
+          if (tg && tg.alive) wantYaw = Math.atan2(tg.pos.x - f.pos.x, tg.pos.z - f.pos.z);
+        }
+        const maxTurn = 4.6 - clamp(a.spd / 27, 0, 1) * 1.6;               // rad/s
+        const wantV = clamp(wrapA(wantYaw - f.yaw) * 7.5, -maxTurn, maxTurn);
+        a.yawV += (wantV - a.yawV) * Math.min(1, dt * 9);
+        f.yaw += a.yawV * dt;
+        if (f.isPlayer) CAMFX.rollV += a.yawV * 6 * dt;                     // la cámara se ladea en las curvas
+
+        const prog = clamp((t - T_INTRO) / 4.8, 0, 1);
+        let activeSurge = null;
+        for (const sg of SURGES) {
+          if (once(sg.id, sg.t0)) {
+            if (typeof VFX3D !== 'undefined') VFX3D.sonicCone3D(chestOf(f), fwd(f.yaw), '#7be9ff', { scale: 1.0 + sg.str * .35, dur: .34 });
+            sfx('tsb_whoosh', f.pos, .9 + sg.str * .1); sfx('tsb_impact', f.pos, .45 + sg.str * .2); sfx('zap', f.pos, .5);
+            if (f.isPlayer) {
+              camWarp(sg.str, sg.bank);
+              screenFlash(.11 + sg.str * .05);
+              G.fovKick = Math.max(G.fovKick, 16 + sg.str * 9);
+              G.shake = Math.max(G.shake, .28 + sg.str * .18);
+              G.linesI = 1;
+            }
+          }
+          if (t >= sg.t0 && t < sg.t1) activeSurge = sg;
+        }
+
+        // Velocidad: curva suave (no lineal), impulso con subida rápida y caída lenta,
+        // un poco más lento en curvas cerradas y frenada progresiva al final.
+        const sm = k => { const u = clamp(k, 0, 1); return u * u * (3 - 2 * u); };
+        const cruise = 14 + 13 * sm(prog);
+        let surgeBoost = 0;
+        if (activeSurge) {
+          const u = clamp((t - activeSurge.t0) / (activeSurge.t1 - activeSurge.t0), 0, 1);
+          surgeBoost = activeSurge.bonus * (u < .25 ? sm(u / .25) : 1 - sm((u - .25) / .75) * .6);
+        }
+        const turnLoss = 1 - Math.min(.22, Math.abs(a.yawV) * .055);
+        const tail = 1 - .5 * sm((t - (T_SPRINT_END - .45)) / .45);
+        const targetSpd = (cruise + surgeBoost) * turnLoss * tail;
+        a.spd += (targetSpd - a.spd) * Math.min(1, dt * (targetSpd > a.spd ? 5 : 2.6));
+
+        // la velocidad sigue la dirección con un poquito de deriva (se siente el peso en las curvas)
+        const dir = fwd(f.yaw);
+        const grip = Math.min(1, dt * (activeSurge ? 12 : 8));
+        f.vel.x += (dir.x * a.spd - f.vel.x) * grip;
+        f.vel.z += (dir.z * a.spd - f.vel.z) * grip;
+
+        // Alterna entre clip de impulso y loop de carrera; las piernas van al ritmo de la velocidad real
+        if (activeSurge) {
+          a.bbClip = 'ulti_impulso';
+          a.bbTime = t - activeSurge.t0;
+        } else {
+          a.bbClip = 'ulti_correr';
+          a.sprintPhase += dt * clamp(a.spd / 16, .9, 1.75);
+          a.bbTime = a.sprintPhase;
+        }
+
+        if (f.isPlayer) {
+          G.fovKick = Math.max(G.fovKick, 4 + clamp((a.spd - 14) / 13, 0, 1) * 10 + (activeSurge ? 8.5 : 0));
+          G.linesI = Math.max(G.linesI, .42 + prog * .48 + (activeSurge ? .25 : 0));
+          // desenfoque de movimiento + lente de velocidad (js/graficos/calidad_post.js, uniform spd)
+          a.stepPulse = (a.stepPulse || 0) * Math.exp(-dt * 10);
+          CAMFX.spd = Math.max(CAMFX.spd, clamp((a.spd - 8) / 16, 0, 1) * .9 + (activeSurge ? .3 : 0) + a.stepPulse);
+        }
+        windSet(clamp((a.spd - 6) / 24, 0, 1) + (activeSurge ? .15 : 0));
+
+        // Estelas, afterimages y arcos eléctricos
+        a.ghostT += dt;
+        const ghostRate = activeSurge ? .042 : (.095 - prog * .042);
+        if (a.ghostT >= ghostRate) {
+          a.ghostT = 0;
+          ghost(f, activeSurge ? '#9beeff' : '#38c8ff', activeSurge ? .44 : .32, .18);
+        }
+        // Pisadas sincronizadas con los pies de la animación (2 pasos por ciclo de 0.66s)
+        const stepN = activeSurge ? Math.floor((t - activeSurge.t0) / .09) + 1000 * (SURGES.indexOf(activeSurge) + 1) : Math.floor(a.sprintPhase / .33);
+        if (stepN !== a.stepN) {
+          a.stepN = stepN;
+          animeDustRing(f.pos, 6, 1.3 + prog * .7, '#8fa3b8');
+          animeNeedles(new V3(f.pos.x, f.pos.y + .55, f.pos.z), col, { n: activeSurge ? 4 : 2, dir: dir.clone().negate(), speed: 14 + prog * 8, len: 1.0 + prog * .5, spread: .34, dur: .14 });
+          sfx('tsb_step', f.pos, .6 + prog * .35);                               // pisada pesada
+          if (f.isPlayer && !activeSurge) {   // cada pisada: golpe en la cámara + pulso de desenfoque, zoom y separación de color
+            G.shake = Math.max(G.shake, .035 + prog * .03);
+            a.stepPulse = .28 + prog * .12; CAMFX.zoom = Math.max(CAMFX.zoom, .08); CAMFX.ca = Math.max(CAMFX.ca, .12 + prog * .08);
+          }
+        }
+        a.arcT += dt;
+        if (a.arcT >= (activeSurge ? .09 : .24 - prog * .10)) {
+          a.arcT = 0;
+          const a1 = rand(0, TAU), a2 = a1 + rand(1.0, 2.2);
+          animeLightning(
+            new V3(f.pos.x + Math.cos(a1) * .7, f.pos.y + rand(.25, 1.4), f.pos.z + Math.sin(a1) * .7),
+            new V3(f.pos.x + Math.cos(a2) * 1.4, f.pos.y + rand(.20, 1.7), f.pos.z + Math.sin(a2) * 1.4),
+            activeSurge ? '#ffffff' : col, { dur: .12, segs: 7, thick: .022, branches: activeSurge ? 1 : 0 }
+          );
+        }
+
+        // Hitbox frontal activa mientras corre
+        const hitRange = activeSurge ? 3.85 : (3.15 + prog * .45);
+        for (const g of enemiesOf(f)) {
+          if (!g.alive || g.remote || g.iframes > 0) continue;
+          const dx = g.pos.x - f.pos.x, dz = g.pos.z - f.pos.z, dy = Math.abs(g.pos.y - f.pos.y);
+          if (dy > 2.3) continue;
+          const d = Math.hypot(dx, dz);
+          if (d > hitRange) continue;
+          const dot = d > 1e-3 ? (dx * dir.x + dz * dir.z) / d : 1;
+          if (dot < .18 && d > 1.45) continue;
+          const lastT = a.hitMap.get(g) ?? -9;
+          if (t - lastT < .42) continue;
+          a.hitMap.set(g, t);
+          const dmg = activeSurge ? 16 : 12;
+          applyHit(f, g, { dmg, kb: activeSurge ? 18 : 14, up: activeSurge ? 6.0 : 4.2, stun: .48, hitstop: .035, shake: activeSurge ? .34 : .24, color: col, dir });
+          animeHitFlare(chestOf(g), dir, col, { heavy: true, size: activeSurge ? 1.85 : 1.45, cross: true });
+          animeLightning(chestOf(f), chestOf(g), '#7be9ff', { dur: .14, segs: 8, thick: .026, branches: 1 });
+          sfx('tsb_impact', g.pos, .9); sfx('zap', g.pos, .5);
+        }
+        return;
+      }
+
+      // =====================================================================
+      // FASE 3 (8.40 - 10.60s): ulti_cansado — Frenada derrapando + 3 jadeos
+      // =====================================================================
+      if (t < T_TIRED_END) {
+        const lt = t - T_SPRINT_END;
+        a.bbClip = 'ulti_cansado';
+        a.bbTime = lt;
+        if (lt < .50) {
+          if (once('skid', T_SPRINT_END)) {
+            animeDustRing(f.pos, 18, 3.4, '#8d99a8');
+            sfx('tsb_impact', f.pos, .6); sfx('slide', f.pos, 1.0); sfx('an_debris', f.pos, .5);
+            windStop();
+            if (f.isPlayer) G.shake = Math.max(G.shake, .22);
+          }
+          const brk = Math.exp(-6.8 * dt);
+          f.vel.x *= brk; f.vel.z *= brk;
+          if (Math.random() < dt * 28) {
+            emit(f.pos.x + rand(-.4, .4), f.pos.y + .12, f.pos.z + rand(-.4, .4), rand(-1.5, 1.5), rand(.7, 2.0), rand(-1.5, 1.5), '#cbd5e1', rand(.11, .20), .40, -.4, 1);
+          }
+        } else {
+          const fr = Math.exp(-14 * dt);
+          f.vel.x *= fr; f.vel.z *= fr;
+          if (once('knee', T_SPRINT_END + .83)) {   // cae de rodilla: golpe seco contra el suelo
+            sfx('tsb_kneel', f.pos, 1.0); sfx('tsb_spear_plant', f.pos, .5);
+            animeDustRing(f.pos, 10, 1.6, '#8d99a8');
+            if (f.isPlayer) G.shake = Math.max(G.shake, .14);
+          }
+          if (once('pant1', T_SPRINT_END + 1.25) || once('pant2', T_SPRINT_END + 1.70) || once('pant3', T_SPRINT_END + 2.10)) {
+            const hp = headPos(f), Fy = fwd(f.yaw);
+            if (typeof VFX3D !== 'undefined') {
+              VFX3D.breathPuff3D(new V3(hp.x + Fy.x * .26, hp.y - .10, hp.z + Fy.z * .26), Fy, { n: 4 });
+            }
+          }
+        }
+        return;
+      }
+
+      // =====================================================================
+      // FASE 4 (10.60 - 12.20s): ulti_serio — Pausa fría -> Serio -> Despertar!
+      // =====================================================================
+      const st = t - T_TIRED_END;
+      a.bbClip = 'ulti_serio';
+      a.bbTime = st;
+      const fr = Math.exp(-14 * dt);
+      f.vel.x *= fr; f.vel.z *= fr;
+
+      if (once('serioCam', T_TIRED_END)) cineCam(T_TIRED_END, DUR, SHOT_SERIO);
+
+      if (once('serious', T_TIRED_END + .52)) {
+        f.model.root.updateMatrixWorld(true);
+        const hp = headPos(f), Fy = fwd(f.yaw);
+        animeEyeGlint(new V3(hp.x + Fy.x * .28, hp.y - .02, hp.z + Fy.z * .28), '#7be9ff', .32);
+        sfx('tsb_glint', f.pos, 1.0); sfx('tsb_charge', f.pos, .8);
+        if (f.isPlayer) { G.shake = Math.max(G.shake, .20); camPunch(.45, -1); }
+      }
+      // se yergue rugiendo: la energía se junta hacia él cada vez más rápido (0.64 -> 1.08)
+      if (st > .64 && st < 1.10) {
+        const k = (st - .64) / .46;
+        if (once('roar', T_TIRED_END + .96)) { sfx('tsb_spin', f.pos, 1.0); sfx('tsb_whoosh', f.pos, .6); }
+        if (Math.random() < dt * (18 + k * 40)) {
+          const ang = rand(0, TAU), r = rand(2.0, 4.2) * (1 - k * .4);
+          const p0 = new V3(f.pos.x + Math.cos(ang) * r, f.pos.y + rand(.1, 2.4), f.pos.z + Math.sin(ang) * r);
+          animeNeedles(p0, col, { n: 1, dir: chestOf(f).sub(p0), speed: 16 + k * 10, len: .9, spread: .1, dur: .14 });
+        }
+        if (Math.random() < dt * (4 + k * 10)) {
+          const a1 = rand(0, TAU);
+          animeLightning(
+            new V3(f.pos.x + Math.cos(a1) * .5, f.pos.y + rand(.3, 1.6), f.pos.z + Math.sin(a1) * .5),
+            new V3(f.pos.x + Math.cos(a1 + 1.4) * 1.6, f.pos.y + rand(.2, 2.0), f.pos.z + Math.sin(a1 + 1.4) * 1.6),
+            col, { dur: .1, segs: 7, thick: .022, branches: 1 });
+        }
+        if (f.isPlayer) { G.shake = Math.max(G.shake, .04 + k * .10); CAMFX.ca = Math.max(CAMFX.ca, k * .4); }
+      }
+      if (once('staff', T_TIRED_END + .70)) {   // se impulsa con la lanza: el suelo cede bajo la punta
+        const F = fwd(f.yaw), tip = new V3(f.pos.x + F.x * .9, f.pos.y + .05, f.pos.z + F.z * .9);
+        animeDustRing(tip, 10, 1.4, '#8d99a8'); sfx('tsb_spear_plant', f.pos, .55); sfx('tsb_step', f.pos, .8);
+        if (f.isPlayer) G.shake = Math.max(G.shake, .12);
+      }
+      if (once('vortexCharge', T_TIRED_END + .64)) {
+        if (typeof VFX3D !== 'undefined') VFX3D.vortexCharge3D(f.pos, col, { scale: 1.15, dur: .55 });
+      }
+      if (once('burst', T_TIRED_END + 1.10)) {
+        // ESTALLIDO 3D VOLUMÉTRICO ANIME: domo Fresnel + 4 hélices ascendentes + doble aro + pilar 3D + tajo 3D + rayos!
+        if (typeof VFX3D !== 'undefined') {
+          VFX3D.awakenBurst3D(f.pos, col, { scale: 1.22, dur: .88 });
+          VFX3D.pillar3D(f.pos, col, { height: 18, radius: 1.45, dur: .68 });
+          VFX3D.slashArc3D(chestOf(f), f.yaw, '#7be9ff', { scale: 1.55, tilt: -.16, dir: -1, dur: .28 });
+        }
+        animeGroundSeal(f.pos, col, 4.4, .78, undefined, { noCrack: true });
+        animeHitFlare(chestOf(f), new V3(0, 1, 0), '#ffffff', { heavy: true, size: 3.2, cross: true });
+        for (let i = 0; i < 6; i++) {
+          const ang = i / 6 * TAU + rand(-.3, .3), r = rand(2.2, 5.0);
+          const gx = f.pos.x + Math.cos(ang) * r, gz = f.pos.z + Math.sin(ang) * r;
+          animeLightning(new V3(gx + rand(-.6, .6), f.pos.y + 12, gz + rand(-.6, .6)), new V3(gx, f.pos.y + .05, gz), i % 2 ? '#ffffff' : col, { dur: .24, segs: 12, thick: .045, branches: 2 });
+        }
+        sfx('tsb_boom_epic', f.pos, 1.0); sfx('tsb_spear_plant', f.pos, .9); sfx('an_thunder', f.pos, .7);
+        if (f.isPlayer) {
+          impactFrame(col, .12);
+          screenFlash(.22);
+          camWarp(.9, -1); camPunch(.8, 1);
+          G.fovKick = Math.max(G.fovKick, 16);
+          G.shake = Math.max(G.shake, .55);
+          G.linesI = 1;
+          G.slowT = Math.max(G.slowT, .22);   // un instante en cámara lenta
+        }
+        for (const g of enemiesOf(f)) {
+          if (!g.alive || g.remote || g.isBoss) continue;
+          const dx = g.pos.x - f.pos.x, dz = g.pos.z - f.pos.z, d = Math.hypot(dx, dz);
+          if (d < 6.8) {
+            const pushDir = d > 1e-3 ? new V3(dx / d, 0, dz / d) : fwd(f.yaw);
+            g.vel.x = pushDir.x * 14; g.vel.z = pushDir.z * 14; g.vel.y = Math.max(g.vel.y, 4.8);
+            g.onGround = false; g.blocking = false; startRagdoll(g, .70);
+          }
+        }
+      }
+      if (once('flourish', T_TIRED_END + 1.36)) sfx('tsb_spin', f.pos, .8);   // arranca la lanza girándola a la guardia
+      if (st >= 1.10) {
+        const prevAwak = f.awak; f.awak = Math.max(f.awak, 1);
+        updateAura(f, dt, t);
+        f.awak = prevAwak;
+      }
+    },
+    onEnd() {
+      windStop();
+      if (f.spear && !f.spearOut) setSpear(f, true);
+      runUlt(f, true);
+    },
+  });
+});
 
 /* ===== personajes/javi/Skills/Ulti/Code/spearRain.js ===== */
 /* Habilidad: Lluvia de Lanzas  ·  personaje: javi  ·  movimiento: spearRain

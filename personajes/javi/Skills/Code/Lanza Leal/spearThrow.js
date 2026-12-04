@@ -9,6 +9,9 @@ CF.mover('spearThrow', function (f, o) {
     let dragTg = null, dragStart = -1, dragThrown = false, scrapeIdx = 0;
     let slamDone = false, chargeFxDone = false, brakeFxDone = false, pantFxDone = false, stepFxT = 0, ghostFxT = 0, dragSndT = 0, stepSndT = 0;
     let dragSnap = null; // { k, yawTarget, flatOnGround, liftY }
+    let finTg = null, finStart = -1, finThrown = false, finDrillT = 0, finRingDone = false, finShingDone = false;
+    let finCamPos = null, finCamLook = null, finCamRoll = 0, finBaseYaw = f.yaw;
+    let dragFinActive = false, dragFinT0 = 0, dragFinSpinSfx = false, dragFinRageFx = false, dragFinGlint = false;
 
     const smooth = u => { const c = clamp(u, 0, 1); return c * c * (3 - 2 * c); };
     const spearPt = zOff => {
@@ -34,6 +37,171 @@ CF.mover('spearThrow', function (f, o) {
         if (dragTg.anim) dragTg.anim.bbR6 = false;
       }
     };
+    const releaseH2Finisher = () => {
+      if (finTg && !finTg.remote) {
+        finTg.grabbed = false;
+        finTg.cineLock = null;
+        finTg.forcePose = null;
+        finTg.choreTrack = null;
+        finTg.choreTime = 0;
+        finTg.choreFrame = 0;
+        if (finTg.anim) finTg.anim.bbR6 = false;
+      }
+      finTg = null;
+    };
+    const stopH2FinCam = () => {
+      if (G.camScript && (G.camScript._javiH2Fin || G.camScript._javiH2DragFin)) G.camScript = null;
+    };
+    const startDragFinCam = () => {
+      if (!f.isPlayer || G.camScript) return;
+      finCamPos = camera.position.clone();
+      finCamLook = chestOf(f).clone();
+      finCamRoll = 0;
+      finBaseYaw = f.yaw;
+      G.camScript = {
+        _javiH2DragFin: true,
+        fn(dt) {
+          if (!dragFinActive || !f.alive || !f.action) return false;
+          const fk = Math.max(0, f.action.t - dragFinT0);
+          const F0 = fwd(f.yaw), R0 = rightOf(f.yaw);
+          const wantPos = new V3(), wantLook = chestOf(f).clone();
+          let wantFov = 60, wantRoll = 0, lerpSpd = 11;
+
+          if (fk < 0.56) {
+            // Plano orbital bajo viendo a Javi frenar y girar en martillo 360° con la víctima
+            const u = smooth(fk / 0.56);
+            const ang = (u - 0.3) * 1.4;
+            wantPos.copy(f.pos).addScaledVector(R0, 5.4 * Math.cos(ang)).addScaledVector(F0, 5.4 * Math.sin(ang));
+            wantPos.y = f.pos.y + 1.85;
+            wantFov = 62 + u * 6;
+            wantRoll = -0.045 * Math.sin(u * Math.PI);
+            lerpSpd = 12;
+          } else if (fk < 0.78) {
+            // Plano cerrado cargado de rabia mientras estira el brazo atrás
+            const u = smooth((fk - 0.56) / 0.22);
+            wantPos.copy(f.pos).addScaledVector(R0, 4.2 - u * 0.7).addScaledVector(F0, -2.2 + u * 0.4);
+            wantPos.y = f.pos.y + 1.75;
+            wantLook.copy(chestOf(f));
+            wantFov = 64 - u * 6;
+            wantRoll = -0.05 * u;
+            lerpSpd = 14;
+          } else {
+            // Pullback épico viendo volar lejos a la víctima atravesando edificios/paredes!
+            const u = Math.min(1, (fk - 0.78) / 0.88);
+            const ezU = 1 - Math.pow(1 - u, 3);
+            wantPos.copy(f.pos).addScaledVector(R0, 3.5 + ezU * 2.2).addScaledVector(F0, -3.2 - ezU * 1.2);
+            wantPos.y = f.pos.y + 2.1 + ezU * 0.6;
+            if (dragTg && !dragTg.alive && dist2d(f, dragTg) < 42) {
+              wantLook.copy(chestOf(f)).lerp(chestOf(dragTg), 0.55 * (1 - ezU * 0.4));
+            } else {
+              wantLook.copy(chestOf(f)).addScaledVector(F0, 8.0 * (1 - ezU * 0.6));
+            }
+            wantFov = 74 - ezU * 14;
+            wantRoll = 0.04 * (1 - ezU);
+            lerpSpd = 9.5;
+          }
+          const lk = Math.min(1, dt * lerpSpd);
+          finCamPos.lerp(wantPos, lk);
+          finCamLook.lerp(wantLook, lk);
+          finCamRoll += (wantRoll - finCamRoll) * Math.min(1, dt * 10);
+          camera.position.copy(finCamPos);
+          if (G.shake > 0) {
+            const sh = G.shake * 0.28;
+            camera.position.x += rand(-sh, sh); camera.position.y += rand(-sh, sh); camera.position.z += rand(-sh, sh);
+          }
+          camera.up.set(0, 1, 0);
+          camera.lookAt(finCamLook);
+          const tr = finCamRoll + (CAMFX.roll || 0);
+          if (Math.abs(tr) > 1e-4) camera.rotateZ(tr);
+          cam.fov += (wantFov - cam.fov) * Math.min(1, dt * 11);
+          camera.fov = cam.fov;
+          camera.updateProjectionMatrix();
+          return true;
+        },
+        cleanup: stopH2FinCam,
+      };
+    };
+    const startH2FinCam = () => {
+      if (!f.isPlayer || G.camScript) return;
+      finCamPos = camera.position.clone();
+      finCamLook = chestOf(f).clone();
+      finCamRoll = 0;
+      finBaseYaw = f.yaw;
+      G.camScript = {
+        _javiH2Fin: true,
+        fn(dt) {
+          if (!finTg && !finThrown) return false;
+          if (!f.alive || !f.action || finStart < 0) return false;
+          const k = Math.max(0, f.action.t - finStart);
+          const F0 = fwd(finBaseYaw), R0 = rightOf(finBaseYaw);
+          const anchorP = chestOf(f).clone().addScaledVector(F0, 1.35);
+          const wantPos = new V3(), wantLook = anchorP.clone();
+          let wantFov = 58, wantRoll = 0, lerpSpd = 12;
+
+          if (k < 0.74) {
+            // Plano cerrado 3/4 acercándose mientras el taladro sónico gira dentro de la víctima
+            const u = smooth(k / 0.74);
+            wantPos.copy(anchorP).addScaledVector(R0, 4.4 - u * 1.05).addScaledVector(F0, -1.6 + u * 0.6);
+            wantPos.y = anchorP.y + 0.35 + u * 0.45;
+            wantLook.copy(anchorP).add(new V3(0, 0.35 * u, 0));
+            wantFov = 58 - u * 8;
+            wantRoll = -0.04 * u;
+            lerpSpd = 14;
+          } else {
+            // Pullback explosivo en la detonación espiral -> calma épica con el floreo
+            const u = smooth((k - 0.74) / 0.64);
+            wantPos.copy(anchorP).addScaledVector(R0, 3.35 + u * 3.2).addScaledVector(F0, -1.0 - u * 1.4);
+            wantPos.y = anchorP.y + 0.8 + u * 0.5;
+            wantFov = 68 - u * 10;
+            wantRoll = 0.03 * (1 - u);
+            lerpSpd = 10;
+          }
+          const lk = Math.min(1, dt * lerpSpd);
+          finCamPos.lerp(wantPos, lk);
+          finCamLook.lerp(wantLook, lk);
+          finCamRoll += (wantRoll - finCamRoll) * Math.min(1, dt * 10);
+          camera.position.copy(finCamPos);
+          if (G.shake > 0) {
+            const sh = G.shake * 0.25;
+            camera.position.x += rand(-sh, sh); camera.position.y += rand(-sh, sh); camera.position.z += rand(-sh, sh);
+          }
+          camera.up.set(0, 1, 0);
+          camera.lookAt(finCamLook);
+          const tr = finCamRoll + (CAMFX.roll || 0);
+          if (Math.abs(tr) > 1e-4) camera.rotateZ(tr);
+          cam.fov += (wantFov - cam.fov) * Math.min(1, dt * 11);
+          camera.fov = cam.fov;
+          camera.updateProjectionMatrix();
+          return true;
+        },
+        cleanup: stopH2FinCam,
+      };
+    };
+    const alignH2FinVictim = (k, dt) => {
+      if (!finTg || finThrown || finTg.remote || !finTg.alive) return;
+      const F0 = fwd(f.yaw);
+      const liftU = k < 0.18 ? smooth(k / 0.18) : 1;
+      const dist = 2.05 - 0.12 * liftU;
+      const vx = f.pos.x + F0.x * dist, vz = f.pos.z + F0.z * dist;
+      const gy = groundAt(vx, vz, f.pos.y + 0.5);
+      const jitter = k >= 0.18 ? Math.sin(k * 58) * 0.045 : 0;
+      finTg.pos.set(vx, gy + liftU * 1.05 + jitter, vz);
+      finTg.yaw = f.yaw + Math.PI;
+      finTg.vel.set(0, 0, 0);
+      finTg.onGround = false;
+      finTg.stun = Math.max(finTg.stun, 1.8);
+      if (finTg.choreTrack && finTg.anim && dt > 0) {
+        finTg.anim.bbR6 = true;
+        finTg.anim.play(finTg.choreTrack, Math.min(1.38, k), dt, true);
+        finTg.choreTime = Math.min(1.38, k);
+        finTg.choreFrame = G.time;
+      }
+      if (finTg.model && finTg.model.root) {
+        finTg.model.root.position.copy(finTg.pos);
+        finTg.model.root.rotation.y = finTg.yaw;
+        finTg.model.root.updateMatrixWorld(true);
+      }
+    };
 
     const triggerFinisher = (g, F) => {
       const gc = chestOf(g);
@@ -56,7 +224,14 @@ CF.mover('spearThrow', function (f, o) {
         if (!hitOpts.otg && g.ragdoll > 0 && g.onGround) continue;
         if (chestOf(g).distanceTo(center) < rad + (g.hitR || 0)) {
           const wasAlive = g.alive;
-          const res = applyHit(f, g, { ...hitOpts, dir: F, color: col });
+          // Si no es el golpe final y la víctima tiene poca vida (<=15 HP), suavizamos golpes 1-3 para
+          // no matarla antes del beat 4 y así lucir la Variante de Muerte en el golpe sónico final!
+          let opts = { ...hitOpts, dir: F, color: col };
+          if (!isFinal && !g.remote && g.hp <= 16) {
+            const safeDmg = g.hp > 1.8 ? Math.min(opts.dmg, Math.max(0.25, g.hp - 1.5)) : Math.max(0.1, g.hp * 0.25);
+            opts = { ...opts, dmg: safeDmg, kb: Math.min(opts.kb || 0, 0.45), up: 0 };
+          }
+          const res = applyHit(f, g, opts);
           const gc = chestOf(g);
           hab2ImpactPrism(gc, F, isFinal ? '#7ef6ff' : col, {
             heavy: !!isFinal,
@@ -90,12 +265,15 @@ CF.mover('spearThrow', function (f, o) {
     const alignVictimPostPose = dt => {
       if (!dragSnap || !dragTg || dragThrown || dragTg.remote || !dragTg.alive) return;
       if (!f.model || !f.model.armL || !dragTg.model || !dragTg.model.armR) return;
-      const { k, yawTarget, flatOnGround, liftY } = dragSnap;
+      const { k, animT, yawTarget, flatOnGround, liftY } = dragSnap;
 
-      const attTrack = javiBBTrack('habilidad_2_arrastre', 'javi');
+      const attClipName = dragFinActive ? 'habilidad_2_arrastre_finisher' : 'habilidad_2_arrastre';
+      const maxT = dragFinActive ? 1.66 : 3.75;
+      const playT = Math.min(maxT, animT != null ? animT : k);
+      const attTrack = javiBBTrack(attClipName, 'javi');
       if (attTrack && f.anim) {
         f.anim.bbR6 = true;
-        f.anim.play(attTrack, Math.min(3.75, k), dt, true);
+        f.anim.play(attTrack, playT, dt, true);
       }
       f.model.root.position.copy(f.pos);
       f.model.root.rotation.y = f.yaw;
@@ -107,8 +285,8 @@ CF.mover('spearThrow', function (f, o) {
       dragTg.stun = Math.max(dragTg.stun, 1.5);
       if (dragTg.choreTrack && dragTg.anim) {
         dragTg.anim.bbR6 = true;
-        dragTg.anim.play(dragTg.choreTrack, Math.min(3.75, k), dt, true);
-        dragTg.choreTime = k;
+        dragTg.anim.play(dragTg.choreTrack, playT, dt, true);
+        dragTg.choreTime = playT;
         dragTg.choreFrame = G.time;
       }
       dragTg.model.root.position.copy(dragTg.pos);
@@ -188,6 +366,7 @@ CF.mover('spearThrow', function (f, o) {
             if (caught && caught.alive) {
               dragTg = caught;
               dragStart = a.t;
+              dragFinActive = false; dragFinSpinSfx = false; dragFinRageFx = false; dragFinGlint = false;
               scrapeIdx = 0;
               slamDone = false;
               chargeFxDone = false;
@@ -221,6 +400,52 @@ CF.mover('spearThrow', function (f, o) {
               return;
             }
           }
+          // Variante de Muerte H2 ("Ejecución en Espiral"): si conecta el golpe 4 sobre víctima con poca vida (<= 9 HP)
+          let deathCand = null;
+          for (const g of enemiesOf(f)) {
+            if (!g.alive || g.remote || g.iframes > 0 || Math.abs(g.pos.y - f.pos.y) > 2.3) continue;
+            if (g.hp <= 9.0 && chestOf(g).distanceTo(front(f, 2.55, 1.15)) < 1.90 + (g.hitR || 0)) {
+              deathCand = g; break;
+            }
+          }
+          if (deathCand) {
+            const stageDmg = Math.max(0.1, Math.min(1.5, deathCand.hp * 0.35));
+            const res = applyHit(f, deathCand, { dmg: stageDmg, stun: 2.2, kb: 0, up: 0, otg: true, dir: F, color: '#7ef6ff', hitstop: .05, shake: .28, sound: 'm1_3' });
+            if (res === true && deathCand.alive) {
+              finTg = deathCand;
+              finStart = a.t;
+              finThrown = false;
+              finDrillT = 0;
+              finRingDone = false;
+              finShingDone = false;
+              a.bbClip = 'habilidad_2_finisher';
+              a.bbStart = a.t;
+              a.dur = a.t + 1.38;
+              a.noControl = true;
+              a.lockYaw = true;
+              a.armor = true;
+              f.iframes = Math.max(f.iframes, 1.45);
+              a.postPose = (_act, _t, dt2) => {
+                if (finTg && !finThrown) alignH2FinVictim(Math.max(0, _t - finStart), dt2);
+              };
+              endAction(finTg);
+              finTg.blocking = false;
+              finTg.cineLock = f;
+              finTg.grabbed = true;
+              finTg.ragdoll = 0;
+              finTg.stun = 2.4;
+              finTg.choreTrack = javiBBTrack('habilidad_2_finisher_victima', 'javi');
+              finTg.choreTime = 0;
+              finTg.choreFrame = G.time;
+              if (finTg.anim) finTg.anim.bbR6 = true;
+              const gc = chestOf(finTg);
+              hab2GrabLockFx(spearPt(22), gc, '#7ef6ff');
+              if (typeof VFX3D !== 'undefined') VFX3D.sonicCone3D(gc, F, '#7be9ff', { scale: 1.25, dur: .34 });
+              sfx('an_pierce', f.pos, 1.0); sfx('an_elec_charge', f.pos, .88);
+              startH2FinCam();
+              return;
+            }
+          }
           strikeFront(2.55, 1.85, { dmg: 6.2, kb: 19, up: 5.8, ragdoll: 1.0, hitstop: .08, shake: .36, sound: 'm1_4' }, true);
         },
       },
@@ -236,6 +461,58 @@ CF.mover('spearThrow', function (f, o) {
       },
       steps,
       tick: (a, t, dt) => {
+        // Variante de Muerte H2 ("Ejecución en Espiral", 1.38s)
+        if (finStart >= 0) {
+          const k = t - finStart;
+          const F = fwd(f.yaw);
+          f.vel.x *= .82; f.vel.z *= .82;
+          if (!finThrown && finTg && finTg.alive) {
+            alignH2FinVictim(k, 0);
+            const gc = chestOf(finTg);
+            if (!finRingDone && k >= 0.22) {
+              finRingDone = true;
+              if (typeof VFX3D !== 'undefined') VFX3D.vortexCharge3D(gc, '#38c8ff', { scale: 1.15, dur: .52 });
+            }
+            if (k >= 0.18 && k < 0.72) {
+              finDrillT -= dt;
+              if (finDrillT <= 0) {
+                finDrillT = 0.08;
+                hab2SpiralThrust(chestOf(f), F, '#7ef6ff', { len: 4.6, r: .88, dur: .22, rings: 3 });
+                animeNeedles(gc, '#ffd86b', { n: 6, dir: F, speed: 12, len: 1.3, spread: .65, dur: .20 });
+                animeLightning(spearPt(8), gc, '#9ef9ff', { dur: .12, segs: 6, thick: .028, branches: 1 });
+                sfx('an_zap', gc, .52);
+              }
+            }
+            if (k >= 0.74) {
+              finThrown = true;
+              const tgSnap = finTg;
+              releaseH2Finisher();
+              if (tgSnap && tgSnap.alive) {
+                applyHit(f, tgSnap, { dmg: 22, kb: 27, up: 10.5, ragdoll: 1.85, guardBreak: true, noRC: true, otg: true, dir: F, color: '#6ef3ff', hitstop: .095, shake: .55, sound: 'm1_4' });
+              }
+              if (typeof VFX3D !== 'undefined') {
+                VFX3D.awakenBurst3D(gc, col, { scale: 1.15, dur: .78 });
+                VFX3D.sonicCone3D(gc, F, '#7be9ff', { scale: 1.65, dur: .48 });
+                VFX3D.slashArc3D(chestOf(f), f.yaw, '#ffd86b', { scale: 1.65, tilt: .16, dir: 1, dur: .28 });
+              }
+              triggerFinisher(tgSnap, F);
+              sfx('tsb_boom_epic', gc, 1.0); sfx('an_explosion', gc, 1.0); sfx('an_thunder', gc, 1.0);
+              if (f.isPlayer) {
+                impactFrame('#5ff0ff', .10);
+                screenFlash(.18);
+                camWarp(.76, 1);
+                G.fovKick = Math.max(G.fovKick || 0, 14);
+                G.shake = Math.max(G.shake, .64);
+                G.linesI = 1;
+              }
+            }
+          } else if (!finShingDone && k >= 0.94) {
+            finShingDone = true;
+            sfx('an_shing', f.pos, .85);
+            sfx('tsb_glint', f.pos, .75);
+          }
+          return;
+        }
         if (!dragTg) return;
         const k = t - dragStart;
 
@@ -341,9 +618,93 @@ CF.mover('spearThrow', function (f, o) {
           if (scrapeIdx < scrapeTimes.length && k >= scrapeTimes[scrapeIdx]) {
             scrapeIdx++;
             const sp = new V3(dragTg.pos.x, dragTg.pos.y + .10, dragTg.pos.z);
-            applyHit(f, dragTg, { dmg: 1.0, stun: 2.0, kb: 0, up: 0, guardBreak: true, dir: F, color: col, hitstop: .018, shake: sprintPhase ? .18 : .10, sound: 'm1_1' });
+            const scrapeDmg = (!dragTg.remote && dragTg.hp <= 15)
+              ? (dragTg.hp > 1.8 ? Math.min(1.0, Math.max(0.2, dragTg.hp - 1.5)) : Math.max(0.1, dragTg.hp * 0.25))
+              : 1.0;
+            applyHit(f, dragTg, { dmg: scrapeDmg, stun: 2.0, kb: 0, up: 0, guardBreak: true, dir: F, color: col, hitstop: .018, shake: sprintPhase ? .18 : .10, sound: 'm1_1' });
             crackDecal(sp, sprintPhase ? 1.55 : 1.15); sfx('an_debris', sp, sprintPhase ? .9 : .6);
             hab2DragGroundFx(sp, back, col, { sprint: sprintPhase, smoke: sprintPhase ? 6 : 4, rocks: sprintPhase ? 9 : 5, sparks: sprintPhase ? 6 : 3 });
+          }
+          return;
+        }
+
+        // Variante de Muerte de 1+2 (Arrastre): si al terminar la carrera la víctima tiene poca vida (<= 11.5 HP)
+        if (!dragFinActive && !dragTg.remote && dragTg.alive && dragTg.hp <= 11.5) {
+          dragFinActive = true;
+          dragFinT0 = t;
+          a.bbClip = 'habilidad_2_arrastre_finisher';
+          a.bbStart = t;
+          a.dur = t + 1.66;
+          a.armor = true;
+          a.lockYaw = true;
+          f.iframes = Math.max(f.iframes, 1.75);
+          dragTg.choreTrack = javiBBTrack('habilidad_2_arrastre_finisher_victima', 'javi');
+          dragTg.choreTime = 0;
+          dragTg.choreFrame = G.time;
+          if (dragTg.anim) dragTg.anim.bbR6 = true;
+          startDragFinCam();
+        }
+        if (dragFinActive) {
+          const fk = t - dragFinT0;
+          const F = fwd(f.yaw);
+          if (fk < 0.78) {
+            if (!dragFinSpinSfx && fk >= 0.14) {
+              dragFinSpinSfx = true;
+              sfx('tsb_whoosh', f.pos, 1.0); sfx('an_elec_charge', f.pos, .95);
+            }
+            const dec = Math.max(0, 1 - fk / 0.24);
+            f.vel.x = F.x * (18.0 * dec); f.vel.z = F.z * (18.0 * dec);
+            if (fk >= 0.16 && fk < 0.56) {
+              stepFxT -= dt;
+              if (stepFxT <= 0) {
+                stepFxT = .065;
+                hab2DragGroundFx(f.pos, F.clone().negate(), '#7ef6ff', { sprint: true, smoke: 4, rocks: 5 });
+              }
+            }
+            if (!dragFinRageFx && fk >= 0.56) {
+              dragFinRageFx = true;
+              sfx('tsb_charge', f.pos, .95); sfx('an_zap', f.pos, .85);
+              animeEyeGlint(front(f, .20, 1.54), '#ff6b6b', .30);
+              if (typeof VFX3D !== 'undefined') VFX3D.vortexCharge3D(chestOf(f), '#ff5252', { scale: 1.25, dur: .34 });
+              hab2GrabLockFx(leftHandPt(), chestOf(dragTg), '#ff6b6b');
+            }
+            const u = smooth(fk / 0.78);
+            dragSnap = { k: fk, animT: fk, yawTarget: f.yaw + u * 0.4, flatOnGround: false, liftY: 0.42 + 0.48 * Math.sin(Math.min(1, fk / 0.58) * Math.PI) };
+            return;
+          }
+          if (!dragThrown) {
+            dragThrown = true;
+            const tgSnap = dragTg;
+            releaseDrag();
+            f.vel.set(0, 0, 0);
+            crackDecal(new V3(f.pos.x, groundAt(f.pos.x, f.pos.z) + .02, f.pos.z), 4.2);
+            const gc = chestOf(tgSnap);
+            hab2ThrowLaunchFx(f.pos, chestOf(f), new V3(F.x, .30, F.z), '#ff6b6b', {});
+            if (typeof VFX3D !== 'undefined') {
+              VFX3D.sonicCone3D(chestOf(f), new V3(F.x, .24, F.z), '#5ff0ff', { scale: 2.2, dur: .55 });
+              VFX3D.awakenBurst3D(gc, '#ff5252', { scale: 1.25, dur: .80 });
+            }
+            animeImpactSequence('#ff5252');
+            applyHit(f, tgSnap, { dmg: 26, kb: 48, up: 13.5, ragdoll: 2.8, guardBreak: true, noRC: true, otg: true, dir: F, color: '#ff6b6b', hitstop: .10, shake: .65, sound: 'm1_4' });
+            popText(gc, '¡FURIA RELÁMPAGO!', '#ff6b6b', 30);
+            sfx('tsb_boom_epic', gc, 1.0); sfx('an_explosion', gc, 1.0); sfx('an_thunder', gc, 1.0); sfx('an_swing_heavy', f.pos, 1.0);
+            if (f.isPlayer) {
+              impactFrame('#ff5252', .12);
+              screenFlash(.22);
+              camWarp(.90, 1);
+              G.fovKick = Math.max(G.fovKick || 0, 16);
+              G.shake = Math.max(G.shake, .80);
+              G.linesI = 1;
+              G.slowT = Math.max(G.slowT || 0, .24);
+            }
+          } else {
+            f.vel.x *= .80; f.vel.z *= .80;
+            if (!dragFinGlint && fk >= 1.24) {
+              dragFinGlint = true;
+              sfx('an_shing', f.pos, .85);
+              sfx('tsb_glint', f.pos, .75);
+              hab2SlideBrakeFx(f.pos, F, col, { exhale: true });
+            }
           }
           return;
         }
@@ -394,7 +755,10 @@ CF.mover('spearThrow', function (f, o) {
         if (res === true && wasAlive && !dragTg.alive) triggerFinisher(dragTg, F);
       },
       onEnd: () => {
+        dragFinActive = false;
         releaseDrag();
+        releaseH2Finisher();
+        stopH2FinCam();
         f.vel.x *= .25; f.vel.z *= .25;
       },
     });
