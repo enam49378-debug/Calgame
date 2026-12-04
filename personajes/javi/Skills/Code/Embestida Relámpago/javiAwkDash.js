@@ -86,7 +86,7 @@ CF.mover('javiAwkDash', function (f, o) {
             sfx('boom', gp, 1.0);
             worldDamage(gp, 4.2, 1.4, f);
             for (const g of enemiesOf(f)) {
-              if (!g.alive || g.remote || g.iframes > 0) continue;
+              if (!g.alive || g.iframes > 0) continue;
               const d = Math.hypot(g.pos.x - gp.x, g.pos.z - gp.z);
               if (d <= 5.5 && Math.abs(g.pos.y - gp.y) <= 3.2) {
                 const dir = d > 1e-3 ? new V3((g.pos.x - gp.x) / d, 0, (g.pos.z - gp.z) / d) : fwd(f.yaw);
@@ -202,7 +202,7 @@ CF.mover('javiAwkDash', function (f, o) {
         // Hitbox perforante a lo largo del blitz
         const hitSet = a.hitSets[cur.id];
         for (const g of enemiesOf(f)) {
-          if (!g.alive || g.remote || g.iframes > 0 || hitSet.has(g)) continue;
+          if (!g.alive || g.iframes > 0 || hitSet.has(g)) continue;
           const dx = g.pos.x - f.pos.x, dz = g.pos.z - f.pos.z, dy = Math.abs(g.pos.y - f.pos.y);
           if (dy > 2.3) continue;
           const d = Math.hypot(dx, dz);
@@ -242,7 +242,7 @@ CF.mover('javiAwkDash', function (f, o) {
         sfx('m1_4', gp, 1.0);
         worldDamage(gp, 4.0, 1.2, f);
         for (const g of enemiesOf(f)) {
-          if (!g.alive || g.remote || g.iframes > 0) continue;
+          if (!g.alive || g.iframes > 0) continue;
           const d = Math.hypot(g.pos.x - gp.x, g.pos.z - gp.z);
           if (d <= 4.8 && Math.abs(g.pos.y - gp.y) <= 2.6) {
             const kDir = d > 1e-3 ? new V3((g.pos.x - gp.x) / d, 0, (g.pos.z - gp.z) / d) : dir;

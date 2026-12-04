@@ -25,19 +25,12 @@ CF.mover('whirl', function (f, o) {
         scene.remove(plantedSpear);
         plantedSpear = null;
       }
+      if (typeof w3Act !== 'undefined') w3Act._hideSpear = false;
       if (f.spear) f.spear.visible = true;
     };
 
     const releaseVictim = () => {
-      if (hitTg && !hitTg.remote) {
-        hitTg.grabbed = false;
-        hitTg.cineLock = null;
-        hitTg.forcePose = null;
-        hitTg.choreTrack = null;
-        hitTg.choreTime = 0;
-        hitTg.choreFrame = 0;
-        if (hitTg.anim) hitTg.anim.bbR6 = false;
-      }
+      grabVictimRelease(f, hitTg);
     };
     const stopH3FinCam = () => {
       if (G.camScript && G.camScript._javiH3Fin) G.camScript = null;
@@ -158,11 +151,11 @@ CF.mover('whirl', function (f, o) {
         f.model.root.rotation.y = f.yaw;
         f.model.root.updateMatrixWorld(true);
       }
-      if (hitTg && !hitTg.remote && hitTg.alive && fk < 1.00) {
+      if (hitTg && hitTg.alive && fk < 1.00) {
         hitTg.pos.copy(vp);
         hitTg.vel.set(0, 0, 0);
         hitTg.onGround = true;
-        hitTg.stun = Math.max(hitTg.stun, 1.8);
+        if (!hitTg.remote) hitTg.stun = Math.max(hitTg.stun, 1.8);
         hitTg.yaw = Math.atan2(-finDir.x, -finDir.z);
         if (hitTg.choreTrack && hitTg.anim && dt > 0) {
           hitTg.anim.bbR6 = true;
@@ -201,7 +194,7 @@ CF.mover('whirl', function (f, o) {
         const wasAlive = g.alive;
         if (g.ragdoll > 0 && !isFinal) g.ragdoll = 0;
         let opts = hitOpts;
-        if (!isFinal && !g.remote && g.hp <= 22) {
+        if (!isFinal && !g.isBoss && g.hp <= 22) {
           const safeDmg = g.hp > 2.0 ? Math.min(opts.dmg || 0, Math.max(0.25, g.hp - 1.5)) : Math.max(0.1, g.hp * 0.25);
           opts = { ...opts, dmg: safeDmg };
         }
@@ -225,7 +218,36 @@ CF.mover('whirl', function (f, o) {
       }
     };
 
-    startAction(f, {
+    const enterH3Combo = (best, dAim, tAt) => {
+      hitTg = best;
+      kickAt = tAt;
+      kickDir = dAim.clone();
+      vStartPos = best.pos.clone();
+      w3Act.dur = 3.90;
+      grabVictimStart(f, hitTg, 'habilidad_3_impulso_victima', 3.3);
+    };
+    const enterH3Finisher = (tAt, originPt, finDirV, impPt) => {
+      finActive = true;
+      finT0 = tAt;
+      finOrigin = originPt.clone();
+      finDir = finDirV.clone();
+      finImpactPt = impPt.clone();
+      w3Act.bbClip = 'habilidad_3_finisher';
+      w3Act.bbStart = tAt;
+      w3Act.dur = tAt + 1.48;
+      w3Act.armor = true;
+      f.iframes = Math.max(f.iframes, 1.68);
+      if (hitTg) {
+        hitTg.choreTrack = javiBBTrack('habilidad_3_finisher_victima', 'javi');
+        hitTg.choreTime = 0;
+        hitTg.choreFrame = G.time;
+        if (!hitTg.remote) hitTg.stun = 2.6;
+        if (hitTg.anim) hitTg.anim.bbR6 = true;
+      }
+      startH3FinCam();
+    };
+
+    const w3Act = {
       name: 'whirl',
       bbClip: 'habilidad_3_torbellino',
       bbStart: 0,
@@ -234,6 +256,17 @@ CF.mover('whirl', function (f, o) {
       noControl: true,
       lockYaw: true,
       speedMul: 0,
+      onNet(ev) {
+        if (!ev) return;
+        const tg = fighterByNetId(ev.v);
+        if (ev.m === 'w3c' && !hitTg && tg && tg.alive) {
+          enterH3Combo(tg, new V3(+ev.dx || 0, 0, +ev.dz || 1).normalize(), w3Act.t);
+          hab3CycloneCatch(chestOf(tg), kickDir, '#6ef3ff', { heavy: true, size: 2.5, dur: .34 });
+        } else if (ev.m === 'w3f' && !finActive) {
+          if (!hitTg && tg && tg.alive) hitTg = tg;
+          enterH3Finisher(w3Act.t, new V3(+ev.ox || f.pos.x, +ev.oy || f.pos.y, +ev.oz || f.pos.z), new V3(+ev.dx || 0, 0, +ev.dz || 1).normalize(), new V3(+ev.ix || f.pos.x, +ev.iy || f.pos.y, +ev.iz || f.pos.z));
+        }
+      },
       start: () => {
         f.vel.set(0, 0, 0);
         sfx('an_swing_heavy', f.pos, .55);
@@ -249,7 +282,7 @@ CF.mover('whirl', function (f, o) {
       },
       postPose: (_act, _t, dt) => {
         if (finActive) { syncH3FinActors(Math.max(0, _act.t - finT0), dt); return; }
-        if (!hitTg || !hitTg.alive || !hitTg.choreTrack || hitTg.remote) return;
+        if (!hitTg || !hitTg.alive || !hitTg.choreTrack) return;
         // Mantiene 0.000s de desfase entre el clip de Javi (t>=1.32s) y los impactos de la víctima!
         const vk = _act.t < 1.32
           ? .24 * clamp((_act.t - kickAt) / Math.max(.05, 1.32 - kickAt), 0, 1)
@@ -261,7 +294,7 @@ CF.mover('whirl', function (f, o) {
         hitTg.choreTime = vk;
         hitTg.choreFrame = G.time;
         hitTg.yaw = wrapA(f.yaw + Math.PI);
-        hitTg.stun = Math.max(hitTg.stun, .45);
+        if (!hitTg.remote) hitTg.stun = Math.max(hitTg.stun, .45);
         hitTg.vel.set(0, 0, 0);
         if (hitTg.model && hitTg.model.root) {
           hitTg.model.root.position.copy(hitTg.pos);
@@ -379,6 +412,7 @@ CF.mover('whirl', function (f, o) {
           const gy = groundAt(plantPos.x, plantPos.z, anchorA.y + .4);
           plantPos.y = gy;
           if (f.spear) f.spear.visible = false;
+          w3Act._hideSpear = true;
           plantedSpear = buildSpear(1.0);
           plantedSpear.rotation.order = 'YXZ';
           plantedSpear.rotation.y = f.yaw;
@@ -421,7 +455,7 @@ CF.mover('whirl', function (f, o) {
         }
 
         // 2) Patada Voladora en el aire (1.02s - 1.22s)
-        if (!hitTg && !comboSwitched && t >= 1.02 && t <= 1.22) {
+        if (!f.remote && !hitTg && !comboSwitched && t >= 1.02 && t <= 1.22) {
           const center = front(f, 1.35, 1.15);
           let best = null, bestD = 1e9;
           for (const g of enemiesOf(f)) {
@@ -434,7 +468,7 @@ CF.mover('whirl', function (f, o) {
             if (best.ragdoll > 0) best.ragdoll = 0;
             f.yaw = yawTo(f, best);
             const dAim = fwd(f.yaw);
-            const lowHpKick = !best.remote && best.hp <= 22;
+            const lowHpKick = !best.isBoss && best.hp <= 22;
             const kickDmg = lowHpKick ? (best.hp > 2.0 ? Math.min(4.5, Math.max(0.25, best.hp - 1.5)) : Math.max(0.1, best.hp * 0.25)) : 4.5;
             const res = applyHit(f, best, { dmg: kickDmg, stun: 3.3, kb: 0, up: 0, otg: true, dir: dAim, color: col, hitstop: .075, shake: .32, sound: 'm1_4' });
             if (res === true) {
@@ -443,23 +477,9 @@ CF.mover('whirl', function (f, o) {
               ghost(f, '#38f5d2', .28, .15);
               if (wasAlive && !best.alive) {
                 triggerFinisher(best, dAim);
-              } else if (best.alive) {
-                hitTg = best;
-                kickAt = t;
-                kickDir = dAim.clone();
-                vStartPos = best.pos.clone();
-                a.dur = 3.90;
-                if (!hitTg.remote) {
-                  endAction(hitTg);
-                  hitTg.blocking = false;
-                  hitTg.cineLock = f;
-                  hitTg.grabbed = true;
-                  hitTg.ragdoll = 0;
-                  hitTg.stun = 3.3;
-                  hitTg.choreTrack = javiBBTrack('habilidad_3_impulso_victima', 'javi');
-                  hitTg.choreTime = 0;
-                  if (hitTg.anim) hitTg.anim.bbR6 = true;
-                }
+              } else if (best.alive && !best.isBoss) {
+                enterH3Combo(best, dAim, t);
+                sendActionNet(f, { m: 'w3c', v: netFighterId(best), dx: r2(dAim.x), dz: r2(dAim.z) });
               }
             }
           }
@@ -596,24 +616,12 @@ CF.mover('whirl', function (f, o) {
         }
 
         // Rama de Muerte H3 ("Ciclón de Pértiga") tras la carga 2.88s si la víctima tiene poca vida (<= 13 HP)
-        if (!finActive && apexDone && !b5 && t >= 3.00 && hitTg && !hitTg.remote && hitTg.alive && hitTg.hp <= 13.0) {
-          finActive = true;
-          finT0 = t;
-          finOrigin = f.pos.clone();
-          finDir = fwd(f.yaw);
-          const impRaw = clampArena(hitTg.pos.clone().addScaledVector(finDir, 0.35), 1.0);
-          finImpactPt = new V3(impRaw.x, groundAt(impRaw.x, impRaw.z, impRaw.y + 0.6), impRaw.z);
-          a.bbClip = 'habilidad_3_finisher';
-          a.bbStart = t;
-          a.dur = t + 1.48;
-          a.armor = true;
-          f.iframes = Math.max(f.iframes, 1.68);
-          hitTg.choreTrack = javiBBTrack('habilidad_3_finisher_victima', 'javi');
-          hitTg.choreTime = 0;
-          hitTg.choreFrame = G.time;
-          hitTg.stun = 2.6;
-          if (hitTg.anim) hitTg.anim.bbR6 = true;
-          startH3FinCam();
+        if (!f.remote && !finActive && apexDone && !b5 && t >= 3.00 && hitTg && !hitTg.isBoss && hitTg.alive && hitTg.hp <= 13.0) {
+          const finD = fwd(f.yaw);
+          const impRaw = clampArena(hitTg.pos.clone().addScaledVector(finD, 0.35), 1.0);
+          const impPt = new V3(impRaw.x, groundAt(impRaw.x, impRaw.z, impRaw.y + 0.6), impRaw.z);
+          enterH3Finisher(t, f.pos, finD, impPt);
+          sendActionNet(f, { m: 'w3f', v: netFighterId(hitTg), ox: r2(f.pos.x), oy: r2(f.pos.y), oz: r2(f.pos.z), ix: r2(impPt.x), iy: r2(impPt.y), iz: r2(impPt.z), dx: r2(finD.x), dz: r2(finD.z) });
           return;
         }
 
@@ -633,5 +641,6 @@ CF.mover('whirl', function (f, o) {
           strikeFollow(1.85, 2.45, { dmg: 8.5, kb: 22.0, up: 6.8, ragdoll: 1.4, otg: true, dir: F, color: col, guardBreak: true, hitstop: .10, shake: .48, sound: 'm1_4' }, true);
         }
       },
-    });
+    };
+    startAction(f, w3Act);
   });

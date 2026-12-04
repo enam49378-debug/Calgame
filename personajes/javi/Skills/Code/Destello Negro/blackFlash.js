@@ -13,7 +13,7 @@ CF.mover('blackFlash', function (f, o) {
         if (open2(t)) ringAt(front(f, 1.1, 1.3), '#ff2a3c', 1.4 + (T - t) * 4, .12);
         if (!st.done && press) { if (t >= T - .3 && t <= T + .22) st.ok = true; else if (t < T - .3) st.early = true; }
         if (!f.isPlayer && t >= T - .05 && st.aiOK) st.ok = true;
-        if (t >= T + .2 && !st.done) { st.done = true; G.slowT = 0; bfStrike(f, o, set, st.ok && !st.early, o.dmg || 26); }
+        if (t >= T + .2 && !st.done) { st.done = true; if (f.isPlayer) G.slowT = 0; bfStrike(f, o, set, st.ok && !st.early, o.dmg || 26); }
       },
     });
   });

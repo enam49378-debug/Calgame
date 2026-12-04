@@ -21,15 +21,7 @@ CF.mover('javiDive', function (f, o) {
     const ez = u => 1 - Math.pow(1 - clamp(u, 0, 1), 3);
 
     const releaseH4Fin = () => {
-      if (finTg && !finTg.remote) {
-        finTg.grabbed = false;
-        finTg.cineLock = null;
-        finTg.forcePose = null;
-        finTg.choreTrack = null;
-        finTg.choreTime = 0;
-        finTg.choreFrame = 0;
-        if (finTg.anim) finTg.anim.bbR6 = false;
-      }
+      grabVictimRelease(f, finTg);
       finTg = null;
     };
     const stopH4FinCam = () => {
@@ -129,7 +121,7 @@ CF.mover('javiDive', function (f, o) {
         f.model.root.rotation.y = f.yaw;
         f.model.root.updateMatrixWorld(true);
       }
-      if (finTg && !finTg.remote && finTg.alive && fk < 0.72) {
+      if (finTg && finTg.alive && fk < 0.72) {
         finTg.pos.copy(finPinPos);
         finTg.vel.set(0, 0, 0);
         finTg.onGround = true;
@@ -167,6 +159,7 @@ CF.mover('javiDive', function (f, o) {
         disposeSpearMesh(spearMesh);
         spearMesh = null;
       }
+      if (typeof act !== 'undefined') act._hideSpear = false;
       if (f.spear) f.spear.visible = true;
       f.spearOut = true;
     };
@@ -191,11 +184,43 @@ CF.mover('javiDive', function (f, o) {
         const gp = clampArena(new V3(bp.x, bp.y, bp.z), 0.8);
         return { gp: new V3(gp.x, groundAt(gp.x, gp.z, bp.y + 0.5), gp.z), direct: best };
       }
-      // Sin enemigo al frente: apunta según pitch de cámara o 9.5 bloques delante
-      const lookPitch = cam && typeof cam.pitch === 'number' ? clamp(-cam.pitch, -0.2, 1.15) : 0.52;
+      // Sin enemigo al frente: apunta según pitch de cámara (o pitch recibido en red)
+      const netPitch = f.isPlayer ? cam?.pitch : (typeof f._netPitch === 'number' ? f._netPitch : null);
+      const lookPitch = typeof netPitch === 'number' ? clamp(-netPitch, -0.2, 1.15) : 0.52;
       const dist = clamp(6.0 + Math.cos(lookPitch) * 6.5, 4.5, 13.5);
       const p = clampArena(new V3(fromPos.x + F.x * dist, fromPos.y, fromPos.z + F.z * dist), 0.9);
       return { gp: new V3(p.x, groundAt(p.x, p.z, fromPos.y + 0.5), p.z), direct: null };
+    };
+
+    const enterH4Finisher = (finCand, pinPt, toPinDir) => {
+      hab4JumpHalo(pinPt, '#ffd86b');
+      sfx('an_pierce', pinPt, 1.0); sfx('an_hit_heavy', pinPt, .95);
+      if (!spearMesh) spearMesh = buildSpear(1.42);
+      spearMesh.position.set(pinPt.x, pinPt.y + 1.15, pinPt.z);
+      spearMesh.quaternion.setFromUnitVectors(new V3(0, 0, 1), new V3(0, -1, 0));
+      if (f.spear) f.spear.visible = false;
+      f.spearOut = false;
+      act._hideSpear = true;
+
+      finActive = true;
+      finT0 = act.t;
+      finTg = finCand;
+      finStartPos = f.pos.clone();
+      finPinPos = pinPt.clone();
+      finDir = toPinDir.clone();
+      finLand = finBlast = finPull = false; finSpkT = 0;
+
+      act.bbClip = 'habilidad_4_finisher';
+      act.bbStart = act.t;
+      act.dur = act.t + 1.56;
+      act.armor = true;
+      f.iframes = Math.max(f.iframes, 1.65);
+      caught = true;
+      act.postPose = (_a, _t, dt2) => {
+        if (finActive) syncH4FinActors(Math.max(0, _t - finT0), dt2);
+      };
+      grabVictimStart(f, finTg, 'habilidad_4_finisher_victima', 2.6);
+      startH4FinCam();
     };
 
     const triggerMeteorExplosion = (gp) => {
@@ -215,8 +240,8 @@ CF.mover('javiDive', function (f, o) {
       victims.sort((a, b) => a.dist - b.dist);
       // Variante de Muerte H4 ("Estaca Celestial"): si la jabalina impacta directamente a una víctima con poca vida (<= 19 HP)
       let finCand = null;
-      if (!handedOff && !finActive && act.t > 0) {
-        const bestEntry = victims.find(v => !v.g.remote && v.g.hp <= 19 && !v.g.blocking);
+      if (!f.remote && !handedOff && !finActive && act.t > 0) {
+        const bestEntry = victims.find(v => !v.g.isBoss && v.g.hp <= 19 && !v.g.blocking);
         if (bestEntry) finCand = bestEntry.g;
       }
       if (finCand) {
@@ -224,9 +249,9 @@ CF.mover('javiDive', function (f, o) {
         const pinY = groundAt(pinRaw.x, pinRaw.z, gp.y + 0.6);
         const pinPt = new V3(pinRaw.x, pinY, pinRaw.z);
         const stageDmg = Math.max(0.15, Math.min(3.5, finCand.hp * 0.35));
+        if (finCand.ragdoll > 0) finCand.ragdoll = 0;
         const resPin = applyHit(f, finCand, { dmg: stageDmg, kb: 0, up: 0, guardBreak: true, otg: true, stun: 2.6, color: '#ffd86b', hitstop: .065, shake: .36, sound: 'm1_3', dir: fwd(f.yaw) });
         if (resPin === true && finCand.alive) {
-          // Dañar normalmente a cualquier otro enemigo secundario en el área
           for (const { g } of victims) {
             if (g === finCand || !g.alive) continue;
             const outDir = new V3(g.pos.x - hitCenter.x, 0, g.pos.z - hitCenter.z);
@@ -234,40 +259,10 @@ CF.mover('javiDive', function (f, o) {
             applyHit(f, g, { dmg, kb: 16, up: 9.8, ragdoll: 1.3, guardBreak: true, noRC: true, otg: true, color: col, hitstop: 0.11, shake: 0.52, sound: 'm1_4', dir: outDir });
           }
           if (typeof worldDamage === 'function') worldDamage(pinPt, rad * 0.75, 1, dmg * 0.5, f.destPow || 1);
-          hab4JumpHalo(pinPt, '#ffd86b');
-          sfx('an_pierce', pinPt, 1.0); sfx('an_hit_heavy', pinPt, .95);
-          // Deja la jabalina gigante clavada verticalmente en el cuerpo/pecho de la víctima
-          if (spearMesh) {
-            spearMesh.position.set(pinPt.x, pinPt.y + 1.15, pinPt.z);
-            spearMesh.quaternion.setFromUnitVectors(new V3(0, 0, 1), new V3(0, -1, 0));
-          }
-          if (f.spear) f.spear.visible = false;
-          f.spearOut = false;
-
-          finActive = true;
-          finT0 = act.t;
-          finTg = finCand;
-          finStartPos = f.pos.clone();
-          finPinPos = pinPt;
           const toPin = pinPt.clone().sub(f.pos); toPin.y = 0;
-          finDir = toPin.lengthSq() > 0.05 ? toPin.normalize() : fwd(f.yaw);
-          finLand = finBlast = finPull = false; finSpkT = 0;
-
-          act.bbClip = 'habilidad_4_finisher';
-          act.bbStart = act.t;
-          act.dur = act.t + 1.56;
-          act.armor = true;
-          f.iframes = Math.max(f.iframes, 1.65);
-          caught = true;
-          act.postPose = (_a, _t, dt2) => {
-            if (finActive) syncH4FinActors(Math.max(0, _t - finT0), dt2);
-          };
-          endAction(finTg);
-          finTg.blocking = false; finTg.cineLock = f; finTg.grabbed = true; finTg.ragdoll = 0; finTg.stun = 2.6;
-          finTg.choreTrack = javiBBTrack('habilidad_4_finisher_victima', 'javi');
-          finTg.choreTime = 0; finTg.choreFrame = G.time;
-          if (finTg.anim) finTg.anim.bbR6 = true;
-          startH4FinCam();
+          const dirPin = toPin.lengthSq() > 0.05 ? toPin.normalize() : fwd(f.yaw);
+          enterH4Finisher(finCand, pinPt, dirPin);
+          sendActionNet(f, { m: 'd4f', v: netFighterId(finCand), px: r2(pinPt.x), py: r2(pinPt.y), pz: r2(pinPt.z), dx: r2(dirPin.x), dz: r2(dirPin.z) });
           return;
         }
       }
@@ -302,7 +297,7 @@ CF.mover('javiDive', function (f, o) {
           impactFrame('#38e8ff', 0.12);
           lightColumn(hitCenter, '#ffd86b', 24, { r: 2.8, dur: 0.65 });
           popText(new V3(hitCenter.x, hitCenter.y + 2.2, hitCenter.z), '¡LANZA METEÓRICA!', '#ffd86b');
-          if (G) G.slowT = Math.max(G.slowT || 0, 0.28);
+          if (f.isPlayer) G.slowT = Math.max(G.slowT || 0, 0.28);
         }
       }
     };
@@ -365,6 +360,13 @@ CF.mover('javiDive', function (f, o) {
       speedMul: 0.15,
       s4LinkReady: () => !f.onGround && (airStart ? act.t >= 0.08 : jumped && act.t >= 0.18),
       handoffS4Spear,
+      onNet(ev) {
+        if (!ev || ev.m !== 'd4f' || finActive || handedOff) return;
+        const tg = fighterByNetId(ev.v);
+        if (!tg || !tg.alive) return;
+        exploded = true;
+        enterH4Finisher(tg, new V3(+ev.px || tg.pos.x, +ev.py || tg.pos.y, +ev.pz || tg.pos.z), new V3(+ev.dx || 0, 0, +ev.dz || 1).normalize());
+      },
       start() {
         f.s4LinkUntil = airStart ? G.time + 1.15 : 0;
         f.s4LinkCtx = null;
@@ -475,6 +477,7 @@ CF.mover('javiDive', function (f, o) {
         // 3) Lanzamiento de la lanza meteórica hacia abajo
         if (!thrown && t >= tThrow) {
           thrown = true;
+          act._hideSpear = true;
           const aim = resolveAimTarget(f.pos);
           impactPos = aim.gp;
           launchPos = handOrigin();

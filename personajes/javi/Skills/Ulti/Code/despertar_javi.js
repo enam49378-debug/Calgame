@@ -310,19 +310,20 @@ CF.mover('javiDespertar', function (f) {
           }
         }
 
-        // Dirección: el jugador corre hacia donde mira la CÁMARA (mouse / arrastre táctil).
-        // El giro tiene inercia: acelera y frena suave, y a más velocidad gira un poco más abierto.
-        let wantYaw = f.yaw;
-        if (f.isPlayer) wantYaw = cam.yaw;
-        else {
-          const tg = pickTarget(f);
-          if (tg && tg.alive) wantYaw = Math.atan2(tg.pos.x - f.pos.x, tg.pos.z - f.pos.z);
+        // Dirección: el jugador corre hacia donde mira la CÁMARA (mouse / arrastre táctil); en red se respeta el giro recibido.
+        if (!f.remote) {
+          let wantYaw = f.yaw;
+          if (f.isPlayer) wantYaw = cam.yaw;
+          else {
+            const tg = pickTarget(f);
+            if (tg && tg.alive) wantYaw = Math.atan2(tg.pos.x - f.pos.x, tg.pos.z - f.pos.z);
+          }
+          const maxTurn = 4.6 - clamp(a.spd / 27, 0, 1) * 1.6;               // rad/s
+          const wantV = clamp(wrapA(wantYaw - f.yaw) * 7.5, -maxTurn, maxTurn);
+          a.yawV += (wantV - a.yawV) * Math.min(1, dt * 9);
+          f.yaw += a.yawV * dt;
+          if (f.isPlayer) CAMFX.rollV += a.yawV * 6 * dt;                     // la cámara se ladea en las curvas
         }
-        const maxTurn = 4.6 - clamp(a.spd / 27, 0, 1) * 1.6;               // rad/s
-        const wantV = clamp(wrapA(wantYaw - f.yaw) * 7.5, -maxTurn, maxTurn);
-        a.yawV += (wantV - a.yawV) * Math.min(1, dt * 9);
-        f.yaw += a.yawV * dt;
-        if (f.isPlayer) CAMFX.rollV += a.yawV * 6 * dt;                     // la cámara se ladea en las curvas
 
         const prog = clamp((t - T_INTRO) / 4.8, 0, 1);
         let activeSurge = null;
@@ -413,7 +414,7 @@ CF.mover('javiDespertar', function (f) {
         // Hitbox frontal activa mientras corre
         const hitRange = activeSurge ? 3.85 : (3.15 + prog * .45);
         for (const g of enemiesOf(f)) {
-          if (!g.alive || g.remote || g.iframes > 0) continue;
+          if (!g.alive || g.iframes > 0) continue;
           const dx = g.pos.x - f.pos.x, dz = g.pos.z - f.pos.z, dy = Math.abs(g.pos.y - f.pos.y);
           if (dy > 2.3) continue;
           const d = Math.hypot(dx, dz);
@@ -538,12 +539,16 @@ CF.mover('javiDespertar', function (f) {
           G.slowT = Math.max(G.slowT, .22);   // un instante en cámara lenta
         }
         for (const g of enemiesOf(f)) {
-          if (!g.alive || g.remote || g.isBoss) continue;
+          if (!g.alive || g.isBoss) continue;
           const dx = g.pos.x - f.pos.x, dz = g.pos.z - f.pos.z, d = Math.hypot(dx, dz);
           if (d < 6.8) {
             const pushDir = d > 1e-3 ? new V3(dx / d, 0, dz / d) : fwd(f.yaw);
-            g.vel.x = pushDir.x * 14; g.vel.z = pushDir.z * 14; g.vel.y = Math.max(g.vel.y, 4.8);
-            g.onGround = false; g.blocking = false; startRagdoll(g, .70);
+            if (g.remote) {
+              applyHit(f, g, { dmg: 1, kb: 14, up: 4.8, ragdoll: .70, guardBreak: true, color: col, dir: pushDir });
+            } else {
+              g.vel.x = pushDir.x * 14; g.vel.z = pushDir.z * 14; g.vel.y = Math.max(g.vel.y, 4.8);
+              g.onGround = false; g.blocking = false; startRagdoll(g, .70);
+            }
           }
         }
       }

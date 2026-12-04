@@ -3354,8 +3354,8 @@ function netHit(att, t, o) {
   dir.y = 0; if (dir.lengthSq() < 1e-4) dir = fwd(att.yaw); dir.normalize();
   const dmg = o.dmg * (att.awak > 0 ? 1.15 : 1) * (att.ch.dmgMul || 1) * DMG_GLOBAL * (att.isPlayer ? G.rules.dmg : 1), col = o.color || att.ch.color, heavy = (o.ragdoll || 0) > 0 || o.dmg >= 8;
   const nhit = { s: 0, t: performance.now(), to: t.peer, dm: Math.round(dmg * 10) / 10, kb: o.kb || 0, up: o.up || 0, rg: o.ragdoll || 0, st: o.stun || 0, gb: o.guardBreak ? 1 : 0, fz: o.freeze || 0, dx: r2(dir.x), dz: r2(dir.z), c: col, sf: o.spearFinish || null };
-  if (att.roomBot) { nhit.s = ++att.netSeq; att.netHits.push(nhit); while (att.netHits.length > 10) att.netHits.shift(); }   // bot de la sala: el golpe sale con el id del bot
-  else { nhit.s = ++NET.hitSeq; NET.hitsOut.push(nhit); while (NET.hitsOut.length > 10) NET.hitsOut.shift(); }
+  if (att.roomBot) { nhit.s = ++att.netSeq; att.netHits.push(nhit); while (att.netHits.length > 20) att.netHits.shift(); }   // bot de la sala: el golpe sale con el id del bot
+  else { nhit.s = ++NET.hitSeq; NET.hitsOut.push(nhit); while (NET.hitsOut.length > 20) NET.hitsOut.shift(); }
   att.ult = Math.min(100, att.ult + dmg * ULT_GAIN); t.flashT = .12;
   if(t.hp>dmg&&t.hp<t.maxHp*.22&&!t.net?.wxSafe)javiSpeak(att,'near');
   const chest = chestOf(t);
@@ -5825,6 +5825,7 @@ function skillSound(f, s) {
 function useSkill(f, i) {
   const s = skillsOf(f)[i]; if (!s || f.cd[i] > 0) return;
   if (f.mount || f.sebRem) return;
+  const hadS4Link = s.k === 'lunge' && (!f.onGround || f._netS4Link) && G.time <= (f.s4LinkUntil || 0);
   if (s.k === 'lunge' && f.action && f.action.name === 'javiDive' && f.action.s4LinkReady && f.action.s4LinkReady()) {
     if (f.action.handoffS4Spear) f.action.handoffS4Spear();
     endAction(f);
@@ -5834,7 +5835,7 @@ function useSkill(f, i) {
   const ok = MOVES[s.k](f, Object.assign({ color: f.ch.color, slot: i }, s.o));
   if (ok !== false) { try { skillSound(f, s); } catch (e) { } }   // sonidos propios de la habilidad (personajes/<id>/Skills/Sound/<Habilidad>/)
   if (ok !== false) { javiSpeak(f, 'hab_' + (SKILL_VOICE[s.k] || s.k.toLowerCase())); javiSpeak(f, 'ev_skill_' + (i + 1)); }   // voz propia de esa habilidad (si el personaje la tiene)
-  if (ok !== false && (f.isPlayer || f.roomBot) && G.mp && s.k !== 'chore') netAct({ k: 's', i, w: f.awak > 0 ? 1 : 0, x: ownsMissingSpear(f) ? 1 : 0 }, f);   // las coreografías mandan su propio aviso ('c') al agarrar
+  if (ok !== false && (f.isPlayer || f.roomBot) && G.mp && s.k !== 'chore') netAct({ k: 's', i, w: f.awak > 0 ? 1 : 0, x: ownsMissingSpear(f) ? 1 : 0, g: f.onGround ? 1 : 0, p: r2(f.isPlayer ? cam.pitch : .25), l4: hadS4Link ? 1 : 0 }, f);   // las coreografías mandan su propio aviso ('c') al agarrar
   f.cd[i] = ok === false ? .4 : s.cd;
   if (ok !== false && f.isPlayer) { const el = $('skills').children[i]; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
   if (ok === false && f.isPlayer) popText(chestOf(f), 'Sin objetivo', '#aab', 15);
@@ -5846,7 +5847,11 @@ function useUlt(f) {
   if (f.awak > 0) return;
   f.ult = 0; if (f.isPlayer) { statsUlt(f); ultMusic(f.ch.id); }
   const awkMove = f.ch.awakenMove || (MOVES[f.ch.id + 'Despertar'] ? f.ch.id + 'Despertar' : null);
-  if (awkMove && MOVES[awkMove] && !ownsMissingSpear(f)) { MOVES[awkMove](f, {}); return; }
+  if (awkMove && MOVES[awkMove] && !ownsMissingSpear(f)) {
+    if ((f.isPlayer || f.roomBot) && G.mp) netAct({ k: 'u', m: awkMove }, f);
+    MOVES[awkMove](f, {});
+    return;
+  }
   if (f.isPlayer && !ownsMissingSpear(f) && !CFG_CINE.off) { startCine(f); return; }   // sin lanza no hay cinemática: despierta directo
   runUlt(f);
   if (involvesPlayerNear(f)) miniCut(f);
@@ -9095,6 +9100,11 @@ const CF_A = (() => {
     useSkill,
     useUlt,
     runUlt,
+    netFighterId,
+    fighterByNetId,
+    sendActionNet,
+    grabVictimStart,
+    grabVictimRelease,
     startCine,
     updateCine,
     javiCineFx,
@@ -9839,8 +9849,8 @@ const _tp = new V3();
 NET.sess = Math.random().toString(36).slice(2, 8); NET.acts = [];
 function netAct(a, f) {
   if (G.guide) return;
-  if (f && f.roomBot) { const B = f.netActO || (f.netActO = { seq: 0, act: null, acts: [] }); a.s = ++B.seq; a.ss = NET.sess + f.netId; a.t = Date.now(); B.act = a; B.acts.push(a); if (B.acts.length > 10) B.acts.shift(); return; }   // acción de un bot: viaja con el bot
-  a.s = ++NET.actSeq; a.ss = NET.sess; a.t = Date.now(); NET.act = a; NET.acts.push(a); if (NET.acts.length > 10) NET.acts.shift(); }
+  if (f && f.roomBot) { const B = f.netActO || (f.netActO = { seq: 0, act: null, acts: [] }); a.s = ++B.seq; a.ss = NET.sess + f.netId; a.t = Date.now(); B.act = a; B.acts.push(a); if (B.acts.length > 18) B.acts.shift(); return; }   // acción de un bot: viaja con el bot
+  a.s = ++NET.actSeq; a.ss = NET.sess; a.t = Date.now(); NET.act = a; NET.acts.push(a); if (NET.acts.length > 18) NET.acts.shift(); }
 async function netInit() {
   // en claude.ai: sala del artifact; en cualquier otra web: conexión directa entre navegadores (PeerJS)
   try { if (window.claude && window.claude.use) NET.room = await window.claude.use('room'); } catch (e) { NET.room = null; }
@@ -10469,7 +10479,7 @@ function presenceOf(f, ch) {
     v: 1, gv: GAME_VERSION, em: f.isPlayer && f.action && f.action.isEmote ? f.action.emote : undefined, mp: MAPCUR.id, tr: CF_A.MAPAS && CF_A.MAPAS.inTunnel() ? 1 : 0, cos: f.isPlayer && window.CF_COS ? CF_COS.equippedIds() : undefined, ts: Math.round(performance.now()), st: 'play', nm: f.name, ch, uid: f.isPlayer && ACCT.user?.uid ? ACCT.user.uid : undefined, x: r2(f.pos.x), y: r2(f.pos.y), z: r2(f.pos.z), yw: r2(f.yaw), ry: r2(wrapA(f.model.root.rotation.y)),
     j: JOINTS.map(k => r2(f.anim.x[k])), hp: Math.max(0, Math.round(f.hp)), mh: f.maxHp, al: f.alive ? 1 : 0, aw: f.awak > 0 ? 1 : 0,
     dx: f.isPlayer && NET.destOut ? NET.destOut.filter(e => G.time - e.t < 2.5) : undefined, vc: characterVoicePresence(f), jf: spearReceiptList(f), sd: serializeLostSpear(f), sr: f.spearRecoveryUntil>G.time ? f.spearRecovery : null,
-    wxSafe: f.iframes>0||!!f.cineLock||!!f.choreTrack?1:0, ab: f.abyss ? 1 : 0, rft:r2(f.rFlightT||0), sp: f.spearOut ? 1 : 0, sv: f.spearThrown ? 0 : 1, tw: r2(f.twA || 0), rg: f.ragdoll > 0 ? 1 : 0, bl: f.blocking ? 1 : 0, pg: f.isPlayer && NET.named ? (NET.named.isHost ? 1 : Math.round(+NET.named.ping || 0)) : undefined,
+    wxSafe: f.iframes>0||!!f.cineLock||!!f.choreTrack?1:0, ab: f.abyss ? 1 : 0, og: f.onGround ? 1 : 0, b6: f.anim.bbR6 ? 1 : 0, rft:r2(f.rFlightT||0), sp: f.spearOut ? 1 : 0, sv: f.spearThrown ? 0 : 1, tw: r2(f.twA || 0), rg: f.ragdoll > 0 ? 1 : 0, bl: f.blocking ? 1 : 0, pg: f.isPlayer && NET.named ? (NET.named.isHost ? 1 : Math.round(+NET.named.ping || 0)) : undefined,
   };
 }
 // antitrampas: sin servidor no se puede impedir que alguien mande datos falsos, pero cada cliente se defiende de lo imposible:
@@ -10516,11 +10526,11 @@ function applyNetHit(px, h, p = G.player) {
   if (!p || !p.alive || VB.on || px.otherMap) return;
   { const ck = cheatOf(px), now = performance.now();
     if (ck.mute > now || !px.alive) return;
-    if (px.pos.distanceTo(p.pos) > 70) { cheatStrike(px, 'golpes desde muy lejos'); return; }
+    if (px.pos.distanceTo(p.pos) > 105) { cheatStrike(px, 'golpes desde muy lejos'); return; }
     ck.hit = ck.hit.filter(t => now - t < 1000); ck.dmg = ck.dmg.filter(e => now - e.t < 2000);
     const d0 = clamp(+h.dm || 0, 0, 60);
-    if (ck.hit.length >= 14) { cheatStrike(px, 'demasiados golpes por segundo'); return; }
-    if (ck.dmg.reduce((a, e) => a + e.d, 0) + d0 > 150) { cheatStrike(px, 'daño imposible'); return; }
+    if (ck.hit.length >= 24) { cheatStrike(px, 'demasiados golpes por segundo'); return; }
+    if (ck.dmg.reduce((a, e) => a + e.d, 0) + d0 > 210) { cheatStrike(px, 'daño imposible'); return; }
     ck.hit.push(now); ck.dmg.push({ t: now, d: d0 }); }
   const dmg=clamp(+h.dm||0,0,60),shot=px.ch===CHARS.javi&&dmg>0&&dmg<=16&&h.sf&&typeof h.sf.id==='string'&&h.sf.id.length<=100&&h.sf.id.startsWith(spearActorId(px)+':')&&spearVector(h.sf.dir)?h.sf:null;
   const lethal=shot&&p.hp<=dmg;
@@ -10532,6 +10542,27 @@ function applyNetHit(px, h, p = G.player) {
   if(shot&&hit===true&&!p.alive)confirmSpearFinisher(px,p,shot);
 }
 
+function netFighterId(t) { return t ? (t.remote ? t.peer : t.isPlayer ? NET.myPeer : (t.netId || null)) : null; }
+function fighterByNetId(id) { return !id ? null : (id === NET.myPeer ? G.player : NET.proxies.get(id) || dummies().find(d => d.netId === id) || null); }
+function sendActionNet(f, msg) { if (!f || f.remote || !(f.isPlayer || f.roomBot) || !G.mp || !msg) return; netAct(Object.assign({ k: 'j' }, msg), f); }
+function grabVictimStart(att, tg, bbClip, stun = 2.6) {
+  if (!tg) return;
+  endAction(tg); tg.blocking = false; tg.ragdoll = 0;
+  if (tg.remote) { tg.sceneLock = att; }
+  else { tg.cineLock = att; tg.grabbed = true; tg.stun = Math.max(tg.stun || 0, stun); }
+  if (bbClip) {
+    tg.choreTrack = javiBBTrack(bbClip, att.ch.id);
+    tg.choreTime = 0; tg.choreFrame = G.time;
+    if (tg.anim) tg.anim.bbR6 = true;
+  }
+}
+function grabVictimRelease(att, tg) {
+  if (!tg) return;
+  if (tg.remote) { if (tg.sceneLock === att) tg.sceneLock = null; }
+  else { if (tg.cineLock === att) tg.cineLock = null; tg.grabbed = false; tg.stun = Math.min(tg.stun || 0, .5); }
+  tg.forcePose = null; tg.choreTrack = null; tg.choreTime = 0; tg.choreFrame = 0;
+  if (tg.anim) tg.anim.bbR6 = false;
+}
 function replayAct(px, a) {
   if (!px.alive || !a) return;
   if (a.k === 'abh') { if (window.CF_ABISMO && CF_ABISMO.netHit) CF_ABISMO.netHit(px, a); return; }
@@ -10541,21 +10572,34 @@ function replayAct(px, a) {
     else if(a.mode==='gulls'&&Array.isArray(a.ids)&&a.ids.length<=3&&a.ids.every(x=>typeof x==='string'&&x.length<80)&&Array.isArray(a.from)&&a.from.length===3&&a.from.every(x=>Number.isFinite(x)&&Math.abs(x)<160)&&Number.isFinite(a.seed))summonSekzaGulls(px,true,a);
     return;
   }
+  const silent = !!px.otherMap || (G.player && !!px.abyss !== !!G.player.abyss);
+  const hs = G.hitstop, sh = G.shake, sl = G.slowT, fc = G.fovKick;
+  if (silent) FX_MUTE = true;
   try {
     NETREP.on = true;   // lo que rompe un jugador remoto llega en sus propios paquetes de destrucción
+    if (a.k === 'j') { if (px.action && px.action.onNet) px.action.onNet(a); return; }
+    if (a.k === 's' && a.l4 && px.action && px.action.name === 'javiDive' && px.action.handoffS4Spear) px.action.handoffS4Spear();
     if (px.action) endAction(px);
     if (a.k === 'e') { if (window.CF_EMOTES) CF_EMOTES.play(px, a.i | 0, true); }
-    else if (a.k === 'm') { px.comboIdx = clamp(a.i | 0, 0, 3); px.comboTimer = 1; px.m1cd = 0; doM1(px, !!a.u, !!a.s); }
-    else if (a.k === 's') { const i = clamp(a.i | 0, 0, 3); px.cd[i] = 0; px.awak = a.w ? Math.max(px.awak, 1) : 0; px._fistKit = a.x ? 1 : 0; try { useSkill(px, i); } finally { px._fistKit = 0; } }   // x: usa el kit de puños (Javi sin lanza)
-    else if (a.k === 'u') { px.ult = 100; runUlt(px); if (involvesPlayerNear(px)) miniCut(px); }
+    else if (a.k === 'm') { if (a.g !== undefined) px.onGround = !!a.g; px.comboIdx = clamp(a.i | 0, 0, 3); px.comboTimer = 1; px.m1cd = 0; doM1(px, !!a.u, !!a.s); }
+    else if (a.k === 's') {
+      const i = clamp(a.i | 0, 0, 3); px.cd[i] = 0; px.awak = a.w ? Math.max(px.awak, 1) : 0; px._fistKit = a.x ? 1 : 0;
+      if (a.g !== undefined) px.onGround = !!a.g;
+      px._netPitch = typeof a.p === 'number' ? a.p : .25;
+      px._netS4Link = !!a.l4;
+      if (a.l4) px.s4LinkUntil = G.time + 1.0;
+      try { useSkill(px, i); } finally { px._fistKit = 0; px._netPitch = undefined; px._netS4Link = false; }
+    }   // x: usa el kit de puños (Javi sin lanza)
+    else if (a.k === 'u') { px.ult = 100; if (a.m && MOVES[a.m]) { px.awak = 0; MOVES[a.m](px, {}); } else runUlt(px); if (involvesPlayerNear(px)) miniCut(px); }
     else if (a.k === 'c') {
-      const D = CHORE[a.d], vid = a.v, victim = vid === NET.myPeer ? G.player : NET.proxies.get(vid) || dummies().find(d => d.netId === vid);
+      const D = CHORE[a.d], vid = a.v, victim = fighterByNetId(vid);
       if (D && victim && victim.alive && victim !== px && !victim.cineLock && !px.cineLock && !(G.chore && (G.chore.f === victim || G.chore.tg === victim))) runChore(px, victim, D);
     }
-  } catch (e) { console.warn("replayAct", a && a.k, e); } finally { NETREP.on = false; }
+  } catch (e) { console.warn("replayAct", a && a.k, e); } finally { NETREP.on = false; if (silent) { FX_MUTE = false; G.hitstop = hs; G.shake = sh; G.slowT = sl; G.fovKick = fc; } }
 }
 function removeProxy(peer) {
   const px = NET.proxies.get(peer); if (!px) return;
+  if (px.action) endAction(px);
   px.dispose(); const k = G.fighters.indexOf(px); if (k >= 0) G.fighters.splice(k, 1); NET.proxies.delete(peer);
 }
 // instantáneas de un jugador remoto: guarda los paquetes con la hora del emisor y devuelve el estado interpolado para dibujar
@@ -10597,7 +10641,7 @@ function proxyUpdate(px, dt) {
   if (pr.rg) { if (!px.rgT0) px.rgT0 = performance.now(); } else px.rgT0 = 0;
   px.ragdoll = pr.rg && performance.now() - px.rgT0 < 3200 ? 1 : 0; px.blocking = !!pr.bl;   // un ragdoll no dura mas de ~3 s: si el emisor se quedo congelado, no es inmune
   if (window.CF_COS) CF_COS.remote(px, pr.cos);
-  if (was && !px.alive) burst(chestOf(px), 30, '#dddddd', 5, .3, .8, -.2);
+  if (was && !px.alive) { if (px.action) endAction(px); burst(chestOf(px), 30, '#dddddd', 5, .3, .8, -.2); }
   // interpolación de instantáneas, como en un servidor normal: se guardan los últimos paquetes y cada jugador remoto se dibuja
   // ~100 ms en el pasado, entre dos paquetes reales, así los tirones de la red no se ven como saltos
   const ab = !!pr.ab, abChanged = ab !== !!px.abyss; px.abyss = ab;
@@ -10617,6 +10661,8 @@ function proxyUpdate(px, dt) {
     px.yaw = st.yw;
     if (st.j) JOINTS.forEach((k, i) => { const v = st.j[i]; if (isFinite(v)) px.anim.x[k] = v; });
   }
+  px.onGround = pr.og !== undefined ? !!pr.og : (px.pos.y <= groundAt(px.pos.x, px.pos.z) + .22);
+  px.anim.bbR6 = !!(pr.b6 || px.choreTrack || (px.action && px.action.bbClip));
   px.anim.apply();
   const m = px.model;
   if (m.gripRot && isFinite(+pr.tw)) m.gripRot.rotation.x += +pr.tw;
@@ -10629,6 +10675,16 @@ function proxyUpdate(px, dt) {
   const fl = Math.max(0, px.flashT) / .12;
   m.mats.forEach(x => { if (fl > 0) x.emissive.setRGB(fl * .9, fl * .9, fl * .9); else if (px.awak) x.emissive.set(px.ch.color).multiplyScalar(.15); else x.emissive.setRGB(0, 0, 0); });
   if (px.action) updateAction(px, dt);
+  if (px.action && !px.choreTrack) {
+    const bbSel = javiBBSelection(px, px.action, 0);
+    if (bbSel) playJaviBB(px, bbSel, dt);
+    if (m.gripRot && isFinite(+pr.tw)) m.gripRot.rotation.x += +pr.tw;
+    m.root.position.copy(px.pos);
+    m.root.rotation.y = px.yaw + (px.action.spin ? px.action.t * px.action.spin : 0);
+    m.root.updateMatrixWorld(true);
+    if (px.spear && px.action._hideSpear) px.spear.visible = false;
+  }
+  if (px.action && px.action.postPose) px.action.postPose(px.action, px.action.t, dt);
   eyeGlow(m, !!(px.action && px.action.eyes) || px.awak > 0, performance.now() / 1000); updateWings(px, m, .016, performance.now() / 1000); updateSpiderLegs(px, m, .016, performance.now() / 1000); updateSwordFire(px, m, .016, performance.now() / 1000); updateVerity(px, m, .016, performance.now() / 1000); updateJesuluto(px, m, .016, performance.now() / 1000); updateCapitan(px, m, .016, performance.now() / 1000);
   updateAura(px, dt, performance.now() / 1000);
   updateFace(px, dt);

@@ -27,26 +27,10 @@ CF.mover('spearThrow', function (f, o) {
 
     const releaseDrag = () => {
       dragSnap = null;
-      if (dragTg && !dragTg.remote) {
-        dragTg.grabbed = false;
-        dragTg.cineLock = null;
-        dragTg.forcePose = null;
-        dragTg.choreTrack = null;
-        dragTg.choreTime = 0;
-        dragTg.choreFrame = 0;
-        if (dragTg.anim) dragTg.anim.bbR6 = false;
-      }
+      grabVictimRelease(f, dragTg);
     };
     const releaseH2Finisher = () => {
-      if (finTg && !finTg.remote) {
-        finTg.grabbed = false;
-        finTg.cineLock = null;
-        finTg.forcePose = null;
-        finTg.choreTrack = null;
-        finTg.choreTime = 0;
-        finTg.choreFrame = 0;
-        if (finTg.anim) finTg.anim.bbR6 = false;
-      }
+      grabVictimRelease(f, finTg);
       finTg = null;
     };
     const stopH2FinCam = () => {
@@ -178,7 +162,7 @@ CF.mover('spearThrow', function (f, o) {
       };
     };
     const alignH2FinVictim = (k, dt) => {
-      if (!finTg || finThrown || finTg.remote || !finTg.alive) return;
+      if (!finTg || finThrown || !finTg.alive) return;
       const F0 = fwd(f.yaw);
       const liftU = k < 0.18 ? smooth(k / 0.18) : 1;
       const dist = 2.05 - 0.12 * liftU;
@@ -189,7 +173,7 @@ CF.mover('spearThrow', function (f, o) {
       finTg.yaw = f.yaw + Math.PI;
       finTg.vel.set(0, 0, 0);
       finTg.onGround = false;
-      finTg.stun = Math.max(finTg.stun, 1.8);
+      if (!finTg.remote) finTg.stun = Math.max(finTg.stun, 1.8);
       if (finTg.choreTrack && finTg.anim && dt > 0) {
         finTg.anim.bbR6 = true;
         finTg.anim.play(finTg.choreTrack, Math.min(1.38, k), dt, true);
@@ -227,7 +211,7 @@ CF.mover('spearThrow', function (f, o) {
           // Si no es el golpe final y la víctima tiene poca vida (<=15 HP), suavizamos golpes 1-3 para
           // no matarla antes del beat 4 y así lucir la Variante de Muerte en el golpe sónico final!
           let opts = { ...hitOpts, dir: F, color: col };
-          if (!isFinal && !g.remote && g.hp <= 16) {
+          if (!isFinal && !g.isBoss && g.hp <= 16) {
             const safeDmg = g.hp > 1.8 ? Math.min(opts.dmg, Math.max(0.25, g.hp - 1.5)) : Math.max(0.1, g.hp * 0.25);
             opts = { ...opts, dmg: safeDmg, kb: Math.min(opts.kb || 0, 0.45), up: 0 };
           }
@@ -263,7 +247,7 @@ CF.mover('spearThrow', function (f, o) {
     };
 
     const alignVictimPostPose = dt => {
-      if (!dragSnap || !dragTg || dragThrown || dragTg.remote || !dragTg.alive) return;
+      if (!dragSnap || !dragTg || dragThrown || !dragTg.alive) return;
       if (!f.model || !f.model.armL || !dragTg.model || !dragTg.model.armR) return;
       const { k, animT, yawTarget, flatOnGround, liftY } = dragSnap;
 
@@ -361,98 +345,92 @@ CF.mover('spearThrow', function (f, o) {
           hab2WindGuard(front(f, 1.4, 0), col, { r: 2.85, dur: .38 });
           if (f.onGround) hab2DragGroundFx(f.pos, F.clone().negate(), col, { sprint: false, smoke: 4, rocks: 5, sparks: 3 });
 
-          if (linkReady) {
+          if (!f.remote && linkReady) {
             const caught = strikeFront(2.55, 1.90, { dmg: 2.2, stun: 3.8, kb: 0, up: 0, hitstop: .055, shake: .28, sound: 'm1_3' }, false);
-            if (caught && caught.alive) {
-              dragTg = caught;
-              dragStart = a.t;
-              dragFinActive = false; dragFinSpinSfx = false; dragFinRageFx = false; dragFinGlint = false;
-              scrapeIdx = 0;
-              slamDone = false;
-              chargeFxDone = false;
-              brakeFxDone = false;
-              pantFxDone = false;
-              stepFxT = 0;
-              ghostFxT = 0;
-              a.bbClip = 'habilidad_2_arrastre';
-              a.bbStart = a.t;
-              a.dur = a.t + 3.75;
-              a.noControl = true;
-              a.lockYaw = true;
-              a.invuln = true;
-              a.postPose = (_act, _t, dt) => alignVictimPostPose(dt);
-              if (!dragTg.remote) {
-                endAction(dragTg);
-                dragTg.blocking = false;
-                dragTg.cineLock = f;
-                dragTg.grabbed = true;
-                dragTg.ragdoll = 0;
-                dragTg.stun = 4.2;
-                dragTg.choreTrack = javiBBTrack('habilidad_2_arrastre_victima', 'javi');
-                dragTg.choreTime = 0;
-                if (dragTg.anim) dragTg.anim.bbR6 = true;
-              }
-              const lhp = leftHandPt(), gc = chestOf(dragTg);
-              animeEyeGlint(front(f, .20, 1.54), '#8cf6ff', .24);
-              hab2GrabLockFx(lhp, gc, '#6ef3ff');
-              popText(gc, '¡AGARRE!', '#6ef3ff', 22);
-              sfx('an_grab', f.pos);
+            if (caught && caught.alive && !caught.isBoss) {
+              enterH2Drag(caught, a.t);
+              sendActionNet(f, { m: 's2d', v: netFighterId(caught), yw: r2(f.yaw) });
               return;
             }
           }
           // Variante de Muerte H2 ("Ejecución en Espiral"): si conecta el golpe 4 sobre víctima con poca vida (<= 9 HP)
           let deathCand = null;
-          for (const g of enemiesOf(f)) {
-            if (!g.alive || g.remote || g.iframes > 0 || Math.abs(g.pos.y - f.pos.y) > 2.3) continue;
+          if (!f.remote) for (const g of enemiesOf(f)) {
+            if (!g.alive || g.isBoss || g.iframes > 0 || Math.abs(g.pos.y - f.pos.y) > 2.3) continue;
             if (g.hp <= 9.0 && chestOf(g).distanceTo(front(f, 2.55, 1.15)) < 1.90 + (g.hitR || 0)) {
               deathCand = g; break;
             }
           }
           if (deathCand) {
+            if (deathCand.ragdoll > 0) deathCand.ragdoll = 0;
             const stageDmg = Math.max(0.1, Math.min(1.5, deathCand.hp * 0.35));
             const res = applyHit(f, deathCand, { dmg: stageDmg, stun: 2.2, kb: 0, up: 0, otg: true, dir: F, color: '#7ef6ff', hitstop: .05, shake: .28, sound: 'm1_3' });
             if (res === true && deathCand.alive) {
-              finTg = deathCand;
-              finStart = a.t;
-              finThrown = false;
-              finDrillT = 0;
-              finRingDone = false;
-              finShingDone = false;
-              a.bbClip = 'habilidad_2_finisher';
-              a.bbStart = a.t;
-              a.dur = a.t + 1.38;
-              a.noControl = true;
-              a.lockYaw = true;
-              a.armor = true;
-              f.iframes = Math.max(f.iframes, 1.45);
-              a.postPose = (_act, _t, dt2) => {
-                if (finTg && !finThrown) alignH2FinVictim(Math.max(0, _t - finStart), dt2);
-              };
-              endAction(finTg);
-              finTg.blocking = false;
-              finTg.cineLock = f;
-              finTg.grabbed = true;
-              finTg.ragdoll = 0;
-              finTg.stun = 2.4;
-              finTg.choreTrack = javiBBTrack('habilidad_2_finisher_victima', 'javi');
-              finTg.choreTime = 0;
-              finTg.choreFrame = G.time;
-              if (finTg.anim) finTg.anim.bbR6 = true;
-              const gc = chestOf(finTg);
-              hab2GrabLockFx(spearPt(22), gc, '#7ef6ff');
-              if (typeof VFX3D !== 'undefined') VFX3D.sonicCone3D(gc, F, '#7be9ff', { scale: 1.25, dur: .34 });
-              sfx('an_pierce', f.pos, 1.0); sfx('an_elec_charge', f.pos, .88);
-              startH2FinCam();
+              enterH2Finisher(deathCand, a.t);
+              sendActionNet(f, { m: 's2f', v: netFighterId(deathCand), yw: r2(f.yaw) });
               return;
             }
           }
-          strikeFront(2.55, 1.85, { dmg: 6.2, kb: 19, up: 5.8, ragdoll: 1.0, hitstop: .08, shake: .36, sound: 'm1_4' }, true);
+          if (!f.remote) strikeFront(2.55, 1.85, { dmg: 6.2, kb: 19, up: 5.8, ragdoll: 1.0, hitstop: .08, shake: .36, sound: 'm1_4' }, true);
         },
       },
     ];
 
-    startAction(f, {
+    const enterH2Drag = (caught, startAt) => {
+      dragTg = caught; dragStart = startAt;
+      dragFinActive = false; dragFinSpinSfx = false; dragFinRageFx = false; dragFinGlint = false;
+      scrapeIdx = 0; slamDone = false; chargeFxDone = false; brakeFxDone = false; pantFxDone = false;
+      stepFxT = 0; ghostFxT = 0;
+      s2Act.bbClip = 'habilidad_2_arrastre'; s2Act.bbStart = startAt; s2Act.dur = startAt + 3.75;
+      s2Act.noControl = true; s2Act.lockYaw = true; s2Act.invuln = true;
+      s2Act.postPose = (_act, _t, dt) => alignVictimPostPose(dt);
+      grabVictimStart(f, dragTg, 'habilidad_2_arrastre_victima', 4.2);
+      const lhp = leftHandPt(), gc = chestOf(dragTg);
+      animeEyeGlint(front(f, .20, 1.54), '#8cf6ff', .24);
+      hab2GrabLockFx(lhp, gc, '#6ef3ff');
+      popText(gc, '¡AGARRE!', '#6ef3ff', 22);
+      sfx('an_grab', f.pos);
+    };
+    const enterH2Finisher = (cand, startAt) => {
+      finTg = cand; finStart = startAt; finThrown = false; finDrillT = 0; finRingDone = false; finShingDone = false;
+      s2Act.bbClip = 'habilidad_2_finisher'; s2Act.bbStart = startAt; s2Act.dur = startAt + 1.38;
+      s2Act.noControl = true; s2Act.lockYaw = true; s2Act.armor = true;
+      f.iframes = Math.max(f.iframes, 1.45);
+      s2Act.postPose = (_act, _t, dt2) => { if (finTg && !finThrown) alignH2FinVictim(Math.max(0, _t - finStart), dt2); };
+      grabVictimStart(f, finTg, 'habilidad_2_finisher_victima', 2.4);
+      const gc = chestOf(finTg);
+      hab2GrabLockFx(spearPt(22), gc, '#7ef6ff');
+      if (typeof VFX3D !== 'undefined') VFX3D.sonicCone3D(gc, fwd(f.yaw), '#7be9ff', { scale: 1.25, dur: .34 });
+      sfx('an_pierce', f.pos, 1.0); sfx('an_elec_charge', f.pos, .88);
+      startH2FinCam();
+    };
+    const enterH2DragFinisher = (startAt) => {
+      if (dragFinActive || !dragTg || !dragTg.alive) return;
+      dragFinActive = true; dragFinT0 = startAt;
+      s2Act.bbClip = 'habilidad_2_arrastre_finisher'; s2Act.bbStart = startAt; s2Act.dur = startAt + 1.66;
+      s2Act.armor = true; s2Act.lockYaw = true;
+      f.iframes = Math.max(f.iframes, 1.75);
+      dragTg.choreTrack = javiBBTrack('habilidad_2_arrastre_finisher_victima', 'javi');
+      dragTg.choreTime = 0; dragTg.choreFrame = G.time;
+      if (dragTg.anim) dragTg.anim.bbR6 = true;
+      startDragFinCam();
+    };
+
+    const s2Act = {
       name: 'sthrow', bbClip: 'habilidad_2_lanza_leal', bbStart: 0, dur: 1.60, aim: true, speedMul: .20,
+      onNet(ev) {
+        if (!ev) return;
+        const tg = fighterByNetId(ev.v);
+        if (ev.m === 's2d' && !dragTg && finStart < 0 && tg && tg.alive) {
+          if (isFinite(+ev.yw)) f.yaw = +ev.yw;
+          enterH2Drag(tg, s2Act.t);
+        } else if (ev.m === 's2f' && finStart < 0 && !dragTg && tg && tg.alive) {
+          if (isFinite(+ev.yw)) f.yaw = +ev.yw;
+          enterH2Finisher(tg, s2Act.t);
+        } else if (ev.m === 's2df' && dragTg && !dragFinActive) {
+          enterH2DragFinisher(s2Act.t);
+        }
+      },
       start: () => {
         sfx('an_swing', f.pos, .62);
         animeEyeGlint(front(f, .18, 1.54), '#7ef6ff', .22);
@@ -618,7 +596,7 @@ CF.mover('spearThrow', function (f, o) {
           if (scrapeIdx < scrapeTimes.length && k >= scrapeTimes[scrapeIdx]) {
             scrapeIdx++;
             const sp = new V3(dragTg.pos.x, dragTg.pos.y + .10, dragTg.pos.z);
-            const scrapeDmg = (!dragTg.remote && dragTg.hp <= 15)
+            const scrapeDmg = (!dragTg.isBoss && dragTg.hp <= 15)
               ? (dragTg.hp > 1.8 ? Math.min(1.0, Math.max(0.2, dragTg.hp - 1.5)) : Math.max(0.1, dragTg.hp * 0.25))
               : 1.0;
             applyHit(f, dragTg, { dmg: scrapeDmg, stun: 2.0, kb: 0, up: 0, guardBreak: true, dir: F, color: col, hitstop: .018, shake: sprintPhase ? .18 : .10, sound: 'm1_1' });
@@ -629,20 +607,9 @@ CF.mover('spearThrow', function (f, o) {
         }
 
         // Variante de Muerte de 1+2 (Arrastre): si al terminar la carrera la víctima tiene poca vida (<= 11.5 HP)
-        if (!dragFinActive && !dragTg.remote && dragTg.alive && dragTg.hp <= 11.5) {
-          dragFinActive = true;
-          dragFinT0 = t;
-          a.bbClip = 'habilidad_2_arrastre_finisher';
-          a.bbStart = t;
-          a.dur = t + 1.66;
-          a.armor = true;
-          a.lockYaw = true;
-          f.iframes = Math.max(f.iframes, 1.75);
-          dragTg.choreTrack = javiBBTrack('habilidad_2_arrastre_finisher_victima', 'javi');
-          dragTg.choreTime = 0;
-          dragTg.choreFrame = G.time;
-          if (dragTg.anim) dragTg.anim.bbR6 = true;
-          startDragFinCam();
+        if (!f.remote && !dragFinActive && !dragTg.isBoss && dragTg.alive && dragTg.hp <= 11.5) {
+          enterH2DragFinisher(t);
+          sendActionNet(f, { m: 's2df', v: netFighterId(dragTg) });
         }
         if (dragFinActive) {
           const fk = t - dragFinT0;
@@ -761,5 +728,6 @@ CF.mover('spearThrow', function (f, o) {
         stopH2FinCam();
         f.vel.x *= .25; f.vel.z *= .25;
       },
-    });
+    };
+    startAction(f, s2Act);
   });

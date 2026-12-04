@@ -16,10 +16,10 @@
   'use strict';
   const L = {
     MAX_JSON: 24000,          // tamaño máximo de un estado
-    RANGE: 100,               // distancia máxima atacante-víctima (los proyectiles de largo alcance cuentan)
+    RANGE: 110,               // distancia máxima atacante-víctima (los proyectiles de largo alcance cuentan)
     MAX_DMG: 60,              // daño máximo de un golpe suelto
-    HITS_PER_S: 16,           // golpes por segundo (como el antitrampas del cliente)
-    DMG_2S: 170,              // daño total en 2 s
+    HITS_PER_S: 24,           // golpes por segundo (como el antitrampas del cliente)
+    DMG_2S: 210,              // daño total en 2 s
     STRIKES: 10,              // rechazos en 5 s para silenciar a un jugador
     MUTE_MS: 15000,           // cuánto se silencian sus golpes
     HEAL_CAP: 75,             // curación instantánea máxima (lo más grande del juego: máquina del tiempo de Redbird, ~60)
@@ -88,7 +88,7 @@
       f.mp = ['A', 'J', 'B'].includes(f.mp) ? f.mp : 'A'; f.tr = f.tr ? 1 : 0;   // en qué mapa está y si está viajando por un portal
       f.k = num(f.k, 0, 9999); f.d = num(f.d, 0, 9999);
       if (!isHost) delete f.rl;                                        // solo el anfitrión cambia las reglas de la sala
-      if (Array.isArray(f.hits)) f.hits = f.hits.slice(0, 12).filter(h => h && typeof h === 'object'); else delete f.hits;
+      if (Array.isArray(f.hits)) f.hits = f.hits.slice(0, 18).filter(h => h && typeof h === 'object'); else delete f.hits;
       if (Array.isArray(f.acts)) f.acts = f.acts.slice(0, 12); else if (f.acts !== undefined) delete f.acts;
       if (Array.isArray(f.j)) f.j = f.j.slice(0, 40).map(v => num(v, -20, 20));
       return f;

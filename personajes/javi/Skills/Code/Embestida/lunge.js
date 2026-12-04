@@ -8,7 +8,7 @@ CF.mover('lunge', function (f, o) {
     };
 
     // VARIANTE COMBO 4 -> 1: Picado Relámpago desde el salto de Picado del Dragón
-    const s4Link = !f.onGround && G.time <= (f.s4LinkUntil || 0);
+    const s4Link = (!f.onGround || f._netS4Link) && G.time <= (f.s4LinkUntil || 0);
     f.s4LinkUntil = 0;
     const s4Ctx = f.s4LinkCtx || null;
     f.s4LinkCtx = null;
@@ -53,23 +53,12 @@ CF.mover('lunge', function (f, o) {
       const airSet = new Set();
 
       const releaseAir = () => {
-        if (caughtAir && !caughtAir.remote) {
-          caughtAir.grabbed = false;
-          caughtAir.cineLock = null;
-        }
+        grabVictimRelease(f, caughtAir);
         caughtAir = null;
       };
       const releaseComboVictim = () => {
         comboReleased = true;
-        if (comboTg && !comboTg.remote) {
-          comboTg.grabbed = false;
-          comboTg.cineLock = null;
-          comboTg.forcePose = null;
-          comboTg.choreTrack = null;
-          comboTg.choreTime = 0;
-          comboTg.choreFrame = 0;
-          if (comboTg.anim) comboTg.anim.bbR6 = false;
-        }
+        grabVictimRelease(f, comboTg);
       };
       const trigger41Finisher = (g, pos, Fdir, label) => {
         if (finisherDone || !g) return;
@@ -83,7 +72,7 @@ CF.mover('lunge', function (f, o) {
         if (f.isPlayer) G.slowT = Math.max(G.slowT || 0, .28);
       };
       const alignComboVictim = (dt2) => {
-        if (!comboTg || comboReleased || comboTg.remote || !comboTg.alive) return;
+        if (!comboTg || comboReleased || !comboTg.alive) return;
         const k = Math.max(0, act41.t - landT);
         const Fdir = fwd(f.yaw);
         const gap = k < 0.78 ? 1.65 : 1.65 + smooth((k - 0.78) / 0.14) * 0.45;
@@ -105,8 +94,35 @@ CF.mover('lunge', function (f, o) {
         }
       };
 
+      const enterCombo41 = (tg, yawAim, landTime) => {
+        landed = true;
+        landT = landTime;
+        if (isFinite(yawAim)) f.yaw = yawAim;
+        comboTg = tg;
+        comboReleased = false;
+        act41.ghost = false;
+        act41.speedMul = 0;
+        act41.armor = true;
+        act41.postPose = (_act, _t, dt2) => alignComboVictim(dt2);
+        grabVictimStart(f, tg, 'habilidad_4_combo_victima', 2.1);
+        act41.bbClip = 'habilidad_4_combo_remate';
+        act41.bbStart = landTime;
+        act41.dur = landTime + 1.44;
+        popText(chestOf(f), '¡CADENA DEL DRAGÓN!', '#7ef6ff', 22);
+      };
+
       const act41 = {
         name: 'lunge', bbClip: 'habilidad_4_combo_picado', bbStart: 0, dur: 1.15, aim: true, noControl: true, lockYaw: true, ghost: true,
+        onNet(ev) {
+          if (!ev) return;
+          if (ev.m === 'l4c') {
+            const tg = fighterByNetId(ev.v);
+            if (tg && tg.alive) enterCombo41(tg, +ev.yw, landed ? landT : act41.t);
+          } else if (ev.m === 'l4f') {
+            const tg = fighterByNetId(ev.v) || f;
+            trigger41Finisher(tg, new V3(+ev.px || f.pos.x, +ev.py || f.pos.y, +ev.pz || f.pos.z), fwd(f.yaw), '¡PICADO RELÁMPAGO!');
+          }
+        },
         start: () => {
           f.yaw = yawTo(f, { pos: tgtPt });
           f.vel.y = Math.max(f.vel.y, 3.0);
@@ -163,28 +179,28 @@ CF.mover('lunge', function (f, o) {
               }
 
               // Enganche aéreo en plena caída: si atraviesa un enemigo suspendido, lo clava hasta el cráter
-              if (!caughtAir) {
-                const probe = front(f, 0.95, 0.65);
-                for (const g of enemiesOf(f)) {
-                  if (!g.alive || g.iframes > 0) continue;
-                  if (chestOf(g).distanceTo(probe) < 1.95 + (g.hitR || 0)) {
-                    const resAir = applyHit(f, g, { dmg: 3.5, stun: 1.6, kb: 0, up: 0, otg: true, dir: F, color: '#7ef6ff', set: airSet, hitstop: .035, shake: .20, sound: 'm1_1' });
-                    animeHitFlare(chestOf(g), new V3(F.x, -1, F.z), '#ffd86b', { heavy: false, size: 2.1, dur: .22 });
-                    if (resAir === true && g.alive && !g.remote) {
-                      caughtAir = g;
-                      endAction(g);
-                      if (g.ragdoll > 0) g.ragdoll = 0;
-                      g.grabbed = true; g.cineLock = f; g.blocking = false;
+              if (!f.remote) {
+                if (!caughtAir) {
+                  const probe = front(f, 0.95, 0.65);
+                  for (const g of enemiesOf(f)) {
+                    if (!g.alive || g.iframes > 0) continue;
+                    if (chestOf(g).distanceTo(probe) < 1.95 + (g.hitR || 0)) {
+                      const resAir = applyHit(f, g, { dmg: 3.5, stun: 1.6, kb: 0, up: 0, otg: true, dir: F, color: '#7ef6ff', set: airSet, hitstop: .035, shake: .20, sound: 'm1_1' });
+                      animeHitFlare(chestOf(g), new V3(F.x, -1, F.z), '#ffd86b', { heavy: false, size: 2.1, dur: .22 });
+                      if (resAir === true && g.alive && !g.isBoss) {
+                        caughtAir = g;
+                        grabVictimStart(f, g, null, 1.8);
+                      }
+                      break;
                     }
-                    break;
                   }
+                } else if (caughtAir.alive) {
+                  const carryPt = front(f, 1.35, 0);
+                  const cFloor = groundAt(carryPt.x, carryPt.z, f.pos.y + 0.5);
+                  caughtAir.pos.set(carryPt.x, Math.max(cFloor + 0.1, f.pos.y - 0.15), carryPt.z);
+                  caughtAir.vel.set(0, 0, 0);
+                  if (!caughtAir.remote) caughtAir.stun = Math.max(caughtAir.stun, 0.9);
                 }
-              } else if (caughtAir.alive) {
-                const carryPt = front(f, 1.35, 0);
-                const cFloor = groundAt(carryPt.x, carryPt.z, f.pos.y + 0.5);
-                caughtAir.pos.set(carryPt.x, Math.max(cFloor + 0.1, f.pos.y - 0.15), carryPt.z);
-                caughtAir.vel.set(0, 0, 0);
-                caughtAir.stun = Math.max(caughtAir.stun, 0.9);
               }
 
               // Llegada al suelo: ¡IMPACTO DE CRÁTER + TRANSICIÓN A COMBO!
@@ -197,6 +213,13 @@ CF.mover('lunge', function (f, o) {
                 hab4ComboSlam(gp, col, 4.1);
                 if (typeof worldDamage === 'function') worldDamage(gp, 4.1, 1, 14, f.destPow || 1);
                 sfx('an_explosion', gp); sfx('an_hit_heavy', gp); sfx('an_debris', gp, 1.0); shakeFrom(gp, .56);
+
+                if (f.remote) {
+                  a.bbClip = 'habilidad_4_combo_vacio';
+                  a.bbStart = t;
+                  a.dur = t + 0.52;
+                  return;
+                }
 
                 let mainTg = null, mainDist = 1e9;
                 if (caughtAir && caughtAir.alive && Math.hypot(caughtAir.pos.x - gp.x, caughtAir.pos.z - gp.z) <= 5.2) {
@@ -222,18 +245,11 @@ CF.mover('lunge', function (f, o) {
                     f.lastM1Target = mainTg; f.lastM1Time = G.time;
                     if (wasAlive && !mainTg.alive) {
                       trigger41Finisher(mainTg, gp, fwd(f.yaw), '¡PICADO RELÁMPAGO!');
-                    } else if (mainTg.alive) {
+                      sendActionNet(f, { m: 'l4f', v: netFighterId(mainTg), px: r2(gp.x), py: r2(gp.y), pz: r2(gp.z) });
+                    } else if (mainTg.alive && !mainTg.isBoss) {
                       chainedCombo = true;
-                      comboTg = mainTg; comboReleased = false;
-                      a.armor = true; a.postPose = (_act, _t, dt2) => alignComboVictim(dt2);
-                      if (!comboTg.remote) {
-                        endAction(comboTg); comboTg.blocking = false;
-                        comboTg.cineLock = f; comboTg.grabbed = true; comboTg.ragdoll = 0;
-                        comboTg.stun = 2.1;
-                        comboTg.choreTrack = javiBBTrack('habilidad_4_combo_victima', 'javi');
-                        comboTg.choreTime = 0;
-                        if (comboTg.anim) comboTg.anim.bbR6 = true;
-                      }
+                      enterCombo41(mainTg, f.yaw, t);
+                      sendActionNet(f, { m: 'l4c', v: netFighterId(mainTg), yw: r2(f.yaw) });
                     }
                   }
                 }
@@ -252,12 +268,7 @@ CF.mover('lunge', function (f, o) {
                   }
                 }
 
-                if (chainedCombo) {
-                  a.bbClip = 'habilidad_4_combo_remate';
-                  a.bbStart = t;
-                  a.dur = t + 1.44;
-                  popText(chestOf(f), '¡CADENA DEL DRAGÓN!', '#7ef6ff', 22);
-                } else {
+                if (!chainedCombo) {
                   a.bbClip = 'habilidad_4_combo_vacio';
                   a.bbStart = t;
                   a.dur = t + 0.52;
@@ -419,15 +430,7 @@ CF.mover('lunge', function (f, o) {
     const ezFin = u => 1 - Math.pow(1 - clamp(u, 0, 1), 3);
 
     const releaseFinisherVictim = () => {
-      if (finTg && !finTg.remote) {
-        finTg.grabbed = false;
-        finTg.cineLock = null;
-        finTg.forcePose = null;
-        finTg.choreTrack = null;
-        finTg.choreTime = 0;
-        finTg.choreFrame = 0;
-        if (finTg.anim) finTg.anim.bbR6 = false;
-      }
+      grabVictimRelease(f, finTg);
       finTg = null;
     };
     const stopFinisherCam = () => {
@@ -545,11 +548,11 @@ CF.mover('lunge', function (f, o) {
         f.model.root.rotation.y = f.yaw;
         f.model.root.updateMatrixWorld(true);
       }
-      if (finTg && !finTg.remote && finTg.alive && fk < 1.06) {
+      if (finTg && finTg.alive && fk < 1.06) {
         finTg.pos.copy(vp);
         finTg.vel.set(0, 0, 0);
         finTg.onGround = (fk <= 0.14);
-        finTg.stun = Math.max(finTg.stun, 1.8);
+        if (!finTg.remote) finTg.stun = Math.max(finTg.stun, 1.8);
         finTg.yaw = Math.atan2(-finDir.x, -finDir.z);
         if (finTg.choreTrack && finTg.anim && dt2 > 0) {
           finTg.anim.bbR6 = true;
@@ -641,8 +644,41 @@ CF.mover('lunge', function (f, o) {
       };
     };
 
+    const enterH1Finisher = (g, basePt, dirV, impPt) => {
+      stopped = true;
+      finActive = true; finTg = g; finT0 = lungeAct.t;
+      finDir = dirV.clone();
+      finBase = basePt.clone();
+      finImpactPt = impPt.clone();
+      lungeAct.ghost = true; lungeAct.armor = true; lungeAct.lockYaw = false;
+      lungeAct.bbClip = 'habilidad_1_finisher'; lungeAct.bbStart = lungeAct.t;
+      lungeAct.dur = lungeAct.t + 1.68;
+      f.iframes = Math.max(f.iframes, 1.75);
+      lungeAct.postPose = (_act, _t, dt2) => {
+        if (finActive) syncFinisherActors(Math.max(0, _t - finT0), dt2);
+      };
+      grabVictimStart(f, g, 'habilidad_1_finisher_victima', 2.6);
+      startFinisherCam();
+    };
+    const enterH1Combo = (g, hitTime) => {
+      stopped = true; hit1T = hitTime; caught = g;
+      f.s1LinkTarget = g; f.s1LinkUntil = G.time + 2.8;
+      lungeAct.ghost = false;
+      lungeAct.bbClip = 'habilidad_1_combo'; lungeAct.bbStart = hitTime;
+      lungeAct.dur = Math.max(lungeAct.dur, hitTime + .46);
+    };
+
     const lungeAct = {
       name: 'lunge', bbClip: 'habilidad_1_embestida', bbStart: 0, dur: .64, aim: true, noControl: true, lockYaw: true, ghost: true,
+      onNet(ev) {
+        if (!ev) return;
+        const tg = fighterByNetId(ev.v);
+        if (ev.m === 'l1f' && !finActive && tg && tg.alive) {
+          enterH1Finisher(tg, new V3(+ev.bx || f.pos.x, +ev.by || f.pos.y, +ev.bz || f.pos.z), new V3(+ev.dx || 0, 0, +ev.dz || 1).normalize(), new V3(+ev.ix || tg.pos.x, +ev.iy || tg.pos.y, +ev.iz || tg.pos.z));
+        } else if (ev.m === 'l1c' && !caught && !finActive && tg && tg.alive) {
+          enterH1Combo(tg, hit1T >= 0 ? hit1T : lungeAct.t);
+        }
+      },
       start: () => {
         f.vel.x *= .18; f.vel.z *= .18;
         sfx('an_elec_charge', f.pos, .7); sfx('an_shing', f.pos, .5);
@@ -792,15 +828,16 @@ CF.mover('lunge', function (f, o) {
             animeNeedles(chestOf(f), col, { n: 4, dir: F.clone().negate(), speed: 12, len: 1.3, spread: .34, dur: .18 });
             animeLightning(tip, chestOf(f), '#7ef6ff', { dur: .12, segs: 6, thick: .024, branches: 1 });
           }
-          for (const g of enemiesOf(f)) {
+          if (!f.remote) for (const g of enemiesOf(f)) {
             if (!g.alive || g.iframes > 0 || Math.abs(g.pos.y - f.pos.y) > 2.0) continue;
             if (g.ragdoll > 0 && g.onGround) continue;
             const d = chestOf(g).distanceTo(front(f, 1.45, 1.1));
             if (d < 1.65 + (g.hitR || 0)) {
               stopped = true; a.ghost = false; hit1T = t;
               f.vel.x = F.x * 2.5; f.vel.z = F.z * 2.5;
-              const lowHpFinisher = !g.remote && g.hp <= 14;
+              const lowHpFinisher = !g.isBoss && g.hp <= 14;
               const hit1Dmg = lowHpFinisher ? Math.max(0.15, Math.min(3.5, g.hp * 0.35)) : 5.5;
+              if (lowHpFinisher && g.ragdoll > 0) g.ragdoll = 0;
               const r = applyHit(f, g, { dmg: hit1Dmg, stun: .72, kb: lowHpFinisher ? 0 : 2.0, up: 0, dir: F, color: col, hitstop: .055, shake: .24, sound: 'm1_2' });
               const gc = chestOf(g);
               animeHitFlare(gc, F, col, { heavy: true, cross: true, size: 2.25, dur: .24 });
@@ -811,29 +848,14 @@ CF.mover('lunge', function (f, o) {
                 f.lastM1Target = g; f.lastM1Time = G.time;
                 if (lowHpFinisher && g.alive) {
                   // Activa Variante de Muerte: Caza en el Aire!
-                  finActive = true; finTg = g; finT0 = t;
-                  finDir = F.clone();
-                  finBase = new V3(f.pos.x, groundAt(f.pos.x, f.pos.z, f.pos.y + 0.5), f.pos.z);
-                  const impRaw = clampArena(new V3(finBase.x + F.x * 3.8, finBase.y, finBase.z + F.z * 3.8), 1.0);
-                  finImpactPt = new V3(impRaw.x, groundAt(impRaw.x, impRaw.z, finBase.y + 0.8), impRaw.z);
-                  a.ghost = true; a.armor = true; a.lockYaw = false;
-                  a.bbClip = 'habilidad_1_finisher'; a.bbStart = t;
-                  a.dur = t + 1.68;
-                  f.iframes = Math.max(f.iframes, 1.75);
-                  a.postPose = (_act, _t, dt2) => {
-                    if (finActive) syncFinisherActors(Math.max(0, _t - finT0), dt2);
-                  };
-                  endAction(g);
-                  g.blocking = false; g.grabbed = true; g.cineLock = f; g.ragdoll = 0; g.stun = 2.6;
-                  g.choreTrack = javiBBTrack('habilidad_1_finisher_victima', 'javi');
-                  g.choreTime = 0; g.choreFrame = G.time;
-                  if (g.anim) g.anim.bbR6 = true;
-                  startFinisherCam();
+                  const basePt = new V3(f.pos.x, groundAt(f.pos.x, f.pos.z, f.pos.y + 0.5), f.pos.z);
+                  const impRaw = clampArena(new V3(basePt.x + F.x * 3.8, basePt.y, basePt.z + F.z * 3.8), 1.0);
+                  const impPt = new V3(impRaw.x, groundAt(impRaw.x, impRaw.z, basePt.y + 0.8), impRaw.z);
+                  enterH1Finisher(g, basePt, F, impPt);
+                  sendActionNet(f, { m: 'l1f', v: netFighterId(g), bx: r2(basePt.x), by: r2(basePt.y), bz: r2(basePt.z), ix: r2(impPt.x), iy: r2(impPt.y), iz: r2(impPt.z), dx: r2(F.x), dz: r2(F.z) });
                 } else {
-                  caught = g;
-                  f.s1LinkTarget = g; f.s1LinkUntil = G.time + 2.8;
-                  a.bbClip = 'habilidad_1_combo'; a.bbStart = t;
-                  a.dur = Math.max(a.dur, t + .46);
+                  enterH1Combo(g, t);
+                  sendActionNet(f, { m: 'l1c', v: netFighterId(g) });
                 }
               } else {
                 // Bloqueada: breve castigo Battlegrounds

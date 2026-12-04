@@ -350,6 +350,26 @@ CF.habilidad('javiSpearArmy', function () {
     animeLightning(startPos, new V3(startPos.x, baseY + 34, startPos.z), '#7be9ff', { dur: .28, segs: 12, thick: .05, branches: 2 });
     if (f.isPlayer) { camWarp(.52, 1); G.shake = Math.max(G.shake, .30); G.linesI = 1; }
 
+    const launchBarrage = () => {
+      st.phase = 'barrage';
+      st.pt = 0;
+      retOuterMat.color.setHex(0xffd54f);
+      beamMat.color.setHex(0xffd54f);
+      retInnerMat.opacity = .26;
+      const tDir = targetPos.clone().sub(f.pos).normalize();
+      if (typeof VFX3D !== 'undefined') {
+        VFX3D.sonicCone3D(chestOf(f), tDir, '#7be9ff', { scale: 1.45, dur: .42 });
+        VFX3D.slashArc3D(chestOf(f), f.yaw, '#7be9ff', { scale: 1.5, tilt: .55, dir: 1, dur: .28 });
+      }
+      skyWindSet(.52, 860);
+      sfx('tsb_glint', f.pos, .95);
+      sfx('tsb_spin', f.pos, .92);
+      sfx('an_swing_heavy', f.pos, .95);
+      sfx('an_pierce', f.pos, 1.0);
+      sfx('an_thunder', f.pos, .90);
+      if (f.isPlayer) { camWarp(.68, 1); G.shake = Math.max(G.shake, .34); G.linesI = 1; }
+    };
+
     const MAX_DUR = T_LEAP + AIM_MAX + T_BARRAGE + T_DROP + .6;
     f.iframes = Math.max(f.iframes, MAX_DUR);
 
@@ -365,6 +385,21 @@ CF.habilidad('javiSpearArmy', function () {
       eyes: true,
       flags: {},
       ghostT: 0,
+      onNet(ev) {
+        if (!ev || ev.m !== 'sa') return;
+        targetPos.set(+ev.x || targetPos.x, groundAt(+ev.x || targetPos.x, +ev.z || targetPos.z), +ev.z || targetPos.z);
+        if (isFinite(+ev.yw)) f.yaw = +ev.yw;
+        st.netLaunched = true;
+        if (st.phase === 'leap') {
+          st.skyPos.set(startPos.x, baseY + SKY_H, startPos.z);
+          f.pos.copy(st.skyPos);
+          spawnArmy();
+          hoverGroup.visible = true;
+          retGroup.visible = true;
+        }
+        retGroup.position.set(targetPos.x, targetPos.y + .08, targetPos.z);
+        if (st.phase === 'aim' || st.phase === 'leap') launchBarrage();
+      },
       tick(a, t, dt) {
         st.pt += dt;
 
@@ -460,6 +495,15 @@ CF.habilidad('javiSpearArmy', function () {
             const aimF = fwd(cam.yaw);
             targetPos.x = st.skyPos.x + aimF.x * dist;
             targetPos.z = st.skyPos.z + aimF.z * dist;
+          } else if (f.remote) {
+            if (!st.netLaunched) {
+              const pNorm = clamp(((typeof f._netPitch === 'number' ? f._netPitch : .4) + .35) / 1.55, 0, 1);
+              const aimPitch = .86 + pNorm * .62;
+              const dist = clamp(((st.skyPos.y + 1.65) - baseY) / Math.tan(aimPitch), 4.0, 46.0);
+              const aimF = fwd(f.yaw);
+              targetPos.x = st.skyPos.x + aimF.x * dist;
+              targetPos.z = st.skyPos.z + aimF.z * dist;
+            }
           } else {
             const tg = pickTarget(f);
             if (tg && tg.alive) {
@@ -481,7 +525,7 @@ CF.habilidad('javiSpearArmy', function () {
 
           if (f.isPlayer) {
             f.yaw += wrapA(cam.yaw - f.yaw) * Math.min(1, dt * 14);
-          } else if (Math.hypot(targetPos.x - f.pos.x, targetPos.z - f.pos.z) > .8) {
+          } else if (!f.remote && Math.hypot(targetPos.x - f.pos.x, targetPos.z - f.pos.z) > .8) {
             const wy = Math.atan2(targetPos.x - f.pos.x, targetPos.z - f.pos.z);
             f.yaw += wrapA(wy - f.yaw) * Math.min(1, dt * 8);
           }
@@ -513,25 +557,10 @@ CF.habilidad('javiSpearArmy', function () {
 
           const confirm = f.isPlayer
             ? (st.pt > .38 && (mouse.left || keys[BINDS.jump] || pressed.has(BINDS.skill2)))
-            : (st.pt >= .95);
-          if (confirm || st.pt >= AIM_MAX) {
-            st.phase = 'barrage';
-            st.pt = 0;
-            retOuterMat.color.setHex(0xffd54f);
-            beamMat.color.setHex(0xffd54f);
-            retInnerMat.opacity = .26;
-            const tDir = targetPos.clone().sub(f.pos).normalize();
-            if (typeof VFX3D !== 'undefined') {
-              VFX3D.sonicCone3D(chestOf(f), tDir, '#7be9ff', { scale: 1.45, dur: .42 });
-              VFX3D.slashArc3D(chestOf(f), f.yaw, '#7be9ff', { scale: 1.5, tilt: .55, dir: 1, dur: .28 });
-            }
-            skyWindSet(.52, 860);
-            sfx('tsb_glint', f.pos, .95);
-            sfx('tsb_spin', f.pos, .92);
-            sfx('an_swing_heavy', f.pos, .95);
-            sfx('an_pierce', f.pos, 1.0);
-            sfx('an_thunder', f.pos, .90);
-            if (f.isPlayer) { camWarp(.68, 1); G.shake = Math.max(G.shake, .34); G.linesI = 1; }
+            : f.remote ? !!st.netLaunched : (st.pt >= .95);
+          if (confirm || st.pt >= (f.remote ? AIM_MAX + .4 : AIM_MAX)) {
+            sendActionNet(f, { m: 'sa', x: r2(targetPos.x), z: r2(targetPos.z), yw: r2(f.yaw) });
+            launchBarrage();
           }
           return;
         }
@@ -581,7 +610,7 @@ CF.habilidad('javiSpearArmy', function () {
                 sfx('an_zap', sp.endP, .48);
                 if (f.isPlayer) G.shake = Math.max(G.shake, .18);
                 for (const g of enemiesOf(f)) {
-                  if (!g.alive || g.remote || g.iframes > 0) continue;
+                  if (!g.alive || g.iframes > 0) continue;
                   const d = Math.hypot(g.pos.x - sp.endP.x, g.pos.z - sp.endP.z);
                   if (d <= 3.0 && Math.abs(g.pos.y - sp.endP.y) <= 2.8) {
                     applyHit(f, g, { dmg: 5, kb: 2.5, up: 1.8, stun: .30, hitstop: .01, shake: .12, color: col });
@@ -668,7 +697,7 @@ CF.habilidad('javiSpearArmy', function () {
             worldDamage(gp, 7.0, 2.4, f);
 
             for (const g of enemiesOf(f)) {
-              if (!g.alive || g.remote || g.iframes > 0) continue;
+              if (!g.alive || g.iframes > 0) continue;
               const d = Math.hypot(g.pos.x - gp.x, g.pos.z - gp.z);
               if (d <= 7.2 && Math.abs(g.pos.y - gp.y) <= 4.0) {
                 const kDir = d > 1e-3 ? new V3((g.pos.x - gp.x) / d, 0, (g.pos.z - gp.z) / d) : fwd(f.yaw);
