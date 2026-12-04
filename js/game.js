@@ -6736,9 +6736,10 @@ function cityCull0() {
   if (BEACH.water) BEACH.water.visible = CULL.fr.intersectsBox(CULL.waterBox);
   if (SEA.root) SEA.root.visible = (cp.z > 10 || cp.y > 8) && cp.z < 350 + range && CULL.fr.intersectsBox(CULL.seaBox);
   if (MALL_BB.root) {
-    CULL.sp.center.set(0, 9.5, 53.5); CULL.sp.radius = 13;
+    const bp = MALL_BB.root.position;
+    CULL.sp.center.set(bp.x, bp.y + 7.4, bp.z); CULL.sp.radius = 16;
     const bbDSq = cp.distanceToSquared(CULL.sp.center);
-    MALL_BB.root.visible = bbDSq < (13 + range * 0.85) ** 2 && (CULL.fr.intersectsSphere(CULL.sp) || bbDSq < 361);
+    MALL_BB.root.visible = bbDSq < (16 + range * 0.85) ** 2 && (CULL.fr.intersectsSphere(CULL.sp) || bbDSq < 484);
   }
   if (CITY.sunDisc) {
     CULL.sp.center.copy(CITY.sunDisc.position); CULL.sp.radius = 18;

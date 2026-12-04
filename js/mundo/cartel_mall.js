@@ -420,8 +420,8 @@ function updateMallBillboard(dt) {
 
   // Si la cartelera del mall no se dibuja en pantalla, ahorrar canvas 2D y subida de textura
   if (!MALL_BB.root.visible) return;
-  const cp = camera.position;
-  const distSq = cp.x * cp.x + (cp.z - 53.5) * (cp.z - 53.5);
+  const cp = camera.position, bp = MALL_BB.root.position;
+  const distSq = (cp.x - bp.x) ** 2 + (cp.z - bp.z) ** 2;
   if (distSq > 72900) return; // Más de 270 unidades de distancia
 
   const now = performance.now();
