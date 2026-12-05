@@ -12,6 +12,10 @@ Para cambiar la versión: `GAME_VERSION` en `js/game.js`, el texto de `#gamever`
 
 ---
 
+## v1.17.1 · 2026-12-05 · Cartel con memes, videos y GIF
+- **Cartel del centro comercial**: 22 anuncios nuevos de la comunidad (memes y capturas).
+- **Videos y GIF en el cartel**: acepta video MP4/WebM (sin sonido, en bucle, se pausa al cambiar) y GIF o WebP animado (antes solo se veía el primer cuadro). Cada anuncio puede tener su propia duración (`dur`). Desde la consola: `CF_CARTEL.agregar({...})` y `CF_CARTEL.mostrar(n)`.
+
 ## v1.17.0 · 2026-12-05 · Redbird rehecho, ragdolls naturales y tráiler
 - **Redbird rehecho**: animaciones anime en combos, esquives y habilidades; habilidades nuevas (Rayo Óptico, Rebote Táctico, Furia del Visor, Retroceso Láser) con remates y efectos propios.
 - **Wall combo**: Javicubito y Redbird tienen remate contra la pared, sincronizado en multijugador.

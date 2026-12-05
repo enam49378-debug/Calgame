@@ -15,7 +15,31 @@ const MALL_BB = {
   ctx: null,
   texture: null,
   material: null,
+  // Anuncios del cartel. Formatos: imagen (.jpg .png .webp), GIF o WebP animado (.gif, o anim: true) y video (.mp4 .webm, sin sonido y en bucle).
+  // dur: segundos en pantalla (si no se pone: 5.5 s; los videos duran lo que dure el video, entre 5.5 y 20 s).
   slides: [
+    { src: 'assets/billboard/meme_sillon.webp', tag: 'MEME DEL DÍA', title: '¿QUÉ ESTÁ PASANDO EN EL SILLÓN?' },
+    { src: 'assets/billboard/meme_gallina.webp', tag: 'MOMENTO VIRAL', title: 'LA GALLINA TE ESTÁ MIRANDO' },
+    { src: 'assets/billboard/meme_senor_gato.webp', tag: 'MEME DEL DÍA', title: 'SEÑOR GATO Y EL AZULITO' },
+    { src: 'assets/billboard/meme_morado.webp', tag: 'ALERTA', title: 'ÉL TE ESTÁ VIGILANDO' },
+    { src: 'assets/billboard/meme_mani.webp', tag: 'NUEVO RIVAL', title: 'EL MANÍ MÁS PELIGROSO DE AURORA' },
+    { src: 'assets/billboard/meme_selfie.webp', tag: 'MOMENTO VIRAL', title: 'SELFIE ANTES DE QUE LO DESENMASCAREN' },
+    { src: 'assets/billboard/meme_angel.webp', tag: 'ESPECIAL', title: 'LA REVELACIÓN DIVINA' },
+    { src: 'assets/billboard/meme_alfonso.webp', tag: 'MEME DEL DÍA', title: 'NO ALFONSO 🥀😭' },
+    { src: 'assets/billboard/meme_caracol.webp', tag: 'CONSTRUCCIÓN ÉPICA', title: 'EL CARACOL GIGANTE DE AURORA' },
+    { src: 'assets/billboard/meme_peluche.webp', tag: 'PRODUCTO OFICIAL', title: 'PELUCHE EDICIÓN LIMITADA' },
+    { src: 'assets/billboard/meme_token.webp', tag: 'ALERTA', title: 'TOKEN, TE VAMOS A ENCONTRAR' },
+    { src: 'assets/billboard/meme_rayo_rojo.webp', tag: 'PODER MÁXIMO', title: '¡RAYO A TODA POTENCIA!' },
+    { src: 'assets/billboard/meme_y_si_si.webp', tag: 'PREGUNTA DEL DÍA', title: '¿Y SI SÍ?' },
+    { src: 'assets/billboard/meme_y_si_si_mexico.webp', tag: 'PREGUNTA DEL DÍA', title: '¿Y SI SÍ? EDICIÓN MUNDIAL' },
+    { src: 'assets/billboard/meme_redbird_bandera.webp', tag: 'DESFILE', title: 'REDBIRD CON TODO EL ORGULLO' },
+    { src: 'assets/billboard/meme_hipopotamos.webp', tag: 'MOMENTO VIRAL', title: 'LOS HIPOPÓTAMOS NOS MIRAN' },
+    { src: 'assets/billboard/meme_silla_ruedas.webp', tag: 'MEME DEL DÍA', title: 'NUEVO VEHÍCULO DESBLOQUEADO' },
+    { src: 'assets/billboard/meme_javi_princesa.webp', tag: 'SKIN SECRETA', title: 'JAVICUBITO EDICIÓN PRINCESA' },
+    { src: 'assets/billboard/meme_aldeano.webp', tag: 'MEME DEL DÍA', title: 'EL ALDEANO QUE TODO LO SABE' },
+    { src: 'assets/billboard/meme_roblox_dupla.webp', tag: 'MOMENTO VIRAL', title: 'LA DUPLA MÁS PELIGROSA' },
+    { src: 'assets/billboard/meme_selfie_house.webp', tag: 'SELFIE DEL DÍA', title: 'SELFIE CON EL DOCTOR' },
+    { src: 'assets/billboard/meme_grupo_roblox.webp', tag: 'COMUNIDAD', title: 'LA BANDA COMPLETA' },
     { src: 'assets/billboard/ad1.jpg', tag: 'MEME DEL DÍA', title: 'PELIGRO EN LA PLAYA: HELICÓPTERO' },
     { src: 'assets/billboard/ad2.jpg', tag: 'DUELO ÉPICO', title: 'JAVI VS SEKZA: CHOQUE DE TITANES' },
     { src: 'assets/billboard/ad3.jpg', tag: 'MOMENTO VIRAL', title: '¡RECUPERAMOS GARABATOS!' },
@@ -48,6 +72,70 @@ function pickNextMallSlide() {
   return next;
 }
 
+const VIDEO_EXT = /\.(mp4|webm|mov|m4v)(\?|$)/i, GIF_EXT = /\.gif(\?|$)/i;
+function cargarImagen(sl) {
+  const im = new Image();
+  im.onload = () => { sl.img = im; sl.loaded = true; MALL_BB.lastDraw = 0; };
+  im.onerror = () => { sl.loaded = false; };
+  im.src = sl.src;
+}
+function cargarMallSlide(sl) {
+  if (VIDEO_EXT.test(sl.src)) {
+    const v = document.createElement('video');
+    v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+    v.addEventListener('loadeddata', () => { sl.vid = v; sl.loaded = true; MALL_BB.lastDraw = 0; });
+    v.addEventListener('error', () => { sl.loaded = false; });
+    v.src = sl.src;
+    return;
+  }
+  // GIF / WebP animado: el canvas solo dibuja el primer cuadro de un <img> animado, así que se decodifican los cuadros
+  if ((GIF_EXT.test(sl.src) || sl.anim) && typeof ImageDecoder !== 'undefined') {
+    fetch(sl.src).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(async buf => {
+      const type = GIF_EXT.test(sl.src) ? 'image/gif' : /\.png(\?|$)/i.test(sl.src) ? 'image/png' : 'image/webp';
+      const dec = new ImageDecoder({ data: buf, type });
+      await dec.tracks.ready;
+      const n = Math.min(240, (dec.tracks.selectedTrack && dec.tracks.selectedTrack.frameCount) || 1);
+      const frames = []; let total = 0;
+      for (let i = 0; i < n; i++) {
+        const { image } = await dec.decode({ frameIndex: i });
+        const ms = Math.max(20, (image.duration || 100000) / 1000);
+        frames.push({ bmp: await createImageBitmap(image), t0: total, ms }); total += ms; image.close();
+      }
+      dec.close();
+      sl.frames = frames; sl.totalMs = total; sl.loaded = true; MALL_BB.lastDraw = 0;
+    }).catch(() => cargarImagen(sl));
+    return;
+  }
+  cargarImagen(sl);
+}
+// el video del anuncio en pantalla se reproduce; los demás quedan en pausa
+function playMallSlide(i) {
+  MALL_BB.slides.forEach((sl, k) => {
+    const v = sl.vid || null; if (!v) return;
+    if (k === i) { try { v.currentTime = 0; } catch (e) { } const p = v.play(); if (p && p.catch) p.catch(() => { }); }
+    else if (!v.paused) v.pause();
+  });
+}
+function duracionMallSlide(sl) {
+  if (sl.dur) return sl.dur;
+  if (sl.vid && isFinite(sl.vid.duration) && sl.vid.duration > 0) return Math.max(5.5, Math.min(20, sl.vid.duration));
+  if (sl.totalMs) return Math.max(5.5, Math.min(20, sl.totalMs / 1000 * Math.ceil(5.5 / Math.max(.5, sl.totalMs / 1000))));
+  return 5.5;
+}
+// qué dibujar de cada anuncio: [fuente, ancho, alto] (video, cuadro del GIF o imagen)
+function mediaMallSlide(sl) {
+  if (sl.vid && sl.vid.readyState >= 2 && sl.vid.videoWidth) return [sl.vid, sl.vid.videoWidth, sl.vid.videoHeight];
+  if (sl.frames && sl.frames.length) {
+    const t = (MALL_BB.animTime * 1000) % sl.totalMs;
+    let f = sl.frames[0]; for (const q of sl.frames) { if (q.t0 <= t) f = q; else break; }
+    return [f.bmp, f.bmp.width, f.bmp.height];
+  }
+  const img = sl.img;
+  if (img && img.complete && img.naturalWidth) return [img, img.naturalWidth, img.naturalHeight];
+  return null;
+}
+
 function initMallBillboard() {
   if (MALL_BB.root) return;
   const W = 1024, H = 512;
@@ -63,13 +151,9 @@ function initMallBillboard() {
   MALL_BB.texture = tex;
   MALL_BB.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
 
-  // Carga previa de imágenes
-  MALL_BB.slides.forEach(sl => {
-    const im = new Image();
-    im.onload = () => { sl.img = im; sl.loaded = true; MALL_BB.lastDraw = 0; };
-    im.onerror = () => { sl.loaded = false; };
-    im.src = sl.src;
-  });
+  // Carga previa: imágenes, GIF/WebP animados (cuadros con ImageDecoder) y videos
+  MALL_BB.slides.forEach(cargarMallSlide);
+  playMallSlide(MALL_BB.current);
 
   // Estructura 3D montada sobre el muro perimetral noroeste de la Plaza Battlegrounds (x: -26, y: 5.2, z: -52)
   const root = new THREE.Group();
@@ -166,8 +250,8 @@ function initMallBillboard() {
 }
 
 function drawMallSlideImage(ctx, slide, x, y, w, h) {
-  const img = slide.img;
-  if (!img || !img.complete || !img.naturalWidth) {
+  const med = mediaMallSlide(slide);
+  if (!med) {
     ctx.fillStyle = '#0a0d18';
     ctx.fillRect(x, y, w, h);
     ctx.fillStyle = '#00e5ff';
@@ -179,7 +263,7 @@ function drawMallSlideImage(ctx, slide, x, y, w, h) {
     ctx.fillText(slide.title || '', x + w / 2, y + h / 2 + 25);
     return;
   }
-  const iw = img.naturalWidth, ih = img.naturalHeight;
+  const img = med[0], iw = med[1], ih = med[2];
   const rw = w / iw, rh = h / ih;
   const r = Math.min(rw, rh);
   const dw = iw * r, dh = ih * r;
@@ -406,6 +490,7 @@ function updateMallBillboard(dt) {
     if (MALL_BB.timer <= 0) {
       MALL_BB.prev = MALL_BB.current;
       MALL_BB.current = pickNextMallSlide();
+      playMallSlide(MALL_BB.current);
       MALL_BB.transitioning = true;
       MALL_BB.transT = 0;
       MALL_BB.transType = (MALL_BB.transType + 1) % 4;
@@ -414,7 +499,7 @@ function updateMallBillboard(dt) {
     MALL_BB.transT += dt;
     if (MALL_BB.transT >= MALL_BB.transDur) {
       MALL_BB.transitioning = false;
-      MALL_BB.timer = 5.5;
+      MALL_BB.timer = duracionMallSlide(MALL_BB.slides[MALL_BB.current] || {});
     }
   }
 
@@ -432,5 +517,11 @@ function updateMallBillboard(dt) {
   }
 }
 
+  // para probar anuncios desde la consola: CF_CARTEL.agregar({ src: 'assets/billboard/x.mp4', tag: 'NUEVO', title: '...' }) y CF_CARTEL.mostrar(n)
+  window.CF_CARTEL = {
+    MALL_BB,
+    agregar(sl) { MALL_BB.slides.push(sl); cargarMallSlide(sl); return MALL_BB.slides.length - 1; },
+    mostrar(i) { MALL_BB.prev = MALL_BB.current; MALL_BB.current = i; MALL_BB.transitioning = false; MALL_BB.timer = duracionMallSlide(MALL_BB.slides[i] || {}); playMallSlide(i); MALL_BB.lastDraw = 0; },
+  };
   return { MALL_BB, initMallBillboard, updateMallBillboard };
 };
