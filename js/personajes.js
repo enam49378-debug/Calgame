@@ -40,7 +40,7 @@ window.CF_ORDEN = ["javi", "redbird", "gato", "sekza", "rocket", "ukyo", "mattux
     // Habilidades que reemplazan a las normales al despertar (ulti)
     awk: [
     { n: 'Embestida Relámpago', d: 'Relámpago Zig-Zag en tiempo real (sin cinemática): dispara 3 embestidas eléctricas rapidísimas hacia donde miras con la cámara, atravesando rivales y rematando con un barrido rompe-guardia. En el aire: picada diagonal meteórica con cráter eléctrico.', k: 'javiAwkDash', cd: 11, o: {}, r: [0, 14], tags: 'gap aoe gb' },
-    { n: 'Ejército de Lanzas', d: 'Salta hasta el cielo rodeado de un ejército de 16 lanzas y te deja elegir la zona del mapa con WASD + Clic (o cae donde la activaste). Desata una lluvia de lanzas y luego cae en picada formando un cráter explosivo con piedras y losas.', k: 'javiSpearArmy', cd: 15, o: {}, r: [0, 26], tags: 'proj aoe gb' },
+    { n: 'Ejército de Lanzas', d: 'Se prepara con unos saltitos, respira hondo y salta hasta el cielo rodeado de un ejército de 16 lanzas y te deja elegir la zona del mapa con WASD + Clic (o cae donde la activaste). Desata una lluvia de lanzas y luego cae en picada formando un cráter explosivo con piedras y losas.', k: 'javiSpearArmy', cd: 15, o: {}, r: [0, 26], tags: 'proj aoe gb' },
     { n: 'Empalamiento', d: 'Lo agarra de la cabeza, lo derriba, lo inmoviliza con el pie y remata con una estaca.', k: 'chore', cd: 14, o: { id: 'javiImpale' }, r: [0, 3.5], tags: 'close gb', cine: 1 },
     { n: 'Parry del Dragón', d: 'Planta la guardia diagonal del Dragón con sello eléctrico durante 1.85 s: si lo golpean, desvía el ataque con distorsión de impacto y desata un duelo anime devastador.', k: 'javiParry', cd: 14, o: { window: 1.85 }, r: [0, 4], tags: 'counter close gb' },
     ],
@@ -109,15 +109,15 @@ window.CF_ORDEN = ["javi", "redbird", "gato", "sekza", "rocket", "ukyo", "mattux
   const TAU = Math.PI * 2;
   CF_PERSONAJES['redbird'] = {
     name: 'Redbird', title: 'Visor Carmesí', role: 'LÁSER', color: '#ff2d55', hp: 95, spd: 1, ai: 'ranged', stance: 'redStance', eyeLaser: true, m1set: [] /* ver Ataques basicos/Code/ataques-basicos.js */,
-    desc: 'Dispara rayos láser por los ojos a través de su visor. Barre la arena con el láser y se impulsa disparando al piso.',
-    stats: [3, 4, 3, 5, 3],
+    desc: 'Visor Carmesí estilo Cíclope: rayo óptico continuo, disparos de rebote en el suelo, agarre con cañonazo a quemarropa y retroceso acrobático con picado láser.',
+    stats: [3, 4, 4, 5, 3],
     skinData: 'personajes/redbird/skin.png',
     skin: { skin: '#e8c79c', hair: '#3e9b35', eye: '#ff2020', shirt: '#2b5fbf', pants: '#f0b400', shoes: '#1d3a8a', sleeve: 12, goggles: '#ff2020' },
     skills: [
-      { n: 'Rayo Óptico', d: 'Láser continuo desde el visor que empuja.', k: 'beam', cd: 14, o: { eyes: true, len: 20, dur: .9, dmg: 1.9, width: .45, charge: .3, push: 4 }, r: [3, 18], tags: 'proj' },
-      { n: 'Ráfaga Óptica', d: 'Tres disparos rápidos de los ojos que persiguen.', k: 'eyeBolts', cd: 6, o: { speed: 48, dmg: 4, stun: .45, size: .22, long: 4, homing: 2 }, r: [3, 24], tags: 'proj' },
-      { n: 'Pilar Láser', d: 'Marca el suelo del rival con el visor: un instante después un pilar de luz estalla y lo lanza por el aire.', k: 'pillar', cd: 9, o: { radius: 2.7, delay: .6, dmg: 7, up: 13, ragdoll: .9, color: '#ff2d55' }, r: [2, 16], tags: 'aoe' },
-      { n: 'Impulso Óptico', d: 'Dispara al piso: explota y te lanza por el aire.', k: 'optoJump', cd: 8, o: {}, r: [0, 3.5], tags: 'close aoe gb' },
+      { n: 'Rayo Óptico', d: 'Láser carmesí continuo desde el visor que empuja y quema el suelo. Remate mortal a poca vida.', k: 'rbBeam', cd: 12, o: { len: 24, dmg: 2.1, width: .52 }, r: [2, 22], tags: 'proj' },
+      { n: 'Rebote Táctico', d: 'Dispara al suelo para rebotar el láser en ángulo hacia el rival y atraerlo en combo (en el aire ataca en picada).', k: 'rbRicochet', cd: 8, o: { dmg: 11.5 }, r: [2, 18], tags: 'proj gap' },
+      { n: 'Furia del Visor', d: 'Embestida que agarra al rival, lo golpea en combo y lo remata con un cañonazo óptico a quemarropa.', k: 'rbVisorGrab', cd: 11, o: { dmg: 16 }, r: [0, 7.5], tags: 'close' },
+      { n: 'Retroceso Láser', d: 'En suelo: dispara al piso, rompe guardias y salta en mortal atrás. En el aire: picado meteórico láser.', k: 'rbRecoilDive', cd: 9, o: { dmg: 16.5 }, r: [0, 14], tags: 'close aoe gb' },
     ],
     ult: { n: 'Visor Máximo', d: 'Abre el visor del todo: un rayo gigante que rompe guardias.', k: 'beam', o: { eyes: true, len: 38, width: 1.6, dur: 1.4, dmg: 2.4, gb: true, push: 8, charge: .9 }, r: [2, 28] },
     intro: [[0, 'visorTouch', 600], [.6, 'point', 600], [1.1, 'loose', 400]],
@@ -133,10 +133,10 @@ window.CF_ORDEN = ["javi", "redbird", "gato", "sekza", "rocket", "ukyo", "mattux
     ],
     // Consejos de uso que salen en el Libro de habilidades (S1-S4 normales, A1-A4 despierto, F sin lanza, U ulti)
     consejos: {
-      'S1': 'Mantené la mira sobre el rival mientras dura: el láser lo va empujando, así que sirve para sacarlo de un lugar o tirarlo al mar.',
-      'S2': 'Tres disparos que persiguen solos: ideal para pegar desde lejos y cargar el despertar sin arriesgarte.',
-      'S3': 'Tiene medio segundo de retraso: usala cuando el rival esté aturdido, bloqueando o quieto.',
-      'S4': 'Te lanza por el aire: sirve para escapar o subir a techos, y rompe la guardia de los que estén pegados.',
+      'S1': 'Apuntá con la cámara mientras dura el rayo: empuja al rival y remata con Vaporización Carmesí si tiene poca vida.',
+      'S2': 'Rebota el láser desde el suelo para agarrar al rival por la espalda y atraerlo directo a tus golpes básicos.',
+      'S3': 'Úsala de cerca para atrapar al rival y encadenar el combo de furia; si tiene poca vida lo ejecuta a quemarropa.',
+      'S4': 'En suelo esquiva en mortal atrás rompiendo guardias cercanas; en el aire o justo tras saltar vuelve a activarla para caer en picado láser.',
       'A1': 'Carga casi 2 s: no la uses con rivales encima. Desde lejos rompe guardias y los manda muy lejos.',
       'A2': 'Cada rebote pega más fuerte: funciona mejor contra un rival que se queda en el lugar.',
       'A3': 'La marca persigue con retraso: obligá al rival a moverse o usala cuando esté atrapado.',
@@ -149,16 +149,16 @@ window.CF_ORDEN = ["javi", "redbird", "gato", "sekza", "rocket", "ukyo", "mattux
 })();
 
 /* ===== personajes/redbird/Ataques basicos/Code/ataques-basicos.js ===== */
-/* Ataques básicos de Redbird (combo de 5 golpes del clic izquierdo)
-   Cada golpe: anim = animación, arc = estela del golpe, reach/r = alcance y radio, spin = giro. */
+/* Ataques básicos de Redbird (combo Battlegrounds de 4 golpes + Uppercut + Downslam)
+   Cada golpe: anim = clip BB, reach/r = alcance y radio, eyeStab = destello óptico del visor en el remate. */
 (function () {
   const TAU = Math.PI * 2;
   CF_PERSONAJES['redbird'].m1set = [
-  { anim: [[0, 'jabR_w', 900], [.05, 'jabR', 1400], [.15, 'redStance', 500]], arc: { tilt: .25, dir: 1 }, reach: 1.25, r: 1.25 },
-  { anim: [[0, 'kick_w', 900], [.06, 'kick', 1400]], arc: { tilt: -.4, r: 1.9, w: .7, len: 2.6, dir: -1 }, reach: 1.4, r: 1.35 },
-  { anim: [[0, 'kick_w', 900], [.05, 'kickHigh', 1400]], spin: TAU / .26, arc: { tilt: -.15, len: TAU * .9, r: 2, w: .5 }, reach: 1.1, r: 1.7 },
-  { anim: [[0, 'visorTouch', 900], [.09, 'kickHigh', 1400], [.26, 'redHero', 450]], eyeStab: true, arc: { tilt: -.5, r: 2, w: .75, len: 2.8, dir: -1 }, reach: 1.6, r: 1.5 },
-  { anim: [[0, 'upper_w', 900], [.08, 'upper', 1400]], eyeStab: true, arc: { tilt: 1.57, r: 1.6, len: 2.4 }, reach: 1.3, r: 1.3 },
+    { anim: [[0, 'jabR_w', 900], [.05, 'jabR', 1400], [.15, 'redStance', 500]], arc: { tilt: .14, len: 2.2, r: 1.75, w: .48, dir: 1 }, reach: 1.35, r: 1.35 },
+    { anim: [[0, 'kick_w', 900], [.06, 'kick', 1400]], arc: { tilt: -.35, r: 1.9, w: .62, len: 2.5, dir: -1 }, reach: 1.45, r: 1.40 },
+    { anim: [[0, 'kick_w', 900], [.05, 'kickHigh', 1400]], spin: TAU / .26, arc: { tilt: -.12, len: TAU * .88, r: 2.05, w: .55 }, reach: 1.25, r: 1.65 },
+    { anim: [[0, 'visorTouch', 900], [.09, 'kickHigh', 1400], [.26, 'redHero', 450]], eyeStab: true, arc: { tilt: -.45, r: 2.1, w: .72, len: 2.75, dir: -1 }, reach: 1.65, r: 1.50 },
+    { anim: [[0, 'upper_w', 900], [.08, 'upper', 1400]], eyeStab: true, arc: { tilt: 1.57, r: 1.7, len: 2.35 }, reach: 1.45, r: 1.38 },
   ];
 })();
 

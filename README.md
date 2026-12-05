@@ -1,8 +1,16 @@
 # CalFight
 
-Arena 3D de peleas anime con jugadores de bloques estilo Minecraft.
+![CalFight](assets/calfight_banner.png)
 
-**Jugar:** https://enam49378-debug.github.io/Calgame/
+**Peleas anime 3D en una ciudad de bloques que se rompe. Gratis en el navegador, en PC y celular.**
+
+### ▶️ [Jugar ahora: calfight.vercel.app](https://calfight.vercel.app/)
+
+- 🗡️ **Javicubito y Redbird** (y más en camino): 4 habilidades cada uno, ulti con cinemática y modo Despertar
+- 🏙️ **Ciudad destructible**: los golpes fuertes rompen edificios y abren cráteres
+- 👥 **Multijugador con amigos**: comparte un link y entran a tu sala
+- 🤖 Modo solo contra bots con dificultad ajustable
+- ⚙️ Gráficos de Ultra a Ultra baja: el juego detecta tu equipo y se adapta
 
 ## Jugar con amigos
 1. Abrí el juego, andá a **Partida → Con amigos** y tocá **Entrar**.

@@ -29,7 +29,7 @@
     // Habilidades que reemplazan a las normales al despertar (ulti)
     awk: [
     { n: 'Embestida Relámpago', d: 'Relámpago Zig-Zag en tiempo real (sin cinemática): dispara 3 embestidas eléctricas rapidísimas hacia donde miras con la cámara, atravesando rivales y rematando con un barrido rompe-guardia. En el aire: picada diagonal meteórica con cráter eléctrico.', k: 'javiAwkDash', cd: 11, o: {}, r: [0, 14], tags: 'gap aoe gb' },
-    { n: 'Ejército de Lanzas', d: 'Salta hasta el cielo rodeado de un ejército de 16 lanzas y te deja elegir la zona del mapa con WASD + Clic (o cae donde la activaste). Desata una lluvia de lanzas y luego cae en picada formando un cráter explosivo con piedras y losas.', k: 'javiSpearArmy', cd: 15, o: {}, r: [0, 26], tags: 'proj aoe gb' },
+    { n: 'Ejército de Lanzas', d: 'Se prepara con unos saltitos, respira hondo y salta hasta el cielo rodeado de un ejército de 16 lanzas y te deja elegir la zona del mapa con WASD + Clic (o cae donde la activaste). Desata una lluvia de lanzas y luego cae en picada formando un cráter explosivo con piedras y losas.', k: 'javiSpearArmy', cd: 15, o: {}, r: [0, 26], tags: 'proj aoe gb' },
     { n: 'Empalamiento', d: 'Lo agarra de la cabeza, lo derriba, lo inmoviliza con el pie y remata con una estaca.', k: 'chore', cd: 14, o: { id: 'javiImpale' }, r: [0, 3.5], tags: 'close gb', cine: 1 },
     { n: 'Parry del Dragón', d: 'Planta la guardia diagonal del Dragón con sello eléctrico durante 1.85 s: si lo golpean, desvía el ataque con distorsión de impacto y desata un duelo anime devastador.', k: 'javiParry', cd: 14, o: { window: 1.85 }, r: [0, 4], tags: 'counter close gb' },
     ],

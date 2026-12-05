@@ -13,7 +13,7 @@ Uso:  python tools/dev-server.py   (o doble clic en Iniciar_Editor.bat)
 import http.server, json, os, shutil, subprocess, sys, tempfile, urllib.parse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WRITE_DIRS = {'config': {'.json'}, 'sonidos': {'.mp3', '.wav', '.ogg', '.m4a', '.json'}, 'musica': {'.mp3', '.wav', '.ogg', '.m4a'}, 'personajes': {'.mp3', '.wav', '.ogg', '.m4a'}}
+WRITE_DIRS = {'trailer': {'.jpg', '.png'}, 'config': {'.json'}, 'sonidos': {'.mp3', '.wav', '.ogg', '.m4a', '.json'}, 'musica': {'.mp3', '.wav', '.ogg', '.m4a'}, 'personajes': {'.mp3', '.wav', '.ogg', '.m4a'}}
 MAX = 40 * 1024 * 1024
 
 
@@ -80,6 +80,14 @@ class H(http.server.SimpleHTTPRequestHandler):
         if n > MAX:
             self._json(413, {'error': 'archivo muy grande (máx 40 MB)'}); return
         data = self.rfile.read(n)
+        if u.path == '/frame':   # cuadros del tráiler (tools/trailer/director.js): solo .jpg/.png dentro de trailer/
+            dest = safe(rel, {'.jpg', '.png'})
+            if not dest or not rel.lstrip('/').startswith('trailer/'):
+                self._json(400, {'error': 'ruta no permitida'}); return
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            with open(dest, 'wb') as f:
+                f.write(data)
+            self._json(200, {'ok': True}); return
         if u.path == '/save':
             dest = safe(rel, {'.json'})
             if not dest:

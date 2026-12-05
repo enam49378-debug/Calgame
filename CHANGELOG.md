@@ -12,6 +12,15 @@ Para cambiar la versión: `GAME_VERSION` en `js/game.js`, el texto de `#gamever`
 
 ---
 
+## v1.17.0 · 2026-12-05 · Redbird rehecho, ragdolls naturales y tráiler
+- **Redbird rehecho**: animaciones anime en combos, esquives y habilidades; habilidades nuevas (Rayo Óptico, Rebote Táctico, Furia del Visor, Retroceso Láser) con remates y efectos propios.
+- **Wall combo**: Javicubito y Redbird tienen remate contra la pared, sincronizado en multijugador.
+- **Ejército de Lanzas (ulti 2 de Javi)**: antes de saltar, Javi se prepara: dos saltitos, respira hondo y se agacha como un resorte (animación nueva `awk2_ejercito_prep`).
+- **Ragdolls más naturales**: caen con más peso, sin sacudidas frenéticas, giran menos en el aire y rebotan menos contra los muros.
+- **Carga de la pelea**: ya no se congela si cambias de pestaña mientras carga.
+- **Buscadores**: robots.txt, sitemap, verificación de Google Search Console y metadatos para calfight.vercel.app.
+- **Tráiler**: herramientas para grabar el tráiler desde el propio juego (`tools/trailer/`): pelea jugada, cinemáticas, montaje, miniaturas e imágenes para YouTube. Guía de publicidad en `docs/PUBLICIDAD.md`.
+
 ## v1.16.0 · 2026-12-03 · Rendimiento, gráficos y efectos anime
 - **Rendimiento para cualquier equipo**: nuevo `js/graficos/rendimiento.js`. El juego detecta tu equipo (GPU, núcleos, RAM, teléfono) y elige solo la calidad: **Ultra** (nuevo), Alta, Media, Baja, Mínima o Ultra baja.
 - **Más FPS**: distancia de dibujado por calidad (lo lejano se tapa con niebla y no se dibuja), las matrices de lo oculto que no se mueve ya no se recalculan (de 3,5 ms a ~1 ms por cuadro), partículas en lotes instanciados (235 partículas en 26 llamadas de dibujo), faroles invisibles de día ya no se dibujan, props más cerca en calidades bajas y mar/playa/tráfico a medio ritmo en Mínima y Ultra baja.

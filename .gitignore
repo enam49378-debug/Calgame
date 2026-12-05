@@ -7,3 +7,6 @@ CalFight-App/
 
 .firebase/
 *-debug.log
+
+# cuadros del tráiler (tools/trailer)
+/trailer/

@@ -28,7 +28,8 @@
       + '<div class="ld-tip"><small>CONSEJO</small><p id="ld2-tip"></p></div></div>';
     document.body.appendChild(el);
     const wait = ms => new Promise(r => setTimeout(r, ms));
-    const frame = () => new Promise(r => requestAnimationFrame(() => r()));
+    // espera un cuadro; si la pestaña está oculta (el navegador no dibuja) sigue igual a los 120 ms, así la carga no se congela
+    const frame = () => new Promise(r => { let ok = false; const go = () => { if (!ok) { ok = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 120); });
     const set = (p, txt) => { el.querySelector('#ld2-fill').style.width = p + '%'; el.querySelector('#ld2-pct').textContent = Math.round(p) + '%'; if (txt) el.querySelector('#ld2-st').textContent = txt; };
     let busy = false;
     async function run(listo) {

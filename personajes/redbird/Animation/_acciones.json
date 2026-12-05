@@ -1,7 +1,8 @@
 {
- "beam": "habilidad_1_rayo",
- "beamSweep": "habilidad_3_barrido",
- "bolts": "habilidad_2_rafaga",
- "optojump": "habilidad_4_impulso",
- "flourish": "lucimiento"
+  "rbBeam": "habilidad_1_rayo",
+  "rbRicochet": "habilidad_2_rebote",
+  "rbVisorGrab": "habilidad_3_furia",
+  "rbRecoilDive": "habilidad_4_retroceso",
+  "beam": "habilidad_1_rayo",
+  "flourish": "lucimiento"
 }

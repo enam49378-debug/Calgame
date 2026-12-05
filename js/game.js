@@ -2326,13 +2326,13 @@ const BB_ACTIONS = {
   rocket: { rkWeb: 'habilidad_1_tela', rkZip: 'habilidad_2_gancho', rkBite: 'habilidad_3_picadura', rkTraps: 'habilidad_4_trampas', rkLegStabs: 'despertar_patas', rkWebField: 'despertar_red', rkSwarm: 'despertar_enjambre', awaken: 'despertar_accion', flourish: 'lucimiento' },
   sekza: { sekBoomerang: 'habilidad_1_viento', sekDive: 'habilidad_2_picada', sekParry: 'habilidad_3_parry', counterHit: 'habilidad_3_parry_contra', sekUpdraft: 'habilidad_4_corriente', sekRain: 'despertar_lluvia', sekFlight: 'despertar_vuelo', sekLock: 'despertar_mirada', awaken: 'despertar_accion', flourish: 'lucimiento' },
   gato: { illusion: 'habilidad_1_ilusiones', blink: 'habilidad_3_enganio', zone: 'despertar_espejismo', awaken: 'despertar_accion', flourish: 'lucimiento' },
-  redbird: { beam: 'habilidad_1_rayo', beamSweep: 'habilidad_3_barrido', bolts: 'habilidad_2_rafaga', optojump: 'habilidad_4_impulso', flourish: 'lucimiento' },
+  redbird: { rbBeam: 'habilidad_1_rayo', rbRicochet: 'habilidad_2_rebote', rbVisorGrab: 'habilidad_3_furia', rbRecoilDive: 'habilidad_4_retroceso', beam: 'habilidad_1_rayo', flourish: 'lucimiento' },
 };
 function javiBBSelection(f, a, speed) {
   const key = f.ch.id, D = bbSet(key); if (!D) return null;
   if (f.choreTrack || f.forcePose || f.frozen > 0 || f.grabbed || a?.unarmed) return null;
   const pick = (...names) => names.find(n => D[n]) || null, mk = (n, time) => n ? { name: n, time } : null;
-  if (!f.alive || f.ragdoll > 0) return f.onGround ? mk(pick('en_el_piso'), .35) : null;
+  if (!f.alive || f.ragdoll > 0) return f.onGround && speed < 2.2 ? mk(pick('en_el_piso'), .35) : null;
   if (f.mount && f.mount.phase === 'ride' && D.despertar_montura_cabalgar) return { name: 'despertar_montura_cabalgar', time: G.time % D.despertar_montura_cabalgar.length };
   if (f.hurtT > 0) {
     const hp = f.hurtPose, name = pick(hp === 'hurtFwd' ? 'golpeado_frente' : hp === 'hurtSideL' ? 'golpeado_izq' : hp === 'hurtSideR' ? 'golpeado_der' : hp === 'hurtB' ? 'golpeado_b' : 'golpeado_a', 'golpeado_a');
@@ -2508,7 +2508,7 @@ function playJaviBB(f, selection, dt) {
   const fromAir = !!(f.bbPrevState && (f.bbPrevState === 'state:salto' || f.bbPrevState === 'state:caida'));
   const fromLand = !!(f.bbPrevState && (f.bbPrevState === 'state:aterrizaje' || f.bbPrevState === 'state:aterrizaje_duro'));
   const fromM1 = !!(f.bbPrevState && f.bbPrevState.startsWith('m1:'));
-  const fromSkill = !!(f.bbPrevState && (f.bbPrevState.startsWith('lunge:') || f.bbPrevState.startsWith('sthrow:') || f.bbPrevState.startsWith('whirl:') || f.bbPrevState.startsWith('javiDive:')));
+  const fromSkill = !!(f.bbPrevState && (f.bbPrevState.startsWith('lunge:') || f.bbPrevState.startsWith('sthrow:') || f.bbPrevState.startsWith('whirl:') || f.bbPrevState.startsWith('javiDive:') || f.bbPrevState.startsWith('rb')));
   const toIdle = !(f.action && !layerDraw) && baseSel.name.startsWith('idle');
   const blendDur = (f.action && !layerDraw) ? (f.action.name === 'm1' || f.action.name === 'lunge' || f.action.name === 'sthrow' || f.action.name === 'whirl' || f.action.name === 'javiDive' ? .04 : .07)
     : isDash ? .045
@@ -2659,8 +2659,8 @@ const skillsOf = f => (f.ch === CHARS.javi && (f.spearLost || f._fistKit)) ? (f.
 // por ahora el elenco es de tres: los demás peleadores quedan fuera del juego
 // Kaiza, Nyx, Volt, Brasa, Yuki y Titán están guardados en personajes/_sin_usar/ (no se cargan; ver el LEEME de esa carpeta)
 for (const id in CHARS) CHARS[id].id = id;
-// v1.15 (rediseno): por ahora solo Javicubito esta activo. Los demas siguen definidos pero desactivados; para reactivarlos, poner ROSTER_ACTIVO = null o agregar su id a la lista.
-const ROSTER_ACTIVO = ['javi'];
+// v1.15 (rediseno): personajes activos tras el rediseño anime Battlegrounds.
+const ROSTER_ACTIVO = ['javi', 'redbird'];
 const CHAR_IDS = Object.keys(CHARS).filter(k => !CHARS[k].hidden && (!ROSTER_ACTIVO || ROSTER_ACTIVO.includes(k)));   // los personajes ocultos (invocaciones) no salen en el menú
 // muñeco de entrenamiento (no aparece en el selector)
 // Equilibrio: todos pegan algo menos (DMG_GLOBAL) y cada personaje ajusta su fuerza (dmgMul) para que ninguno domine
@@ -3360,7 +3360,7 @@ function netHit(att, t, o) {
   if(t.hp>dmg&&t.hp<t.maxHp*.22&&!t.net?.wxSafe)javiSpeak(att,'near');
   const chest = chestOf(t);
   const attId = (att.ch && att.ch.id) || '';
-  const isAnimeHit = attId === 'javi' || attId === 'jesuluto';
+  const isAnimeHit = attId === 'javi' || attId === 'jesuluto' || attId === 'redbird';
   if (isAnimeHit) {
     animeHitFlare(chest, dir, col, { heavy, cross: heavy || o.spearFinish || G.combo === 4 });
     if (attId === 'javi') javiHitAAA(chest, dir, heavy, col, att);
@@ -3380,7 +3380,7 @@ function netHit(att, t, o) {
     popText(chest, Math.max(1, Math.round(dmg)), heavy ? '#d7ff2f' : '#ffffff', heavy ? 30 : 22);
     recordPlayerComboHit(dmg);
     const charId = attId;
-    if (charId !== 'javi' && charId !== 'jesuluto') {
+    if (charId !== 'javi' && charId !== 'jesuluto' && charId !== 'redbird') {
       if (o.guardBreak) {
         comicPop(chest, '¡CRACK!', 'burst-gold', 34, rand(-12, 12));
       } else if (o.spearFinish || (o.ragdoll || 0) >= 1 || o.dmg >= 11 || G.combo === 4) {
@@ -3588,7 +3588,7 @@ function applyHit0(att, t, o) {
     popText(chest, Math.max(1, Math.round(dmg)), t.isPlayer ? '#ff6b6b' : (heavy ? '#d7ff2f' : '#ffffff'), heavy ? 30 : 22);
     // Onomatopeyas estilo cómic: desactivadas para Javicubito y Jesuluto (usan VFX anime puros estilo TSB)
     const charId = (att.ch && att.ch.id) || '';
-    if (charId !== 'javi' && charId !== 'jesuluto') {
+    if (charId !== 'javi' && charId !== 'jesuluto' && charId !== 'redbird') {
       if (o.guardBreak) {
         comicPop(chest, '¡CRACK!', 'burst-gold', 34, rand(-12, 12));
       } else if (o.spearFinish || ragdoll >= 1 || o.dmg >= 11 || G.combo === 4) {
@@ -3609,11 +3609,30 @@ function applyHit0(att, t, o) {
   if (t.hp <= 0) kill(t, att);
   return true;
 }
-// ragdoll flojo: el cuerpo gira según el golpe y los miembros reciben empujones al azar
+// ragdoll con peso natural: caída orgánica y extremidades sueltas sin sacudidas frenéticas
 function startRagdoll(t, dur) {
-  if (t.ragdoll <= 0) { t.rdPose = Math.random() < .55 ? 0 : 1; t.rdDir = Math.random() < .8 ? 1 : -1; }
+  if (t.ragdoll <= 0) {
+    t.rdPose = Math.random() < .55 ? 0 : 1;
+    t.rdDir = Math.random() < .78 ? 1 : -1;
+    t.rdRoll = rand(-.35, .35);
+    t.rdLimbs = {
+      alx: (t.rdPose ? -2.2 : -2.4) + rand(-.45, .45),
+      arx: (t.rdPose ? -2.4 : -2.2) + rand(-.45, .45),
+      alz: .45 + rand(.1, .45),
+      arz: -.45 - rand(.1, .45),
+      llx: rand(-.35, .45),
+      lrx: rand(-.35, .45),
+      llz: .12 + rand(.02, .18),
+      lrz: -.12 - rand(.02, .18),
+      hx: (t.rdPose ? .2 : -.2) + rand(-.2, .2),
+      hy: rand(-.38, .38),
+      ty: rand(-.28, .28),
+      tz: rand(-.18, .18),
+    };
+  }
   t.ragdoll = Math.max(t.ragdoll, dur);
-  for (const j of ['alx', 'arx', 'alz', 'arz', 'llx', 'lrx', 'llz', 'lrz', 'hx', 'hy', 'tx', 'ty']) t.anim.v[j] += rand(-46, 46);
+  for (const j of ['alx', 'arx', 'llx', 'lrx']) t.anim.v[j] += rand(-9, 9);
+  for (const j of ['alz', 'arz', 'llz', 'lrz', 'hx', 'hy', 'tx', 'ty']) t.anim.v[j] += rand(-5, 5);
 }
 function hitArea(att, c, r, o) {
   let n = 0, clean = 0, blocked = 0;
@@ -3823,12 +3842,13 @@ function doM1(f, upVariant, slamArg) {
   }
   const unarmed = ownsMissingSpear(f), set = unarmed ? null : f.ch.m1set;
   const isJaviM1 = f.ch && f.ch.id === 'javi' && !unarmed;
-  const hasDownslamClip = isJaviM1 && !!(bbSet(f.ch.id) && bbSet(f.ch.id).combo_4_abajo);
-  const m1Dur = isJaviM1 ? (slam ? .58 : fin ? .56 : i === 2 ? .42 : .38) : (fin ? .4 : .26);
-  const m1At = isJaviM1 ? (slam ? .155 : fin ? (upVariant ? .15 : .155) : i === 2 ? .135 : i === 1 ? .12 : .115) : (fin ? .09 : .07);
-  f.comboIdx = fin ? 0 : i + 1; f.comboTimer = 1.5; f.m1cd = (fin ? (isJaviM1 ? 1.05 : 1.0) : (isJaviM1 ? (i === 2 ? .41 : .37) : .27)) * (f.ch.m1speed || 1); f.atkT = 0;   // ritmo del combo estilo Battlegrounds; tras el 4o golpe hay recuperacion
+  const isAnimeTimingM1 = isJaviM1 || (f.ch && f.ch.id === 'redbird');
+  const hasDownslamClip = !unarmed && !!(bbSet(f.ch.id) && bbSet(f.ch.id).combo_4_abajo);
+  const m1Dur = isAnimeTimingM1 ? (slam ? .58 : fin ? .56 : i === 2 ? .42 : .38) : (fin ? .4 : .26);
+  const m1At = isAnimeTimingM1 ? (slam ? .155 : fin ? (upVariant ? .15 : .155) : i === 2 ? .135 : i === 1 ? .12 : .115) : (fin ? .09 : .07);
+  f.comboIdx = fin ? 0 : i + 1; f.comboTimer = 1.5; f.m1cd = (fin ? (isAnimeTimingM1 ? 1.05 : 1.0) : (isAnimeTimingM1 ? (i === 2 ? .41 : .37) : .27)) * (f.ch.m1speed || 1); f.atkT = 0;   // ritmo del combo estilo Battlegrounds; tras el 4o golpe hay recuperacion
   f.cantBlockT = Math.max(f.cantBlockT || 0, fin ? .95 : .50);   // castigo estilo Battlegrounds: lanzar golpe abre breve ventana sin escudo
-  f.jumpLockT = Math.max(f.jumpLockT || 0, fin ? (isJaviM1 ? .48 : .35) : (isJaviM1 ? (i === 2 ? .42 : .38) : .29));     // bloquea salto durante la cadena M1 para sacar Uppercut limpio desde el suelo
+  f.jumpLockT = Math.max(f.jumpLockT || 0, fin ? (isAnimeTimingM1 ? .48 : .35) : (isAnimeTimingM1 ? (i === 2 ? .42 : .38) : .29));     // bloquea salto durante la cadena M1 para sacar Uppercut limpio desde el suelo
   if ((f.isPlayer || f.roomBot) && G.mp) netAct({ k: 'm', i, u: upVariant ? 1 : 0, s: slam ? 1 : 0 }, f);
   sfx(isJaviM1 ? 'an_swing' : 'swing', f.pos, isJaviM1 ? .85 : .6); javiSpeak(f, 'ev_m1_' + (i + 1));   // Javi: corte de lanza anime
   const SLAM_DEF = { anim: [[0, 'slamUp', 800], [.07, 'slamDown', 1300]], arc: { tilt: -1.3, r: 1.7, w: .7, len: 2.5, dir: -1 }, reach: 1.0, r: 1.5 };
@@ -3849,7 +3869,7 @@ function doM1(f, upVariant, slamArg) {
         }
         if (f.onGround) { f.vel.x += F.x * lg * snapMul; f.vel.z += F.z * lg * snapMul; } else if (!slam && !f.remote) { f.vel.x += F.x * lg * .65; f.vel.z += F.z * lg * .65; }
         if (slam && !f.remote) { f.vel.y = -26; f.vel.x += F.x * 5; f.vel.z += F.z * 5; }   // downslam: se lanza hacia abajo
-        const isAnimeM1 = f.ch && ((f.ch.id === 'javi' && !unarmed) || f.ch.id === 'jesuluto');
+        const isAnimeM1 = f.ch && ((f.ch.id === 'javi' && !unarmed) || f.ch.id === 'jesuluto' || f.ch.id === 'redbird');
         if (def.stab) stabFx(f, f.ch.color, (f.ch && f.ch.id === 'javi' && !unarmed) ? (fin ? { r: 1.02, len: 4.3, dur: .27, needles: 14 } : { r: .68, len: 3.1, dur: .21, needles: 8 }) : undefined);
         else if (!def.palm) (isAnimeM1 ? animeSlash : arcSlash)(f, f.ch.id === 'jesuluto' ? (fin ? '#ff2ae0' : '#00b4ff') : f.ch.color, def.arc);
         if (f.ch && f.ch.id === 'jesuluto') {
@@ -3889,7 +3909,7 @@ function doM1(f, upVariant, slamArg) {
         if (blocked > 0 && clean === 0) f.cantBlockT = Math.max(f.cantBlockT || 0, .85);
         if (slam && clean > 0) {
           const gp0 = new V3(f.pos.x + F.x * 1.2, groundAt(f.pos.x + F.x * 1.2, f.pos.z + F.z * 1.2), f.pos.z + F.z * 1.2);
-          if (f.ch && (f.ch.id === 'javi' || f.ch.id === 'jesuluto')) {
+          if (f.ch && (f.ch.id === 'javi' || f.ch.id === 'jesuluto' || f.ch.id === 'redbird')) {
             animeSlam(gp0, f.ch.id === 'jesuluto' ? '#00a8ff' : f.ch.color, { r: 3.1, shards: 7, needles: 12, fins: 8 });
             if (f.ch.id === 'jesuluto') jlSpawnErrorPopup3D(new V3(gp0.x, gp0.y + 1.1, gp0.z), { kind: 'bsod', scale: .72, dur: .65, quiet: true });
           } else {
@@ -5804,7 +5824,7 @@ const DEST_DEFAULT = {
   serious: 0, chore: 1.2, zone: .5, shoot: .3, orbitals: .3, slam: 1.5, javiDive: 1.5, beam: .9, rush: .8, airCombo: .6, dashCombo: .6, pillar: 1.3, blink: 0, wave: 1.3, illusion: 0, barrage: .5,
   slash: .7, lunge: .5, spearThrow: .6, whirl: .6, spearRain: 1.1, eyeBolts: .5, optoJump: .5, sekBoomerang: .4, sekDive: 1, sekParry: 0, sekUpdraft: .6, rkWeb: 0, rkZip: .2, rkBite: .3, rkTraps: .3,
   ukSweep: .6, ukLunge: .5, ukKnives: .3, ukFireball: 1, sebPackage: .5, sebPearl: .4, sebCreeper: 1.8, sebAnvil: 1.4, randiPaloma: .2, randiCuyes: .7, randiNazca: 1, randiLlamas: 1.2, randiPisco: 0, capAdapt: 0,
-  jlError: .3, jlClippy: .2, jlUndo: 0, jlFormat: .4, cuts: .5, flameline: .9, nova: 1.5, iceage: 1, grab: 0, counter: 0, meteor: 2, rbOverload: 1.2, rbMirrors: .2, rbSatellite: 1, rbChain: .4,
+  jlError: .3, jlClippy: .2, jlUndo: 0, jlFormat: .4, cuts: .5, flameline: .9, nova: 1.5, iceage: 1, grab: 0, counter: 0, meteor: 2, rbBeam: .9, rbRicochet: .7, rbVisorGrab: .8, rbRecoilDive: 1.1, rbOverload: 1.2, rbMirrors: .2, rbSatellite: 1, rbChain: .4,
   sekRain: 1, sekFlight: .5, sekLock: .3, rkLegStabs: .4, rkWebField: 0, rkSwarm: .2, ukSun: 1.5, ukPhoenix: 1.4, ukRing: 1.2, sebBeam: 1.2, sebVariants: .6, sebEclipse: 1.8,
   sebBrawlA: .6, sebBallA: 1, sebSandA: .8, sebRemote: .3, sebRoulette: .8, sebBomb: 1, sebParry: 0, sebMount: 1.6, sebBuffer: 0, sebBounce: .5, sebStare: 1, sebSwap: .6, sebWall: 1, sebGaze: 1.4, sebChoir: .3, sebGlitch: .4, sebSee: 0,
   randiMahoraga: 0, randiCondor: 1.2, randiPerros: .3, randiTinku: 0, jlRain: .8, jlGiant: 1.6, jlWave: 1.2, pullStrike: .6, m: 0, c: 0,
@@ -6544,7 +6564,7 @@ function aiCtl(f, dt) {
   return c;
 }
 // ===== Habilidades con secuencia de teclas y control: vive en js/combate/secuencias.js =====
-const { PERFECT_BLOCK, applyCtl, blackFlashFx, clampArena, dashEnd, laserLeg, seqCancel, seqEnd, seqHud, seqStart, seqTick } = CF_COMBATE.crearSecuencias({ $, ARENA, CITY_PLAN, G, TAU, V3, addFx, aimYawFor, angLerp, animeDashBurst, animeDashSmoke, animeHitFlare, animeNeedles, animePierce, animeSlam, animeSlash, applyHit, arcSlash, bbSet, burst, cam, chestOf, clamp, comicPop, dist2d, doM1, emit, endAction, enemiesOf, fwd, ghost, glowMat, groundAt, impactFrame, impactStar, javiSpeak, keys, later, lightColumn, mapNow, mountUpdate, ownsMissingSpear, popText, rand, ringAt, sebRemoteCtl, sekzaFlightControl, sfx, slashLine, sparkLines, sphereFlash, stabFx, startAction, startTwirl, useSkill, useUlt, worldBig, worldDamage, wrapA, yawTo });
+const { PERFECT_BLOCK, applyCtl, blackFlashFx, clampArena, dashEnd, laserLeg, seqCancel, seqEnd, seqHud, seqStart, seqTick, tryWallCombo } = CF_COMBATE.crearSecuencias({ $, ARENA, CITY_PLAN, G, TAU, V3, addFx, aimYawFor, angLerp, animeDashBurst, animeDashSmoke, animeHitFlare, animeNeedles, animePierce, animeSlam, animeSlash, applyHit, arcSlash, bbSet, burst, cam, chestOf, clamp, comicPop, crackDecal, dist2d, doM1, emit, endAction, enemiesOf, fighterByNetId, fwd, ghost, glowMat, grabVictimRelease, grabVictimStart, groundAt, impactFrame, impactStar, javiSpeak, keys, later, lightColumn, mapNow, mountUpdate, netAct, netFighterId, ownsMissingSpear, popText, rand, ringAt, sebRemoteCtl, sekzaFlightControl, sfx, slashLine, sparkLines, sphereFlash, stabFx, startAction, startTwirl, useSkill, useUlt, worldBig, worldDamage, wrapA, yawTo });
 // ================= Física, tiempos y animación =================
 function splashFx(f) {
   const p = new V3(f.pos.x, SEA_Y + .05, f.pos.z); burst(p, 18, '#bfe8ff', 6, .16, .6, .8, 3); ringAt(p, '#ffffff', 2.2, .5); sfx('whoosh', f.pos, .6);
@@ -7105,7 +7125,7 @@ function physics(f, dt) {
         f.pos.x = cx + dx / d * .45; f.pos.z = cz + dz / d * .45;
         const vn = (f.vel.x * dx + f.vel.z * dz) / d;
         if (vn < 0) {
-          const b = f.ragdoll > 0 ? 1.7 : 1; f.vel.x -= vn * b * dx / d; f.vel.z -= vn * b * dz / d;
+          const b = f.ragdoll > 0 ? 1.38 : 1; f.vel.x -= vn * b * dx / d; f.vel.z -= vn * b * dz / d;
           if (f.ragdoll > 0 && vn < -4.2) {
             const pow = (f.ragPow || 1) * Math.min(2.6, -vn / 6.5);
             burst(chestOf(f), 20, '#ffffff', 9, .22, .6);
@@ -7153,7 +7173,7 @@ function physics(f, dt) {
     const nx = f.pos.x / r, nz = f.pos.z / r; f.pos.x = nx * (ARENA - .5); f.pos.z = nz * (ARENA - .5);
     const vn = f.vel.x * nx + f.vel.z * nz;
     if (vn > 0) {
-      const b = f.ragdoll > 0 ? 1.7 : 1; f.vel.x -= vn * b * nx; f.vel.z -= vn * b * nz;
+      const b = f.ragdoll > 0 ? 1.38 : 1; f.vel.x -= vn * b * nx; f.vel.z -= vn * b * nz;
       if (f.ragdoll > 0 && vn > 4.5) {
         const powW = (f.ragPow || 1) * Math.min(2.4, vn / 7);
         const wNrm = _ragNrm.set(-nx, 0, -nz);
@@ -7388,10 +7408,17 @@ function animate(f, dt) {
   f.walk += dt * sp * walkMul;
   let pose, k = 300, z = .72, spin = 0, keyed = null;
   if (!f.alive || f.ragdoll > 0) {
-    // resortes blandos y poco amortiguados: los miembros quedan sueltos y se bambolean
-    const hs = Math.hypot(f.vel.x, f.vel.z);
-    pose = f.rdPose === 1 ? POSE.downB : POSE.down; k = f.onGround ? 70 : 16; z = f.onGround ? .42 : .22;
-    if (!f.onGround) spin = -clamp(3 + hs * .45, 3, 13) * (f.rdDir || 1);
+    // caída natural con amortiguación realista: sin rotaciones de hélice ni espasmos
+    const hs = Math.hypot(f.vel.x, f.vel.z), airSpd = Math.hypot(hs, f.vel.y);
+    const basePose = f.rdPose === 1 ? POSE.downB : POSE.down;
+    // la pose del ragdoll se arma una vez por caída (antes: un objeto nuevo por cuadro y por peleador)
+    if (f.rdLimbs) {
+      const key = (f.rdPose === 1 ? 'b' : 'a') + (f.onGround ? 'g' : 'x');
+      const C = f.rdPoseC && f.rdPoseC.src === f.rdLimbs ? f.rdPoseC : (f.rdPoseC = { src: f.rdLimbs });
+      pose = C[key] || (C[key] = Object.assign({}, basePose, f.rdLimbs, { iz: (basePose.iz || 0) + (f.rdRoll || 0) * (f.onGround ? .25 : 1) }));
+    } else pose = basePose;
+    k = f.onGround ? 92 : 34; z = f.onGround ? .72 : .52;
+    if (!f.onGround && airSpd > 2.2) spin = -clamp(airSpd * .22, .6, 4.6) * (f.rdDir || 1);
   }
   else if (f.choreTrack) { keyed = f.choreTrack; pose = keyed[keyed.length - 1].p; }
   else if (f.frozen > 0) { pose = null; }
@@ -9829,7 +9856,7 @@ loadFaceLib(); feInit();
 // ================= Multijugador con amigos (sala en tiempo real) =================
 // Cada jugador simula solo a su personaje y publica su estado en su "presence";
 // los golpes viajan dentro de ese estado y cada víctima se aplica el daño a sí misma.
-const GAME_VERSION = '1.16.0';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
+const GAME_VERSION = '1.17.0';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
 window.CF_VERSION = GAME_VERSION;
 // SERVIDOR GLOBAL: si la pagina esta en un sitio y el servidor de salas en otro (por ejemplo la pagina en Vercel y el servidor en Oracle),
 // la direccion del servidor sale de config/servidor.js (window.CF_SERVIDOR) o de ?srv=https://... en el link. En localhost se usa el servidor local salvo que pongas ?srv=.
@@ -10596,6 +10623,7 @@ function replayAct(px, a) {
       const D = CHORE[a.d], vid = a.v, victim = fighterByNetId(vid);
       if (D && victim && victim.alive && victim !== px && !victim.cineLock && !px.cineLock && !(G.chore && (G.chore.f === victim || G.chore.tg === victim))) runChore(px, victim, D);
     }
+    else if (a.k === 'w') { tryWallCombo(px, a); }
   } catch (e) { console.warn("replayAct", a && a.k, e); } finally { NETREP.on = false; if (silent) { FX_MUTE = false; G.hitstop = hs; G.shake = sh; G.slowT = sl; G.fovKick = fc; } }
 }
 function removeProxy(peer) {

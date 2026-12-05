@@ -47,6 +47,7 @@ CF.habilidad('javiSpearArmy', function () {
 
   return function (f, o) {
     const col = (o && o.color) || f.ch.color || '#38c8ff';
+    const T_PREP = 1.60;
     const T_LEAP = .90;
     const AIM_MAX = 3.10;
     const T_BARRAGE = 1.68;
@@ -57,7 +58,7 @@ CF.habilidad('javiSpearArmy', function () {
     prepWeapon(f);
     f.vel.set(0, 0, 0);
     f.blocking = false;
-    f.onGround = false;
+    f.onGround = true;
 
     const startPos = f.pos.clone();
     const baseY = groundAt(startPos.x, startPos.z);
@@ -111,12 +112,17 @@ CF.habilidad('javiSpearArmy', function () {
     scene.add(retGroup);
 
     const st = {
-      phase: 'leap',
+      phase: 'prep',
       pt: 0,
       skyPos: new V3(startPos.x, baseY + SKY_H, startPos.z),
       spears: [],
       launchedCount: 0,
       dropImpactDone: false,
+      hop1Done: false,
+      hop2Done: false,
+      breathDone: false,
+      coilDone: false,
+      skyStarted: false,
       camPos: camera.position.clone(),
       camLook: chestOf(f).clone(),
       camRoll: 0,
@@ -237,7 +243,43 @@ CF.habilidad('javiSpearArmy', function () {
           const wantPos = new V3(), wantLook = new V3();
           let wantFov = 60, wantRoll = 0, lerpSpd = 8.5;
 
-          if (st.phase === 'leap') {
+          if (st.phase === 'prep') {
+            // Preparación física/mental: saltitos -> respiración -> contrapicado bajo al agacharse
+            if (st.pt < .72) {
+              const u = clamp(st.pt / .72, 0, 1);
+              wantPos.set(
+                startPos.x + R.x * (2.5 - u * .2) + dir.x * (2.1 - u * .3),
+                baseY + 1.15,
+                startPos.z + R.z * (2.5 - u * .2) + dir.z * (2.1 - u * .3)
+              );
+              wantLook.set(f.pos.x, f.pos.y + 1.05, f.pos.z);
+              wantFov = 45;
+              wantRoll = 0;
+              lerpSpd = 9.0;
+            } else if (st.pt < 1.24) {
+              const u = sm((st.pt - .72) / .52);
+              wantPos.set(
+                startPos.x + R.x * (2.5 - u * .75) + dir.x * (1.2 + u * .4),
+                baseY + 1.22 + u * .24,
+                startPos.z + R.z * (2.5 - u * .75) + dir.z * (1.2 + u * .4)
+              );
+              wantLook.set(f.pos.x, f.pos.y + 1.28, f.pos.z);
+              wantFov = 43 - u * 5;
+              wantRoll = -.012 * u;
+              lerpSpd = 8.0;
+            } else {
+              const u = ez((st.pt - 1.24) / Math.max(.1, T_PREP - 1.24));
+              wantPos.set(
+                startPos.x + R.x * (2.2 + u * 2.4) + dir.x * (.6 - u * 2.0),
+                baseY + 1.1 - u * .55,
+                startPos.z + R.z * (2.2 + u * 2.4) + dir.z * (.6 - u * 2.0)
+              );
+              wantLook.set(f.pos.x, f.pos.y + 1.05, f.pos.z);
+              wantFov = 39 + u * 13;
+              wantRoll = -.025 * u;
+              lerpSpd = 10.5;
+            }
+          } else if (st.phase === 'leap') {
             // Plano lateral-bajo subiendo pegado al costado derecho de Javi hasta las nubes!
             const u = clamp(st.pt / T_LEAP, 0, 1);
             const sideD = 5.4 + u * 1.4;
@@ -343,20 +385,25 @@ CF.habilidad('javiSpearArmy', function () {
       };
     }
 
-    // Despegue 3D al cielo (sonido en capas: lanzamiento TSB + salto aéreo + trueno + viento de altura)
-    skyWindStart();
-    skyWindSet(.65, 950);
-    sfx('tsb_launch', startPos, 1.0);
-    sfx('an_jump_air', startPos, 1.0);
-    sfx('an_thunder', startPos, .78);
-    sfx('tsb_whoosh', startPos, .92);
-    if (typeof VFX3D !== 'undefined') {
-      VFX3D.pillar3D(startPos, col, { height: 26, radius: 1.5, dur: .62 });
-      VFX3D.sonicCone3D(startPos.clone().add(new V3(0, 1.2, 0)), new V3(0, 1, 0), '#7be9ff', { scale: 1.35, dur: .42 });
-    }
-    animeDustRing(startPos, 16, 4.2, '#8fa3b8');
-    animeLightning(startPos, new V3(startPos.x, baseY + 34, startPos.z), '#7be9ff', { dur: .28, segs: 12, thick: .05, branches: 2 });
-    if (f.isPlayer) { camWarp(.52, 1); G.shake = Math.max(G.shake, .30); G.linesI = 1; }
+    // Preparación primero en tierra; el lanzamiento al cielo ocurre al terminar los saltitos + respiración + impulso
+    const launchToSky = () => {
+      if (st.skyStarted) return;
+      st.skyStarted = true;
+      f.onGround = false;
+      skyWindStart();
+      skyWindSet(.65, 950);
+      sfx('tsb_launch', startPos, 1.0);
+      sfx('an_jump_air', startPos, 1.0);
+      sfx('an_thunder', startPos, .78);
+      sfx('tsb_whoosh', startPos, .92);
+      if (typeof VFX3D !== 'undefined') {
+        VFX3D.pillar3D(startPos, col, { height: 26, radius: 1.5, dur: .62 });
+        VFX3D.sonicCone3D(startPos.clone().add(new V3(0, 1.2, 0)), new V3(0, 1, 0), '#7be9ff', { scale: 1.35, dur: .42 });
+      }
+      animeDustRing(startPos, 16, 4.2, '#8fa3b8');
+      animeLightning(startPos, new V3(startPos.x, baseY + 34, startPos.z), '#7be9ff', { dur: .28, segs: 12, thick: .05, branches: 2 });
+      if (f.isPlayer) { camWarp(.52, 1); G.shake = Math.max(G.shake, .30); G.linesI = 1; }
+    };
 
     const launchBarrage = () => {
       st.phase = 'barrage';
@@ -378,12 +425,12 @@ CF.habilidad('javiSpearArmy', function () {
       if (f.isPlayer) { camWarp(.68, 1); G.shake = Math.max(G.shake, .34); G.linesI = 1; }
     };
 
-    const MAX_DUR = T_LEAP + AIM_MAX + T_BARRAGE + T_DROP + .6;
+    const MAX_DUR = T_PREP + T_LEAP + AIM_MAX + T_BARRAGE + T_DROP + .6;
     f.iframes = Math.max(f.iframes, MAX_DUR);
 
     startAction(f, {
       name: 'javiSpearArmy',
-      bbClip: 'awk2_ejercito_salto',
+      bbClip: 'awk2_ejercito_prep',
       bbTime: 0,
       dur: MAX_DUR,
       noControl: true,
@@ -398,7 +445,8 @@ CF.habilidad('javiSpearArmy', function () {
         targetPos.set(+ev.x || targetPos.x, groundAt(+ev.x || targetPos.x, +ev.z || targetPos.z), +ev.z || targetPos.z);
         if (isFinite(+ev.yw)) f.yaw = +ev.yw;
         st.netLaunched = true;
-        if (st.phase === 'leap') {
+        if (st.phase === 'prep' || st.phase === 'leap') {
+          launchToSky();
           st.skyPos.set(startPos.x, baseY + SKY_H, startPos.z);
           f.pos.copy(st.skyPos);
           spawnArmy();
@@ -406,10 +454,52 @@ CF.habilidad('javiSpearArmy', function () {
           retGroup.visible = true;
         }
         retGroup.position.set(targetPos.x, targetPos.y + .08, targetPos.z);
-        if (st.phase === 'aim' || st.phase === 'leap') launchBarrage();
+        if (st.phase === 'aim' || st.phase === 'leap' || st.phase === 'prep') launchBarrage();
       },
       tick(a, t, dt) {
         st.pt += dt;
+
+        // =====================================================================
+        // FASE 0: PREPARACIÓN FÍSICA Y MENTAL (1.60s -> saltitos + respiro + resorte)
+        // =====================================================================
+        if (st.phase === 'prep') {
+          a.bbClip = 'awk2_ejercito_prep';
+          a.bbTime = Math.min(T_PREP, st.pt);
+          f.pos.set(startPos.x, baseY, startPos.z);
+          f.vel.set(0, 0, 0);
+          f.onGround = true;
+
+          if (!st.hop1Done && st.pt >= .35) {
+            st.hop1Done = true;
+            sfx('step', f.pos, .70);
+            animeDustRing(f.pos, 7, 1.3, '#b8d8eb');
+          }
+          if (!st.hop2Done && st.pt >= .63) {
+            st.hop2Done = true;
+            sfx('step', f.pos, .78);
+            animeDustRing(f.pos, 8, 1.5, '#b8d8eb');
+          }
+          if (!st.breathDone && st.pt >= .84) {
+            st.breathDone = true;
+            if (typeof VFX3D !== 'undefined' && VFX3D.breathPuff3D) VFX3D.breathPuff3D(chestOf(f).clone().add(new V3(0, .28, 0)), fwd(f.yaw), '#a8ecff', { scale: .9 });
+            ringAt(chestOf(f), '#7be9ff', 2.4, .28);
+            sfx('an_charge', f.pos, .48);
+            popText(chestOf(f), '…Respirar…', '#9fe4ff', 18);
+          }
+          if (!st.coilDone && st.pt >= 1.28) {
+            st.coilDone = true;
+            ringAt(startPos.clone().add(new V3(0, .08, 0)), '#38c8ff', 3.4, .34);
+            animeDustRing(startPos, 11, 2.2, '#7be9ff');
+            sfx('tsb_charge', f.pos, .88);
+          }
+
+          if (st.pt >= T_PREP) {
+            st.phase = 'leap';
+            st.pt = 0;
+            launchToSky();
+          }
+          return;
+        }
 
         // =====================================================================
         // FASE 1: SALTO A LAS NUBES (0.90s -> Y ≈ 54m)
@@ -4697,6 +4787,46 @@ CF.mover('spearRain', function (f, o) {
     });
   });
 
+/* ===== personajes/redbird/Skills/Code/00_RedbirdFX/redbirdFx.js ===== */
+/* Ayudas visuales y sonoras exclusivas de Redbird ("Visor Carmesí" / Cíclope)
+   Se carga antes que las habilidades de Redbird (carpeta 00_RedbirdFX). */
+const RB_COL = '#ff2d55';
+const RB_GLOW = '#ff5a7a';
+
+function rbVisorOrigin(f) {
+  if (f && f.model && f.model.eyes && f.model.root) {
+    f.model.root.updateMatrixWorld(true);
+    return f.model.eyes.getWorldPosition(new V3());
+  }
+  return front(f, .34, 1.72);
+}
+
+function rbOpticLaser(a, b, w = .26, col = RB_COL, dur = .22) {
+  laserLeg(a, b, col, w, dur);
+  if (Math.random() < .85) {
+    const mid = a.clone().lerp(b, .5);
+    animeNeedles(mid, col, { n: 4, dir: b.clone().sub(a), speed: 12, len: .95, spread: .45, dur: dur * .9 });
+  }
+}
+
+function rbScorchCrater(p, col = RB_COL, rad = 2.8) {
+  const gp = new V3(p.x, groundAt(p.x, p.z, p.y + .6), p.z);
+  crackDecal(new V3(gp.x, gp.y + .02, gp.z), rad);
+  ringAt(new V3(gp.x, gp.y + .06, gp.z), col, rad * 1.15, .36);
+  burst(new V3(gp.x, gp.y + .2, gp.z), 12, '#ff6a33', 7, .16, .42, .35);
+  return gp;
+}
+
+function rbPlayOpticSfx(kind, pos, vol = .9) {
+  try {
+    if (kind === 'charge') { sfx('tsb_glint', pos, vol * .9); sfx('an_elec_charge', pos, vol * .7); return; }
+    if (kind === 'snap') { sfx('an_shing', pos, vol * .85); sfx('zap', pos, vol * .75); return; }
+    if (kind === 'beam') { sfx('beam', pos, vol); sfx('an_pierce', pos, vol * .7); return; }
+    if (kind === 'cannon') { sfx('beam', pos, vol); sfx('an_explosion', pos, vol * .9); sfx('an_thunder', pos, vol * .75); return; }
+    sfx('zap', pos, vol * .8);
+  } catch (e) { }
+}
+
 /* ===== personajes/redbird/Skills/Code/Bombardeo Orbital/rbSatellite.js ===== */
 /* Habilidad: Bombardeo Orbital  ·  personaje: redbird  ·  movimiento: rbSatellite
    Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
@@ -4743,21 +4873,310 @@ CF.mover('rbSatellite', function (f, o) {
     });
   });
 
-/* ===== personajes/redbird/Skills/Code/Impulso Óptico/optoJump.js ===== */
-/* Habilidad: Impulso Óptico  ·  personaje: redbird  ·  movimiento: optoJump
-   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
-   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
-CF.mover('optoJump', function (f, o) {
-    startAction(f, {
-      name: 'optojump', dur: .7, eyes: true, noControl: true, anim: [[0, 'lookDown', 800], [.18, 'jump', 500]],
-      steps: [{ at: .15, fn: () => {
-        const p = new V3(f.pos.x, f.pos.y + .3, f.pos.z), F = fwd(f.yaw);
-        slashLine(new V3(f.pos.x + F.x * .3, f.pos.y + 1.72, f.pos.z + F.z * .3), p, o.color, .25, .3);
-        explode(f, p, 3.5, { dmg: 7, kb: 14, up: 10, ragdoll: .9, guardBreak: true, color: o.color });
-        f.vel.set(F.x * 6, 17, F.z * 6); f.onGround = false; f.iframes = Math.max(f.iframes, .3);
-      } }],
-    });
-  });
+/* ===== personajes/redbird/Skills/Code/Furia del Visor/rbVisorGrab.js ===== */
+/* Habilidad 3: Furia del Visor (Agarre + Combo Marcial con Cañonazo Carmesí + Ejecución a Quemarropa) · personaje: redbird · movimiento: rbVisorGrab */
+CF.mover('rbVisorGrab', function (f, o) {
+  const col = o.color || RB_COL;
+  const dmg = o.dmg || 16;
+
+  let grabTg = null, grabReleased = false, comboT0 = 0;
+  let cHook = false, cKick = false, cHop = false, cVisor = false, cBlast = false;
+  let finActive = false, finT0 = 0, finOrigin = null, finDir = null;
+  let finPin = false, finGlint = false, finPillar = false;
+  let finCamPos = null, finCamLook = null;
+
+  const stopCam = () => { if (G.camScript && G.camScript._rbH3Fin) G.camScript = null; };
+  const releaseTarget = () => {
+    grabReleased = true;
+    grabVictimRelease(f, grabTg);
+  };
+
+  const startCam = () => {
+    if (!f.isPlayer || G.camScript) return;
+    finCamPos = camera.position.clone();
+    finCamLook = chestOf(f).clone();
+    G.camScript = {
+      _rbH3Fin: true,
+      fn(dt) {
+        if (!finActive || !f.alive || !f.action) return false;
+        const fk = f.action.t - finT0;
+        const F0 = finDir, R0 = new V3(-F0.z, 0, F0.x);
+        const focus = grabTg && grabTg.alive ? grabTg.pos.clone().add(new V3(0, .55, 0)) : f.pos.clone().addScaledVector(F0, 1.1);
+        const side = fk < .86 ? 2.5 : 3.6, back = fk < .86 ? 1.8 : 3.2, up = fk < .86 ? 2.1 : 3.0;
+        const wantPos = new V3(focus.x - F0.x * back + R0.x * side, focus.y + up, focus.z - F0.z * back + R0.z * side);
+        finCamPos.lerp(wantPos, Math.min(1, dt * 11));
+        finCamLook.lerp(focus, Math.min(1, dt * 14));
+        camera.position.copy(finCamPos);
+        camera.lookAt(finCamLook);
+        camera.fov += ((fk >= .88 ? 72 : 52) - camera.fov) * Math.min(1, dt * 10);
+        camera.updateProjectionMatrix();
+        return true;
+      },
+      cleanup: stopCam,
+    };
+  };
+
+  const alignComboVictim = (k, dt) => {
+    if (!grabTg || grabReleased || !grabTg.alive) return;
+    const F0 = fwd(f.yaw);
+    let dist = 1.35, dy = 0;
+    if (k < .60) {
+      dist = 1.35;
+    } else if (k < 1.14) {
+      const u = clamp((k - .60) / .35, 0, 1);
+      dist = 1.55 + u * 2.15;
+      dy = Math.sin(clamp((k - .60) / .54, 0, 1) * Math.PI) * 1.15;
+    } else {
+      return;
+    }
+    const vx = f.pos.x + F0.x * dist, vz = f.pos.z + F0.z * dist;
+    const gy = groundAt(vx, vz, f.pos.y + .6);
+    grabTg.pos.set(vx, gy + dy, vz);
+    grabTg.yaw = f.yaw + Math.PI;
+    grabTg.vel.set(0, 0, 0);
+    grabTg.onGround = dy <= .05;
+    if (!grabTg.remote) grabTg.stun = Math.max(grabTg.stun, 1.8);
+    if (grabTg.choreTrack && grabTg.anim && dt > 0) {
+      grabTg.anim.bbR6 = true;
+      grabTg.anim.play(grabTg.choreTrack, Math.min(1.92, k), dt, true);
+      grabTg.choreTime = Math.min(1.92, k);
+      grabTg.choreFrame = G.time;
+    }
+    if (grabTg.model && grabTg.model.root) {
+      grabTg.model.root.position.copy(grabTg.pos);
+      grabTg.model.root.rotation.y = grabTg.yaw;
+      grabTg.model.root.updateMatrixWorld(true);
+    }
+  };
+
+  const syncFinVictim = (fk, dt) => {
+    if (!grabTg || !grabTg.alive) return;
+    const F0 = finDir;
+    const pinPos = finOrigin.clone().addScaledVector(F0, 1.05);
+    const py = groundAt(pinPos.x, pinPos.z, finOrigin.y + .6);
+    f.pos.set(finOrigin.x, py, finOrigin.z);
+    f.yaw = Math.atan2(F0.x, F0.z);
+    f.vel.set(0, 0, 0);
+    if (f.model && f.model.root) {
+      f.model.root.position.copy(f.pos);
+      f.model.root.rotation.y = f.yaw;
+      f.model.root.updateMatrixWorld(true);
+    }
+    if (fk < 1.30) {
+      grabTg.pos.set(pinPos.x, py + .14, pinPos.z);
+      grabTg.yaw = f.yaw;
+      grabTg.vel.set(0, 0, 0);
+      grabTg.onGround = true;
+      if (!grabTg.remote) grabTg.stun = Math.max(grabTg.stun, 1.8);
+      if (grabTg.choreTrack && grabTg.anim && dt > 0) {
+        grabTg.anim.bbR6 = true;
+        grabTg.anim.play(grabTg.choreTrack, Math.min(1.62, fk), dt, true);
+        grabTg.choreTime = Math.min(1.62, fk);
+        grabTg.choreFrame = G.time;
+      }
+      if (grabTg.model && grabTg.model.root) {
+        grabTg.model.root.position.copy(grabTg.pos);
+        grabTg.model.root.rotation.y = grabTg.yaw;
+        grabTg.model.root.updateMatrixWorld(true);
+      }
+    }
+  };
+
+  const enterCombo = (tg, yawAim) => {
+    grabTg = tg; grabReleased = false; comboT0 = act.t;
+    if (isFinite(yawAim)) f.yaw = yawAim;
+    act.bbClip = 'habilidad_3_furia_combo';
+    act.bbStart = act.t;
+    act.dur = act.t + 1.92;
+    act.armor = true;
+    act.lockYaw = true;
+    act.ghost = false;
+    f.vel.set(0, 0, 0);
+    f.iframes = Math.max(f.iframes, 1.2);
+    act.postPose = (_a, _t, dt2) => { if (!finActive && grabTg) alignComboVictim(Math.max(0, _t - comboT0), dt2); };
+    grabVictimStart(f, tg, 'habilidad_3_furia_combo_victima', 2.5);
+    sfx('an_grab', f.pos);
+    popText(chestOf(tg), '¡FURIA VISOR!', '#ff5a7a', 22);
+  };
+
+  const enterFinisher = (tg, originPt, dirV) => {
+    finActive = true; grabTg = tg; grabReleased = false; finT0 = act.t;
+    finOrigin = originPt.clone(); finDir = dirV.clone();
+    act.bbClip = 'habilidad_3_finisher';
+    act.bbStart = act.t;
+    act.dur = act.t + 1.62;
+    act.armor = true;
+    act.lockYaw = true;
+    act.ghost = false;
+    f.vel.set(0, 0, 0);
+    f.iframes = Math.max(f.iframes, 1.7);
+    act.postPose = (_a, _t, dt2) => { if (finActive) syncFinVictim(Math.max(0, _t - finT0), dt2); };
+    grabVictimStart(f, tg, 'habilidad_3_finisher_victima', 2.6);
+    startCam();
+    sfx('an_grab', f.pos);
+    popText(chestOf(tg), '¡EJECUCIÓN!', '#ff2d55', 26);
+  };
+
+  const act = {
+    name: 'rbVisorGrab',
+    bbClip: 'habilidad_3_furia',
+    bbStart: 0,
+    dur: .68,
+    aim: true,
+    eyes: true,
+    noControl: true,
+    lockYaw: true,
+    ghost: true,
+    onNet(ev) {
+      if (!ev) return;
+      const tg = fighterByNetId(ev.v);
+      if (!tg || !tg.alive) return;
+      if (ev.m === 'rb3c' && !grabTg && !finActive) {
+        enterCombo(tg, +ev.yw);
+      } else if (ev.m === 'rb3f' && !finActive) {
+        enterFinisher(tg, new V3(+ev.ox || f.pos.x, +ev.oy || f.pos.y, +ev.oz || f.pos.z), new V3(+ev.dx || 0, 0, +ev.dz || 1).normalize());
+      }
+    },
+    start: () => {
+      sfx('an_swing_heavy', f.pos, .8);
+      animeEyeGlint(rbVisorOrigin(f), col, .20);
+    },
+    tick: (a, t, dt) => {
+      if (finActive) {
+        const fk = t - finT0;
+        const F0 = finDir;
+        if (!finPin && fk >= .24) {
+          finPin = true;
+          const pFloor = finOrigin.clone().addScaledVector(F0, 1.05);
+          rbScorchCrater(pFloor, col, 2.4);
+          sfx('an_body_fall', pFloor, 1.0);
+          sfx('an_hit_heavy', pFloor, .85);
+          if (grabTg && grabTg.alive) applyHit(f, grabTg, { dmg: .15, kb: 0, up: 0, stun: 2.2, otg: true, dir: F0, color: col, hitstop: .04, shake: .25 });
+        }
+        if (!finGlint && fk >= .52) {
+          finGlint = true;
+          animeEyeGlint(rbVisorOrigin(f), '#ffffff', .28);
+          rbPlayOpticSfx('charge', f.pos, 1.0);
+        }
+        if (!finPillar && fk >= .90) {
+          finPillar = true;
+          const tgSnap = grabTg;
+          releaseTarget();
+          const pImp = finOrigin.clone().addScaledVector(F0, 1.05);
+          pImp.y = groundAt(pImp.x, pImp.z, finOrigin.y + .6);
+          const vis = rbVisorOrigin(f);
+          rbOpticLaser(vis, pImp, .58, col, .42);
+          rbOpticLaser(vis, pImp, .24, '#ffffff', .42);
+          lightColumn(pImp, col, 28, { r: 2.6, dur: .65 });
+          rbScorchCrater(pImp, col, 4.6);
+          if (typeof VFX3D !== 'undefined') VFX3D.awakenBurst3D(pImp, col, { scale: 1.25, dur: .78 });
+          animeImpactSequence(col);
+          rbPlayOpticSfx('cannon', pImp, 1.0);
+          if (tgSnap && tgSnap.alive) {
+            applyHit(f, tgSnap, { dmg: 25, kb: 10, up: 14.5, ragdoll: 2.2, guardBreak: true, noRC: true, otg: true, dir: F0, color: col, hitstop: .11, shake: .65, sound: 'm1_4' });
+            popText(chestOf(tgSnap), '¡QUEMARROPA!', '#ff5a7a', 28);
+          }
+          if (f.isPlayer) { impactFrame(col, .12); screenFlash(.22); camWarp(.88, 1); G.slowT = Math.max(G.slowT || 0, .24); }
+        }
+        return;
+      }
+
+      if (grabTg) {
+        const k = t - comboT0;
+        const F0 = fwd(f.yaw);
+        if (!cHook && k >= .32) {
+          cHook = true;
+          sfx('an_hit_mid', f.pos, .95);
+          if (grabTg.alive) {
+            animeHitFlare(chestOf(grabTg), F0, col, { size: 1.85 });
+            if (!f.remote) {
+              const safeD = !grabTg.isBoss && grabTg.hp <= 15 ? Math.max(.15, Math.min(2.5, grabTg.hp * .25)) : dmg * .22;
+              applyHit(f, grabTg, { dmg: safeD, stun: 2.0, kb: 0, up: 0, otg: true, dir: F0, color: col, hitstop: .045, shake: .24, sound: 'm1_2' });
+            }
+          }
+        }
+        if (!cKick && k >= .60) {
+          cKick = true;
+          sfx('an_hit_heavy', f.pos, .95);
+          if (grabTg.alive) {
+            animeHitFlare(chestOf(grabTg), F0, '#ff9a3c', { heavy: true, size: 2.2 });
+            if (!f.remote) {
+              const safeD = !grabTg.isBoss && grabTg.hp <= 15 ? Math.max(.15, Math.min(2.5, grabTg.hp * .25)) : dmg * .24;
+              applyHit(f, grabTg, { dmg: safeD, stun: 2.0, kb: 0, up: 0, otg: true, dir: F0, color: col, hitstop: .05, shake: .28, sound: 'm1_3' });
+            }
+          }
+        }
+        if (!cHop && k >= .78) {
+          cHop = true;
+          if (!f.remote) { f.vel.x = -F0.x * 6.5; f.vel.z = -F0.z * 6.5; }
+          sfx('dash_back', f.pos, .85);
+        }
+        if (k >= .95 && k < 1.14) { f.vel.x *= .6; f.vel.z *= .6; }
+        if (!cVisor && k >= 1.00) {
+          cVisor = true;
+          animeEyeGlint(rbVisorOrigin(f), '#ffffff', .26);
+          rbPlayOpticSfx('charge', f.pos, .95);
+        }
+        if (!cBlast && k >= 1.14) {
+          cBlast = true;
+          f.vel.set(0, 0, 0);
+          const tgSnap = grabTg;
+          releaseTarget();
+          const vis = rbVisorOrigin(f);
+          const tgtPt = tgSnap && tgSnap.alive ? chestOf(tgSnap) : front(f, 3.6, 1.3);
+          rbOpticLaser(vis, tgtPt, .50, col, .36);
+          rbOpticLaser(vis, tgtPt, .20, '#ffffff', .36);
+          rbScorchCrater(tgtPt, col, 3.4);
+          if (typeof VFX3D !== 'undefined') VFX3D.sonicCone3D(vis, F0, col, { scale: 1.65, dur: .40 });
+          rbPlayOpticSfx('cannon', tgtPt, 1.0);
+          if (tgSnap && tgSnap.alive && !f.remote) {
+            const wasAlive = tgSnap.alive;
+            applyHit(f, tgSnap, { dmg: dmg * .54, kb: 26, up: 8.5, ragdoll: 1.65, guardBreak: true, otg: true, dir: F0, color: col, hitstop: .09, shake: .52, sound: 'm1_4' });
+            if (wasAlive && !tgSnap.alive) animeImpactSequence(col);
+          }
+        }
+        return;
+      }
+
+      const F = fwd(f.yaw);
+      if (t >= .08 && t <= .32) {
+        if (!f.remote) {
+          f.vel.x = F.x * 26; f.vel.z = F.z * 26;
+          for (const g of enemiesOf(f)) {
+            if (!g.alive || g.isBoss || g.iframes > 0 || Math.abs(g.pos.y - f.pos.y) > 2.2) continue;
+            if (chestOf(g).distanceTo(front(f, 1.25, 1.1)) < 1.65 + (g.hitR || 0)) {
+              const isLowFin = g.hp <= 16.5;
+              if (g.ragdoll > 0) g.ragdoll = 0;
+              const touchDmg = isLowFin ? Math.max(.15, Math.min(2.5, g.hp * .3)) : 2.5;
+              const r = applyHit(f, g, { dmg: touchDmg, kb: 0, up: 0, stun: 2.2, otg: true, dir: F, color: col, hitstop: .05, shake: .25, sound: 'm1_1' });
+              if (r === true && g.alive) {
+                if (isLowFin) {
+                  enterFinisher(g, f.pos, F);
+                  sendActionNet(f, { m: 'rb3f', v: netFighterId(g), ox: r2(f.pos.x), oy: r2(f.pos.y), oz: r2(f.pos.z), dx: r2(F.x), dz: r2(F.z) });
+                } else {
+                  enterCombo(g, f.yaw);
+                  sendActionNet(f, { m: 'rb3c', v: netFighterId(g), yw: r2(f.yaw) });
+                }
+                return;
+              }
+              break;
+            }
+          }
+        }
+      } else if (t > .32) {
+        a.ghost = false;
+        f.vel.x *= .8; f.vel.z *= .8;
+      }
+    },
+    onEnd: () => {
+      finActive = false;
+      stopCam();
+      releaseTarget();
+      f.vel.x *= .25; f.vel.z *= .25;
+    },
+  };
+  startAction(f, act);
+});
 
 /* ===== personajes/redbird/Skills/Code/Ojo del Cosmos/calidad-cosmos.js ===== */
 /* "Ojo del Cosmos" · calidad gráfica de la escena. Lee los gráficos que eligió el jugador (GFX.level: 0 Alta · 1 Media · 2 Baja · 3 Mínima · 4 Ultra baja)
@@ -5952,16 +6371,816 @@ CF.mover('rbMirrors', function (f, o) {
     place(seq);
   });
 
-/* ===== personajes/redbird/Skills/Code/Ráfaga Óptica/eyeBolts.js ===== */
-/* Habilidad: Ráfaga Óptica  ·  personaje: redbird  ·  movimiento: eyeBolts
-   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
-   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
-CF.mover('eyeBolts', function (f, o) {
-    startAction(f, {
-      name: 'bolts', dur: .5, eyes: true, aim: true, speedMul: .4, anim: [[0, 'visorTouch', 800]],
-      steps: [.1, .2, .3].map(at => ({ at, fn: () => { f.yaw = aimYawFor(f); spawnProj(f, f.yaw, Object.assign({}, o, { eyes: true })); sfx('zap', f.pos, .6); } })),
-    });
+/* ===== personajes/redbird/Skills/Code/Rayo Óptico/rbBeam.js ===== */
+/* Habilidad 1: Rayo Óptico (Cíclope) · personaje: redbird · movimiento: rbBeam
+   Mantiene la esencia clásica de Cíclope tocándose el visor con un rayo carmesí continuo que empuja,
+   con puntería por cámara/yaw, quemaduras de suelo con losas cúbicas y Variante de Muerte "Vaporización Carmesí". */
+CF.mover('rbBeam', function (f, o) {
+  const col = o.color || RB_COL;
+  const len = o.len || 24;
+  const w = o.width || .52;
+  const dmg = o.dmg || 2.1;
+  const chargeT = .27;
+  const fireEnd = 1.08;
+  const dur = 1.36;
+
+  let grp = null, outerM = null, coreM = null, acc = 0, shotStarted = false;
+  let finActive = false, finTg = null, finT0 = 0, finDir = null, finOrigin = null;
+  let finBurstDone = false, finCamPos = null, finCamLook = null;
+
+  const disposeBeam = () => {
+    if (!grp) return;
+    scene.remove(grp);
+    grp.traverse(n => { if (n.geometry) n.geometry.dispose(); if (n.material) n.material.dispose(); });
+    grp = outerM = coreM = null;
+  };
+  const stopCam = () => { if (G.camScript && G.camScript._rbH1Fin) G.camScript = null; };
+  const releaseFin = () => { grabVictimRelease(f, finTg); finTg = null; };
+
+  const startCam = () => {
+    if (!f.isPlayer || G.camScript) return;
+    finCamPos = camera.position.clone();
+    finCamLook = chestOf(f).clone();
+    G.camScript = {
+      _rbH1Fin: true,
+      fn(dt) {
+        if (!finActive || !f.alive || !f.action) return false;
+        const fk = f.action.t - finT0;
+        const F0 = finDir, R0 = new V3(-F0.z, 0, F0.x);
+        const focus = finTg && finTg.alive ? chestOf(finTg).clone().lerp(chestOf(f), .35) : chestOf(f).clone().addScaledVector(F0, 3);
+        const side = fk < .95 ? 2.4 : 3.2, back = fk < .95 ? 2.8 : 4.6, up = fk < .95 ? 1.55 : 2.1;
+        const wantPos = new V3(f.pos.x - F0.x * back + R0.x * side, f.pos.y + up, f.pos.z - F0.z * back + R0.z * side);
+        finCamPos.lerp(wantPos, Math.min(1, dt * 11));
+        finCamLook.lerp(focus, Math.min(1, dt * 14));
+        camera.position.copy(finCamPos);
+        camera.lookAt(finCamLook);
+        camera.fov += ((fk >= .95 ? 68 : 54) - camera.fov) * Math.min(1, dt * 10);
+        camera.updateProjectionMatrix();
+        return true;
+      },
+      cleanup: stopCam,
+    };
+  };
+
+  const syncFinVictim = (fk, dt) => {
+    if (!finTg || !finTg.alive || fk >= 1.08) return;
+    const F0 = finDir;
+    const pushDist = 2.6 + clamp(fk / 1.06, 0, 1) * 3.8;
+    const vx = finOrigin.x + F0.x * pushDist, vz = finOrigin.z + F0.z * pushDist;
+    const gy = groundAt(vx, vz, finOrigin.y + .6);
+    finTg.pos.set(vx, gy + .12 * Math.sin(fk * 18), vz);
+    finTg.yaw = Math.atan2(-F0.x, -F0.z);
+    finTg.vel.set(0, 0, 0);
+    if (!finTg.remote) finTg.stun = Math.max(finTg.stun, 1.8);
+    if (finTg.choreTrack && finTg.anim && dt > 0) {
+      finTg.anim.bbR6 = true;
+      finTg.anim.play(finTg.choreTrack, Math.min(1.50, fk), dt, true);
+      finTg.choreTime = Math.min(1.50, fk);
+      finTg.choreFrame = G.time;
+    }
+    if (finTg.model && finTg.model.root) {
+      finTg.model.root.position.copy(finTg.pos);
+      finTg.model.root.rotation.y = finTg.yaw;
+      finTg.model.root.updateMatrixWorld(true);
+    }
+  };
+
+  const enterFinisher = (tg, dirV) => {
+    finActive = true;
+    finTg = tg;
+    finT0 = act.t;
+    finDir = dirV.clone();
+    finOrigin = f.pos.clone();
+    act.bbClip = 'habilidad_1_finisher';
+    act.bbStart = act.t;
+    act.dur = act.t + 1.50;
+    act.noControl = true;
+    act.lockYaw = true;
+    act.armor = true;
+    f.iframes = Math.max(f.iframes, 1.6);
+    act.postPose = (_a, _t, dt2) => { if (finActive) syncFinVictim(Math.max(0, _t - finT0), dt2); };
+    grabVictimStart(f, tg, 'habilidad_1_finisher_victima', 2.2);
+    startCam();
+    popText(chestOf(tg), '¡VAPORIZACIÓN!', '#ff5a7a', 24);
+  };
+
+  const getPitch = () => {
+    const raw = f.isPlayer ? cam?.pitch : (typeof f._netPitch === 'number' ? f._netPitch : .08);
+    return clamp((raw || .08) - .06, -.55, .65);
+  };
+
+  const act = {
+    name: 'rbBeam',
+    bbClip: 'habilidad_1_rayo',
+    bbStart: 0,
+    dur,
+    aim: true,
+    eyes: true,
+    speedMul: .14,
+    onNet(ev) {
+      if (!ev || ev.m !== 'rb1f' || finActive) return;
+      const tg = fighterByNetId(ev.v);
+      if (tg && tg.alive) enterFinisher(tg, new V3(+ev.dx || 0, 0, +ev.dz || 1).normalize());
+    },
+    start: () => {
+      rbPlayOpticSfx('charge', f.pos, .95);
+      animeEyeGlint(rbVisorOrigin(f), col, .28);
+    },
+    tick: (a, t, dt) => {
+      if (finActive) {
+        const fk = t - finT0;
+        f.vel.set(0, 0, 0);
+        const orig = rbVisorOrigin(f), F = finDir;
+        if (!grp) {
+          grp = new THREE.Group();
+          outerM = new THREE.Mesh(new THREE.BoxGeometry(w * 3.4, w * 3.4, 34), glowMat(col, .65));
+          coreM = new THREE.Mesh(new THREE.BoxGeometry(w * 1.5, w * 1.5, 34), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+          outerM.position.z = coreM.position.z = 17; grp.add(outerM, coreM); scene.add(grp);
+        }
+        if (fk < 1.10) {
+          grp.visible = true;
+          grp.position.copy(orig);
+          grp.rotation.set(0, f.yaw, 0);
+          const sc = fk >= .95 ? 1.75 : 1.15 + Math.sin(fk * 52) * .18;
+          grp.scale.set(sc, sc, 1);
+          if (finTg && Math.random() < dt * 26) {
+            const vc = chestOf(finTg);
+            animeHitFlare(vc, F, col, { size: 1.5, dur: .14 });
+            emit(vc.x, vc.y, vc.z, rand(-5, 5), rand(1, 6), rand(-5, 5), col, .22, .32, .4);
+          }
+        } else grp.visible = false;
+
+        if (!finBurstDone && fk >= 1.06) {
+          finBurstDone = true;
+          const tgSnap = finTg;
+          releaseFin();
+          if (tgSnap && tgSnap.alive) {
+            const gc = chestOf(tgSnap);
+            rbScorchCrater(tgSnap.pos, col, 4.2);
+            if (typeof VFX3D !== 'undefined') {
+              VFX3D.sonicCone3D(orig, F, col, { scale: 1.9, dur: .46 });
+              VFX3D.awakenBurst3D(gc, col, { scale: 1.15, dur: .75 });
+            }
+            animeImpactSequence(col);
+            applyHit(f, tgSnap, { dmg: 22, kb: 42, up: 11.5, ragdoll: 2.2, guardBreak: true, noRC: true, otg: true, dir: F, color: col, hitstop: .10, shake: .62, sound: 'm1_4' });
+            popText(gc, '¡RAYO CARMESÍ FINAL!', '#ff5a7a', 28);
+            rbPlayOpticSfx('cannon', gc, 1.0);
+            if (f.isPlayer) { impactFrame(col, .11); screenFlash(.20); camWarp(.82, 1); G.slowT = Math.max(G.slowT || 0, .24); }
+          }
+        }
+        return;
+      }
+
+      const origin = rbVisorOrigin(f);
+      if (t < chargeT) {
+        f.yaw = angLerp(f.yaw, aimYawFor(f), Math.min(1, dt * 16));
+        const an = rand(0, TAU);
+        emit(origin.x + Math.cos(an) * .9, origin.y + rand(-.4, .4), origin.z + Math.sin(an) * .9, -Math.cos(an) * 5.5, rand(-1.5, 1.5), -Math.sin(an) * 5.5, col, .15, .18, 0, 0);
+        return;
+      }
+      if (t > fireEnd) {
+        if (grp) grp.visible = false;
+        f.vel.x *= .8; f.vel.z *= .8;
+        return;
+      }
+
+      f.yaw = angLerp(f.yaw, aimYawFor(f), Math.min(1, dt * 8.5));
+      const pitch = getPitch();
+      const Fh = fwd(f.yaw), cp = Math.cos(pitch), sp = -Math.sin(pitch);
+      const beamDir = new V3(Fh.x * cp, sp, Fh.z * cp).normalize();
+      if (!shotStarted) {
+        shotStarted = true;
+        grp = new THREE.Group();
+        outerM = new THREE.Mesh(new THREE.BoxGeometry(w * 2.1, w * 2.1, len), glowMat(col, .58));
+        coreM = new THREE.Mesh(new THREE.BoxGeometry(w * .92, w * .92, len), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        outerM.position.z = coreM.position.z = len * .5;
+        grp.add(outerM, coreM);
+        scene.add(grp);
+        ringAt(origin, col, 2.4, .34, 'face', f.yaw);
+        if (typeof VFX3D !== 'undefined') VFX3D.sonicCone3D(origin, beamDir, col, { scale: 1.15, dur: .32 });
+        rbPlayOpticSfx('beam', f.pos, .95);
+      }
+
+      grp.visible = true;
+      grp.position.copy(origin);
+      grp.lookAt(origin.clone().add(beamDir));
+      const pul = 1 + Math.sin(t * 54) * .14;
+      outerM.scale.set(pul, pul, 1);
+
+      const end = origin.clone().addScaledVector(beamDir, len);
+      // Si toca el piso, quema el suelo con escombros y chispas
+      if (beamDir.y < -.08) {
+        const hitT = clamp((groundAt(origin.x + beamDir.x * 8, origin.z + beamDir.z * 8) - origin.y) / beamDir.y, .8, len);
+        const gp = origin.clone().addScaledVector(beamDir, hitT);
+        if (Math.random() < dt * 20) {
+          emit(gp.x, gp.y + .15, gp.z, rand(-5, 5), rand(2, 7), rand(-5, 5), col, .24, .34, .5);
+          if (Math.random() < .18) crackDecal(new V3(gp.x, gp.y + .02, gp.z), 1.8);
+        }
+      } else if (Math.random() < dt * 18) {
+        emit(end.x, end.y, end.z, rand(-6, 6), rand(0, 5), rand(-6, 6), col, .25, .28, .4);
+      }
+      if (involvesPlayerNear(f)) G.shake = Math.max(G.shake, .14);
+
+      acc += dt;
+      while (acc >= .10) {
+        acc -= .10;
+        if (!f.remote) {
+          for (const g of enemiesOf(f)) {
+            if (!g.alive || g.iframes > 0) continue;
+            const c = chestOf(g);
+            if (segDist(c, origin, end) < w + .75 && (c.x - origin.x) * beamDir.x + (c.y - origin.y) * beamDir.y + (c.z - origin.z) * beamDir.z > -.4) {
+              if (!g.isBoss && g.hp <= 15.0 && !g.blocking) {
+                if (g.ragdoll > 0) g.ragdoll = 0;
+                const res = applyHit(f, g, { dmg: Math.max(.15, Math.min(1.5, g.hp * .3)), stun: 1.8, kb: 0, up: 0, guardBreak: true, otg: true, dir: Fh, color: col, hitstop: .04, shake: .22 });
+                if (res === true && g.alive) {
+                  enterFinisher(g, Fh);
+                  sendActionNet(f, { m: 'rb1f', v: netFighterId(g), dx: r2(Fh.x), dz: r2(Fh.z) });
+                  return;
+                }
+              }
+              applyHit(f, g, { dmg, stun: .38, kb: 4.8, up: 1.1, dir: Fh, guardBreak: !!o.gb, color: col, hitstop: 0, shake: .16 });
+            }
+          }
+          if (typeof worldDamage === 'function') worldDamage(origin.clone().addScaledVector(Fh, 5), 2.5, .4, 4, .4);
+        }
+      }
+    },
+    onEnd: () => {
+      finActive = false;
+      stopCam();
+      releaseFin();
+      disposeBeam();
+    },
+  };
+  startAction(f, act);
+});
+
+/* ===== personajes/redbird/Skills/Code/Rebote Táctico/rbRicochet.js ===== */
+/* Habilidad 2: Rebote Táctico (Disparo Óptico con Rebote + Extensor + Variante Aérea + Triángulo Mortal) · personaje: redbird · movimiento: rbRicochet */
+CF.mover('rbRicochet', function (f, o) {
+  const col = o.color || RB_COL;
+  const dmg = o.dmg || 11.5;
+  const inAir = !f.onGround && (f.pos.y - groundAt(f.pos.x, f.pos.z)) >= 1.1;
+
+  let b1Done = false, b2Done = false, b3Done = false, firedAir = false;
+  let bGroundPt = null, lockTg = null, pullDir = null;
+  let finActive = false, finTg = null, finT0 = 0, finCenter = null, finDir = null;
+  let finS1 = false, finS2 = false, finS3 = false, finPause = false, finShot = false;
+  let finCamPos = null, finCamLook = null;
+
+  const stopCam = () => { if (G.camScript && G.camScript._rbH2Fin) G.camScript = null; };
+  const releaseFin = () => { grabVictimRelease(f, finTg); finTg = null; };
+
+  const startCam = () => {
+    if (!f.isPlayer || G.camScript) return;
+    finCamPos = camera.position.clone();
+    finCamLook = chestOf(f).clone();
+    G.camScript = {
+      _rbH2Fin: true,
+      fn(dt) {
+        if (!finActive || !f.alive || !f.action) return false;
+        const fk = f.action.t - finT0;
+        const F0 = finDir, R0 = new V3(-F0.z, 0, F0.x);
+        const focus = finTg && finTg.alive ? chestOf(finTg).clone().lerp(finCenter, .4) : finCenter.clone();
+        const ang = fk < .96 ? fk * 1.4 : 1.4;
+        const dist = fk >= .96 ? 6.2 : 4.8;
+        const wantPos = new V3(focus.x - F0.x * dist * Math.cos(ang) + R0.x * dist * Math.sin(ang), focus.y + 1.8, focus.z - F0.z * dist * Math.cos(ang) + R0.z * dist * Math.sin(ang));
+        finCamPos.lerp(wantPos, Math.min(1, dt * 11));
+        finCamLook.lerp(focus, Math.min(1, dt * 14));
+        camera.position.copy(finCamPos);
+        camera.lookAt(finCamLook);
+        camera.fov += ((fk >= .82 && fk < .96 ? 48 : fk >= .96 ? 70 : 58) - camera.fov) * Math.min(1, dt * 10);
+        camera.updateProjectionMatrix();
+        return true;
+      },
+      cleanup: stopCam,
+    };
+  };
+
+  const syncFinVictim = (fk, dt) => {
+    if (!finTg || !finTg.alive || fk >= 1.00) return;
+    const jx = fk < .96 ? Math.sin(fk * 22) * .22 : 0;
+    const jy = 1.15 + (fk < .96 ? Math.sin(fk * 14) * .18 : 0);
+    finTg.pos.set(finCenter.x + jx, groundAt(finCenter.x, finCenter.z, finCenter.y + .6) + jy, finCenter.z);
+    finTg.yaw = Math.atan2(-finDir.x, -finDir.z);
+    finTg.vel.set(0, 0, 0);
+    finTg.onGround = false;
+    if (!finTg.remote) finTg.stun = Math.max(finTg.stun, 1.8);
+    if (finTg.choreTrack && finTg.anim && dt > 0) {
+      finTg.anim.bbR6 = true;
+      finTg.anim.play(finTg.choreTrack, Math.min(1.44, fk), dt, true);
+      finTg.choreTime = Math.min(1.44, fk);
+      finTg.choreFrame = G.time;
+    }
+    if (finTg.model && finTg.model.root) {
+      finTg.model.root.position.copy(finTg.pos);
+      finTg.model.root.rotation.y = finTg.yaw;
+      finTg.model.root.updateMatrixWorld(true);
+    }
+  };
+
+  const enterFinisher = (tg, centerPt, dirV) => {
+    finActive = true;
+    finTg = tg;
+    finT0 = act.t;
+    finCenter = centerPt.clone();
+    finDir = dirV.clone();
+    act.bbClip = 'habilidad_2_finisher';
+    act.bbStart = act.t;
+    act.dur = act.t + 1.44;
+    act.noControl = true;
+    act.lockYaw = true;
+    act.armor = true;
+    f.iframes = Math.max(f.iframes, 1.6);
+    act.postPose = (_a, _t, dt2) => { if (finActive) syncFinVictim(Math.max(0, _t - finT0), dt2); };
+    grabVictimStart(f, tg, 'habilidad_2_finisher_victima', 2.4);
+    startCam();
+    popText(chestOf(tg), '¡TRIÁNGULO MORTAL!', '#ff5a7a', 24);
+  };
+
+  if (inAir) {
+    const airAct = {
+      name: 'rbRicochet',
+      bbClip: 'habilidad_2_rebote_aereo',
+      bbStart: 0,
+      dur: .90,
+      aim: true,
+      eyes: true,
+      speedMul: .25,
+      start: () => {
+        if (!f.remote) f.vel.y = Math.max(f.vel.y, 4.2);
+        rbPlayOpticSfx('charge', f.pos, .85);
+        animeEyeGlint(rbVisorOrigin(f), col, .22);
+      },
+      tick: (a, t, dt) => {
+        f.yaw = angLerp(f.yaw, aimYawFor(f), Math.min(1, dt * 12));
+        if (!f.remote && t < .32) f.vel.y = Math.max(f.vel.y, 1.2);
+        if (!firedAir && t >= .20) {
+          firedAir = true;
+          const F = fwd(f.yaw), orig = rbVisorOrigin(f);
+          const tg = findTarget(f, 20);
+          const bankPt = tg ? new V3(tg.pos.x - F.x * 1.6, groundAt(tg.pos.x, tg.pos.z, tg.pos.y + .5), tg.pos.z - F.z * 1.6)
+            : new V3(f.pos.x + F.x * 6.5, groundAt(f.pos.x + F.x * 6.5, f.pos.z + F.z * 6.5, f.pos.y + .5), f.pos.z + F.z * 6.5);
+          rbOpticLaser(orig, bankPt, .24, col, .24);
+          rbScorchCrater(bankPt, col, 2.3);
+          rbPlayOpticSfx('snap', bankPt, .95);
+          const hitPt = tg && tg.alive ? chestOf(tg) : bankPt.clone().add(new V3(F.x * 5, 2.5, F.z * 5));
+          later(.08, () => {
+            rbOpticLaser(bankPt.clone().add(new V3(0, .2, 0)), hitPt, .26, '#ff5a7a', .24);
+            animeHitFlare(hitPt, F, col, { heavy: true, size: 2.2 });
+            if (!f.remote) {
+              for (const g of enemiesOf(f)) {
+                if (!g.alive || g.iframes > 0) continue;
+                if (chestOf(g).distanceTo(hitPt) < 2.6 + (g.hitR || 0) || segDist(chestOf(g), bankPt, hitPt) < 1.35) {
+                  applyHit(f, g, { dmg: dmg * .9, kb: 4, up: 8.5, stun: .9, guardBreak: false, dir: F, color: col, hitstop: .06, shake: .28 });
+                }
+              }
+            }
+          });
+        }
+      },
+    };
+    startAction(f, airAct);
+    return;
+  }
+
+  const act = {
+    name: 'rbRicochet',
+    bbClip: 'habilidad_2_rebote',
+    bbStart: 0,
+    dur: 1.08,
+    aim: true,
+    eyes: true,
+    speedMul: .35,
+    onNet(ev) {
+      if (!ev || ev.m !== 'rb2f' || finActive) return;
+      const tg = fighterByNetId(ev.v);
+      if (tg && tg.alive) enterFinisher(tg, new V3(+ev.cx || tg.pos.x, +ev.cy || tg.pos.y, +ev.cz || tg.pos.z), new V3(+ev.dx || 0, 0, +ev.dz || 1).normalize());
+    },
+    start: () => {
+      rbPlayOpticSfx('charge', f.pos, .9);
+      animeEyeGlint(rbVisorOrigin(f), col, .24);
+    },
+    tick: (a, t, dt) => {
+      if (finActive) {
+        const fk = t - finT0;
+        const F0 = finDir, R0 = new V3(-F0.z, 0, F0.x);
+        const orig = rbVisorOrigin(f);
+        const pGround = new V3(finCenter.x + R0.x * 2.1, groundAt(finCenter.x, finCenter.z, finCenter.y + .6) + .1, finCenter.z + R0.z * 2.1);
+        const pLeft = new V3(finCenter.x - R0.x * 2.8, pGround.y + 2.2, finCenter.z - R0.z * 2.8);
+        const pTop = new V3(finCenter.x + F0.x * 1.4, pGround.y + 3.6, finCenter.z + F0.z * 1.4);
+        const vc = finTg && finTg.alive ? chestOf(finTg) : finCenter.clone().add(new V3(0, 1.3, 0));
+
+        if (!finS1 && fk >= .16) {
+          finS1 = true;
+          rbOpticLaser(orig, pGround, .22, col, .26);
+          rbOpticLaser(pGround, vc, .24, '#ff7a92', .26);
+          rbScorchCrater(pGround, col, 1.9);
+          rbPlayOpticSfx('snap', pGround, .9);
+          if (finTg && finTg.alive) applyHit(f, finTg, { dmg: .15, kb: 0, up: 0, stun: 2.0, otg: true, dir: F0, color: col, hitstop: .03, shake: .2 });
+        }
+        if (!finS2 && fk >= .38) {
+          finS2 = true;
+          rbOpticLaser(pGround, pLeft, .24, col, .26);
+          rbOpticLaser(pLeft, vc, .26, '#ffffff', .26);
+          sphereFlash(pLeft, col, 1.3, .22);
+          rbPlayOpticSfx('snap', pLeft, .95);
+          if (finTg && finTg.alive) applyHit(f, finTg, { dmg: .15, kb: 0, up: 0, stun: 2.0, otg: true, dir: F0, color: col, hitstop: .03, shake: .22 });
+        }
+        if (!finS3 && fk >= .62) {
+          finS3 = true;
+          rbOpticLaser(pLeft, pTop, .26, col, .28);
+          rbOpticLaser(pTop, vc, .28, '#ffe14d', .28);
+          sphereFlash(pTop, '#ffe14d', 1.5, .24);
+          rbPlayOpticSfx('snap', pTop, 1.0);
+        }
+        if (!finPause && fk >= .84) {
+          finPause = true;
+          animeEyeGlint(orig, '#ffffff', .26);
+          rbPlayOpticSfx('charge', f.pos, 1.0);
+        }
+        if (!finShot && fk >= .96) {
+          finShot = true;
+          const tgSnap = finTg;
+          releaseFin();
+          rbOpticLaser(orig, vc, .56, col, .36);
+          rbOpticLaser(orig, vc, .22, '#ffffff', .36);
+          if (tgSnap && tgSnap.alive) {
+            rbScorchCrater(tgSnap.pos, col, 3.8);
+            if (typeof VFX3D !== 'undefined') {
+              VFX3D.sonicCone3D(orig, F0, col, { scale: 1.75, dur: .42 });
+              VFX3D.awakenBurst3D(vc, col, { scale: 1.15, dur: .70 });
+            }
+            animeImpactSequence(col);
+            applyHit(f, tgSnap, { dmg: 22, kb: 36, up: 12.5, ragdoll: 2.0, guardBreak: true, noRC: true, otg: true, dir: F0, color: col, hitstop: .10, shake: .58, sound: 'm1_4' });
+            rbPlayOpticSfx('cannon', vc, 1.0);
+            if (f.isPlayer) { impactFrame(col, .11); screenFlash(.20); camWarp(.80, 1); G.slowT = Math.max(G.slowT || 0, .24); }
+          }
+        }
+        return;
+      }
+
+      if (t < .38) f.yaw = angLerp(f.yaw, aimYawFor(f), Math.min(1, dt * 12));
+      const F = fwd(f.yaw), orig = rbVisorOrigin(f);
+
+      if (!b1Done && t >= .14) {
+        b1Done = true;
+        const hitG = new V3(f.pos.x + F.x * 3.8, groundAt(f.pos.x + F.x * 3.8, f.pos.z + F.z * 3.8, f.pos.y + .6), f.pos.z + F.z * 3.8);
+        bGroundPt = hitG;
+        rbOpticLaser(orig, hitG, .24, col, .24);
+        rbScorchCrater(hitG, col, 2.2);
+        rbPlayOpticSfx('snap', hitG, .95);
+        lockTg = findTarget(f, 18);
+      }
+
+      if (!b2Done && t >= .28) {
+        b2Done = true;
+        const start = bGroundPt ? bGroundPt.clone().add(new V3(0, .18, 0)) : front(f, 3.5, .2);
+        const hitPt = lockTg && lockTg.alive ? chestOf(lockTg) : start.clone().add(new V3(F.x * 9, 1.3, F.z * 9));
+        rbOpticLaser(start, hitPt, .28, '#ff5a7a', .26);
+        animeHitFlare(hitPt, F, col, { heavy: false, size: 2.0 });
+        rbPlayOpticSfx('snap', hitPt, .95);
+
+        if (!f.remote) {
+          for (const g of enemiesOf(f)) {
+            if (!g.alive || g.iframes > 0) continue;
+            if (chestOf(g).distanceTo(hitPt) < 2.2 + (g.hitR || 0) || segDist(chestOf(g), start, hitPt) < 1.35) {
+              if (!g.isBoss && g.hp <= 16.0 && !g.blocking) {
+                if (g.ragdoll > 0) g.ragdoll = 0;
+                const res = applyHit(f, g, { dmg: Math.max(.15, Math.min(1.5, g.hp * .3)), stun: 2.2, kb: 0, up: 0, guardBreak: true, otg: true, dir: F, color: col, hitstop: .05, shake: .24 });
+                if (res === true && g.alive) {
+                  const cpt = g.pos.clone();
+                  enterFinisher(g, cpt, F);
+                  sendActionNet(f, { m: 'rb2f', v: netFighterId(g), cx: r2(cpt.x), cy: r2(cpt.y), cz: r2(cpt.z), dx: r2(F.x), dz: r2(F.z) });
+                  return;
+                }
+              }
+              applyHit(f, g, { dmg: dmg * .45, stun: .9, kb: 2, up: 2.5, dir: F, color: col, hitstop: .045, shake: .22 });
+              lockTg = g;
+              break;
+            }
+          }
+        }
+      }
+
+      if (!b3Done && t >= .54) {
+        b3Done = true;
+        const fromPt = lockTg && lockTg.alive ? chestOf(lockTg) : front(f, 10, 1.3);
+        const wallBack = fromPt.clone().addScaledVector(F, 3.4);
+        wallBack.y = Math.max(groundAt(wallBack.x, wallBack.z) + 1.4, fromPt.y + .4);
+        rbOpticLaser(fromPt, wallBack, .22, col, .20);
+        sphereFlash(wallBack, col, 1.4, .22);
+        rbOpticLaser(wallBack, fromPt, .30, '#ffffff', .24);
+        rbPlayOpticSfx('beam', fromPt, .9);
+        pullDir = f.pos.clone().sub(fromPt).setY(0);
+        if (pullDir.lengthSq() < .01) pullDir.copy(F.clone().negate());
+        else pullDir.normalize();
+
+        if (!f.remote) {
+          for (const g of enemiesOf(f)) {
+            if (!g.alive || g.iframes > 0) continue;
+            if (g === lockTg || chestOf(g).distanceTo(fromPt) < 2.5 + (g.hitR || 0)) {
+              applyHit(f, g, { dmg: dmg * .55, stun: 1.05, kb: 10.5, up: 2.0, dir: pullDir, guardBreak: false, color: col, hitstop: .06, shake: .28 });
+              animeHitFlare(chestOf(g), pullDir, '#ffffff', { heavy: true, size: 2.3 });
+            }
+          }
+        }
+      }
+    },
+    onEnd: () => {
+      finActive = false;
+      stopCam();
+      releaseFin();
+    },
+  };
+  startAction(f, act);
+});
+
+/* ===== personajes/redbird/Skills/Code/Retroceso Láser/rbRecoilDive.js ===== */
+/* Habilidad 4: Retroceso & Picado Láser (Mortal atrás propulsado por disparo al piso + Picado Aéreo con cámara + Juicio Orbital) · personaje: redbird · movimiento: rbRecoilDive */
+CF.mover('rbRecoilDive', function (f, o) {
+  const col = o.color || RB_COL;
+  const dmg = o.dmg || 16.5;
+  const airMode = !f.onGround || G.time <= (f._rbAirDiveUntil || 0);
+  f._rbAirDiveUntil = 0;
+
+  let shotBack = false, diveStarted = false, diveLanded = false, beamMesh = null, aimPt = null;
+  let finActive = false, finTg = null, finT0 = 0, finPin = null, finDir = null;
+  let finFocus = false, finCrush = false, finCamPos = null, finCamLook = null, beamOrbG = null;
+
+  const disposeBeam = () => {
+    if (beamMesh) { scene.remove(beamMesh); beamMesh.traverse(n => { if (n.geometry) n.geometry.dispose(); if (n.material) n.material.dispose(); }); beamMesh = null; }
+    if (beamOrbG) { scene.remove(beamOrbG); beamOrbG.traverse(n => { if (n.geometry) n.geometry.dispose(); if (n.material) n.material.dispose(); }); beamOrbG = null; }
+  };
+  const stopCam = () => { if (G.camScript && G.camScript._rbH4Fin) G.camScript = null; };
+  const releaseFin = () => { grabVictimRelease(f, finTg); finTg = null; };
+
+  const startCam = () => {
+    if (!f.isPlayer || G.camScript) return;
+    finCamPos = camera.position.clone();
+    finCamLook = chestOf(f).clone();
+    G.camScript = {
+      _rbH4Fin: true,
+      fn(dt) {
+        if (!finActive || !f.alive || !f.action) return false;
+        const fk = f.action.t - finT0;
+        const F0 = finDir, R0 = new V3(-F0.z, 0, F0.x);
+        const focus = finPin.clone().add(new V3(0, fk < .88 ? 2.4 : .8, 0));
+        const wantPos = new V3(finPin.x - F0.x * 4.8 + R0.x * 3.4, finPin.y + (fk < .88 ? 3.2 : 2.2), finPin.z - F0.z * 4.8 + R0.z * 3.4);
+        finCamPos.lerp(wantPos, Math.min(1, dt * 11));
+        finCamLook.lerp(focus, Math.min(1, dt * 14));
+        camera.position.copy(finCamPos);
+        camera.lookAt(finCamLook);
+        camera.fov += ((fk >= .90 ? 74 : 56) - camera.fov) * Math.min(1, dt * 10);
+        camera.updateProjectionMatrix();
+        return true;
+      },
+      cleanup: stopCam,
+    };
+  };
+
+  const syncFinActors = (fk, dt) => {
+    if (!finActive || !finPin) return;
+    const F0 = finDir;
+    const hoverY = finPin.y + (fk < .86 ? 4.4 : fk < .94 ? 4.4 * (1 - clamp((fk - .86) / .08, 0, 1)) : 0);
+    f.pos.set(finPin.x - F0.x * (fk >= .94 ? .9 : .3), hoverY, finPin.z - F0.z * (fk >= .94 ? .9 : .3));
+    f.vel.set(0, 0, 0);
+    f.onGround = fk >= .94;
+    f.yaw = Math.atan2(F0.x, F0.z);
+    if (f.model && f.model.root) {
+      f.model.root.position.copy(f.pos);
+      f.model.root.rotation.y = f.yaw;
+      f.model.root.updateMatrixWorld(true);
+    }
+    if (finTg && finTg.alive && fk < 1.05) {
+      finTg.pos.set(finPin.x, finPin.y + .14, finPin.z);
+      finTg.yaw = f.yaw;
+      finTg.vel.set(0, 0, 0);
+      finTg.onGround = true;
+      if (!finTg.remote) finTg.stun = Math.max(finTg.stun, 1.8);
+      if (finTg.choreTrack && finTg.anim && dt > 0) {
+        finTg.anim.bbR6 = true;
+        finTg.anim.play(finTg.choreTrack, Math.min(1.52, fk), dt, true);
+        finTg.choreTime = Math.min(1.52, fk);
+        finTg.choreFrame = G.time;
+      }
+      if (finTg.model && finTg.model.root) {
+        finTg.model.root.position.copy(finTg.pos);
+        finTg.model.root.rotation.y = finTg.yaw;
+        finTg.model.root.updateMatrixWorld(true);
+      }
+    }
+  };
+
+  const enterFinisher = (tg, pinPt, dirV, actRef) => {
+    finActive = true;
+    finTg = tg;
+    finT0 = actRef.t;
+    finPin = pinPt.clone();
+    finDir = dirV.clone();
+    actRef.bbClip = 'habilidad_4_finisher';
+    actRef.bbStart = actRef.t;
+    actRef.dur = actRef.t + 1.52;
+    actRef.noControl = true;
+    actRef.lockYaw = true;
+    actRef.armor = true;
+    f.iframes = Math.max(f.iframes, 1.65);
+    actRef.postPose = (_a, _t, dt2) => { if (finActive) syncFinActors(Math.max(0, _t - finT0), dt2); };
+    grabVictimStart(f, tg, 'habilidad_4_finisher_victima', 2.6);
+    startCam();
+    popText(chestOf(tg), '¡JUICIO ORBITAL!', '#ff2d55', 26);
+  };
+
+  const resolveAim = () => {
+    const F = fwd(f.yaw);
+    const camP = f.isPlayer ? cam?.pitch : (typeof f._netPitch === 'number' ? f._netPitch : .35);
+    const pNorm = clamp(-((camP || .35)), -.25, 1.1);
+    const dist = clamp(5.5 + Math.cos(pNorm) * 6.5, 4.0, 13.0);
+    const tg = findTarget(f, 16);
+    if (tg) {
+      const p = clampArena(tg.pos.clone(), .9);
+      return new V3(p.x, groundAt(p.x, p.z, tg.pos.y + .6), p.z);
+    }
+    const p = clampArena(new V3(f.pos.x + F.x * dist, f.pos.y, f.pos.z + F.z * dist), .9);
+    return new V3(p.x, groundAt(p.x, p.z, f.pos.y + .6), p.z);
+  };
+
+  if (airMode) {
+    const diveAct = {
+      name: 'rbRecoilDive',
+      bbClip: 'habilidad_4_picado',
+      bbStart: 0,
+      dur: 1.06,
+      aim: true,
+      eyes: true,
+      noControl: true,
+      lockYaw: true,
+      onNet(ev) {
+        if (!ev || ev.m !== 'rb4f' || finActive) return;
+        const tg = fighterByNetId(ev.v);
+        if (tg && tg.alive) enterFinisher(tg, new V3(+ev.px || tg.pos.x, +ev.py || tg.pos.y, +ev.pz || tg.pos.z), new V3(+ev.dx || 0, 0, +ev.dz || 1).normalize(), diveAct);
+      },
+      start: () => {
+        if (!f.remote) { f.vel.y = Math.max(f.vel.y, 4.5); f.vel.x *= .3; f.vel.z *= .3; }
+        rbPlayOpticSfx('charge', f.pos, .95);
+        animeEyeGlint(rbVisorOrigin(f), col, .24);
+      },
+      tick: (a, t, dt) => {
+        if (finActive) {
+          const fk = t - finT0;
+          if (!finFocus && fk >= .44) {
+            finFocus = true;
+            const vis = rbVisorOrigin(f), endP = finPin.clone();
+            beamOrbG = new THREE.Group();
+            const o1 = new THREE.Mesh(new THREE.CylinderGeometry(.55, .28, 1, 10), glowMat(col, .65));
+            const c1 = new THREE.Mesh(new THREE.CylinderGeometry(.22, .12, 1, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+            beamOrbG.add(o1, c1);
+            scene.add(beamOrbG);
+            warnCircle(endP, 3.6, col, .45);
+            rbPlayOpticSfx('beam', f.pos, 1.0);
+          }
+          if (beamOrbG && fk < .92) {
+            const vis = rbVisorOrigin(f), dy = Math.max(.5, vis.y - finPin.y);
+            beamOrbG.position.set(finPin.x, finPin.y + dy * .5, finPin.z);
+            beamOrbG.scale.set(1 + Math.sin(fk * 45) * .12, dy, 1 + Math.sin(fk * 45) * .12);
+          } else if (beamOrbG) beamOrbG.visible = false;
+
+          if (!finCrush && fk >= .92) {
+            finCrush = true;
+            disposeBeam();
+            const tgSnap = finTg;
+            releaseFin();
+            rbScorchCrater(finPin, col, 5.2);
+            lightColumn(finPin, col, 32, { r: 3.2, dur: .72 });
+            if (typeof VFX3D !== 'undefined') VFX3D.awakenBurst3D(finPin, col, { scale: 1.35, dur: .82 });
+            animeImpactSequence(col);
+            rbPlayOpticSfx('cannon', finPin, 1.0);
+            if (tgSnap && tgSnap.alive) {
+              applyHit(f, tgSnap, { dmg: 26, kb: 28, up: 13, ragdoll: 2.3, guardBreak: true, noRC: true, otg: true, dir: finDir, color: col, hitstop: .12, shake: .68, sound: 'm1_4' });
+            }
+            if (f.isPlayer) { impactFrame(col, .12); screenFlash(.24); camWarp(.90, 1); G.slowT = Math.max(G.slowT || 0, .24); }
+          }
+          return;
+        }
+
+        if (t < .26) {
+          f.yaw = angLerp(f.yaw, aimYawFor(f), Math.min(1, dt * 14));
+          if (!f.remote) f.vel.y = 1.8;
+          aimPt = resolveAim();
+          return;
+        }
+        if (!diveStarted) {
+          diveStarted = true;
+          aimPt = aimPt || resolveAim();
+          const dirV = aimPt.clone().sub(f.pos);
+          const distH = Math.hypot(dirV.x, dirV.z) || 1;
+          if (!f.remote) f.vel.set((dirV.x / distH) * 20, -28, (dirV.z / distH) * 20);
+          beamMesh = new THREE.Group();
+          const outM = new THREE.Mesh(new THREE.BoxGeometry(.85, .85, 22), glowMat(col, .6));
+          const inM = new THREE.Mesh(new THREE.BoxGeometry(.38, .38, 22), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+          outM.position.z = inM.position.z = 11; beamMesh.add(outM, inM); scene.add(beamMesh);
+          rbPlayOpticSfx('beam', f.pos, 1.0);
+        }
+
+        if (!diveLanded) {
+          const orig = rbVisorOrigin(f);
+          if (beamMesh) {
+            beamMesh.position.copy(orig);
+            beamMesh.lookAt(aimPt || new V3(f.pos.x, groundAt(f.pos.x, f.pos.z), f.pos.z));
+          }
+          if (Math.random() < dt * 20) ghost(f, col, .30, .14);
+          const gY = groundAt(f.pos.x, f.pos.z, f.pos.y + .6);
+          if (f.onGround || f.pos.y <= gY + .35 || t >= .64) {
+            diveLanded = true;
+            if (beamMesh) beamMesh.visible = false;
+            f.pos.y = gY; f.vel.set(0, 0, 0); f.onGround = true;
+            const gp = new V3(f.pos.x, gY, f.pos.z);
+            rbScorchCrater(gp, col, 4.6);
+            if (typeof VFX3D !== 'undefined') VFX3D.awakenBurst3D(gp, col, { scale: 1.15, dur: .65 });
+            animeSlam(gp, col, { r: 4.5, shards: 10, needles: 16, fins: 10 });
+            rbPlayOpticSfx('cannon', gp, 1.0);
+            if (typeof worldDamage === 'function') worldDamage(gp, 4.4, 1.2, dmg, f.destPow || 1);
+
+            if (!f.remote) {
+              const foes = [];
+              for (const g of enemiesOf(f)) {
+                if (!g.alive || g.iframes > 0) continue;
+                const d = Math.hypot(g.pos.x - gp.x, g.pos.z - gp.z);
+                if (d <= 4.5 + (g.hitR || 0) && Math.abs(g.pos.y - gp.y) <= 3.2) foes.push({ g, d });
+              }
+              foes.sort((x, y) => x.d - y.d);
+              const finCand = foes.find(v => !v.g.isBoss && v.g.hp <= 19.0 && !v.g.blocking)?.g || null;
+              if (finCand) {
+                if (finCand.ragdoll > 0) finCand.ragdoll = 0;
+                const pinRaw = clampArena(finCand.pos.clone(), .9);
+                const pinPt = new V3(pinRaw.x, groundAt(pinRaw.x, pinRaw.z, gp.y + .6), pinRaw.z);
+                const stDmg = Math.max(.15, Math.min(3.5, finCand.hp * .35));
+                const res = applyHit(f, finCand, { dmg: stDmg, kb: 0, up: 0, guardBreak: true, otg: true, stun: 2.6, dir: fwd(f.yaw), color: col, hitstop: .06, shake: .32 });
+                if (res === true && finCand.alive) {
+                  for (const { g } of foes) {
+                    if (g !== finCand) applyHit(f, g, { dmg, kb: 16, up: 9.5, ragdoll: 1.3, guardBreak: true, otg: true, dir: new V3(g.pos.x - gp.x, 0, g.pos.z - gp.z), color: col });
+                  }
+                  const F0 = fwd(f.yaw);
+                  enterFinisher(finCand, pinPt, F0, diveAct);
+                  sendActionNet(f, { m: 'rb4f', v: netFighterId(finCand), px: r2(pinPt.x), py: r2(pinPt.y), pz: r2(pinPt.z), dx: r2(F0.x), dz: r2(F0.z) });
+                  return;
+                }
+              }
+              for (const { g } of foes) {
+                const dirK = new V3(g.pos.x - gp.x, 0, g.pos.z - gp.z);
+                if (dirK.lengthSq() < .01) dirK.copy(fwd(f.yaw));
+                applyHit(f, g, { dmg, kb: 17, up: 10, ragdoll: 1.35, guardBreak: true, otg: true, dir: dirK, color: col, hitstop: .09, shake: .45, sound: 'm1_4' });
+              }
+            }
+          }
+        }
+      },
+      onEnd: () => {
+        finActive = false;
+        stopCam();
+        releaseFin();
+        disposeBeam();
+      },
+    };
+    startAction(f, diveAct);
+    return;
+  }
+
+  // Variante Terrestre: Voltereta Atrás Propulsada por Disparo al Piso (1.10s)
+  startAction(f, {
+    name: 'rbRecoilDive',
+    bbClip: 'habilidad_4_retroceso',
+    bbStart: 0,
+    dur: 1.10,
+    aim: true,
+    eyes: true,
+    noControl: true,
+    lockYaw: true,
+    start: () => {
+      rbPlayOpticSfx('charge', f.pos, .85);
+      animeEyeGlint(rbVisorOrigin(f), col, .20);
+    },
+    tick: (a, t) => {
+      const F = fwd(f.yaw);
+      if (!shotBack && t >= .16) {
+        shotBack = true;
+        const orig = rbVisorOrigin(f);
+        const gp = new V3(f.pos.x + F.x * 1.4, groundAt(f.pos.x + F.x * 1.4, f.pos.z + F.z * 1.4, f.pos.y + .6), f.pos.z + F.z * 1.4);
+        rbOpticLaser(orig, gp, .38, col, .28);
+        rbScorchCrater(gp, col, 3.2);
+        rbPlayOpticSfx('cannon', gp, .95);
+        if (!f.remote) {
+          explode(f, new V3(gp.x, gp.y + .6, gp.z), 3.4, { dmg: dmg * .55, kb: 14, up: 10.5, ragdoll: 1.0, guardBreak: true, otg: true, color: col, hitstop: .07, shake: .38, sound: 'm1_4' });
+          f.vel.set(-F.x * 8.5, 16.5, -F.z * 8.5);
+          f.onGround = false;
+          f.iframes = Math.max(f.iframes, .36);
+          f._rbAirDiveUntil = G.time + 1.25;
+        }
+      }
+      if (t >= .18 && t <= .82 && Math.random() < .35) ghost(f, col, .26, .14);
+    },
   });
+});
 
 /* ===== personajes/redbird/Skills/Code/Sobrecarga del Visor/rbOverload.js ===== */
 /* Habilidad: Sobrecarga del Visor  ·  personaje: redbird  ·  movimiento: rbOverload

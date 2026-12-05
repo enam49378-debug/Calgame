@@ -39,6 +39,7 @@ CF.habilidad('javiSpearArmy', function () {
 
   return function (f, o) {
     const col = (o && o.color) || f.ch.color || '#38c8ff';
+    const T_PREP = 1.60;
     const T_LEAP = .90;
     const AIM_MAX = 3.10;
     const T_BARRAGE = 1.68;
@@ -49,7 +50,7 @@ CF.habilidad('javiSpearArmy', function () {
     prepWeapon(f);
     f.vel.set(0, 0, 0);
     f.blocking = false;
-    f.onGround = false;
+    f.onGround = true;
 
     const startPos = f.pos.clone();
     const baseY = groundAt(startPos.x, startPos.z);
@@ -103,12 +104,17 @@ CF.habilidad('javiSpearArmy', function () {
     scene.add(retGroup);
 
     const st = {
-      phase: 'leap',
+      phase: 'prep',
       pt: 0,
       skyPos: new V3(startPos.x, baseY + SKY_H, startPos.z),
       spears: [],
       launchedCount: 0,
       dropImpactDone: false,
+      hop1Done: false,
+      hop2Done: false,
+      breathDone: false,
+      coilDone: false,
+      skyStarted: false,
       camPos: camera.position.clone(),
       camLook: chestOf(f).clone(),
       camRoll: 0,
@@ -229,7 +235,43 @@ CF.habilidad('javiSpearArmy', function () {
           const wantPos = new V3(), wantLook = new V3();
           let wantFov = 60, wantRoll = 0, lerpSpd = 8.5;
 
-          if (st.phase === 'leap') {
+          if (st.phase === 'prep') {
+            // Preparación física/mental: saltitos -> respiración -> contrapicado bajo al agacharse
+            if (st.pt < .72) {
+              const u = clamp(st.pt / .72, 0, 1);
+              wantPos.set(
+                startPos.x + R.x * (2.5 - u * .2) + dir.x * (2.1 - u * .3),
+                baseY + 1.15,
+                startPos.z + R.z * (2.5 - u * .2) + dir.z * (2.1 - u * .3)
+              );
+              wantLook.set(f.pos.x, f.pos.y + 1.05, f.pos.z);
+              wantFov = 45;
+              wantRoll = 0;
+              lerpSpd = 9.0;
+            } else if (st.pt < 1.24) {
+              const u = sm((st.pt - .72) / .52);
+              wantPos.set(
+                startPos.x + R.x * (2.5 - u * .75) + dir.x * (1.2 + u * .4),
+                baseY + 1.22 + u * .24,
+                startPos.z + R.z * (2.5 - u * .75) + dir.z * (1.2 + u * .4)
+              );
+              wantLook.set(f.pos.x, f.pos.y + 1.28, f.pos.z);
+              wantFov = 43 - u * 5;
+              wantRoll = -.012 * u;
+              lerpSpd = 8.0;
+            } else {
+              const u = ez((st.pt - 1.24) / Math.max(.1, T_PREP - 1.24));
+              wantPos.set(
+                startPos.x + R.x * (2.2 + u * 2.4) + dir.x * (.6 - u * 2.0),
+                baseY + 1.1 - u * .55,
+                startPos.z + R.z * (2.2 + u * 2.4) + dir.z * (.6 - u * 2.0)
+              );
+              wantLook.set(f.pos.x, f.pos.y + 1.05, f.pos.z);
+              wantFov = 39 + u * 13;
+              wantRoll = -.025 * u;
+              lerpSpd = 10.5;
+            }
+          } else if (st.phase === 'leap') {
             // Plano lateral-bajo subiendo pegado al costado derecho de Javi hasta las nubes!
             const u = clamp(st.pt / T_LEAP, 0, 1);
             const sideD = 5.4 + u * 1.4;
@@ -335,20 +377,25 @@ CF.habilidad('javiSpearArmy', function () {
       };
     }
 
-    // Despegue 3D al cielo (sonido en capas: lanzamiento TSB + salto aéreo + trueno + viento de altura)
-    skyWindStart();
-    skyWindSet(.65, 950);
-    sfx('tsb_launch', startPos, 1.0);
-    sfx('an_jump_air', startPos, 1.0);
-    sfx('an_thunder', startPos, .78);
-    sfx('tsb_whoosh', startPos, .92);
-    if (typeof VFX3D !== 'undefined') {
-      VFX3D.pillar3D(startPos, col, { height: 26, radius: 1.5, dur: .62 });
-      VFX3D.sonicCone3D(startPos.clone().add(new V3(0, 1.2, 0)), new V3(0, 1, 0), '#7be9ff', { scale: 1.35, dur: .42 });
-    }
-    animeDustRing(startPos, 16, 4.2, '#8fa3b8');
-    animeLightning(startPos, new V3(startPos.x, baseY + 34, startPos.z), '#7be9ff', { dur: .28, segs: 12, thick: .05, branches: 2 });
-    if (f.isPlayer) { camWarp(.52, 1); G.shake = Math.max(G.shake, .30); G.linesI = 1; }
+    // Preparación primero en tierra; el lanzamiento al cielo ocurre al terminar los saltitos + respiración + impulso
+    const launchToSky = () => {
+      if (st.skyStarted) return;
+      st.skyStarted = true;
+      f.onGround = false;
+      skyWindStart();
+      skyWindSet(.65, 950);
+      sfx('tsb_launch', startPos, 1.0);
+      sfx('an_jump_air', startPos, 1.0);
+      sfx('an_thunder', startPos, .78);
+      sfx('tsb_whoosh', startPos, .92);
+      if (typeof VFX3D !== 'undefined') {
+        VFX3D.pillar3D(startPos, col, { height: 26, radius: 1.5, dur: .62 });
+        VFX3D.sonicCone3D(startPos.clone().add(new V3(0, 1.2, 0)), new V3(0, 1, 0), '#7be9ff', { scale: 1.35, dur: .42 });
+      }
+      animeDustRing(startPos, 16, 4.2, '#8fa3b8');
+      animeLightning(startPos, new V3(startPos.x, baseY + 34, startPos.z), '#7be9ff', { dur: .28, segs: 12, thick: .05, branches: 2 });
+      if (f.isPlayer) { camWarp(.52, 1); G.shake = Math.max(G.shake, .30); G.linesI = 1; }
+    };
 
     const launchBarrage = () => {
       st.phase = 'barrage';
@@ -370,12 +417,12 @@ CF.habilidad('javiSpearArmy', function () {
       if (f.isPlayer) { camWarp(.68, 1); G.shake = Math.max(G.shake, .34); G.linesI = 1; }
     };
 
-    const MAX_DUR = T_LEAP + AIM_MAX + T_BARRAGE + T_DROP + .6;
+    const MAX_DUR = T_PREP + T_LEAP + AIM_MAX + T_BARRAGE + T_DROP + .6;
     f.iframes = Math.max(f.iframes, MAX_DUR);
 
     startAction(f, {
       name: 'javiSpearArmy',
-      bbClip: 'awk2_ejercito_salto',
+      bbClip: 'awk2_ejercito_prep',
       bbTime: 0,
       dur: MAX_DUR,
       noControl: true,
@@ -390,7 +437,8 @@ CF.habilidad('javiSpearArmy', function () {
         targetPos.set(+ev.x || targetPos.x, groundAt(+ev.x || targetPos.x, +ev.z || targetPos.z), +ev.z || targetPos.z);
         if (isFinite(+ev.yw)) f.yaw = +ev.yw;
         st.netLaunched = true;
-        if (st.phase === 'leap') {
+        if (st.phase === 'prep' || st.phase === 'leap') {
+          launchToSky();
           st.skyPos.set(startPos.x, baseY + SKY_H, startPos.z);
           f.pos.copy(st.skyPos);
           spawnArmy();
@@ -398,10 +446,52 @@ CF.habilidad('javiSpearArmy', function () {
           retGroup.visible = true;
         }
         retGroup.position.set(targetPos.x, targetPos.y + .08, targetPos.z);
-        if (st.phase === 'aim' || st.phase === 'leap') launchBarrage();
+        if (st.phase === 'aim' || st.phase === 'leap' || st.phase === 'prep') launchBarrage();
       },
       tick(a, t, dt) {
         st.pt += dt;
+
+        // =====================================================================
+        // FASE 0: PREPARACIÓN FÍSICA Y MENTAL (1.60s -> saltitos + respiro + resorte)
+        // =====================================================================
+        if (st.phase === 'prep') {
+          a.bbClip = 'awk2_ejercito_prep';
+          a.bbTime = Math.min(T_PREP, st.pt);
+          f.pos.set(startPos.x, baseY, startPos.z);
+          f.vel.set(0, 0, 0);
+          f.onGround = true;
+
+          if (!st.hop1Done && st.pt >= .35) {
+            st.hop1Done = true;
+            sfx('step', f.pos, .70);
+            animeDustRing(f.pos, 7, 1.3, '#b8d8eb');
+          }
+          if (!st.hop2Done && st.pt >= .63) {
+            st.hop2Done = true;
+            sfx('step', f.pos, .78);
+            animeDustRing(f.pos, 8, 1.5, '#b8d8eb');
+          }
+          if (!st.breathDone && st.pt >= .84) {
+            st.breathDone = true;
+            if (typeof VFX3D !== 'undefined' && VFX3D.breathPuff3D) VFX3D.breathPuff3D(chestOf(f).clone().add(new V3(0, .28, 0)), fwd(f.yaw), '#a8ecff', { scale: .9 });
+            ringAt(chestOf(f), '#7be9ff', 2.4, .28);
+            sfx('an_charge', f.pos, .48);
+            popText(chestOf(f), '…Respirar…', '#9fe4ff', 18);
+          }
+          if (!st.coilDone && st.pt >= 1.28) {
+            st.coilDone = true;
+            ringAt(startPos.clone().add(new V3(0, .08, 0)), '#38c8ff', 3.4, .34);
+            animeDustRing(startPos, 11, 2.2, '#7be9ff');
+            sfx('tsb_charge', f.pos, .88);
+          }
+
+          if (st.pt >= T_PREP) {
+            st.phase = 'leap';
+            st.pt = 0;
+            launchToSky();
+          }
+          return;
+        }
 
         // =====================================================================
         // FASE 1: SALTO A LAS NUBES (0.90s -> Y ≈ 54m)

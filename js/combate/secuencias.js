@@ -6,11 +6,12 @@ window.CF_COMBATE.crearSecuencias = function crearSecuencias(D) {
   'use strict';
   const {
     $, ARENA, CITY_PLAN, G, TAU, V3, addFx, aimYawFor, angLerp, animeDashBurst, animeDashSmoke, animeHitFlare, animeNeedles, animePierce, animeSlam, animeSlash, applyHit, arcSlash, bbSet, burst,
-    cam, chestOf, clamp, comicPop, dist2d, doM1, emit, endAction, enemiesOf, fwd, ghost, glowMat, groundAt,
-    impactFrame, impactStar, javiSpeak, keys, later, lightColumn, mapNow, mountUpdate, ownsMissingSpear, popText, rand, ringAt,
+    cam, chestOf, clamp, comicPop, crackDecal, dist2d, doM1, emit, endAction, enemiesOf, fighterByNetId, fwd, ghost, glowMat, grabVictimRelease, grabVictimStart, groundAt,
+    impactFrame, impactStar, javiSpeak, keys, later, lightColumn, mapNow, mountUpdate, netAct, netFighterId, ownsMissingSpear, popText, rand, ringAt,
     sebRemoteCtl, sekzaFlightControl, sfx, slashLine, sparkLines, sphereFlash, stabFx, startAction, startTwirl,
     useSkill, useUlt, worldBig, worldDamage, wrapA, yawTo
   } = D;
+  const r2 = v => Math.round(v * 100) / 100;
 
 // ================= Habilidades con secuencia de teclas =================
 function seqHud(s) {
@@ -95,7 +96,7 @@ function findWallComboTarget(f) {
   let target = null, bestD = 5.4;
   const F = fwd(f.isPlayer && G.shiftLock ? cam.yaw : f.yaw);
   for (const g of enemiesOf(f)) {
-    if (!g.alive || g.remote || g.isBoss || g.grabbed || g.cineLock || Math.abs(g.pos.y - f.pos.y) > 2.2) continue;
+    if (!g.alive || g.isBoss || g.grabbed || g.cineLock || Math.abs(g.pos.y - f.pos.y) > 2.2) continue;
     const recentHit = f.lastM1Target === g && (G.time - (f.lastM1Time || -99)) < 2.8;
     if (g.ragdoll <= 0 && !recentHit) continue;
     const dx = g.pos.x - f.pos.x, dz = g.pos.z - f.pos.z, d = Math.hypot(dx, dz);
@@ -111,12 +112,18 @@ function findWallComboTarget(f) {
 
 // WALL COMBO estilo TSB (btbn/016_Combat.lua + WallCombos.lua):
 // Si haces Front Dash teniendo un rival en ragdoll o recién golpeado cerca de una pared, lo estampas contra el edificio!
-function tryWallCombo(f) {
-  if (f.remote || (f.wallCd || 0) > 0 || f.action || f.abyss) return false;
-  const target = findWallComboTarget(f);
-  if (!target) return false;
-
-  const { g, wall } = target;
+function tryWallCombo(f, netData) {
+  if (!netData && (f.remote || (f.wallCd || 0) > 0 || f.action || f.abyss)) return false;
+  let g, wall;
+  if (netData) {
+    g = fighterByNetId && fighterByNetId(netData.v);
+    if (!g || !g.alive || g === f || !Number.isFinite(netData.wx) || !Number.isFinite(netData.wz) || !Number.isFinite(netData.nx) || !Number.isFinite(netData.nz)) return false;
+    wall = { x: netData.wx, z: netData.wz, nx: netData.nx, nz: netData.nz };
+  } else {
+    const target = findWallComboTarget(f);
+    if (!target) return false;
+    g = target.g; wall = target.wall;
+  }
   f.wallCd = WALL_COMBO_CD;
   f.dashT = 0; f.dashRecT = 0;
   if (g.action) endAction(g);
@@ -125,53 +132,81 @@ function tryWallCombo(f) {
   const gy = groundAt(wall.x + wall.nx * 0.65, wall.z + wall.nz * 0.65);
   const gPos = new V3(wall.x + wall.nx * 0.65, gy, wall.z + wall.nz * 0.65);
   const isJaviSpear = f.ch && f.ch.id === 'javi' && !(ownsMissingSpear && ownsMissingSpear(f));
-  const distWall = isJaviSpear ? 2.45 : 2.15;
+  const isRedbird = f.ch && f.ch.id === 'redbird';
+  const durWall = isJaviSpear ? 1.72 : isRedbird ? 1.80 : 1.92;
+  const distWall = isJaviSpear ? 2.45 : isRedbird ? 2.05 : 2.15;
   const fPos = new V3(wall.x + wall.nx * distWall, gy, wall.z + wall.nz * distWall);
   const fYaw = Math.atan2(-wall.nx, -wall.nz);
   const gYaw = Math.atan2(wall.nx, wall.nz);
 
-  g.ragdoll = 0; g.stun = 2.05; g.grabbed = true; g.blocking = false; g.cineLock = f;
+  if ((f.isPlayer || f.roomBot) && G.mp && !netData && netAct && netFighterId && r2) {
+    netAct({ k: 'w', v: netFighterId(g), wx: r2(wall.x), wz: r2(wall.z), nx: r2(wall.nx), nz: r2(wall.nz) }, f);
+  }
+
   g.pos.copy(gPos); g.vel.set(0, 0, 0); g.yaw = gYaw;
   f.pos.copy(fPos); f.vel.set(0, 0, 0); f.yaw = fYaw;
-  f.iframes = Math.max(f.iframes, 2.0);
-  g.iframes = Math.max(g.iframes, 1.9);
+  f.iframes = Math.max(f.iframes, durWall + 0.25);
+  g.iframes = Math.max(g.iframes, durWall + 0.15);
+  if (grabVictimStart) grabVictimStart(f, g, 'wall_combo_victima', durWall + 0.35);
+  else { g.ragdoll = 0; g.stun = durWall + 0.2; g.grabbed = true; g.blocking = false; g.cineLock = f; }
 
-  popText(chestOf(g), isJaviSpear ? '¡WALL COMBO · LANZA!' : '¡WALL COMBO!', isJaviSpear ? '#5ff0ff' : '#ffd54f', 26);
+  popText(chestOf(g), isJaviSpear ? '¡WALL COMBO · LANZA!' : isRedbird ? '¡WALL COMBO · VISOR!' : '¡WALL COMBO!', isJaviSpear ? '#5ff0ff' : isRedbird ? '#ff3a5e' : '#ffd54f', 26);
   sfx('heavy', gPos, 1.0);
   ringAt(gPos.clone().add(new V3(0, 1.2, 0)), f.ch.color, 2.6, 0.32);
 
-  const wallHit = (dmg, shake, pose, isFinal = false, snd = 'hit', spearFx = false) => {
+  const wallHit = (dmg, shake, pose, isFinal = false, snd = 'hit', spearFx = false, visorBlast = false) => {
     if (!g.alive) return;
     const hitP = chestOf(g);
+    const outDir = new V3(-wall.nx, 0, -wall.nz);
+    const launchDir = new V3(wall.nx, 0, wall.nz);
     g.iframes = 0;
     if (isFinal) {
       const wasAlive = g.alive;
-      g.grabbed = false; g.cineLock = null; g.stun = 0;
-      const launchDir = new V3(wall.nx, 0, wall.nz);
+      if (grabVictimRelease) grabVictimRelease(f, g);
+      else { g.grabbed = false; g.cineLock = null; g.stun = 0; }
       if (spearFx && stabFx) stabFx(f, '#ffffff');
-      applyHit(f, g, { dmg, kb: 23, up: 8.5, ragdoll: 1.8, dir: launchDir, color: f.ch.color, hitstop: 0.11, shake: 0.55, noCounter: true, guardBreak: true, sound: isJaviSpear ? 'm1_4' : 'heavy' });
-      impactFrame(isJaviSpear ? '#3fa9ff' : '#ffd54f', 0.13);
-      worldDamage(new V3(wall.x, gy + 1.4, wall.z), 3.6, 1.5, 12, 1.1);
-      if (isJaviSpear && animeSlam && animeHitFlare) {
-        animeSlam(gPos, '#3fa9ff', { r: 3.8, shards: 8, needles: 16, fins: 10 });
-        animeHitFlare(hitP, launchDir, '#5ff0ff', { heavy: true, size: 3.1, cross: true });
+      if (visorBlast) {
+        const eyeP = new V3(fPos.x, gy + 1.56, fPos.z).addScaledVector(outDir, 0.22);
+        const wallImp = new V3(wall.x, gy + 1.38, wall.z);
+        laserLeg(eyeP, wallImp, '#ff1744', 0.46, 0.36);
+        laserLeg(eyeP, wallImp, '#ffffff', 0.16, 0.28);
+        sphereFlash(wallImp, '#ff1744', 2.4, 0.34);
+        if (crackDecal) crackDecal(new V3(wall.x, gy + 0.03, wall.z), 3.8);
+      }
+      if (!f.remote) {
+        applyHit(f, g, { dmg, kb: 23, up: 8.5, ragdoll: 1.8, dir: launchDir, color: f.ch.color, hitstop: 0.11, shake: 0.55, noCounter: true, guardBreak: true, sound: isJaviSpear ? 'm1_4' : visorBlast ? 'explosion' : 'heavy' });
+      }
+      impactFrame(isJaviSpear ? '#3fa9ff' : visorBlast ? '#ff1744' : '#ffd54f', 0.13);
+      worldDamage(new V3(wall.x, gy + 1.4, wall.z), visorBlast ? 4.2 : 3.6, 1.5, 12, 1.15);
+      if ((isJaviSpear || visorBlast) && animeSlam && animeHitFlare) {
+        const fxCol = visorBlast ? '#ff1744' : '#3fa9ff';
+        const coreCol = visorBlast ? '#ff8da1' : '#5ff0ff';
+        animeSlam(gPos, fxCol, { r: 3.8, shards: 8, needles: 16, fins: 10 });
+        animeHitFlare(hitP, launchDir, coreCol, { heavy: true, size: 3.1, cross: true });
       } else {
         burst(hitP, 28, '#ffd54f', 11, 0.22, 0.55, 0.25);
         ringAt(hitP, f.ch.color, 4.4, 0.38);
       }
       if (f.isPlayer) G.fovKick = Math.max(G.fovKick, 8.5);
-      if (wasAlive && !g.alive && isJaviSpear) {
-        if (lightColumn) lightColumn(gPos, '#3fa9ff');
-        if (animePierce) animePierce(fPos.clone().add(new V3(0, 1.2, 0)), new V3(-wall.nx, 0, -wall.nz), '#5ff0ff', { len: 5.5, r: 1.35, dur: .36, needles: 16 });
-        popText(hitP.clone().add(new V3(0, .6, 0)), '¡EJECUCIÓN EN MURO!', '#5ff0ff', 28);
+      if (wasAlive && !g.alive && (isJaviSpear || visorBlast)) {
+        const exCol = visorBlast ? '#ff1744' : '#3fa9ff';
+        if (lightColumn) lightColumn(gPos, exCol);
+        if (animePierce) animePierce(fPos.clone().add(new V3(0, 1.2, 0)), outDir, visorBlast ? '#ff8da1' : '#5ff0ff', { len: 5.5, r: 1.35, dur: .36, needles: 16 });
+        popText(hitP.clone().add(new V3(0, .6, 0)), visorBlast ? '¡DESINTEGRACIÓN EN MURO!' : '¡EJECUCIÓN EN MURO!', visorBlast ? '#ff6b8b' : '#5ff0ff', 28);
         if (f.isPlayer) G.slowT = Math.max(G.slowT, 0.24);
       }
     } else {
-      g.hp = Math.max(1, g.hp - dmg);
+      if (!f.remote) {
+        if (g.remote) {
+          applyHit(f, g, { dmg: Math.min(dmg, Math.max(0.5, g.hp - 1)), kb: 0, up: 0, ragdoll: 0, color: f.ch.color, hitstop: 0.038, shake, noCounter: true, guardBreak: true, sound: snd });
+        } else {
+          g.hp = Math.max(1, g.hp - dmg);
+        }
+      }
       g.hurtT = 0.24; g.flashT = 0.12; g.iframes = 0.35;
       if (spearFx && stabFx) stabFx(f, f.ch.color);
-      if (isJaviSpear && animeHitFlare) {
-        animeHitFlare(hitP, new V3(-wall.nx, 0, -wall.nz), f.ch.color, { size: 1.75, cross: false });
+      if ((isJaviSpear || isRedbird) && animeHitFlare) {
+        animeHitFlare(hitP, outDir, f.ch.color, { size: 1.75, cross: false });
       } else {
         burst(hitP, 12, f.ch.color, 7, 0.16, 0.35, 0.1);
         sparkLines(hitP, '#ffffff', 7, 2.0);
@@ -183,14 +218,30 @@ function tryWallCombo(f) {
     }
   };
 
+  const syncPair = (a, t, dt) => {
+    f.pos.copy(fPos); f.vel.set(0, 0, 0); f.yaw = fYaw;
+    if (g.alive && (g.grabbed || g.sceneLock === f)) {
+      g.pos.copy(gPos); g.vel.set(0, 0, 0); g.yaw = gYaw;
+      if (g.choreTrack && g.anim && dt > 0 && a.t < durWall - 0.04) {
+        g.anim.bbR6 = true;
+        g.anim.play(g.choreTrack, Math.min(durWall, a.t), dt, true);
+        g.choreTime = Math.min(durWall, a.t);
+        g.choreFrame = G.time;
+      }
+    }
+  };
+
+  const releaseAll = () => {
+    if (grabVictimRelease) grabVictimRelease(f, g);
+    else if (g.cineLock === f) { g.grabbed = false; g.cineLock = null; }
+    f.iframes = Math.min(f.iframes, 0.2);
+  };
+
   if (isJaviSpear) {
     startAction(f, {
-      name: 'wallCombo', noBB: true, dur: 1.72, noControl: true, armor: true, speedMul: 0, lockYaw: true,
+      name: 'wallCombo', bbClip: 'wall_combo', dur: durWall, noControl: true, armor: true, speedMul: 0, lockYaw: true,
       anim: [[0, 'jCoil', 1200], [.14, 'jSmear', 1800], [.25, 'jRecoil', 1100], [.38, 'jDrive', 1700], [.52, 'jUncoil', 1400], [.66, 'jSweepSmear', 1800], [.82, 'twirlPose', 1000], [1.04, 'jCoil', 1300], [1.28, 'jSmear', 1900], [1.46, 'javiHero', 850]],
-      tick: () => {
-        f.pos.copy(fPos); f.vel.set(0, 0, 0); f.yaw = fYaw;
-        if (g.grabbed && g.alive) { g.pos.copy(gPos); g.vel.set(0, 0, 0); g.yaw = gYaw; }
-      },
+      tick: syncPair,
       steps: [
         { at: 0.15, fn: () => wallHit(2.8, 0.18, 'hurtA', false, 'm1_1', true) },
         { at: 0.39, fn: () => wallHit(2.8, 0.21, 'hurtB', false, 'm1_2', true) },
@@ -198,21 +249,38 @@ function tryWallCombo(f) {
         { at: 0.84, fn: () => { if (startTwirl) startTwirl(f, 2, .38); if (animeSlash) animeSlash(f, '#5ff0ff', { tilt: -1.1, r: 1.75, w: .4, len: 2.8, dur: .24, dir: -1 }); sfx('swing', fPos, .8); } },
         { at: 1.29, fn: () => wallHit(7.0, 0.58, 'hurtB', true, 'm1_4', true) },
       ],
-      onEnd: () => {
-        if (g.cineLock === f) { g.grabbed = false; g.cineLock = null; }
-        f.iframes = Math.min(f.iframes, 0.2);
-      }
+      onEnd: releaseAll
+    });
+    return true;
+  }
+
+  if (isRedbird) {
+    startAction(f, {
+      name: 'wallCombo', bbClip: 'wall_combo', dur: durWall, noControl: true, armor: true, speedMul: 0, lockYaw: true,
+      anim: [[0, 'idle', 900], [.18, 'punch', 1400], [.42, 'upper', 1400], [.68, 'kick', 1400], [1.02, 'idle', 800], [1.32, 'beam', 1800]],
+      tick: syncPair,
+      steps: [
+        { at: 0.18, fn: () => wallHit(3.0, 0.20, 'hurtA', false, 'm1_1') },
+        { at: 0.42, fn: () => wallHit(3.0, 0.24, 'hurtB', false, 'm1_2') },
+        { at: 0.68, fn: () => wallHit(3.5, 0.28, 'hurtA', false, 'm1_3') },
+        { at: 0.96, fn: () => {
+          const outDir = new V3(-wall.nx, 0, -wall.nz);
+          const eyeP = new V3(fPos.x, gy + 1.56, fPos.z).addScaledVector(outDir, 0.20);
+          sphereFlash(eyeP, '#ff1744', 0.95, 0.34);
+          ringAt(eyeP, '#ff6b8b', 1.4, 0.30, 'face', fYaw);
+          sfx('laser', fPos, 0.65);
+        } },
+        { at: 1.32, fn: () => wallHit(7.5, 0.64, 'hurtB', true, 'explosion', false, true) },
+      ],
+      onEnd: releaseAll
     });
     return true;
   }
 
   startAction(f, {
-    name: 'wallCombo', dur: 1.92, noControl: true, armor: true, speedMul: 0, lockYaw: true,
+    name: 'wallCombo', dur: durWall, noControl: true, armor: true, speedMul: 0, lockYaw: true,
     anim: [[0, 'slashW', 900], [.18, 'slash', 1200], [.44, 'kick', 1200], [.70, 'slash', 1200], [.96, 'upper', 1200], [1.32, 'kick_w', 900], [1.62, 'kick', 1400]],
-    tick: () => {
-      f.pos.copy(fPos); f.vel.set(0, 0, 0); f.yaw = fYaw;
-      if (g.grabbed && g.alive) { g.pos.copy(gPos); g.vel.set(0, 0, 0); g.yaw = gYaw; }
-    },
+    tick: syncPair,
     steps: [
       { at: 0.18, fn: () => wallHit(2.5, 0.18, 'hurtA') },
       { at: 0.44, fn: () => wallHit(2.5, 0.20, 'hurtB') },
@@ -221,10 +289,7 @@ function tryWallCombo(f) {
       { at: 1.32, fn: () => wallHit(3.0, 0.28, 'hurtA') },
       { at: 1.65, fn: () => wallHit(5.0, 0.55, 'hurtB', true) },
     ],
-    onEnd: () => {
-      if (g.cineLock === f) { g.grabbed = false; g.cineLock = null; }
-      f.iframes = Math.min(f.iframes, 0.2);
-    }
+    onEnd: releaseAll
   });
   return true;
 }
@@ -617,5 +682,5 @@ function applyCtl(f, c, dt) {
   }
 }
 
-  return { PERFECT_BLOCK, applyCtl, blackFlashFx, clampArena, dashEnd, laserLeg, seqCancel, seqEnd, seqHud, seqStart, seqTick };
+  return { PERFECT_BLOCK, applyCtl, blackFlashFx, clampArena, dashEnd, laserLeg, seqCancel, seqEnd, seqHud, seqStart, seqTick, tryWallCombo };
 };

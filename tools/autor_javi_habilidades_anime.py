@@ -58,6 +58,9 @@ CLIP_FOLDER = {   # carpeta de cada clip dentro de personajes/javi/
     "habilidad_4_finisher": "Skills/Animation/Picado del Dragón",
     "habilidad_4_finisher_victima": "Skills/Animation/Picado del Dragón",
     "entrada_mundo": "Animation",
+    "wall_combo": "Animation",
+    "wall_combo_victima": "Animation",
+    "awk2_ejercito_prep": "Skills/Animation/Cadena de Lanza",
     "awk2_ejercito_salto": "Skills/Animation/Cadena de Lanza",
     "awk2_ejercito_lanzar": "Skills/Animation/Cadena de Lanza",
     "awk2_ejercito_caida": "Skills/Animation/Cadena de Lanza",
@@ -752,9 +755,69 @@ def bake_entrada():
 
 # ============================================================================= EJÉRCITO DE LANZAS (despertar 2)
 # personajes/javi/Skills/Code/Cadena de Lanza/javiSpearArmy.js reproduce estos clips con su propio reloj:
-#   salto:  bbTime = min(.70, t*.76) mientras sube 54 m (0.92s)
+#   prep:   bbTime = min(1.60, st.pt) -> saltitos de calentamiento -> respira -> se agacha como resorte
+#   salto:  bbTime = min(.70, t*.78) mientras sube 54 m (0.90s)
 #   lanzar: apuntando usa bbTime .04-.20 (oscila: flota comandando) / lluvia: .26 -> 1.35
-#   caida:  bbTime = min(1.10, t*.92); el impacto real es a 0.46s -> 0.42 del clip
+#   caida:  bbTime = min(1.10, t*.92); el impacto real es a 0.45s -> 0.42 del clip
+def bake_awk2_prep():
+    L = 1.60
+    keys = [
+        (0.00, "sp", G0),
+        # Baja lanza a un costado relajando hombros para empezar a entrar en calor (0.10s)
+        (0.10, "sp", P(lb=(8, 12, 0), bd=(2, 6, 0), hd=(-4, -10, 0),
+                       ra=(-26, 0, 18), it_sp=(14, 0, 0), al=(-52, 14, -20),
+                       rl=(16, 4, 5), ll=(-18, 6, -4), rlp=(0, 0.5, 0), llp=(0, 0.5, 0))),
+        # Saltito #1 (0.14 -> 0.36): rebote ligero sacudiendo hombro/brazo izquierdo
+        (0.24, "sp", P(lb=(6, -10, 0), bd=(4, -6, 0), hd=(4, 10, 0),
+                       ra=(-18, 0, 22), it_sp=(10, 0, 0), al=(-38, 10, -24),
+                       rl=(-14, 0, 6), ll=(16, 0, -5), rlp=(0, 0.8, 0), llp=(0, 0.8, 0))),
+        (0.36, "out", P(lb=(12, 10, 0), bd=(4, 6, 0), hd=(-4, -8, 0),
+                        ra=(-30, 0, 18), it_sp=(16, 0, 0), al=(-56, 12, -18),
+                        rl=(20, 4, 6), ll=(-20, 6, -5), rlp=(0, 1.0, 0), llp=(0, 1.0, 0))),
+        # Saltito #2 (0.40 -> 0.64): segundo saltito más ágil soltando tensión del cuerpo
+        (0.52, "sp", P(lb=(8, 14, 0), bd=(4, 8, 0), hd=(-6, -12, 0),
+                       ra=(-34, 0, 20), it_sp=(8, 0, 0), al=(-44, 14, -22),
+                       rl=(18, 0, 6), ll=(-16, 0, -5), rlp=(0, 0.9, 0), llp=(0, 0.9, 0))),
+        (0.64, "out", P(lb=(12, 0, 0), bd=(4, 0, 0), hd=(2, 0, 0),
+                        ra=(-16, 0, 16), it_sp=(14, 0, 0), al=(-28, 8, -16),
+                        rl=(18, 0, 5), ll=(-18, 0, -5), rlp=(0, 0.8, 0), llp=(0, 0.8, 0))),
+        # Enfoque mental y respiración profunda (0.74 -> 1.24): pies firmes, pecho se abre e inhala calma
+        (0.76, "io", P(lb=(2, 0, 0), bd=(-2, 0, 0), hd=(10, 0, 0),
+                       ra=(10, 0, 18), it_sp=(-14, 0, 0), al=(10, 0, -18),
+                       rl=(8, 0, 4), ll=(-8, 0, -4), rlp=(0, 0.2, 0), llp=(0, 0.2, 0))),
+        (0.96, "io", P(lb=(-8, 0, 0), bd=(-16, 0, 0), hd=(16, 0, 0),
+                       ra=(14, 0, 24), it_sp=(-18, 0, 0), al=(14, 0, -24),
+                       rl=(6, 0, 4), ll=(-6, 0, -4), rlp=(0, 0.1, 0), llp=(0, 0.1, 0))),
+        # Exhala tranquilo y fija la vista arriba al cielo (1.16s)
+        (1.16, "io", P(lb=(8, 0, 0), bd=(8, 0, 0), hd=(-14, 0, 0),
+                       ra=(22, 0, 18), it_sp=(-6, 0, 0), al=(20, 0, -18),
+                       rl=(10, 0, 5), ll=(-10, 0, -4), rlp=(0, 0.4, 0), llp=(0, 0.4, 0))),
+        # Agachada profunda como resorte cargando el supersalto al cielo (empalma exacto con awk2_ejercito_salto!)
+        (1.40, "sp", P(lb=(22, 0, 0), bd=(8, 0, 0), hd=(-18, 0, 0),
+                       ra=(36, 0, 22), it_sp=(140, 0, 0), al=(36, 0, -22),
+                       rl=(18, 0, 6), ll=(-20, 0, -4), rlp=(0, 2.4, 0), llp=(0, 2.4, 0))),
+        (L, "out", P(lb=(20, 0, 0), bd=(6, 0, 0), hd=(-22, 0, 0),
+                     ra=(40, 0, 22), it_sp=(160, 0, 0), al=(40, 0, -22),
+                     rl=(16, 0, 6), ll=(-18, 0, -4), rlp=(0, 2.6, 0), llp=(0, 2.6, 0))),
+    ]
+    tl = Timeline(keys)
+
+    def planted(t):
+        if 0.14 < t < 0.35 or 0.40 < t < 0.63:
+            return []
+        return list(LEGS)
+
+    def air(t):
+        return A.arc(t, 0.14, 0.35, 4.5) + A.arc(t, 0.40, 0.63, 5.5)
+
+    def extra(t, p):
+        if 1.34 <= t <= 1.60:
+            a = (t - 1.34) / 0.26
+            add(p, "body", "rot", (shake(t, 0.9 * a), 0, 0))
+
+    return bake(tl, L, False, planted, extra, air)
+
+
 def bake_awk2_salto():
     L = 0.70
     keys = [
@@ -961,11 +1024,102 @@ def bake_h1_finisher_victima():
     return bake(tl, L, False, lambda t: [], extra, free_air=True)
 
 
+# ============================================================================= WALL COMBO (Javi)
+def bake_wall_combo():
+    L = 1.72
+    tl = Timeline([
+        (0.00, "sp", G0),
+        # Coiled rapid thrust prep (0.06s)
+        (0.06, "sp", P(lb=(12, -32, 0), bd=(8, -12, 0), hd=(-10, 32, 0),
+                       ra=(32, -16, 18), it_sp=(0, 0, 0), al=(-58, 14, -18),
+                       rl=(24, -16, 5), ll=(-26, 8, -5), rlp=(0, 0.8, 0), llp=(0, 0.4, 0))),
+        # HIT 1 (0.15s): Estocada fulminante al abdomen contra el muro
+        (0.15, "out", P(lb=(20, 26, 0), bd=(12, 16, 0), hd=(-14, -30, 0),
+                        ra=(-92, 10, 6), it_sp=(8, 0, 0), al=(34, -12, -18),
+                        rl=(-28, 12, 5), ll=(26, -12, -4), rlp=(0, 0.3, 0), llp=(0, 0.9, 0))),
+        # Recoil + armar corte cruzado (0.27s)
+        (0.27, "sp", P(lb=(12, 34, 0), bd=(8, 14, 0), hd=(-10, -34, 0),
+                       ra=(-62, -26, 26), it_sp=(18, 0, 0), al=(-46, 20, -18),
+                       rl=(20, 14, 5), ll=(-24, -10, -5))),
+        # HIT 2 (0.39s): Corte diagonal ascendente con lanza
+        (0.39, "out", P(lb=(22, -28, 0), bd=(12, -14, 0), hd=(-16, 28, 0),
+                        ra=(-116, -24, 24), it_sp=(12, 0, 0), al=(-68, 12, -20),
+                        rl=(-26, -10, 5), ll=(28, 10, -4))),
+        # Armado amplio izquierda (0.54s)
+        (0.54, "sp", P(lb=(14, -40, 0), bd=(10, -16, 0), hd=(-12, 40, 0),
+                       ra=(-44, -42, 42), it_sp=(24, 0, 0), al=(-48, 22, -16),
+                       rl=(26, -14, 6), ll=(-24, 12, -5))),
+        # HIT 3 (0.67s): Barrido horizontal demoledor aplastando contra la pared
+        (0.67, "out", P(lb=(20, 38, 0), bd=(12, 18, 0), hd=(-16, -38, 0),
+                        ra=(-82, 48, 36), it_sp=(10, 0, 0), al=(38, -18, -22),
+                        rl=(-28, 14, 5), ll=(28, -14, -5))),
+        # Paso atrás + giro heroico de lanza cargando el golpe final (0.84 -> 1.12s)
+        (0.84, "io", P(lb=(6, -24, 0), bd=(4, -10, 0), hd=(-8, 24, 0),
+                       ra=(-128, 0, 26), it_sp=(36, 0, 0), al=(-54, 16, -18),
+                       rl=(28, -8, 6), ll=(-28, 8, -5), rlp=(0, 1.4, 0), llp=(0, 0.8, 0))),
+        (1.06, "sp", P(lb=(-10, -48, 0), bd=(-6, -16, 0), hd=(10, 46, 0),
+                       ra=(52, -28, 22), it_sp=(0, 0, 0), al=(-82, 12, -8),
+                       rl=(-32, -14, 6), ll=(34, 12, -6), rlp=(0, 1.2, 0), llp=(0, 0.4, 0))),
+        # HIT FINAL (1.29s): EMPALAMIENTO DEVASTADOR A DOS MANOS QUE REVIENTA EL MURO
+        (1.29, "out", P(lb=(34, 34, 0), bd=(14, 14, 0), hd=(-26, -34, 0),
+                        ra=(-92, 16, 6), it_sp=(6, 0, 0), al=(-86, -20, -14),
+                        rl=(-38, 12, 6), ll=(36, -12, -5), rlp=(0, 0.5, 0), llp=(0, 1.4, 0))),
+        (1.48, "sp", P(lb=(26, 28, 0), bd=(10, 10, 0), hd=(-20, -28, 0),
+                       ra=(-88, 14, 8), it_sp=(8, 0, 0), al=(-76, -16, -16))),
+        (L, "io", GUARD),
+    ])
+    def extra(t, p):
+        for c in (0.15, 0.39, 0.67, 1.29):
+            if c <= t <= c + 0.08:
+                a = 1 - (t - c) / 0.08
+                mag = 2.6 if c == 1.29 else 1.4
+                add(p, "low_body", "rot", (shake(t, mag * a), shake(t, 0.8 * mag * a, 1), 0))
+    return bake(tl, L, False, lambda t: LEGS if (0.0 <= t <= 0.72 or 1.24 <= t <= 1.72) else [], extra)
+
+
+def bake_wall_combo_victima():
+    L = 1.72
+    # Víctima empotrada de espaldas contra la pared mirando hacia el atacante
+    tl = Timeline([
+        (0.00, "sp", P(la=(-12, 0, 0), lb=(-14, 0, 0), bd=(6, 0, 0), hd=(10, 0, 0),
+                       ra=(-18, 0, 48), al=(-18, 0, -48), rl=(12, 0, 6), ll=(12, 0, -6))),
+        # Golpe 1 (0.15s)
+        (0.15, "out", P(la=(-14, 0, 0), lb=(-18, -12, 0), bd=(20, 10, 0), hd=(-28, 14, -8),
+                        ra=(-34, 0, 58), al=(-22, 0, -52), rl=(-10, 0, 10), ll=(-8, 0, -10))),
+        # Golpe 2 (0.39s)
+        (0.39, "out", P(la=(-14, 0, 0), lb=(-18, 14, 0), bd=(22, -14, 0), hd=(-30, -18, 10),
+                        ra=(-24, 0, 52), al=(-38, 0, -60), rl=(-12, 0, 10), ll=(-10, 0, -10))),
+        # Golpe 3 (0.67s)
+        (0.67, "out", P(la=(-16, 0, 0), lb=(-20, -28, 0), bd=(-10, 22, 0), hd=(-22, -32, 14),
+                        ra=(-42, 0, 64), al=(-30, 0, -58), rl=(-16, 0, 12), ll=(-14, 0, -12))),
+        # Aturdido jadeando pegado al muro (0.90 -> 1.20s)
+        (0.96, "io", P(la=(-8, 0, 0), lb=(10, 0, 0), bd=(18, 0, 0), hd=(26, 0, 0),
+                       ra=(12, 0, 28), al=(12, 0, -28), rl=(-24, 0, 8), ll=(-24, 0, -8))),
+        (1.20, "sp", P(la=(-10, 0, 0), lb=(8, 0, 0), bd=(16, 0, 0), hd=(22, 0, 0),
+                       ra=(10, 0, 32), al=(10, 0, -32))),
+        # IMPACTO FINAL (1.29s): Estampado con fuerza brutal contra el muro antes de salir volando
+        (1.29, "out", P(la=(-22, 0, 0), lb=(-26, 0, 0), bd=(-22, 0, 0), hd=(-48, 0, 0),
+                        ra=(-48, 0, 72), al=(-48, 0, -72), rl=(-26, 0, 14), ll=(-22, 0, -14))),
+        (L, "io", P(la=(-26, 0, 0), lb=(-22, 0, 0), bd=(-14, 0, 0), hd=(-34, 0, 0),
+                    ra=(-36, 0, 66), al=(-36, 0, -66), rl=(-20, 0, 14), ll=(-18, 0, -14))),
+    ])
+    def extra(t, p):
+        for c in (0.15, 0.39, 0.67, 1.29):
+            if c <= t <= c + 0.10:
+                a = 1 - (t - c) / 0.10
+                mag = 3.2 if c == 1.29 else 1.8
+                add(p, "low_body", "rot", (shake(t, mag * a), shake(t, mag * a, 1), 0))
+    return bake(tl, L, False, lambda t: [], extra, free_air=True)
+
+
 BUILDERS = {
+    "awk2_ejercito_prep": bake_awk2_prep,
     "awk2_ejercito_salto": bake_awk2_salto,
     "awk2_ejercito_lanzar": bake_awk2_lanzar,
     "awk2_ejercito_caida": bake_awk2_caida,
     "entrada_mundo": bake_entrada,
+    "wall_combo": bake_wall_combo,
+    "wall_combo_victima": bake_wall_combo_victima,
     "habilidad_1_embestida": bake_h1,
     "habilidad_1_combo": bake_h1_combo,
     "habilidad_1_finisher": bake_h1_finisher,
