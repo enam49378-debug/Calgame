@@ -72,8 +72,9 @@
         C.rzv += (-90 * C.rz - 6 * C.rzv) * h; C.rz = clamp(C.rz + C.rzv * h, -.95, .95);
         C.byv += (-150 * C.by - 8 * C.byv) * h; C.by = clamp(C.by + C.byv * h, -2.4, 2.4);
       }
-      const flutter = (Math.sin(T * 17 + 1) + Math.sin(T * 11.3)) * .5 * clamp(sp / 9, 0, 1) * .07 * loose;   // aletea al correr
-      const lift = clamp(sp * .022, 0, .26) * loose;   // el viento la levanta
+      const vto = clamp(((WX && WX.wind) || 0) - .25, 0, 1) / .75 * (1 - .6 * clamp(WX.rain || 0, 0, 1));   // viento del clima (mojada flamea menos)
+      const flutter = (Math.sin(T * (17 + vto * 8) + 1) + Math.sin(T * 11.3)) * .5 * Math.max(clamp(sp / 9, 0, 1), vto * .8) * .07 * loose;   // aletea al correr o con viento
+      const lift = (clamp(sp * .022, 0, .26) + vto * .14 * (.6 + .4 * Math.sin(T * 1.7))) * loose;   // el viento la levanta (con ráfagas)
       const u = C.u, arc = Math.sin(Math.PI * u);   // al subir da un arco: sube y pasa por encima de la cabeza
       C.pivot.position.set(0, (lerp(OFF.y, ON.y, u) + arc * 3.5) * PX + C.by * PX * .5 * loose, (lerp(OFF.z, ON.z, u) + arc * 1.2) * PX);
       C.pivot.rotation.set(lerp(OFF.rx, ON.rx, u) + (C.rx + lift + flutter) * (1 - .85 * u), 0, C.rz * (1 - .7 * u));
@@ -88,5 +89,7 @@
       }
     }
     A.CAPUCHA = { update, force(f, v) { f.capForce = v; } };
+    // se registra en el sistema de accesorios (js/accesorios.js): game.js la actualiza desde ahí
+    (window.CF_ACCESORIOS_DEFS = window.CF_ACCESORIOS_DEFS || []).push({ id: 'capucha', personaje: 'javi', update: (f, m, dt, T) => update(f, m, dt, T) });
   }
 });

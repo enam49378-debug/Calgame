@@ -1,0 +1,322 @@
+/* ======================================================================
+   EFECTOS DE LA FICHA · estilo Boceto
+   Rehace lo que se ve en el perfil con sesión iniciada y en la vista previa del vestidor:
+   temas (fondo y textura), auras, decoración del avatar, nombre, marco de la ficha y efecto del banner.
+   El avatar ahora es CUADRADO (136 px), así que todo se dibuja en una caja de 172 px alrededor (18 px de margen).
+   Va después de ui_boceto.css. Solo se aplica dentro de .bk-cl-perfil (cuenta + vestidor).
+   Las partículas que flotan por toda la ficha (.pf-fx) siguen en perfil.css.
+   ====================================================================== */
+@property --fa { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+
+html body.cf-beta #acctdlg .bk-cl-perfil {
+  --fondo: var(--profile-bg, #1f2025);
+  --panel: color-mix(in srgb, var(--fondo) 55%, #000);
+
+  /* ============================== TEMAS ============================== */
+  .acct-card, .pe-preview {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--pf-c2, var(--pa)) 18%, var(--fondo)) 0%, var(--fondo) 48%) !important;
+  }
+  .acct-card::after, .pe-preview::after { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: .9; }
+  /* medianoche: cuadrícula tenue que se desplaza */
+  :is(.acct-card, .pe-preview):is([data-theme="midnight"], :not([data-theme]))::after {
+    background: linear-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px) 0 0 / 28px 28px;
+    -webkit-mask: linear-gradient(180deg, transparent 20%, #000 60%); mask: linear-gradient(180deg, transparent 20%, #000 60%); animation: pfTemaGrid 14s linear infinite;
+  }
+  /* cristal: destello diagonal que cruza la ficha */
+  :is(.acct-card, .pe-preview)[data-theme="glass"]::after {
+    background: linear-gradient(115deg, transparent 38%, rgba(190, 240, 255, .10) 46%, rgba(190, 240, 255, .03) 52%, transparent 60%) 0 0 / 260% 100%; animation: pfTemaBrillo 7s ease-in-out infinite;
+  }
+  /* sakura: puntitos rosados en diagonal */
+  :is(.acct-card, .pe-preview)[data-theme="sakura"]::after {
+    background: radial-gradient(circle, rgba(255, 170, 205, .16) 0 2px, transparent 2.5px) 0 0 / 34px 34px, radial-gradient(circle, rgba(255, 170, 205, .09) 0 1.5px, transparent 2px) 17px 17px / 34px 34px;
+    animation: pfTemaDiag 30s linear infinite;
+  }
+  /* océano: olas finas que suben */
+  :is(.acct-card, .pe-preview)[data-theme="ocean"]::after {
+    background: repeating-radial-gradient(ellipse 70px 14px at 50% 100%, transparent 0 12px, rgba(120, 220, 230, .09) 13px 14px) 0 0 / 100% 28px; animation: pfTemaOla 9s linear infinite;
+  }
+  /* ascua: rayas cálidas y brillo abajo */
+  :is(.acct-card, .pe-preview)[data-theme="ember"]::after {
+    background: repeating-linear-gradient(-45deg, rgba(255, 150, 90, .06) 0 2px, transparent 2px 16px), linear-gradient(0deg, rgba(255, 90, 40, .16), transparent 40%);
+  }
+  /* monocromo: líneas de monitor */
+  :is(.acct-card, .pe-preview)[data-theme="mono"]::after {
+    background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .045) 0 1px, transparent 1px 4px); animation: pfTemaScan 6s linear infinite;
+  }
+  .public-stats > div, .pf-more, .profile-extras:not(:empty) { background: var(--panel) !important; }
+  .pf-chips span, .pf-main { background: color-mix(in srgb, var(--fondo) 85%, #000) !important; }
+
+  /* ============================== AURAS (borde del avatar) ============================== */
+  .public-head > img.profile-avatar:not([data-aura="none"]) {
+    outline: 3px solid var(--aura-a) !important; outline-offset: 7px !important; animation: pfAura 3s ease-in-out infinite alternate !important;
+    box-shadow: 8px 8px 0 rgba(0, 0, 0, .45), 0 0 26px color-mix(in srgb, var(--aura-a) 40%, transparent) !important;
+  }
+  .public-head > img.profile-avatar[data-aura="flame"] { animation: pfAuraFuego 1.1s steps(2, end) infinite !important; }
+  .public-head > img.profile-avatar[data-aura="electric"] { animation: pfAuraRayo 2.2s steps(1, end) infinite !important; }
+  .public-head > img.profile-avatar[data-aura="gold"] { animation: pfAuraOro 2.6s ease-in-out infinite !important; }
+  .public-head > img.profile-avatar[data-aura="frost"] { animation: pfAuraHielo 4.5s ease-in-out infinite !important; }
+  .public-head > img.profile-avatar[data-aura="void"] { animation: pfAuraVacio 3.4s ease-in-out infinite !important; }
+
+  /* ============================== NOMBRE ============================== */
+  .acct-card:is([data-nf="neon"], [data-nf="arcoiris"], [data-nf="dorado"], [data-nf="glitch"]) h2,
+  .pe-preview:is([data-nf="neon"], [data-nf="arcoiris"], [data-nf="dorado"], [data-nf="glitch"]) h2 {
+    font: 700 clamp(22px, 2.3vw, 29px)/1.12 var(--body) !important; letter-spacing: .12em !important; text-transform: uppercase; font-style: normal !important; -webkit-text-stroke: 0 !important; transform: none; overflow-wrap: anywhere;
+  }
+  :is(.acct-card, .pe-preview)[data-nf="neon"] h2 { color: #fff !important; text-shadow: 0 0 4px #fff, 0 0 12px var(--pa), 0 0 28px var(--pa), 0 0 54px var(--pa) !important; animation: pfNeonTubo 4s linear infinite !important; }
+  :is(.acct-card, .pe-preview)[data-nf="arcoiris"] h2 {
+    background: linear-gradient(90deg, #ff6b9d, #ffd166, #8ef08a, #7ee0ff, #b39dff, #ff6b9d) 0 0 / 220% 100% !important; -webkit-background-clip: text !important; background-clip: text !important;
+    color: transparent !important; text-shadow: none !important; filter: drop-shadow(3px 3px 0 rgba(0, 0, 0, .6)) !important; animation: pfRain 3.2s linear infinite !important;
+  }
+  :is(.acct-card, .pe-preview)[data-nf="dorado"] h2 {
+    background: linear-gradient(105deg, #b9780f 0%, #ffd75a 22%, #fff8d2 34%, #ffd75a 46%, #b9780f 62%, #ffe58a 80%, #b9780f 100%) 0 0 / 250% 100% !important; -webkit-background-clip: text !important; background-clip: text !important;
+    color: transparent !important; text-shadow: none !important; filter: drop-shadow(2px 3px 0 #3a2300) !important; animation: pfOroBrillo 3.6s ease-in-out infinite !important;
+  }
+  :is(.acct-card, .pe-preview)[data-nf="glitch"] h2 { color: #fff !important; animation: pfGlitchFuerte 3.2s steps(1) infinite !important; }
+
+  /* ============================== MARCO DE LA FICHA ============================== */
+  .acct-card[data-frame]:not([data-frame="none"])::before, .pe-preview[data-frame]:not([data-frame="none"])::before {
+    content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none; border-radius: 0; border: 0; box-shadow: none;
+    padding: var(--fw, 5px); background: var(--fb, none); animation: var(--fan, none);
+    -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude;
+  }
+  /* cómic pop: amarillo y negro con puntos de semitono */
+  :is(.acct-card, .pe-preview)[data-frame="comic"] { --fw: 7px; --fb: repeating-linear-gradient(135deg, #ffd700 0 14px, #111 14px 20px); --fan: pfMarcoSlide 2.4s linear infinite; }
+  /* garabatos: línea rosa entrecortada que "tiembla" */
+  :is(.acct-card, .pe-preview)[data-frame="garabatos"] { --fw: 5px; --fb: repeating-linear-gradient(90deg, #ff9ec4 0 16px, transparent 16px 24px), repeating-linear-gradient(0deg, #ff9ec4 0 16px, transparent 16px 24px); --fan: pfMarcoTiembla .9s steps(2) infinite; }
+  /* graffiti: spray de neones que gira */
+  :is(.acct-card, .pe-preview)[data-frame="graffiti"] { --fw: 6px; --fb: conic-gradient(from var(--fa), #00f5d4, #ff007f, #ffe600, #00f5d4); --fan: pfMarcoGira 5s linear infinite; }
+  /* forja: lava que corre */
+  :is(.acct-card, .pe-preview)[data-frame="ember"] { --fw: 6px; --fb: linear-gradient(120deg, #f04b27, #ffb667, #ff7a2f, #f04b27, #ffb667) 0 0 / 300% 300%; --fan: pfMarcoLava 3.2s linear infinite; }
+  /* escarcha: hielo con destello que pasa */
+  :is(.acct-card, .pe-preview)[data-frame="frost"] { --fw: 5px; --fb: linear-gradient(115deg, #53bff2 0 30%, #ffffff 46%, #53bff2 62% 100%) 0 0 / 300% 100%; --fan: pfMarcoLava 3.6s ease-in-out infinite; }
+  /* circuito: luz verde que recorre el borde */
+  :is(.acct-card, .pe-preview)[data-frame="neon"] { --fw: 4px; --fb: conic-gradient(from var(--fa), #2c3a12 0 55%, #bfff63 75%, #2c3a12 90%); --fan: pfMarcoGira 3.4s linear infinite; }
+  .acct-card[data-frame]:not([data-frame="none"])::after, .pe-preview[data-frame]:not([data-frame="none"])::after { box-shadow: inset 0 0 40px color-mix(in srgb, var(--pa) 16%, transparent); }
+
+  /* ============================== EFECTO DEL BANNER ============================== */
+  .public-banner[data-effect]:not([data-effect="none"])::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background-repeat: repeat; mix-blend-mode: normal; }
+  .public-banner[data-effect="comic"]::before {
+    background: radial-gradient(circle, rgba(255, 215, 0, .8) 0 2.2px, transparent 2.8px) 0 0 / 12px 12px, repeating-conic-gradient(from 0deg at 80% 120%, rgba(255, 255, 255, .28) 0 3deg, transparent 3deg 12deg);
+    -webkit-mask: linear-gradient(120deg, transparent 20%, #000 90%); mask: linear-gradient(120deg, transparent 20%, #000 90%); animation: pfBnComic 3s linear infinite;
+  }
+  .public-banner[data-effect="garabatos"]::before {
+    background: repeating-linear-gradient(-12deg, transparent 0 18px, rgba(255, 158, 196, .55) 18px 20px, transparent 20px 38px), radial-gradient(circle, rgba(255, 230, 128, .8) 0 2px, transparent 3px) 0 0 / 26px 26px;
+    animation: pfBnTiembla 1.2s steps(3) infinite;
+  }
+  .public-banner[data-effect="graffiti"]::before {
+    background: radial-gradient(circle at 18% 30%, rgba(0, 245, 212, .6) 0 14px, transparent 15px), radial-gradient(circle at 70% 60%, rgba(255, 0, 127, .55) 0 18px, transparent 19px), radial-gradient(circle at 46% 22%, rgba(255, 230, 0, .5) 0 9px, transparent 10px),
+      radial-gradient(circle, rgba(255, 255, 255, .5) 0 1.2px, transparent 2px) 0 0 / 16px 16px; background-repeat: no-repeat, no-repeat, no-repeat, repeat; animation: pfBnSpray 6s ease-in-out infinite alternate;
+  }
+  .public-banner[data-effect="embers"]::before {
+    background: linear-gradient(0deg, rgba(255, 90, 30, .38), transparent 55%), radial-gradient(circle, #ffebaf 0 1px, rgba(255, 101, 49, .45) 2px, transparent 4px) 0 0 / 53px 61px, radial-gradient(circle, #ff9a52 0 1.4px, transparent 3px) 0 0 / 91px 83px,
+      radial-gradient(circle, #fff 0 1px, transparent 2px) 0 0 / 37px 47px; animation: pfBnBrasas 5s linear infinite;
+  }
+  .public-banner[data-effect="scan"]::before {
+    background: linear-gradient(transparent 40%, rgba(150, 255, 160, .5) 49.5%, rgba(150, 255, 200, .15) 50.5%, transparent 60%) 0 0 / 100% 220px, linear-gradient(rgba(120, 255, 180, .08) 1px, transparent 1px) 0 0 / 100% 6px, linear-gradient(90deg, rgba(120, 255, 180, .06) 1px, transparent 1px) 0 0 / 24px 100%;
+    animation: pfBnScan 3.4s linear infinite;
+  }
+  .public-banner[data-effect="aurora"]::before {
+    background: radial-gradient(ellipse 60% 70% at 25% 60%, rgba(97, 255, 233, .6), transparent 70%), radial-gradient(ellipse 55% 80% at 70% 40%, rgba(186, 105, 255, .6), transparent 70%), radial-gradient(ellipse 40% 60% at 50% 100%, rgba(120, 255, 160, .4), transparent 70%);
+    background-size: 160% 160%; mix-blend-mode: screen; filter: blur(6px); animation: pfBnAurora 7s ease-in-out infinite alternate;
+  }
+
+  /* ============================== DECORACIÓN DEL AVATAR ============================== */
+  .public-head { position: relative; }
+  .public-head > img { justify-self: start !important; margin: 0 !important; }
+  .pe-preview .public-head { padding: 0 34px !important; margin-top: -68px !important; }
+  .pe-preview .public-identity { padding: 0 !important; margin-top: 16px !important; }
+  .pe-preview .pf-deco { left: 16px; }   /* en la vista previa el avatar empieza 34 px adentro */
+  .pf-deco { position: absolute !important; left: -18px; top: -18px; width: 172px; height: 172px; margin: 0 !important; z-index: 4; pointer-events: none; animation: none; transform: none; grid-area: auto; justify-self: auto; align-self: auto; }
+  .pf-deco i, .pf-deco::before, .pf-deco::after { all: unset; display: none; box-sizing: border-box; }
+  .pf-deco i, .pf-deco::before, .pf-deco::after { position: absolute; }
+
+  /* --- CÓMIC POP: marco amarillo con sombra dura y estallido ¡! --- */
+  .pf-deco[data-deco="comic"]::before { content: ""; display: block; inset: 10px; border: 5px solid #ffd700; box-shadow: 6px 6px 0 #111, inset 0 0 0 2px #111; animation: pfDcWobble 1.8s steps(2) infinite; }
+  .pf-deco[data-deco="comic"]::after {
+    content: "¡!"; display: grid; place-items: center; right: -12px; top: -8px; width: 52px; height: 52px; background: #ff2d55; color: #fff; font: 900 20px var(--body); filter: drop-shadow(3px 3px 0 #111);
+    clip-path: polygon(50% 0, 62% 22%, 86% 8%, 80% 34%, 100% 42%, 80% 60%, 92% 84%, 66% 78%, 54% 100%, 40% 80%, 14% 94%, 22% 66%, 0 52%, 22% 40%, 12% 14%, 38% 24%); animation: pfDcPop 1.2s ease-in-out infinite alternate;
+  }
+  .pf-deco[data-deco="comic"] i:nth-child(1) { display: block; left: 2px; bottom: 6px; width: 16px; height: 16px; background: #00f5d4; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); animation: pfDcSpin 3s linear infinite; }
+  .pf-deco[data-deco="comic"] i:nth-child(2) { display: block; right: 4px; bottom: 4px; width: 14px; height: 14px; background: #fff; clip-path: polygon(50% 0, 100% 100%, 0 100%); animation: pfDcSpin 4s linear infinite reverse; }
+
+  /* --- GARABATOS: líneas hechas a mano --- */
+  .pf-deco[data-deco="garabatos"]::before { content: ""; display: block; inset: 10px; border: 4px dashed #ff9ec4; border-radius: 6px 14px 8px 16px / 14px 6px 16px 8px; animation: pfDcWobbleSuave 2.4s ease-in-out infinite alternate; }
+  .pf-deco[data-deco="garabatos"]::after { content: ""; display: block; inset: 2px 2px 2px 2px; border: 2px dotted #ffe680; border-radius: 14px 6px 16px 8px / 6px 14px 8px 16px; opacity: .8; animation: pfDcWobbleSuave 3s ease-in-out infinite alternate-reverse; }
+  .pf-deco[data-deco="garabatos"] i:nth-child(1) { display: block; left: -6px; top: 0; width: 22px; height: 22px; background: #ffd166; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: pfDcBote 1.6s ease-in-out infinite; }
+  .pf-deco[data-deco="garabatos"] i:nth-child(2) { display: block; right: -4px; top: 10px; width: 20px; height: 18px; background: #ff6b9d; clip-path: polygon(50% 88%, 6% 48%, 6% 22%, 24% 6%, 50% 24%, 76% 6%, 94% 22%, 94% 48%); animation: pfDcBote 1.9s ease-in-out infinite .3s; }
+  .pf-deco[data-deco="garabatos"] i:nth-child(3) { display: block; left: 14px; bottom: -2px; width: 16px; height: 16px; border: 3px solid #7ee0ff; border-radius: 50%; animation: pfDcBote 2.1s ease-in-out infinite .6s; }
+  .pf-deco[data-deco="garabatos"] i:nth-child(4) { display: block; right: 18px; bottom: -4px; width: 20px; height: 8px; border-bottom: 3px solid #fff; border-radius: 0 0 20px 20px; transform: rotate(-8deg); }
+
+  /* --- GRAFFITI: marco de spray con chorreras --- */
+  .pf-deco[data-deco="graffiti"]::before {
+    content: ""; display: block; inset: 10px; padding: 6px; background: conic-gradient(from var(--fa), #00f5d4, #ff007f, #ffe600, #00f5d4); animation: pfMarcoGira 4s linear infinite;
+    -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  }
+  .pf-deco[data-deco="graffiti"]::after { content: ""; display: block; inset: 4px; border: 2px solid rgba(255, 255, 255, .35); filter: blur(1px); }
+  .pf-deco[data-deco="graffiti"] i:nth-child(1) { display: block; left: 36px; bottom: -8px; width: 9px; height: 30px; background: #ff007f; border-radius: 0 0 6px 6px; transform-origin: top; animation: pfDcChorrea 2.4s ease-in-out infinite; }
+  .pf-deco[data-deco="graffiti"] i:nth-child(2) { display: block; left: 92px; bottom: -14px; width: 8px; height: 38px; background: #00f5d4; border-radius: 0 0 6px 6px; transform-origin: top; animation: pfDcChorrea 3s ease-in-out infinite .5s; }
+  .pf-deco[data-deco="graffiti"] i:nth-child(3) { display: block; right: 22px; bottom: -6px; width: 9px; height: 26px; background: #ffe600; border-radius: 0 0 6px 6px; transform-origin: top; animation: pfDcChorrea 2.8s ease-in-out infinite 1s; }
+  .pf-deco[data-deco="graffiti"] i:nth-child(4) { display: block; right: 2px; top: 20px; width: 14px; height: 14px; background: #ff007f; border-radius: 50%; box-shadow: 14px 10px 0 -3px #00f5d4, -6px 16px 0 -4px #ffe600; }
+
+  /* --- CYBER GLITCH: esquinas, línea de escaneo y marco que se corta --- */
+  .pf-deco[data-deco="cyber"]::before { content: ""; display: block; inset: 12px; border: 2px solid #00f5d4; box-shadow: 0 0 14px #00f5d4, inset 0 0 14px rgba(0, 245, 212, .25); animation: pfDcGlitch 2.8s steps(1) infinite; }
+  .pf-deco[data-deco="cyber"]::after { content: ""; display: block; left: 18px; right: 18px; top: 18px; height: 3px; background: linear-gradient(90deg, transparent, #ff007f, transparent); box-shadow: 0 0 12px #ff007f; animation: pfDcScan 2.6s ease-in-out infinite; }
+  .pf-deco[data-deco="cyber"] i:nth-child(-n+4) { display: block; width: 22px; height: 22px; border: 4px solid #ffd400; animation: pfDcPulso 1.5s ease-in-out infinite; }
+  .pf-deco[data-deco="cyber"] i:nth-child(1) { left: 4px; top: 4px; border-right: 0; border-bottom: 0; }
+  .pf-deco[data-deco="cyber"] i:nth-child(2) { right: 4px; top: 4px; border-left: 0; border-bottom: 0; }
+  .pf-deco[data-deco="cyber"] i:nth-child(3) { left: 4px; bottom: 4px; border-right: 0; border-top: 0; }
+  .pf-deco[data-deco="cyber"] i:nth-child(4) { right: 4px; bottom: 4px; border-left: 0; border-top: 0; }
+
+  /* --- ESTRELLITAS: destellos que brillan por turnos --- */
+  .pf-deco[data-deco="sparkles"]::before { content: ""; display: block; inset: 12px; border: 2px solid rgba(255, 230, 128, .85); box-shadow: 0 0 22px 2px rgba(255, 158, 196, .55), inset 0 0 16px rgba(255, 230, 128, .3); animation: pfDcPulso 2.4s ease-in-out infinite; }
+  .pf-deco[data-deco="sparkles"] i:nth-child(-n+5) { display: block; width: 24px; height: 24px; background: #ffe680; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); filter: drop-shadow(0 0 6px #fff); animation: pfDcTwinkle 2.2s ease-in-out infinite; }
+  .pf-deco[data-deco="sparkles"] i:nth-child(1) { left: -4px; top: 10px; }
+  .pf-deco[data-deco="sparkles"] i:nth-child(2) { right: -2px; top: 26px; background: #ff9ec4; animation-delay: .5s; width: 18px; height: 18px; }
+  .pf-deco[data-deco="sparkles"] i:nth-child(3) { left: 8px; bottom: 2px; background: #8ef0ba; animation-delay: 1s; width: 18px; height: 18px; }
+  .pf-deco[data-deco="sparkles"] i:nth-child(4) { right: 6px; bottom: -4px; background: #7ee0ff; animation-delay: 1.5s; }
+  .pf-deco[data-deco="sparkles"] i:nth-child(5) { left: 76px; top: -8px; background: #fff; animation-delay: .8s; width: 16px; height: 16px; }
+
+  /* --- ÓRBITA: dos satélites giran alrededor --- */
+  .pf-deco[data-deco="orbita"]::before { content: ""; display: block; inset: 8px; border: 2px dashed color-mix(in srgb, var(--pa) 75%, #fff); border-radius: 50%; animation: pfDcSpin 24s linear infinite; }
+  .pf-deco[data-deco="orbita"]::after { content: ""; display: block; inset: 14px; border: 1px solid color-mix(in srgb, var(--pa) 50%, transparent); }
+  .pf-deco[data-deco="orbita"] i:nth-child(-n+3) { display: block; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px; background: #fff; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); filter: drop-shadow(0 0 6px var(--pa)); animation: pfDcOrbita 6s linear infinite; }
+  .pf-deco[data-deco="orbita"] i:nth-child(2) { animation-delay: -2s; background: var(--pa); }
+  .pf-deco[data-deco="orbita"] i:nth-child(3) { animation-delay: -4s; width: 9px; height: 9px; margin: -4.5px; }
+
+  /* --- ANILLO DE FUEGO: aro de llamas que gira y lenguas que suben --- */
+  .pf-deco[data-deco="fuego"]::before {
+    content: ""; display: block; inset: 10px; padding: 7px; background: conic-gradient(from var(--fa), #ff3d00, #ffb300, #ff6d00, #ffe066, #ff3d00); animation: pfMarcoGira 2.6s linear infinite;
+    -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  }
+  .pf-deco[data-deco="fuego"]::after { content: ""; display: block; inset: 10px; box-shadow: 0 0 30px 6px rgba(255, 109, 0, .55); animation: pfDcPulso 1.2s ease-in-out infinite; }
+  .pf-deco[data-deco="fuego"] i:nth-child(-n+5) { display: block; bottom: calc(100% - 20px); width: 22px; height: 38px; background: linear-gradient(0deg, #ff3d00, #ffb300 60%, #fff3a0); clip-path: polygon(50% 0, 78% 38%, 100% 80%, 70% 100%, 30% 100%, 0 80%, 22% 38%); transform-origin: bottom; animation: pfDcLlama 0.9s ease-in-out infinite alternate; }
+  .pf-deco[data-deco="fuego"] i:nth-child(1) { left: 24px; height: 30px; }
+  .pf-deco[data-deco="fuego"] i:nth-child(2) { left: 52px; animation-delay: .2s; height: 44px; }
+  .pf-deco[data-deco="fuego"] i:nth-child(3) { left: 82px; animation-delay: .4s; }
+  .pf-deco[data-deco="fuego"] i:nth-child(4) { left: 112px; animation-delay: .1s; height: 32px; }
+  .pf-deco[data-deco="fuego"] i:nth-child(5) { left: 138px; animation-delay: .3s; height: 24px; width: 18px; }
+
+  /* --- NEÓN: tubo de luz con parpadeo --- */
+  .pf-deco[data-deco="neon"]::before { content: ""; display: block; inset: 11px; border: 4px solid #fff; box-shadow: 0 0 6px var(--pa), 0 0 18px var(--pa), 0 0 40px var(--pa), inset 0 0 14px var(--pa); animation: pfNeonTubo 4.5s linear infinite; }
+  .pf-deco[data-deco="neon"]::after { content: ""; display: block; inset: 3px; border: 1px solid color-mix(in srgb, var(--pa) 60%, transparent); box-shadow: 0 0 12px var(--pa); animation: pfNeonTubo 4.5s linear infinite 1.1s; }
+
+  /* --- CORONA --- */
+  .pf-deco[data-deco="corona"]::before {
+    content: ""; display: block; left: 50%; top: -22px; width: 84px; height: 54px; margin-left: -42px; background: linear-gradient(180deg, #fff3b0, #ffd54f 40%, #c98a12); filter: drop-shadow(3px 3px 0 rgba(0, 0, 0, .55));
+    clip-path: polygon(0 100%, 0 22%, 22% 56%, 50% 0, 78% 56%, 100% 22%, 100% 100%); animation: pfDcFlota 2.6s ease-in-out infinite;
+  }
+  .pf-deco[data-deco="corona"]::after { content: ""; display: block; left: 50%; top: 16px; width: 12px; height: 12px; margin-left: -6px; background: #ff2d55; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); filter: drop-shadow(0 0 6px #ff2d55); animation: pfDcFlota 2.6s ease-in-out infinite, pfDcTwinkle 1.8s ease-in-out infinite; }
+  .pf-deco[data-deco="corona"] i:nth-child(1) { display: block; left: 38px; top: 6px; width: 8px; height: 8px; background: #7ee0ff; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); animation: pfDcFlota 2.6s ease-in-out infinite, pfDcTwinkle 2.2s ease-in-out infinite .4s; }
+  .pf-deco[data-deco="corona"] i:nth-child(2) { display: block; right: 38px; top: 6px; width: 8px; height: 8px; background: #8ef08a; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); animation: pfDcFlota 2.6s ease-in-out infinite, pfDcTwinkle 2.2s ease-in-out infinite .9s; }
+
+  /* --- OREJAS DE GATO --- */
+  .pf-deco[data-deco="orejas"]::before, .pf-deco[data-deco="orejas"]::after { content: ""; display: block; top: -16px; width: 50px; height: 56px; background: linear-gradient(180deg, #ffd0de, #e8829f); clip-path: polygon(0 100%, 12% 0, 100% 100%); filter: drop-shadow(3px 3px 0 rgba(0, 0, 0, .5)); }
+  .pf-deco[data-deco="orejas"]::before { left: 14px; transform-origin: bottom left; animation: pfDcOreja 4s ease-in-out infinite; }
+  .pf-deco[data-deco="orejas"]::after { right: 14px; transform: scaleX(-1); transform-origin: bottom right; animation: pfDcOreja2 4s ease-in-out infinite .5s; }
+  .pf-deco[data-deco="orejas"] i:nth-child(1), .pf-deco[data-deco="orejas"] i:nth-child(2) { display: block; top: 0; width: 22px; height: 28px; background: #7a2f4b; clip-path: polygon(0 100%, 18% 0, 100% 100%); }
+  .pf-deco[data-deco="orejas"] i:nth-child(1) { left: 28px; }
+  .pf-deco[data-deco="orejas"] i:nth-child(2) { right: 28px; transform: scaleX(-1); }
+
+  /* --- HALO --- */
+  .pf-deco[data-deco="halo"]::before { content: ""; display: block; left: 50%; top: -22px; width: 100px; height: 26px; margin-left: -50px; border: 6px solid #ffe680; border-radius: 50%; box-shadow: 0 0 16px 2px #ffe680, inset 0 0 10px #fff3b0; animation: pfDcFlota 3s ease-in-out infinite; }
+  .pf-deco[data-deco="halo"]::after { content: ""; display: block; inset: 14px; box-shadow: 0 0 36px 4px rgba(255, 230, 128, .35), inset 0 0 22px rgba(255, 230, 128, .2); animation: pfDcPulso 3s ease-in-out infinite; }
+
+  /* --- PÉTALOS: caen alrededor del avatar --- */
+  .pf-deco[data-deco="petalos"]::before { content: ""; display: block; inset: 11px; border: 2px solid rgba(255, 158, 196, .85); box-shadow: 0 0 18px rgba(255, 158, 196, .45); }
+  .pf-deco[data-deco="petalos"] i:nth-child(-n+6) { display: block; top: -6px; width: 16px; height: 11px; background: linear-gradient(135deg, #ffe0ea, #ff9ec4); border-radius: 0 100% 0 100%; opacity: 0; animation: pfDcPetalo 5s ease-in-out infinite; }
+  .pf-deco[data-deco="petalos"] i:nth-child(1) { left: 6px; }
+  .pf-deco[data-deco="petalos"] i:nth-child(2) { left: 40px; animation-delay: -1.2s; }
+  .pf-deco[data-deco="petalos"] i:nth-child(3) { left: 76px; animation-delay: -2.4s; }
+  .pf-deco[data-deco="petalos"] i:nth-child(4) { left: 112px; animation-delay: -3.6s; }
+  .pf-deco[data-deco="petalos"] i:nth-child(5) { left: 142px; animation-delay: -.6s; }
+  .pf-deco[data-deco="petalos"] i:nth-child(6) { left: 58px; animation-delay: -4.2s; }
+
+  /* --- MARCO PIXEL: esquinas escalonadas que parpadean --- */
+  .pf-deco[data-deco="pixel"]::before {
+    content: ""; display: block; inset: 8px; background: var(--pa); box-shadow: 6px 6px 0 #111;
+    clip-path: polygon(0 12px, 6px 12px, 6px 6px, 12px 6px, 12px 0, calc(100% - 12px) 0, calc(100% - 12px) 6px, calc(100% - 6px) 6px, calc(100% - 6px) 12px, 100% 12px, 100% calc(100% - 12px), calc(100% - 6px) calc(100% - 12px), calc(100% - 6px) calc(100% - 6px), calc(100% - 12px) calc(100% - 6px), calc(100% - 12px) 100%, 12px 100%, 12px calc(100% - 6px), 6px calc(100% - 6px), 6px calc(100% - 12px), 0 calc(100% - 12px));
+    -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; padding: 8px;
+  }
+  .pf-deco[data-deco="pixel"] i:nth-child(-n+4) { display: block; width: 14px; height: 14px; background: #fff; animation: pfDcPixel 1.6s steps(1) infinite; }
+  .pf-deco[data-deco="pixel"] i:nth-child(1) { left: 2px; top: 2px; }
+  .pf-deco[data-deco="pixel"] i:nth-child(2) { right: 2px; top: 2px; animation-delay: .4s; }
+  .pf-deco[data-deco="pixel"] i:nth-child(3) { right: 2px; bottom: 2px; animation-delay: .8s; }
+  .pf-deco[data-deco="pixel"] i:nth-child(4) { left: 2px; bottom: 2px; animation-delay: 1.2s; }
+
+  /* ============================== MUESTRAS DEL VESTIDOR (cuadradas) ============================== */
+  .pe-decos [data-choice]::before { border-radius: 0 !important; }
+  .pe-decos [data-choice="orbita"]::before { border-radius: 50% !important; }
+  .pe-decos [data-choice]::before, .pe-cardfx [data-choice]::before { width: 100%; height: 26px; justify-self: stretch; margin-bottom: 8px; }
+  .pe-decos button.on::before { box-shadow: 0 0 0 3px #111 !important; }
+  .pe-themes [data-choice="midnight"] { box-shadow: inset 0 -4px 0 #6c75ff !important; }
+  .pe-themes [data-choice="glass"] { box-shadow: inset 0 -4px 0 #63d6ed !important; }
+  .pe-themes [data-choice="sakura"] { box-shadow: inset 0 -4px 0 #ff9ec4 !important; }
+  .pe-themes [data-choice="ocean"] { box-shadow: inset 0 -4px 0 #35b6b4 !important; }
+  .pe-themes [data-choice="ember"] { box-shadow: inset 0 -4px 0 #ff7a2f !important; }
+  .pe-themes [data-choice="mono"] { box-shadow: inset 0 -4px 0 #b0b0b0 !important; }
+}
+
+/* ============================== ANIMACIONES ============================== */
+@keyframes pfTemaGrid { to { background-position: 28px 28px, 28px 28px; } }
+@keyframes pfTemaBrillo { 0%, 20% { background-position: 130% 0; } 70%, 100% { background-position: -30% 0; } }
+@keyframes pfTemaDiag { to { background-position: 34px 34px, 51px 51px; } }
+@keyframes pfTemaOla { to { background-position: 0 28px; } }
+@keyframes pfTemaScan { to { background-position: 0 8px; } }
+@keyframes pfAura { from { outline-color: var(--aura-a); } to { outline-color: var(--aura-b); box-shadow: 8px 8px 0 rgba(0, 0, 0, .45), 0 0 34px color-mix(in srgb, var(--aura-b) 55%, transparent); } }
+@keyframes pfAuraFuego { 0% { outline-color: var(--aura-a); box-shadow: 8px 8px 0 rgba(0, 0, 0, .45), 0 -8px 26px color-mix(in srgb, var(--aura-a) 55%, transparent); } 50% { outline-color: var(--aura-b); outline-offset: 9px; box-shadow: 8px 8px 0 rgba(0, 0, 0, .45), 0 -14px 34px color-mix(in srgb, var(--aura-b) 65%, transparent); } 100% { outline-color: var(--aura-a); } }
+@keyframes pfAuraRayo { 0%, 70%, 74%, 100% { outline-color: var(--aura-b); } 72%, 78% { outline-color: #fff; box-shadow: 8px 8px 0 rgba(0, 0, 0, .45), 0 0 36px #fff; } 76% { outline-color: var(--aura-a); } }
+@keyframes pfAuraOro { 0%, 100% { outline-color: #ffdb65; box-shadow: 8px 8px 0 rgba(0, 0, 0, .45), 0 0 18px rgba(255, 219, 101, .4); } 50% { outline-color: #fff1b8; box-shadow: 8px 8px 0 rgba(0, 0, 0, .45), 0 0 42px rgba(255, 190, 60, .7); } }
+@keyframes pfAuraHielo { 0%, 100% { outline-offset: 7px; } 50% { outline-offset: 11px; outline-color: #fff; } }
+@keyframes pfAuraVacio { 0%, 100% { outline-color: #6053c4; box-shadow: 8px 8px 0 rgba(0, 0, 0, .45), 0 0 14px rgba(96, 83, 196, .5); } 50% { outline-color: #be8dff; box-shadow: 8px 8px 0 rgba(0, 0, 0, .45), 0 0 44px rgba(190, 141, 255, .6); } }
+@keyframes pfNeonTubo { 0%, 18%, 22%, 62%, 66%, 100% { opacity: 1; } 20%, 64% { opacity: .55; } 21%, 65% { opacity: .9; } }
+@keyframes pfOroBrillo { 0% { background-position: 100% 0; } 60%, 100% { background-position: -80% 0; } }
+@keyframes pfGlitchFuerte { 0%, 84%, 100% { transform: none; text-shadow: 2px 0 #ff2d6f, -2px 0 #2de2ff; clip-path: none; } 86% { transform: translate(3px, -1px) skewX(-10deg); text-shadow: -4px 0 #ff2d6f, 4px 0 #2de2ff; clip-path: inset(0 0 55% 0); } 88% { transform: translate(-3px, 1px); text-shadow: 4px 0 #ff2d6f, -4px 0 #2de2ff; clip-path: inset(45% 0 0 0); } 91% { transform: skewX(8deg); clip-path: none; } }
+@keyframes pfMarcoGira { to { --fa: 360deg; } }
+@keyframes pfMarcoSlide { to { background-position: 28px 28px; } }
+@keyframes pfMarcoTiembla { 0% { transform: translate(0, 0); } 50% { transform: translate(1px, -1px); } 100% { transform: translate(-1px, 1px); } }
+@keyframes pfMarcoLava { to { background-position: 300% 0; } }
+@keyframes pfBnComic { to { background-position: 12px 12px, 0 0; } }
+@keyframes pfBnTiembla { 0% { transform: translate(0, 0); } 33% { transform: translate(2px, -2px); } 66% { transform: translate(-2px, 1px); } }
+@keyframes pfBnSpray { from { transform: translate(-10px, 4px) scale(1); } to { transform: translate(14px, -6px) scale(1.12); } }
+@keyframes pfBnBrasas { to { background-position: 0 0, 0 -122px, 0 -166px, 0 -94px; } }
+@keyframes pfBnScan { from { background-position: 0 -200px, 0 0, 0 0; } to { background-position: 0 240px, 0 12px, 0 0; } }
+@keyframes pfBnAurora { from { background-position: 0% 20%; opacity: .6; transform: scale(1); } to { background-position: 100% 80%; opacity: 1; transform: scale(1.12); } }
+@keyframes pfDcWobble { 0% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } 100% { transform: rotate(-1.5deg); } }
+@keyframes pfDcWobbleSuave { from { transform: rotate(-1.2deg) scale(1); } to { transform: rotate(1.2deg) scale(1.015); } }
+@keyframes pfDcPop { from { transform: scale(.9) rotate(-6deg); } to { transform: scale(1.12) rotate(6deg); } }
+@keyframes pfDcSpin { to { transform: rotate(360deg); } }
+@keyframes pfDcBote { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-6px) rotate(8deg); } }
+@keyframes pfDcChorrea { 0%, 100% { transform: scaleY(.55); } 55% { transform: scaleY(1.15); } }
+@keyframes pfDcGlitch { 0%, 90%, 100% { transform: none; border-color: #00f5d4; } 92% { transform: translate(-5px, 2px); border-color: #ff007f; } 95% { transform: translate(5px, -2px) skewX(6deg); } 97% { transform: translate(-2px, 0); border-color: #ffd400; } }
+@keyframes pfDcScan { 0%, 100% { top: 18px; opacity: 0; } 10%, 90% { opacity: 1; } 50% { top: calc(100% - 21px); } }
+@keyframes pfDcPulso { 50% { opacity: .55; } }
+@keyframes pfDcTwinkle { 0%, 100% { scale: .4; opacity: .3; } 50% { scale: 1.1; opacity: 1; } }
+@keyframes pfDcOrbita { from { transform: rotate(0) translateX(100px) rotate(0); } to { transform: rotate(360deg) translateX(100px) rotate(-360deg); } }
+@keyframes pfDcLlama { from { transform: scaleY(.8) skewX(-8deg); } to { transform: scaleY(1.15) skewX(8deg); } }
+@keyframes pfDcFlota { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes pfDcOreja { 0%, 88%, 100% { transform: rotate(0); } 92% { transform: rotate(-9deg); } 96% { transform: rotate(3deg); } }
+@keyframes pfDcOreja2 { 0%, 88%, 100% { transform: scaleX(-1) rotate(0); } 92% { transform: scaleX(-1) rotate(-9deg); } 96% { transform: scaleX(-1) rotate(3deg); } }
+@keyframes pfDcPetalo { 0% { transform: translate(0, 0) rotate(0); opacity: 0; } 12% { opacity: 1; } 50% { transform: translate(18px, 80px) rotate(160deg); } 88% { opacity: 1; } 100% { transform: translate(-6px, 170px) rotate(330deg); opacity: 0; } }
+@keyframes pfDcPixel { 0%, 49% { opacity: 1; } 50%, 100% { opacity: .15; } }
+
+body.cf-reducir #acctdlg .bk-cl-perfil :is(.pf-deco, .pf-deco i, .pf-deco::before, .pf-deco::after, .acct-card::after, .pe-preview::after, [data-frame]::before, [data-effect]::before, .public-head > img, .public-head h2) { animation: none !important; }
+
+/* ===== selector de banners (estilo boceto) ===== */
+html body #acctdlg .bnpick{display:flex;flex-direction:column;gap:0}
+html body #acctdlg .bnpick h3{margin:0 0 4px}
+html body #acctdlg .bnpick>small{display:block;margin-bottom:14px;opacity:.75}
+html body #acctdlg .bngrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 14px;max-height:50vh;overflow:auto;margin:0 0 16px;padding:4px 10px 10px 4px;scrollbar-width:thin;scrollbar-color:var(--bk-acc,#ffd400) #0006}
+html body #acctdlg .bngrid h4{grid-column:1/-1;margin:8px 0 0;padding:0 0 6px;font:800 12px var(--body,system-ui);letter-spacing:.24em;text-transform:uppercase;color:var(--bk-acc,#ffd400);border-bottom:2px solid #ffffff1f;display:flex;align-items:center;gap:10px}
+html body #acctdlg .bngrid h4::before{content:"";width:10px;height:10px;background:var(--bk-acc,#ffd400);transform:rotate(45deg)}
+html body #acctdlg .bngrid h4:first-child{margin-top:0}
+html body #acctdlg .bngrid button{height:auto;aspect-ratio:900/256;border:2px solid #000;border-radius:0;background-size:cover;background-position:center;position:relative;padding:0;cursor:pointer;overflow:hidden;box-shadow:4px 4px 0 #000;transition:transform .16s var(--bk-ease,ease),box-shadow .16s var(--bk-ease,ease),filter .16s;filter:saturate(.92) brightness(.93)}
+html body #acctdlg .bngrid button:hover,html body #acctdlg .bngrid button:focus-visible{transform:translate(-3px,-3px);box-shadow:7px 7px 0 var(--bk-acc,#ffd400);filter:none;outline:none;z-index:2}
+html body #acctdlg .bngrid button span{left:0;right:auto;bottom:0;max-width:100%;padding:3px 10px 3px 8px;background:#0b0c12ee;color:#fff;font:800 11px var(--body,system-ui);letter-spacing:.06em;text-transform:uppercase;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 100%,0 100%);border-top:2px solid #000}
+html body #acctdlg .bngrid button i{position:absolute;right:6px;top:6px;width:22px;height:22px;display:none;place-items:center;background:var(--bk-acc,#ffd400);color:#000;font:900 14px/1 var(--body,system-ui);border:2px solid #000;font-style:normal;box-shadow:2px 2px 0 #000;transform:rotate(6deg)}
+html body #acctdlg .bngrid button.on{border-color:var(--bk-acc,#ffd400);box-shadow:4px 4px 0 var(--bk-acc,#ffd400);filter:none}
+html body #acctdlg .bngrid button.on i{display:grid}
+html body #acctdlg .bngrid button.on span{background:var(--bk-acc,#ffd400);color:#000;border-top-color:#000}
+html body #acctdlg .bnpick .sec{margin:0}
+html body #acctdlg .bnpick #bn-up{border-style:dashed}
+@media (max-width:640px){html body #acctdlg .bngrid{grid-template-columns:repeat(2,minmax(0,1fr))}}

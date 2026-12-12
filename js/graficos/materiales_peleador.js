@@ -95,7 +95,7 @@ window.CF_GRAFICOS.crearMaterialesPeleador = function crearMaterialesPeleador(de
   // ================= Modelo del jugador (1px = 1/16) =================
   const PX = 1 / 16;
   // sombreado suave y contorno ultrafino casi imperceptible estilo Battlegrounds (cero borde grueso cómic)
-  const TOON_GRAD = (() => { const t = new THREE.DataTexture(new Uint8Array([92, 152, 212, 255]), 4, 1, THREE.LuminanceFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; })();
+  const TOON_GRAD = (() => { const t = new THREE.DataTexture(new Uint8Array([92, 152, 212, 255]), 4, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; })();
   const OUTLINE_MAT = new THREE.MeshBasicMaterial({ color: 0x10131a, side: THREE.BackSide });
   OUTLINE_MAT.onBeforeCompile = shader => {
     shader.uniforms.uZzz = ZZZ_U.on;
@@ -269,29 +269,40 @@ uniform float uZzzSpec;`)
     mat.customProgramCacheKey = () => 'cf-fighter-zzz-v2-' + alpha + '-' + side + '-' + (map ? 'm' : 'c');
     return mat;
   }
+  function hasOverlayPixels(skin, u, v, w, h, d) {
+    try {
+      const ctx = skin.getContext('2d', { willReadFrequently: true });
+      const rw = Math.min(skin.width - u, 2 * w + 2 * d);
+      const rh = Math.min(skin.height - v, h + d);
+      if (rw <= 0 || rh <= 0) return false;
+      const px = ctx.getImageData(u, v, rw, rh).data;
+      for (let i = 3; i < px.length; i += 4) if (px[i] > 10) return true;
+      return false;
+    } catch (e) { return true; }
+  }
   function buildModel(skin, slim, parent) {
     const tex = new THREE.CanvasTexture(skin);
     tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
     const th = skin.height, legacy = th === 32, aw = slim ? 3 : 4;
     const base = fighterToonMaterial(tex, 'opaque', THREE.FrontSide, { spec: 0.22 });
-    const over = fighterToonMaterial(tex, 'cutout', THREE.DoubleSide, { spec: 0.34 });
+    // FrontSide: no dibuja las caras internas de las capas overlay (gorro/chaqueta/mangas/pantalón)
+    const over = fighterToonMaterial(tex, 'cutout', THREE.FrontSide, { spec: 0.34 });
     const skinMode = CF_TEXTURES.mode(skin);
     const blend = skinMode === 'blend' ? fighterToonMaterial(tex, 'blend', THREE.FrontSide, { spec: 0.28 }) : null;
-    const root = new THREE.Group(), inner = new THREE.Group(), torso = new THREE.Group();
+    const root = new THREE.Group(), inner = new THREE.Group(), torso = new THREE.Group(), outlines = [];
     inner.position.y = 16 * PX; root.add(inner);
     torso.position.y = -4 * PX; inner.add(torso);
     const part = (par, w, h, d, u, v, ou, ov, offY, inflate) => {
       const geo = addOutlineOffset(boxUV(w, h, d, u, v, th, 0), (w === 8 && h === 8 ? 0.42 : 0.36) * PX);
       const m = new THREE.Mesh(geo, base); m.position.y = offY * PX; m.castShadow = true; par.add(m);
       const ol = new THREE.Mesh(geo, OUTLINE_MAT);
+      outlines.push(ol);
       m.add(ol);
-      if (ou != null) {
+      if (ou != null && hasOverlayPixels(skin, ou, ov, w, h, d)) {
         const semi = blend && CF_TEXTURES.mode(skin,null,[ou,ov,ou+2*w+2*d,ov+h+d]) === 'blend';
         const oGeo = boxUV(w, h, d, ou, ov, th, inflate);
-        if (!semi) addOutlineOffset(oGeo, 0.30 * PX);
         const o = new THREE.Mesh(oGeo, semi ? blend : over);
         o.position.y = offY * PX;
-        if (!semi) o.add(new THREE.Mesh(oGeo, OUTLINE_MAT));
         par.add(o);
       }
     };
@@ -310,7 +321,7 @@ uniform float uZzzSpec;`)
     parent.add(root);
     const bind = {};
     for (const [name, part] of Object.entries({ torso, head, armL, armR, legL, legR })) bind[name] = part.position.clone();
-    return { root, inner, torso, head, armL, armR, legL, legR, gripRot, backHold, bind, tex, mats: blend ? [base, over, blend] : [base, over], parent };
+    return { root, inner, torso, head, armL, armR, legL, legR, gripRot, backHold, bind, tex, mats: blend ? [base, over, blend] : [base, over], outlines, parent };
   }
   function disposeModel(m) {
     m.parent.remove(m.root);

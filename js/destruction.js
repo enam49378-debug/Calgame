@@ -129,7 +129,7 @@
       // pero todas las ventanas, maceteros, marcos, puertas y adornos SÍ se registran para romperse visiblemente.
       const isCoreBody = isBldg && (Math.max(w, h, d) > 3.0 || vol > 4.0);
       L.push({
-        bb: { geo, mesh, i0: c.i0, n: c.n, uv: c.uv, fc: c.fc, a: c.a },
+        bb: { geo, mesh, i0: c.i0, n: c.n, runs: c.runs || [[c.i0, c.n]], uv: c.uv, fc: c.fc, a: c.a },
         p: [(mnx + mxx) / 2, (mny + mxy) / 2, (mnz + mxz) / 2, Math.max(w, .06), h, Math.max(d, .06)],
         col: null,
         mat: Array.isArray(mesh.material) ? mesh.material[c.fc[0]?.[5] || 0] : mesh.material,
@@ -212,7 +212,7 @@
   function destHide(d) {
     const G = window.G || { time: 0 };
     if (d.bb) {
-      d.bb.geo.index.array.fill(0, d.bb.i0, d.bb.i0 + d.bb.n);
+      for (const [i0, n] of (d.bb.runs || [[d.bb.i0, d.bb.n]])) d.bb.geo.index.array.fill(0, i0, i0 + n);
       d.bb.geo.index.needsUpdate = true;
     } else if (d.m) {
       _dm.compose(_dv.set(d.p[0], -60, d.p[2]), _dq, _ds.set(.001, .001, .001));
@@ -237,7 +237,7 @@
         if (d.bb) {
           const idx0 = d.bb.mesh.userData.idx0;
           if (idx0) {
-            d.bb.geo.index.array.set(idx0.subarray(d.bb.i0, d.bb.i0 + d.bb.n), d.bb.i0);
+            for (const [i0, n] of (d.bb.runs || [[d.bb.i0, d.bb.n]])) d.bb.geo.index.array.set(idx0.subarray(i0, i0 + n), i0);
             d.bb.geo.index.needsUpdate = true;
           }
         } else if (d.m) {

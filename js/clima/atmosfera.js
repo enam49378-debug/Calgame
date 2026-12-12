@@ -21,7 +21,7 @@ try {
   const cfg=JSON.parse(localStorage.getItem('bsb_atmosphere_v1')||'null');
   if(cfg){
     if(Number.isFinite(cfg.hour))WX.hour=clamp(cfg.hour,0,23.95);
-    if(typeof cfg.cycle==='boolean')WX.cycle=cfg.cycle;
+    if(typeof cfg.cycle==='boolean')WX.cycle=cfg.v>=2?cfg.cycle:true;   // v<2: el ciclo pudo quedar apagado por el bug de setCityTime
     if(['auto','clear','cloudy','rain','storm'].includes(cfg.mode))WX.mode=cfg.mode;
     if(['full','light'].includes(cfg.quality))WX.quality=cfg.quality;
     if(typeof cfg.sound==='boolean')WX.sound=cfg.sound;
@@ -77,8 +77,12 @@ function advanceAtmosphere(dt,instant){
   if(authority)s.mapa=mapNow().id;   // el ciclo de clima es el del mapa donde se juega (viaja en el estado: los demás lo reciben)
   if(instant&&!me){ROOM_ATMOSPHERE.warm(s);}
   ROOM_ATMOSPHERE.advance(s,dt,authority?atmospherePlayers():[],authority&&D.G.state==='play'&&!D.G.viewer&&!D.G.cine);
-  for(const k of ['hour','cycle','mode','elapsed','rain','cloud','wet','snow','wind','fogStrength'])WX[k]=s[k];
-  WX.fogAmount=s.fog;WX.time=s.t;WX.kind=ROOM_ATMOSPHERE.kind(s);
+  for(const k of ['hour','cycle','mode','elapsed','wet','fogStrength'])WX[k]=s[k];
+  // lo que se VE del clima sigue al estado de la sala con un poco de retraso: la lluvia, la nieve y la niebla entran y salen de a poco
+  // (al entrar a la partida o al cambiar algo a mano en el panel llega de golpe)
+  const ease=instant||WX.fogAmount==null?1:1-Math.exp(-dt*.45);
+  for(const k of ['rain','cloud','snow','wind'])WX[k]=WX[k]==null||!isFinite(WX[k])?s[k]:WX[k]+(s[k]-WX[k])*ease;
+  WX.fogAmount=WX.fogAmount==null?s.fog:WX.fogAmount+(s.fog-WX.fogAmount)*ease;WX.time=s.t;WX.kind=ROOM_ATMOSPHERE.kind(s);
   updateAtmosphereStrikes(s);
   WX_ROOM.uiWait-=dt;
   if(WX_ROOM.uiWait<=0||instant){
@@ -123,17 +127,18 @@ function updateAtmosphereStrikes(s){
 const WX_PRESETS=ROOM_ATMOSPHERE.presets;
 function cityWeatherNow(){return WX.kind||ROOM_ATMOSPHERE.kind(WX_ROOM.state);}
 const wxLite=()=>WX.quality==='light'||D.GFX.level>=2;
-function saveCityWeather(){try{localStorage.setItem('bsb_atmosphere_v1',JSON.stringify({hour:WX.hour,cycle:WX.cycle,mode:WX.mode,quality:WX.quality,sound:WX.sound}));}catch(e){}}
-function setCityTime(hour,cycle=false){if(!Number.isFinite(+hour))return;if(atmosphereCommand({hour:((+hour%24)+24)%24,cycle:!!cycle})){WX.hour=((+hour%24)+24)%24;WX.cycle=!!cycle;saveCityWeather();syncWeatherControls();}}
+function saveCityWeather(){try{localStorage.setItem('bsb_atmosphere_v1',JSON.stringify({v:2,hour:WX.hour,cycle:WX.cycle,mode:WX.mode,quality:WX.quality,sound:WX.sound}));}catch(e){}}
+function setCityTime(hour,cycle){if(!Number.isFinite(+hour))return;if(cycle==null)cycle=WX.cycle;   // elegir una hora ya NO apaga el ciclo (antes sí, y la hora quedaba fija para siempre)
+  if(atmosphereCommand({hour:((+hour%24)+24)%24,cycle:!!cycle})){WX.hour=((+hour%24)+24)%24;WX.cycle=!!cycle;saveCityWeather();syncWeatherControls();}}
 function setCityWeather(mode){if(mode!=='auto'&&!WX_PRESETS[mode])return;if(atmosphereCommand({mode})){WX.mode=mode;WX.elapsed=0;saveCityWeather();syncWeatherControls();}}
 
 {
   const add=o=>{scene.add(o);o.userData.atmosphere=true;WX.objects.push(o);return o;};
-  const skyUniforms={uSunDir:{value:new THREE.Vector3(0,1,0)},uSunset:{value:0},uSunVis:{value:1},uNight:ZZZ_U.night,uTop:{value:new THREE.Color(0x568fd0)},uHorizon:{value:new THREE.Color(SKY)},uLow:{value:new THREE.Color(0x7e9ab7)},uCloud:{value:0},uTime:{value:0}};
+  const skyUniforms={uSunDir:{value:new THREE.Vector3(0,1,0)},uSunset:{value:0},uSunVis:{value:1},uNight:ZZZ_U.night,uTop:{value:new THREE.Color(0x568fd0)},uHorizon:{value:new THREE.Color(SKY)},uLow:{value:new THREE.Color(0x7e9ab7)},uCloud:{value:0},uTime:{value:0},uFlash:{value:0}};
   WX.sky=add(new THREE.Mesh(new THREE.SphereGeometry(315,32,16),new THREE.ShaderMaterial({
     side:THREE.BackSide,depthWrite:false,uniforms:skyUniforms,
     vertexShader:'varying vec3 vDir; void main(){vDir=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`varying vec3 vDir; uniform vec3 uTop,uHorizon,uLow,uSunDir; uniform float uCloud,uTime,uSunset,uSunVis,uNight;
+    fragmentShader:`varying vec3 vDir; uniform vec3 uTop,uHorizon,uLow,uSunDir; uniform float uCloud,uTime,uSunset,uSunVis,uNight,uFlash;
       float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float noise(vec2 p){vec2 a=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),mix(hash(a+vec2(0,1)),hash(a+vec2(1,1)),f.x),f.y);}
       void main(){vec3 d=normalize(vDir);float y=d.y;
@@ -152,6 +157,7 @@ function setCityWeather(mode){if(mode!=='auto'&&!WX_PRESETS[mode])return;if(atmo
         c+=vec3(1.,.52,.22)*pow(sd,5.)*uSunset*.65*smoothstep(-.25,.15,y+.1)+vec3(1.,.82,.5)*pow(sd,36.)*.5*uSunVis;
         c=mix(c,vec3(1.,.96,.82),smoothstep(.9984,.9993,sd)*uSunVis*(1.-uCloud*.75));
         c+=vec3(1.,.85,.55)*smoothstep(.994,.9984,sd)*.35*uSunVis*(1.-uCloud*.75);
+        c+=vec3(.62,.68,.95)*uFlash*(.55+cloudEdge*1.4);   // el rayo ilumina las nubes
         gl_FragColor=vec4(c,1.);
       }`
   })));WX.sky.renderOrder=-20;
@@ -164,15 +170,15 @@ function setCityWeather(mode){if(mode!=='auto'&&!WX_PRESETS[mode])return;if(atmo
   WX.fillLight=new THREE.DirectionalLight(0xb7d0ff,0);scene.add(WX.fillLight,WX.fillLight.target);
   const glowTexture=pixTex(128,128,g=>{const q=g.createRadialGradient(64,64,0,64,64,64);q.addColorStop(0,'rgba(255,240,196,.8)');q.addColorStop(.2,'rgba(255,221,160,.25)');q.addColorStop(1,'rgba(255,221,160,0)');g.fillStyle=q;g.fillRect(0,0,128,128);});
   WX.sunGlow=add(new THREE.Sprite(new THREE.SpriteMaterial({map:glowTexture,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,transparent:true})));WX.sunGlow.scale.set(58,58,1);
-  const stars=new Float32Array(420*3),seeds=new Float32Array(420);
-  for(let i=0;i<420;i++){
+  const NST=900,stars=new Float32Array(NST*3),seeds=new Float32Array(NST);
+  for(let i=0;i<NST;i++){
     const a=wxRandomValue()*TAU,y=.08+wxRandomValue()*.92,r=Math.sqrt(1-y*y)*260;
     stars.set([Math.cos(a)*r,y*260,Math.sin(a)*r],i*3);seeds[i]=wxRandomValue();
   }
   const starGeo=new THREE.BufferGeometry();starGeo.setAttribute('position',new THREE.BufferAttribute(stars,3));starGeo.setAttribute('aSeed',new THREE.BufferAttribute(seeds,1));
   WX.stars=add(new THREE.Points(starGeo,new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uOpacity:{value:0},uTime:{value:0}},
-    vertexShader:'attribute float aSeed; varying float vSeed; void main(){vSeed=aSeed;gl_PointSize=1.2+aSeed*1.7;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'uniform float uOpacity,uTime;varying float vSeed;void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,.05,d)*uOpacity*(.7+.3*sin(uTime*.7+vSeed*50.));gl_FragColor=vec4(.8,.89,1.,a);}'
+    vertexShader:'attribute float aSeed; varying float vSeed; void main(){vSeed=aSeed;gl_PointSize=1.+pow(aSeed,3.)*3.2;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'uniform float uOpacity,uTime;varying float vSeed;void main(){vec2 q=gl_PointCoord-.5;float d=length(q);float cross=max(1.-abs(q.x)*9.,0.)*max(1.-abs(q.y)*2.2,0.)+max(1.-abs(q.y)*9.,0.)*max(1.-abs(q.x)*2.2,0.);float a=(smoothstep(.5,.05,d)+cross*step(.92,vSeed)*.8)*uOpacity*(.6+.4*sin(uTime*(.6+vSeed*2.)+vSeed*50.));vec3 col=mix(vec3(.75,.85,1.),mix(vec3(1.,.86,.7),vec3(.85,.8,1.),step(.5,fract(vSeed*7.))),step(.7,fract(vSeed*13.)));gl_FragColor=vec4(col,a);}'
   })));
   // Alturas de techos y toldos: la lluvia no atraviesa los edificios.
   const n=512,roof=new Uint8Array(n*n);
@@ -184,10 +190,10 @@ function setCityWeather(mode){if(mode!=='auto'&&!WX_PRESETS[mode])return;if(atmo
     for(const p of CITY.parks)if(Math.abs(wx-p.x)<1.5&&Math.abs(wz-p.z)<1.5)h=Math.max(h,4.65);
     roof[z*n+x]=Math.round(Math.min(64,h)/64*255);
   }
-  WX.roof=new THREE.DataTexture(roof,n,n,THREE.LuminanceFormat);WX.roof.magFilter=WX.roof.minFilter=THREE.NearestFilter;WX.roof.needsUpdate=true;
-  const shared={uTime:{value:0},uRain:{value:0},uCenter:{value:new V3()},uRoof:{value:WX.roof},uWind:{value:new THREE.Vector2(1,0)},uNight:{value:0},uFog:{value:new THREE.Color(SKY)}};
+  WX.roof=new THREE.DataTexture(roof,n,n,THREE.RedFormat);WX.roof.magFilter=WX.roof.minFilter=THREE.NearestFilter;WX.roof.needsUpdate=true;
+  const shared={uTime:{value:0},uRain:{value:0},uCenter:{value:new V3()},uRoof:{value:WX.roof},uWind:{value:new THREE.Vector2(1,0)},uNight:{value:0},uFog:{value:new THREE.Color(SKY)},uFlash:{value:0}};
   WX.rainUniforms=shared;
-  const count=3200,rainGeo=new THREE.InstancedBufferGeometry().copy(new THREE.PlaneBufferGeometry(1,1)),offsets=new Float32Array(count*3),random=new Float32Array(count*2);
+  const count=3200,rainGeo=new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1,1)),offsets=new Float32Array(count*3),random=new Float32Array(count*2);
   for(let i=0;i<count;i++){offsets.set([(wxRandomValue()-.5)*58,wxRandomValue()*26,(wxRandomValue()-.5)*58],i*3);random.set([wxRandomValue(),wxRandomValue()],i*2);}
   rainGeo.setAttribute('aOffset',new THREE.InstancedBufferAttribute(offsets,3));rainGeo.setAttribute('aSeed',new THREE.InstancedBufferAttribute(random,2));rainGeo.instanceCount=count;
   WX.rainMesh=add(new THREE.Mesh(rainGeo,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:shared,
@@ -195,17 +201,20 @@ function setCityWeather(mode){if(mode!=='auto'&&!WX_PRESETS[mode])return;if(atmo
       void main(){vec2 p=uCenter.xz+mod(aOffset.xz+uWind*uTime*.65+29.,58.)-29.;
         float floorY=texture2D(uRoof,clamp((p+128.)/256.,0.,1.)).r*64.;float y=mod(aOffset.y-uTime*(23.+aSeed.x*10.)+26000.,26.);
         vec3 center=vec3(p.x,floorY+y,p.y);vec3 right=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
-        vec3 down=vec3(-uWind.x*.06,1.,-uWind.y*.06);float len=.35+aSeed.y*.65;
-        vec3 world=center+right*position.x*(.013+aSeed.x*.013)+down*position.y*len;
+        vec3 down=vec3(-uWind.x*.075,1.,-uWind.y*.075);float len=(.3+aSeed.y*.6)*(.6+uRain*.9);   // llovizna: gotas cortas; tormenta: hilos largos
+        vec4 mv0=viewMatrix*vec4(center,1.);float near=1.-smoothstep(1.5,7.,-mv0.z);                 // las que pasan cerca de la cámara se ven más gruesas
+        vec3 world=center+right*position.x*(.012+aSeed.x*.012)*(1.+near*1.6)*(.75+uRain*.5)+down*position.y*len;
         vec4 mv=viewMatrix*vec4(world,1.);gl_Position=projectionMatrix*mv;vUv=uv;
-        vAlpha=step(aSeed.x,uRain)*smoothstep(.08,.4,y)*(1.-smoothstep(16.,33.,-mv.z))*(.26+.28*aSeed.y);
+        vAlpha=step(aSeed.x,uRain)*smoothstep(.08,.4,y)*(1.-smoothstep(16.,33.,-mv.z))*(.2+.3*aSeed.y)*(.75+uRain*.45)*(1.-near*.35);
       }`,
-    fragmentShader:`varying vec2 vUv;varying float vAlpha;uniform float uNight;uniform vec3 uFog;
-      void main(){float a=pow(max(0.,1.-abs(vUv.x-.5)*2.),1.3)*sin(vUv.y*3.14159)*vAlpha;
-        gl_FragColor=vec4(mix(vec3(.7,.83,.9),vec3(.67,.79,.99),uNight),a);}`
+    fragmentShader:`varying vec2 vUv;varying float vAlpha;uniform float uNight,uFlash;uniform vec3 uFog;
+      void main(){float core=pow(max(0.,1.-abs(vUv.x-.5)*2.),1.6);float tail=smoothstep(0.,.35,vUv.y)*(1.-smoothstep(.75,1.,vUv.y));
+        float a=core*tail*vAlpha*(1.+uFlash*1.5);
+        vec3 col=mix(vec3(.78,.88,.95),vec3(.6,.74,1.),uNight)+vec3(.35,.4,.5)*uFlash+core*.12;
+        gl_FragColor=vec4(col,a);}`
   })));WX.rainMesh.frustumCulled=false;WX.rainMesh.renderOrder=4;
   // Anillos y pequeñas gotas de impacto, también sobre las azoteas.
-  const splashCount=210,splashGeo=new THREE.InstancedBufferGeometry().copy(new THREE.PlaneBufferGeometry(1,1)),splashOffsets=new Float32Array(splashCount*3);
+  const splashCount=210,splashGeo=new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1,1)),splashOffsets=new Float32Array(splashCount*3);
   for(let i=0;i<splashCount;i++)splashOffsets.set([(wxRandomValue()-.5)*44,wxRandomValue(),(wxRandomValue()-.5)*44],i*3);
   splashGeo.setAttribute('aOffset',new THREE.InstancedBufferAttribute(splashOffsets,3));splashGeo.instanceCount=splashCount;
   WX.splashes=add(new THREE.Mesh(splashGeo,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:shared,
@@ -320,14 +329,26 @@ function updateCityWeather(dt,instant=false){
   dt=Number.isFinite(dt)?Math.max(0,dt):0;
   advanceAtmosphere(dt,instant);
   const kind=WX.kind,target=WX_PRESETS[kind],zzz=ZZZ_U.on.value>.5;
-  const a=(WX.hour-6)/24*TAU,height=Math.sin(a),day=THREE.MathUtils.smoothstep(height,-.2,.32),night=1-day;   // crepusculo mas largo: el paso de dia a noche (y al reves) dura unas 2 horas del juego en vez de 1
-  WX.night=night;const sunset=(1-THREE.MathUtils.smoothstep(Math.abs(height),.03,.46))*(1-WX.cloud*.75);
+  // hora que se VE: si la hora cambia de golpe (panel, comando, la sala), el cielo avanza rápido como un time-lapse hasta alcanzarla
+  // (siempre hacia adelante: pasa por el atardecer o el amanecer en ~8 s). Con el ciclo normal la sigue exacta.
+  { const real=WX.hour;
+    if(instant||WX.hourVis==null)WX.hourVis=real;
+    else{let d=((real-WX.hourVis)%24+24)%24;if(d>23.9)d-=24;
+      if(Math.abs(d)<.02)WX.hourVis=real;
+      else{const paso=Math.max(d*(1-Math.exp(-dt*.55)),Math.min(d,dt*.9));WX.hourVis=((WX.hourVis+paso)%24+24)%24;}}
+  }
+  const hv=WX.hourVis;
+  const a=(hv-6)/24*TAU,height=Math.sin(a),day=THREE.MathUtils.smoothstep(height,-.26,.4),night=1-day;   // transición larga: hora dorada → atardecer → hora azul → noche   // crepusculo mas largo: el paso de dia a noche (y al reves) dura unas 2 horas del juego en vez de 1
+  WX.night=night;const sunset=(1-THREE.MathUtils.smoothstep(Math.abs(height),.04,.55))*(1-WX.cloud*.75);
+  // hora azul: justo después de que se esconde el sol (y antes del amanecer) el cielo queda violeta-azulado un buen rato
+  const blueHour=THREE.MathUtils.smoothstep(height,-.32,-.08)*(1-THREE.MathUtils.smoothstep(height,-.02,.12))*(1-WX.cloud*.7);WX.blueHour=blueHour;
   if(CITY.cloudMat){const cm=CITY.cloudMat,cb=CITY.cloudBase;cm.color.set(0xffffff).lerp(_c.set(0xffc9b0),sunset*.8).lerp(_c.set(0x4a5578),night).lerp(_c.set(0x8d98a3),WX.cloud*.65*(1-night*.5));cb.color.copy(cm.color).multiplyScalar(.84);cm.opacity=cb.opacity=.9-night*.22;}
   WX.skyTop.set(zzz?0x081330:0x0a1c42).lerp(_c.set(zzz?0x4d86c6:0x528bd0),day).lerp(_c.set(zzz?0x7b337f:0x6c3f82),sunset*.78);
   WX.skyHorizon.set(zzz?0x151e3d:0x1e2c48).lerp(_c.set(zzz?0xbdd2e6:0xc4d7e8),day).lerp(_c.set(zzz?0xff7b4d:0xff9452),sunset*.88);
   WX.skyTop.lerp(_c.set(0x526a80).lerp(_cB.set(zzz?0x111a34:0x152137),night),WX.cloud*.83);   // mezclas continuas (antes habia un salto de color al pasar de dia a noche)
   WX.skyHorizon.lerp(_c.set(0x8e9da7).lerp(_cB.set(zzz?0x1a2648:0x2b3c50),night),WX.cloud*.8);
   WX.skyHorizon.lerp(_c.set(0xc3d6db).lerp(_cB.set(zzz?0x28365c:0x65718b),night),WX.fogAmount*(.28-(zzz?.1*THREE.MathUtils.smoothstep(night,.3,.7):0)));
+  WX.skyTop.lerp(_c.set(zzz?0x262a6e:0x2b2f6a),blueHour*.45);WX.skyHorizon.lerp(_c.set(zzz?0x6a5ab0:0x625aa0),blueHour*.5);
   { const ap = D.G.apoc || 0; if (ap > .003) { WX.skyTop.lerp(_c.set(0x4a0606), ap * .88); WX.skyHorizon.lerp(_c.set(0xff4a1c), ap * .9); } }   // G.apoc: el cielo se vuelve rojo (Ojo del Cosmos de Redbird)
   const betaNow=ZZZ_U.beta.value>.5;
   if(betaNow&&zzz&&night>.01){
@@ -354,7 +375,24 @@ function updateCityWeather(dt,instant=false){
   WX.drops.geometry.setDrawRange(0,isLite?210:630);
   WX.puddleUniforms.uWet.value=WX.wet;
   WX.snowUniforms.uTime.value=WX.time;WX.snowUniforms.uSnow.value=WX.snow;WX.snowUniforms.uWind.value=WX.wind;WX.snowUniforms.uCenter.value.copy(focus);
-  WX.snowMesh.geometry.setDrawRange(0,isLite?400:1000);WX.snowMesh.visible=visible&&WX.snow>.01;
+  WX.snowMesh.geometry.setDrawRange(0,isLite?600:1600);WX.snowMesh.visible=visible&&WX.snow>.01;
+  // viento: ráfagas y hojas (pétalos en el Valle Sakura). No con lluvia fuerte ni nieve (ahí ya se ve el viento en las gotas y copos)
+  { const wdir=uniforms.uWind.value,leafAmt=clamp((WX.wind-.3)/.6,0,1)*(1-WX.rain*.85)*(1-clamp(WX.snow*2,0,1))*(isLite?.5:1);
+    WX.windUniforms.uTime.value=WX.leafUniforms.uTime.value=WX.time;WX.windUniforms.uWind.value=WX.wind*(1-WX.snow*.5);WX.windUniforms.uDir.value.copy(wdir);WX.leafUniforms.uDir.value.copy(wdir);
+    WX.windUniforms.uCenter.value.copy(focus);WX.leafUniforms.uCenter.value.copy(focus);WX.windUniforms.uNight.value=WX.leafUniforms.uNight.value=night;
+    WX.leafUniforms.uAmt.value=leafAmt;WX.leafUniforms.uSakura.value=MAPCUR.id==='B'?1:0;
+    WX.windMesh.visible=visible&&WX.wind>.45;WX.windMesh.geometry.instanceCount=isLite?40:90;WX.leaves.visible=visible&&leafAmt>.02;
+    // estrella fugaz
+    const clearNight=night>.75&&WX.cloud<.35&&WX.rain<.05&&WX.snow<.05;WX.shootWait-=dt;
+    if(WX.shootT==null&&clearNight&&WX.shootWait<=0&&visible){
+      const r=wxRandomValue,az=r()*TAU,el=.35+r()*.35,from=new V3(Math.cos(az)*Math.cos(el),Math.sin(el),Math.sin(az)*Math.cos(el)).multiplyScalar(230);
+      const az2=az+(r()<.5?-1:1)*(.18+r()*.2),el2=el-.12-r()*.1,to=new V3(Math.cos(az2)*Math.cos(el2),Math.sin(el2),Math.sin(az2)*Math.cos(el2)).multiplyScalar(230);
+      WX.shootFrom=from;WX.shootTo=to;WX.shootT=0;WX.shootWait=7+r()*16;
+    }
+    if(WX.shootT!=null){WX.shootT+=dt/.85;const cp=camera.position;WX.shootUniforms.uT.value=WX.shootT;WX.shootUniforms.uFrom.value.copy(WX.shootFrom).add(cp);WX.shootUniforms.uTo.value.copy(WX.shootTo).add(cp);
+      WX.shooting.visible=visible;if(WX.shootT>=1.35){WX.shootT=null;WX.shooting.visible=false;}}
+  }
+  WX.sky.material.uniforms.uFlash.value=WX.flash;uniforms.uFlash.value=WX.flash;
   WX.mistUniforms.uTime.value=WX.time;WX.mistUniforms.uFog.value=WX.fogAmount*WX.fogStrength;WX.mistUniforms.uColor.value.copy(WX.skyHorizon);WX.mistUniforms.uCenter.value.copy(focus);
   WX.mist.visible=visible&&WX.fogAmount>.2;
   WX.rainMesh.visible=WX.splashes.visible=WX.drops.visible=visible&&WX.rain>.015;WX.puddles.visible=!blocked&&WX.wet>.015;
@@ -422,14 +460,14 @@ function updateCityWeather(dt,instant=false){
     scene.background.copy(WX.skyHorizon);scene.fog.color.copy(WX.skyHorizon);scene.fog.near=Math.max(12,(zzz?42:40)-WX.fogAmount*34*WX.fogStrength);scene.fog.far=Math.max(zzz?58:42,(zzz?185:175)-WX.fogAmount*125*WX.fogStrength);
     if(beta){
       const daySunFade=THREE.MathUtils.smoothstep(height,-0.02,0.14),moonCastFade=THREE.MathUtils.smoothstep(-height,0.08,0.24);
-      HEMI.color.set(zzz?0x415ca6:0x7b92c1).lerp(_c.set(zzz?0xcad9e8:0xd2dfe9),day);HEMI.groundColor.set(zzz?0x0f152a:0x26394d).lerp(_c.set(zzz?0x3b4048:0x4f5650),day);
-      HEMI.intensity=(zzz?(.18+day*.34):(.42+day*.14))+WX.flash*.25;
+      HEMI.color.set(zzz?0x5a78c8:0x7b92c1).lerp(_c.set(zzz?0xcad9e8:0xd2dfe9),day);HEMI.groundColor.set(zzz?0x1e2a52:0x26394d).lerp(_c.set(zzz?0x3b4048:0x4f5650),day);   // noche: luz de luna azul, el piso no queda negro
+      HEMI.intensity=(zzz?(.3+day*.24):(.46+day*.1))+WX.flash*.25;   // noche anime: azul y legible, no negra
       sun.color.set(zzz?0xfff5e0:0xfff2d6).lerp(_c.set(zzz?0xff9d66:0xffaf78),sunset*.78).lerp(_c.set(0x8ab4ff),moonCastFade);
-      const daySunI=Math.sqrt(Math.max(0,height))*daySunFade*(zzz?1.26:1.12)*(1-WX.cloud*.52);
+      const daySunI=Math.pow(Math.max(0,height),.4)*daySunFade*(zzz?1.2:1.08)*(1-WX.cloud*.52);   // con el sol bajo todavía ilumina (hora dorada)
       const moonShadowI=night*moonCastFade*(zzz?.23:.18)*(1-WX.cloud*.45);
       sun.intensity=daySunI+moonShadowI+WX.flash;
-      WX.moonLight.intensity=night*(zzz?(.38-.18*moonCastFade):(.36-.14*moonCastFade))*(1-WX.cloud*.45);
-      WX.fillLight.intensity=night*(zzz?.22:.19);WX.fillLight.position.set(camera.position.x,camera.position.y+4,camera.position.z);WX.fillLight.target.position.copy(focus);
+      WX.moonLight.intensity=night*(zzz?(.5-.16*moonCastFade):(.44-.12*moonCastFade))*(1-WX.cloud*.45);
+      WX.fillLight.intensity=night*(zzz?.3:.24);WX.fillLight.position.set(camera.position.x,camera.position.y+4,camera.position.z);WX.fillLight.target.position.copy(focus);
       WX.moonLight.position.set(-Math.cos(a)*45,Math.max(12,-height*65),-22);
       CITY.sunDisc.position.copy(SUN_DIR).multiplyScalar(245);CITY.sunDisc.lookAt(0,0,0);
       CITY.sunDisc.material.color.set(0xfff4c4).lerp(_c.set(0xffa26f),sunset);CITY.sunDisc.visible=false;   // el sol se dibuja redondo en el cielo
@@ -440,11 +478,11 @@ function updateCityWeather(dt,instant=false){
       ZZZ_U.keyDir.value.copy(sun.position).sub(sun.target.position).normalize();
     }else{
       HEMI.color.set(zzz?0x506cb8:0x7b92c1).lerp(_c.set(zzz?0xd4efff:0xe4f1ff),day);HEMI.groundColor.set(zzz?0x161c34:0x26394d).lerp(_c.set(zzz?0x454e68:0x657c54),day);
-      HEMI.intensity=(zzz?(.22+day*.32):(.44+day*.12))+WX.flash*.25;
+      HEMI.intensity=(zzz?(.32+day*.22):(.48+day*.08))+WX.flash*.25;
       sun.color.set(zzz?0xfff5e0:0xfff2d6).lerp(_c.set(zzz?0xff9d66:0xffaf78),sunset*.78);
-      sun.intensity=Math.sqrt(Math.max(0,height))*(zzz?1.26:1.15)*(1-WX.cloud*.54)+WX.flash;
-      WX.moonLight.intensity=night*(zzz?.46:.36)*(1-WX.cloud*.45);
-      WX.fillLight.intensity=night*(zzz?.28:.19);WX.fillLight.position.set(camera.position.x,camera.position.y+4,camera.position.z);WX.fillLight.target.position.copy(focus);
+      sun.intensity=Math.pow(Math.max(0,height),.4)*(zzz?1.2:1.1)*(1-WX.cloud*.54)+WX.flash;
+      WX.moonLight.intensity=night*(zzz?.55:.44)*(1-WX.cloud*.45);
+      WX.fillLight.intensity=night*(zzz?.32:.24);WX.fillLight.position.set(camera.position.x,camera.position.y+4,camera.position.z);WX.fillLight.target.position.copy(focus);
       WX.moonLight.position.set(-Math.cos(a)*45,Math.max(12,-height*65),-22);
       CITY.sunDisc.position.copy(SUN_DIR).multiplyScalar(245);CITY.sunDisc.lookAt(0,0,0);
       CITY.sunDisc.material.color.set(0xfff4c4).lerp(_c.set(0xffa26f),sunset);CITY.sunDisc.visible=false;   // el sol se dibuja redondo en el cielo
@@ -461,7 +499,7 @@ function updateCityWeather(dt,instant=false){
   }else {WX.moonLight.intensity=0;WX.fillLight.intensity=0;}
   cityWeatherAudio(dt,visible&&!D.G.paused);
   WX.hudWait-=dt;if(WX.hudWait<=0||instant){
-    WX.hudWait=.2;const minutes=Math.floor(WX.hour*60+.0001)%1440,time=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
+    WX.hudWait=.2;const minutes=Math.floor(WX.hourVis*60+.0001)%1440,time=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
     const label={clear:'Despejado',cloudy:'Nublado',drizzle:'Llovizna',rain:'Lluvia',storm:'Tormenta eléctrica',fog:'Neblina',densefog:'Niebla densa',wind:'Viento',snow:'Nieve',blizzard:'Ventisca'}[kind];
     const clkStr=time+' · '+label;
     if(clkStr!==_wxCache.clk){_wxCache.clk=clkStr;$('weatherstate').textContent=clkStr;$('wx-clock').textContent=time;}
@@ -483,20 +521,31 @@ function initWeatherControls(){
 
 // Nieve y bruma a ras de suelo. La hora y la intensidad vienen del estado compartido de sala.
 {
-  const n=1000,geo=new THREE.BufferGeometry(),positions=new Float32Array(n*3),seeds=new Float32Array(n);
+  const n=1600,geo=new THREE.BufferGeometry(),positions=new Float32Array(n*3),seeds=new Float32Array(n);
   const rng=wxRandom(18322);
   for(let i=0;i<n;i++){positions.set([(rng()-.5)*50,rng()*20,(rng()-.5)*50],i*3);seeds[i]=rng();}
   geo.setAttribute('position',new THREE.BufferAttribute(positions,3));geo.setAttribute('aSeed',new THREE.BufferAttribute(seeds,1));
   WX.snowUniforms={uTime:{value:0},uSnow:{value:0},uWind:{value:0},uCenter:{value:new V3()},uRoof:{value:WX.roof}};
   WX.snowMesh=new THREE.Points(geo,new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:WX.snowUniforms,
-    vertexShader:`attribute float aSeed;uniform float uTime,uSnow,uWind;uniform vec3 uCenter;uniform sampler2D uRoof;varying float vAlpha;
-      void main(){vec2 p=uCenter.xz+mod(position.xz+vec2(uTime*uWind*2.,sin(uTime*.6+aSeed*60.)*.8)+25.,50.)-25.;
-        float floorY=texture2D(uRoof,clamp((p+128.)/256.,0.,1.)).r*64.;float h=mod(position.y-uTime*(1.4+aSeed*1.7)+20000.,20.);
-        vec4 mv=viewMatrix*vec4(p.x,floorY+h,p.y,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp((3.+aSeed*4.)*10./max(2.,-mv.z),1.,7.);
-        vAlpha=step(aSeed,uSnow)*(1.-smoothstep(20.,32.,-mv.z))*.75;}`,
-    fragmentShader:'varying float vAlpha;void main(){vec2 p=gl_PointCoord-.5;float a=1.-smoothstep(.08,.5,length(p));gl_FragColor=vec4(.86,.94,1.,a*vAlpha);}'
+    // copos que se mecen al caer y giran; los cercanos son copos de 6 puntas grandes y suaves (bokeh), los lejanos puntitos
+    vertexShader:`attribute float aSeed;uniform float uTime,uSnow,uWind;uniform vec3 uCenter;uniform sampler2D uRoof;varying float vAlpha,vRot,vNear,vSeed;
+      void main(){float sway=sin(uTime*(.7+aSeed*.9)+aSeed*60.)*(.5+aSeed*.6);
+        vec2 p=uCenter.xz+mod(position.xz*.72+vec2(uTime*uWind*(2.+aSeed*1.5)+sway,cos(uTime*.5+aSeed*40.)*.7)+18.,36.)-18.;   // más densa: un cubo de 36 m alrededor
+        float floorY=texture2D(uRoof,clamp((p+128.)/256.,0.,1.)).r*64.;float h=mod(position.y*.7-uTime*(1.1+aSeed*1.4)*(1.+uWind*.6)+14000.,14.);
+        vec4 mv=viewMatrix*vec4(p.x,floorY+h,p.y,1.);gl_Position=projectionMatrix*mv;
+        vNear=1.-smoothstep(2.5,9.,-mv.z);vSeed=aSeed;vRot=uTime*(aSeed-.5)*2.5+aSeed*20.;
+        gl_PointSize=clamp((5.+aSeed*7.)*16./max(1.5,-mv.z),1.5,30.);
+        vAlpha=step(aSeed,uSnow)*(1.-smoothstep(16.,26.,-mv.z))*smoothstep(.05,.5,h)*.95;}`,
+    fragmentShader:`varying float vAlpha,vRot,vNear,vSeed;
+      void main(){vec2 p=gl_PointCoord-.5;float c=cos(vRot),s=sin(vRot);p=vec2(c*p.x-s*p.y,s*p.x+c*p.y);
+        float d=length(p),ang=atan(p.y,p.x);
+        float arms=pow(abs(cos(ang*3.)),10.)*(1.-smoothstep(.12,.48,d));                 // 6 puntas
+        float dotA=1.-smoothstep(.06,.42,d);
+        float a=mix(dotA,max(dotA*.55,arms+(1.-smoothstep(.0,.12,d))),step(.55,vSeed)*(1.-vNear*.6));
+        a=mix(a,(1.-smoothstep(.0,.5,d))*.55,vNear);                                     // muy cerca: desenfocado
+        gl_FragColor=vec4(.9,.96,1.,a*vAlpha);}`
   }));WX.snowMesh.frustumCulled=false;WX.snowMesh.userData.atmosphere=true;scene.add(WX.snowMesh);
-  const mistGeo=new THREE.InstancedBufferGeometry().copy(new THREE.PlaneBufferGeometry(1,1)),offsets=new Float32Array(12*3);
+  const mistGeo=new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1,1)),offsets=new Float32Array(12*3);
   for(let i=0;i<12;i++)offsets.set([(rng()-.5)*46,rng(),(rng()-.5)*46],i*3);
   mistGeo.setAttribute('aOffset',new THREE.InstancedBufferAttribute(offsets,3));mistGeo.instanceCount=12;
   WX.mistUniforms={uTime:{value:0},uFog:{value:0},uColor:{value:new THREE.Color()},uCenter:{value:new V3()},uRoof:{value:WX.roof}};
@@ -508,6 +557,59 @@ function initWeatherControls(){
     fragmentShader:`varying vec2 vUv;varying float vSeed;uniform float uTime,uFog;uniform vec3 uColor;
       void main(){vec2 p=(vUv-.5)*2.;float edge=pow(max(0.,1.-dot(p,p)),2.);float wisps=.6+.4*sin(vUv.x*16.+sin(vUv.y*8.)+uTime*.3+vSeed*20.);gl_FragColor=vec4(uColor,edge*wisps*uFog*.14);}`
   }));WX.mist.frustumCulled=false;WX.mist.userData.atmosphere=true;scene.add(WX.mist);
+  // ---- Ráfagas de viento estilo anime: líneas blancas finas que cruzan la pantalla cuando sopla fuerte
+  const NW=90,windGeo=new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1,1)),wOff=new Float32Array(NW*4);
+  for(let i=0;i<NW;i++)wOff.set([(rng()-.5)*44,.4+rng()*6,(rng()-.5)*44,rng()],i*4);
+  windGeo.setAttribute('aOff',new THREE.InstancedBufferAttribute(wOff,4));windGeo.instanceCount=NW;
+  WX.windUniforms={uTime:{value:0},uWind:{value:0},uDir:{value:new THREE.Vector2(1,0)},uCenter:{value:new V3()},uNight:{value:0}};
+  WX.windMesh=new THREE.Mesh(windGeo,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,uniforms:WX.windUniforms,
+    vertexShader:`attribute vec4 aOff;uniform float uTime,uWind;uniform vec2 uDir;uniform vec3 uCenter;varying vec2 vUv;varying float vA;
+      void main(){float ph=fract(uTime*(.32+aOff.w*.25)+aOff.w*7.);vec2 dir=normalize(uDir);vec2 side=vec2(-dir.y,dir.x);
+        vec2 base=floor(uCenter.xz/6.)*6.+aOff.xz;vec2 p=base+dir*(ph-.5)*26.;
+        float L=2.5+aOff.w*4.;float y=aOff.y+sin(ph*6.28+aOff.w*30.)*.35+position.x*sin(position.x*3.+ph*9.)*.0;
+        vec2 q=p+dir*position.x*L+side*sin(position.x*3.1+ph*8.+aOff.w*9.)*.25;
+        vec3 world=vec3(q.x,uCenter.y-.8+y+position.y*.05+sin(position.x*3.1+ph*8.)*.18,q.y);
+        gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);vUv=uv;
+        vA=smoothstep(.45,.9,uWind)*sin(ph*3.14159)*step(.35,aOff.w+uWind*.4);}`,
+    fragmentShader:`varying vec2 vUv;varying float vA;uniform float uNight;
+      void main(){float a=(1.-abs(vUv.y-.5)*2.)*smoothstep(0.,.3,vUv.x)*(1.-smoothstep(.55,1.,vUv.x))*vA*.32;
+        gl_FragColor=vec4(mix(vec3(1.),vec3(.7,.8,1.),uNight),a*(1.-uNight*.45));}`
+  }));WX.windMesh.frustumCulled=false;WX.windMesh.userData.atmosphere=true;WX.windMesh.renderOrder=5;scene.add(WX.windMesh);
+  // ---- Hojas (o pétalos de sakura en el Valle) que vuelan con el viento, dando vueltas
+  const NL=140,leafGeo=new THREE.BufferGeometry(),lPos=new Float32Array(NL*3),lSeed=new Float32Array(NL);
+  for(let i=0;i<NL;i++){lPos.set([(rng()-.5)*40,rng()*8,(rng()-.5)*40],i*3);lSeed[i]=rng();}
+  leafGeo.setAttribute('position',new THREE.BufferAttribute(lPos,3));leafGeo.setAttribute('aSeed',new THREE.BufferAttribute(lSeed,1));
+  WX.leafUniforms={uTime:{value:0},uAmt:{value:0},uDir:{value:new THREE.Vector2(1,0)},uCenter:{value:new V3()},uSakura:{value:0},uNight:{value:0},uRoof:{value:WX.roof}};
+  WX.leaves=new THREE.Points(leafGeo,new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:WX.leafUniforms,
+    vertexShader:`attribute float aSeed;uniform float uTime,uAmt;uniform vec2 uDir;uniform vec3 uCenter;uniform sampler2D uRoof;varying float vA,vRot,vSeed;
+      void main(){vec2 dir=normalize(uDir);float sp=3.+aSeed*4.;
+        vec2 p=uCenter.xz+mod(position.xz+dir*uTime*sp+vec2(sin(uTime*1.3+aSeed*50.),cos(uTime*1.1+aSeed*30.))*1.2+20.,40.)-20.;
+        float g=texture2D(uRoof,clamp((p+128.)/256.,0.,1.)).r*64.;
+        float h=g+.15+mod(position.y+sin(uTime*(1.+aSeed)+aSeed*20.)*1.4+uTime*(aSeed-.45)*.8+80.,8.);
+        vec4 mv=viewMatrix*vec4(p.x,h,p.y,1.);gl_Position=projectionMatrix*mv;
+        gl_PointSize=clamp((8.+aSeed*7.)*15./max(1.5,-mv.z),2.,28.);
+        vRot=uTime*(2.+aSeed*5.)*(aSeed>.5?1.:-1.);vSeed=aSeed;
+        vA=step(aSeed,uAmt)*(1.-smoothstep(16.,26.,-mv.z));}`,
+    fragmentShader:`varying float vA,vRot,vSeed;uniform float uSakura,uNight;
+      void main(){vec2 p=gl_PointCoord-.5;float c=cos(vRot),s=sin(vRot);p=vec2(c*p.x-s*p.y,s*p.x+c*p.y);
+        p.y*=1.9+.8*abs(sin(vRot*.7));                                                   // se aplana al girar (da vueltas en el aire)
+        float a=1.-smoothstep(.28,.42,length(p));if(a<.02)discard;
+        vec3 leaf=mix(vec3(.38,.68,.22),vec3(.86,.64,.2),step(.62,vSeed));                // hojas verdes y algunas otoñales
+        vec3 petal=mix(vec3(1.,.74,.84),vec3(1.,.9,.95),fract(vSeed*7.));
+        vec3 col=mix(leaf,petal,uSakura)*(1.-uNight*.55)*(1.-p.x*.4);
+        gl_FragColor=vec4(col,a*vA);}`
+  }));WX.leaves.frustumCulled=false;WX.leaves.userData.atmosphere=true;scene.add(WX.leaves);
+  // ---- Estrella fugaz (de noche despejada, cada tanto)
+  WX.shootUniforms={uT:{value:-1},uFrom:{value:new V3()},uTo:{value:new V3()}};
+  WX.shooting=new THREE.Mesh(new THREE.PlaneGeometry(1,1,1,1),new THREE.ShaderMaterial({transparent:true,depthWrite:false,depthTest:false,fog:false,blending:THREE.AdditiveBlending,uniforms:WX.shootUniforms,
+    vertexShader:`uniform float uT;uniform vec3 uFrom,uTo;varying vec2 vUv;
+      void main(){float k=clamp(uT,0.,1.);vec3 head=mix(uFrom,uTo,k),tail=mix(uFrom,uTo,max(0.,k-.35));
+        vec3 dir=normalize(head-tail+1e-4);vec3 side=normalize(cross(dir,normalize(head-cameraPosition)))*.9;
+        vec3 w=mix(tail,head,position.x+.5)+side*position.y*(position.x+.5);
+        gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);vUv=uv;}`,
+    fragmentShader:`uniform float uT;varying vec2 vUv;void main(){float a=pow(vUv.x,2.2)*(1.-abs(vUv.y-.5)*2.)*sin(clamp(uT,0.,1.)*3.14159);gl_FragColor=vec4(.92,.96,1.,a);}`
+  }));WX.shooting.frustumCulled=false;WX.shooting.visible=false;WX.shooting.renderOrder=-15;WX.shooting.userData.atmosphere=true;scene.add(WX.shooting);
+  WX.shootWait=8;
 }
 
 // objetos del mundo (se ocultan durante los impact frames para dejar solo las siluetas)

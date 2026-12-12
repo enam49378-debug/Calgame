@@ -20,7 +20,9 @@ const ACCT_ERR = {
   'auth/too-many-requests': 'Demasiados intentos. Esperá un rato y probá de nuevo.', 'auth/operation-not-allowed': 'Ese método de acceso no está activado en Firebase.', 'auth/user-disabled': 'Esta cuenta está desactivada.'
 };
 const acctMsg = (t, ok) => { const m = $('acct-msg'); if (m) { m.textContent = t || ''; m.classList.toggle('ok', !!ok); } };
-const acctErr = e => (e && e.code === 'calfight/msg' ? e.message : ACCT_ERR[e && e.code]) || ('No se pudo completar (' + ((e && (e.code || e.message)) || 'error') + ').');
+const acctErr = e => { const t = (e && e.code === 'calfight/msg' ? e.message : ACCT_ERR[e && e.code]) || ('No se pudo completar (' + ((e && (e.code || e.message)) || 'error') + ').');
+  // en local se ve también el código técnico, para saber exactamente qué falló
+  return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && e && e.code && e.code !== 'calfight/msg' && !t.includes(e.code) ? t + ' [' + e.code + ']' : t; };
 
 // ---- Protección de la cuenta (además de lo que ya hace Firebase): contraseña fuerte al crear la cuenta y freno a los intentos fallidos de entrar
 const ACCT_COMMON = ['password', '12345678', '123456789', '1234567890', 'qwertyuiop', 'contraseña', 'contrasena', 'calfight', 'calgame', 'minecraft', 'iloveyou', 'abc12345', '11111111', '00000000', 'password1', 'qwerty123', 'admin123', '123123123', 'asdfghjkl', '12341234', 'letmein123', 'welcome123'];
@@ -45,7 +47,7 @@ function acctLoad() {
   const add = (src, sri) => new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = src; sc.integrity = sri; sc.crossOrigin = 'anonymous'; sc.onload = ok; sc.onerror = () => no(new Error('No se pudo cargar el inicio de sesión (¿sin internet?)')); document.head.appendChild(sc); });
   ACCT.loading = add('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js', 'sha384-AQ3POAMqIhwS81FrUH95ekxqBZHeP5tG2JfEL3+7GuTtfRLWnrRh32UxwzM+//A9')
     .then(() => add('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js', 'sha384-TnlRYaR4JYz/lpaGuaiU61PjNberSA4vjLjtF+oRC/IkohkJqnWxw5EmDSOt1vA1'))
-    .then(() => { firebase.initializeApp(ACCT.cfg); ACCT.auth = firebase.auth(); ACCT.auth.languageCode = 'es'; ACCT.auth.onAuthStateChanged(u => { ACCT.user = u; acctChanged(); }); })
+    .then(() => { firebase.initializeApp(ACCT.cfg); ACCT.auth = firebase.auth(); ACCT.auth.languageCode = 'es'; ACCT.auth.onAuthStateChanged(u => { ACCT.user = u; acctChanged(); }); ACCT.auth.getRedirectResult().catch(e => { ACCT.redirErr = e; if ($('acctdlg') && !$('acctdlg').classList.contains('hidden')) acctMsg(acctErr(e)); }); })   // si se entró con Google por redirección (plan B de la ventana emergente), acá vuelve el resultado
     .catch(e => { ACCT.loading = null; throw e; });
   return ACCT.loading;
 }
@@ -388,7 +390,7 @@ function acctCustomize(){
     const bar = document.createElement('div'); bar.className = 'pe-tabs'; bar.setAttribute('role', 'tablist');
     const pick = i => { sets.forEach((f, j) => f.hidden = j !== i); [...bar.children].forEach((t, j) => { t.setAttribute('aria-selected', j === i); t.classList.toggle('on', j === i); }); ACCT.peTab = i; ctr.scrollTop = 0; };
     sets.forEach((f, i) => { const t = document.createElement('button'); t.type = 'button'; t.setAttribute('role', 'tab'); t.textContent = f.dataset.tab; t.onclick = () => pick(i); bar.appendChild(t); });
-    ctr.prepend(bar); pick(Math.min(ACCT.peTab || 0, sets.length - 1));
+    ctr.before(bar); pick(Math.min(ACCT.peTab || 0, sets.length - 1));   // la barra va al lado de los controles (columna propia), no adentro
   }
   choices(PROFILE_THEMES, '.pe-themes', 'theme');
   choices(PROFILE_AURAS, '.pe-auras', 'aura');
@@ -420,16 +422,77 @@ function acctCustomize(){
 const BANNERS = [['sunset', 'Atardecer'], ['night', 'Ciudad de noche'], ['aurora', 'Aurora'], ['pixels', 'Píxeles'], ['lava', 'Lava'], ['ice', 'Hielo'], ['forest', 'Bosque'], ['sea', 'Mar'], ['candy', 'Caramelo'], ['void', 'Vacío']];
 BANNERS.push(...PROFILE_MAP_BANNERS.map(([id,n])=>['map_'+id,n]));
 const BN_CACHE = {};
+// ---- arte de los banners: capas con profundidad + un acabado común (viñeta, brillo y grano)
+function bannerFinish(g, w, h) {
+  const v = g.createRadialGradient(w * .5, h * .45, h * .35, w * .5, h * .5, w * .62); v.addColorStop(0, '#0000'); v.addColorStop(1, '#0000009a'); g.fillStyle = v; g.fillRect(0, 0, w, h);
+  const s = g.createLinearGradient(0, h * .55, 0, h); s.addColorStop(0, '#0000'); s.addColorStop(1, '#0000006a'); g.fillStyle = s; g.fillRect(0, 0, w, h);
+  const t = g.createLinearGradient(0, 0, w, h); t.addColorStop(0, '#ffffff22'); t.addColorStop(.3, '#ffffff00'); g.fillStyle = t; g.fillRect(0, 0, w, h);
+  let sd = 3; g.fillStyle = '#ffffff0a'; for (let y = 0; y < h; y += 4) for (let x = (y / 4 % 2) * 2; x < w; x += 4) { sd = (sd * 16807) % 2147483647; if (sd % 5 === 0) g.fillRect(x, y, 2, 2); }
+}
+function bannerPreset(id, g, w, h, rn) {
+  const G = (y0, y1, st) => { const r = g.createLinearGradient(0, y0, 0, y1); st.forEach(([o, c]) => r.addColorStop(o, c)); return r; };
+  const glow = (x, y, r, c) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, c); q.addColorStop(1, '#0000'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); };
+  const ridge = (base, amp, col, f, ph) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 6) g.lineTo(x, base - Math.abs(Math.sin(x * f + ph)) * amp - Math.sin(x * f * 2.3 + ph) * amp * .35); g.lineTo(w, h); g.fill(); };
+  const stars = (n, hmax, a = 1) => { for (let i = 0; i < n; i++) { g.globalAlpha = (.25 + rn() * .75) * a; g.fillStyle = '#fff'; const s = rn() > .93 ? 3 : 2; g.fillRect(rn() * w, rn() * hmax, s, s); } g.globalAlpha = 1; };
+  if (id === 'sunset') {
+    g.fillStyle = G(0, h, [[0, '#2b1b5e'], [.35, '#c2456f'], [.62, '#ff9a5a'], [1, '#ffd88a']]); g.fillRect(0, 0, w, h);
+    glow(w * .68, h * .58, h * .9, '#ffd27a88'); g.fillStyle = '#fff1c4'; g.beginPath(); g.arc(w * .68, h * .58, h * .21, 0, 7); g.fill();
+    for (let i = 0; i < 5; i++) { g.fillStyle = '#ffffff2a'; g.fillRect(w * (.05 + rn() * .6), h * (.12 + i * .08), 120 + rn() * 220, 5 + rn() * 5); }
+    ridge(h * .66, 26, '#3a2a63', .006, 1); ridge(h * .72, 20, '#241a4a', .009, 4);
+    g.fillStyle = G(h * .72, h, [[0, '#2a3a7c'], [1, '#0f1c44']]); g.fillRect(0, h * .72, w, h * .28);
+    for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(255,220,150,${.15 + rn() * .45})`; g.fillRect(w * .68 - 20 - rn() * 160 * (i / 26 + .2), h * .74 + i * 4, 30 + rn() * 130 * (1 - i / 34), 2); }
+  } else if (id === 'night') {
+    g.fillStyle = G(0, h, [[0, '#050818'], [.6, '#1a2a5c'], [1, '#3a4f8c']]); g.fillRect(0, 0, w, h); stars(70, h * .5);
+    glow(w * .82, h * .2, 70, '#cfe6ff66'); g.fillStyle = '#eaf3ff'; g.beginPath(); g.arc(w * .82, h * .2, 17, 0, 7); g.fill(); g.fillStyle = '#c3d5ee'; g.beginPath(); g.arc(w * .82 + 6, h * .2 - 3, 5, 0, 7); g.fill();
+    for (const [lay, col, mn, mx, win] of [[0, '#101a38', 50, 110, '#ffd27a55'], [1, '#0a1128', 70, 160, '#ffd27acc']]) for (let x = -20 + lay * 20; x < w; x += 44 + lay * 12) { const bh = mn + rn() * (mx - mn); g.fillStyle = col; g.fillRect(x, h - bh, 40 + lay * 8, bh); if (rn() > .8) { g.fillRect(x + 18, h - bh - 18, 3, 18); g.fillStyle = '#ff4d4d'; g.fillRect(x + 17, h - bh - 20, 5, 4); } g.fillStyle = win; for (let y = h - bh + 8; y < h - 8; y += 14) for (let k = 0; k < 3 + lay; k++) if (rn() > .5) g.fillRect(x + 5 + k * 11, y, 6, 7); }
+    glow(w * .3, h, 260, '#ff9a5a22');
+  } else if (id === 'aurora') {
+    g.fillStyle = G(0, h, [[0, '#040712'], [1, '#0e2440']]); g.fillRect(0, 0, w, h); stars(80, h * .6);
+    for (const [c1, c2, off, a] of [['#3dff9a', '#3dff9a00', 0, .7], ['#8a5cff', '#8a5cff00', 30, .55], ['#35e0ff', '#35e0ff00', 60, .45]]) { for (let x = 0; x <= w; x += 6) { const y = h * .34 + off * .5 + Math.sin(x * .011 + off) * 36 + Math.sin(x * .029) * 14, ln = 80 + Math.sin(x * .05 + off) * 30; const q = g.createLinearGradient(0, y, 0, y + ln); q.addColorStop(0, c1); q.addColorStop(1, c2); g.globalAlpha = a * (.6 + .4 * Math.sin(x * .09)); g.fillStyle = q; g.fillRect(x, y, 6, ln); } } g.globalAlpha = 1;
+    ridge(h * .84, 30, '#070d1a', .007, 2); ridge(h * .93, 14, '#03060d', .012, 0);
+  } else if (id === 'pixels') {
+    const P = 28; for (let y = 0; y < h; y += P) for (let x = 0; x < w; x += P) { const t = x / w; g.fillStyle = `hsl(${255 + t * 95 + rn() * 18},${55 + rn() * 25}%,${20 + rn() * 26 + (1 - y / h) * 8}%)`; g.fillRect(x, y, P, P); if (rn() > .93) { g.fillStyle = '#ffffff55'; g.fillRect(x + 4, y + 4, P - 8, P - 8); } }
+    glow(w * .5, h * .5, w * .45, '#ff5ce133');
+  } else if (id === 'lava') {
+    g.fillStyle = G(0, h, [[0, '#0d0303'], [.6, '#3a0c04'], [1, '#7a1d05']]); g.fillRect(0, 0, w, h);
+    ridge(h * .6, 40, '#1a0806', .008, 3); glow(w * .3, h * .9, 280, '#ff6a1a88'); glow(w * .78, h * .95, 220, '#ffb01f66');
+    g.fillStyle = G(h * .78, h, [[0, '#ff4d0a'], [.5, '#ffb01f'], [1, '#fff0a0']]); g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 8) g.lineTo(x, h * .8 + Math.sin(x * .03) * 6 + Math.sin(x * .11) * 3); g.lineTo(w, h); g.fill();
+    for (let i = 0; i < 70; i++) { g.fillStyle = `hsl(${15 + rn() * 35},100%,${55 + rn() * 30}%)`; const s = 2 + rn() * 7; g.globalAlpha = .4 + rn() * .6; g.fillRect(rn() * w, rn() * h * .85, s, s); } g.globalAlpha = 1;
+  } else if (id === 'ice') {
+    g.fillStyle = G(0, h, [[0, '#7fc8ff'], [.6, '#d9f1ff'], [1, '#a9d4f2']]); g.fillRect(0, 0, w, h); glow(w * .25, h * .2, 220, '#ffffffaa');
+    for (const [lay, col, hi] of [[0, '#9fc9ea', '#ffffff88'], [1, '#6fa9d6', '#ffffffaa'], [2, '#3f7db5', '#e8f8ffcc']]) for (let i = 0; i < 12 - lay * 2; i++) { const x = rn() * w, s = 26 + rn() * 50 + lay * 14, ht = s * (1.7 + rn() * 1.4); g.fillStyle = col; g.beginPath(); g.moveTo(x - s / 2, h); g.lineTo(x, h - ht); g.lineTo(x + s / 2, h); g.fill(); g.fillStyle = hi; g.beginPath(); g.moveTo(x - s * .1, h); g.lineTo(x, h - ht); g.lineTo(x + s * .12, h - ht * .4); g.fill(); }
+    g.fillStyle = '#fff'; for (let i = 0; i < 60; i++) { g.globalAlpha = .4 + rn() * .6; g.fillRect(rn() * w, rn() * h, 2, 2); } g.globalAlpha = 1;
+  } else if (id === 'forest') {
+    g.fillStyle = G(0, h, [[0, '#7cc4f4'], [.55, '#d6f0c2'], [1, '#6cb46c']]); g.fillRect(0, 0, w, h);
+    g.save(); g.globalAlpha = .18; g.fillStyle = '#fff'; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(w * .15 + i * 40, 0); g.lineTo(w * .15 + i * 40 + 50, 0); g.lineTo(w * .45 + i * 90, h); g.lineTo(w * .45 + i * 90 - 60, h); g.fill(); } g.restore();
+    for (const [lay, col, sz, gap] of [[0, '#4f9a62', 50, 40], [1, '#2f7a4c', 70, 52], [2, '#175a38', 96, 66]]) { for (let x = -30 + lay * 14; x < w + 40; x += gap) { const ht = sz * (1 + rn() * .6), by = h - 10 + lay * 6; g.fillStyle = col; for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(x - ht * (.34 - k * .06), by - ht * (.3 * k)); g.lineTo(x, by - ht * (.62 + .22 * k) - 10); g.lineTo(x + ht * (.34 - k * .06), by - ht * (.3 * k)); g.fill(); } g.fillStyle = '#3b2616'; g.fillRect(x - 3, by - 6, 6, 10); } g.fillStyle = `rgba(210,245,225,${.12 + lay * .03})`; g.fillRect(0, h * (.55 + lay * .1), w, h * .12); }
+  } else if (id === 'sea') {
+    g.fillStyle = G(0, h, [[0, '#9fe0ff'], [.38, '#e6f7ff'], [.4, '#4aa8e0'], [1, '#08336a']]); g.fillRect(0, 0, w, h); glow(w * .7, h * .38, 160, '#fff8c8aa');
+    for (let r = 0; r < 9; r++) { const y0 = h * .42 + r * 20, a = 3 + r * 1.3; g.strokeStyle = `rgba(255,255,255,${.12 + r * .05})`; g.lineWidth = 2 + r * .3; g.beginPath(); for (let x = 0; x <= w; x += 6) { const yy = y0 + Math.sin(x * (.02 + r * .002) + r * 2) * a; x ? g.lineTo(x, yy) : g.moveTo(x, yy); } g.stroke(); }
+    for (let i = 0; i < 40; i++) { g.fillStyle = '#ffffffaa'; g.fillRect(w * .7 + (rn() - .5) * 160, h * .42 + rn() * h * .5, 8 + rn() * 28, 2); }
+  } else if (id === 'candy') {
+    g.fillStyle = '#ff6fc0'; g.fillRect(0, 0, w, h); g.fillStyle = '#6ff0ff'; for (let x = -h; x < w; x += 76) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 38, h); g.lineTo(x + 38 + h, 0); g.lineTo(x + h, 0); g.fill(); }
+    g.fillStyle = G(0, h, [[0, '#ffffff55'], [.5, '#ffffff00']]); g.fillRect(0, 0, w, h);
+    const cols = ['#ffe14a', '#7dff8a', '#ffffff', '#b27bff', '#ff4a6e']; for (let i = 0; i < 46; i++) { g.save(); g.translate(rn() * w, rn() * h); g.rotate(rn() * 6); g.fillStyle = cols[i % 5]; g.fillRect(-9, -3, 18, 6); g.restore(); }
+  } else if (id === 'void') {
+    g.fillStyle = '#05030c'; g.fillRect(0, 0, w, h);
+    glow(w * .25, h * .4, 280, '#6a2cff55'); glow(w * .7, h * .55, 300, '#ff2c9a40'); glow(w * .5, h * .2, 220, '#2cd6ff30'); stars(150, h);
+    g.strokeStyle = '#b79cff55'; g.lineWidth = 2; g.beginPath(); g.ellipse(w * .78, h * .5, 90, 22, -.25, 0, 7); g.stroke(); g.fillStyle = '#1a1030'; g.beginPath(); g.arc(w * .78, h * .5, 34, 0, 7); g.fill(); g.strokeStyle = '#b79cffaa'; g.beginPath(); g.ellipse(w * .78, h * .5, 90, 22, -.25, .2, 3.1); g.stroke();
+  } else return false;
+  return true;
+}
 function bannerDraw(id, w = 900, h = 256) {
-  if(id.startsWith('map_'))return drawMapBanner(id.slice(4),w,h);
+  if(id.startsWith('map_')){const mc=drawMapBanner(id.slice(4),w,h);bannerFinish(mc.getContext('2d'),w,h);return mc;}
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }), L = (a, b) => { const r = g.createLinearGradient(0, 0, 0, h); r.addColorStop(0, a); r.addColorStop(1, b); return r; };
   let seed = 7; const rn = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   if (id.startsWith('char:')) {
     const ch = CHARS[id.slice(5)] || CHARS.javi, gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#0c0e18'); gr.addColorStop(.55, ch.color); gr.addColorStop(1, '#0c0e18'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     g.globalAlpha = .12; g.fillStyle = '#fff'; for (let i = 0; i < 40; i++) g.fillRect(rn() * w, rn() * h, 8 + rn() * 26, 8 + rn() * 26); g.globalAlpha = 1;
     const hc = document.createElement('canvas'); hc.width = hc.height = 8; try { headPortrait(charSkin(id.slice(5)), hc); g.imageSmoothingEnabled = false; g.globalAlpha = .95; g.drawImage(hc, w - h * 1.05, h * .06, h * .9, h * .9); g.globalAlpha = 1; } catch (e) { }
-    return c;
+    g.save(); g.globalAlpha = .13; g.fillStyle = '#fff'; for (let x = -h; x < w * .75; x += 46) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 18, h); g.lineTo(x + 18 + h * .6, 0); g.lineTo(x + h * .6, 0); g.fill(); } g.restore();
+    bannerFinish(g, w, h); return c;
   }
+  if (!id.startsWith('char:') && bannerPreset(id, g, w, h, rn)) { bannerFinish(g, w, h); return c; }
   if (id === 'sunset') { g.fillStyle = L('#ff9a5a', '#4a2a6e'); g.fillRect(0, 0, w, h); g.fillStyle = '#ffe9a8'; g.beginPath(); g.arc(w * .68, h * .56, h * .22, 0, 7); g.fill(); g.fillStyle = '#24437a'; g.fillRect(0, h * .6, w, h * .4); g.fillStyle = '#ffffff55'; for (let i = 0; i < 14; i++) g.fillRect(w * .5 + (rn() - .5) * w * .3, h * .62 + i * h * .03, 30 + rn() * 90, 3); }
   else if (id === 'night') { g.fillStyle = L('#080d1c', '#2a4170'); g.fillRect(0, 0, w, h); g.fillStyle = '#fff8'; for (let i = 0; i < 50; i++) g.fillRect(rn() * w, rn() * h * .5, 2, 2); for (let x = -10; x < w; x += 54) { const bh = 60 + rn() * 130; g.fillStyle = '#10182c'; g.fillRect(x, h - bh, 48, bh); g.fillStyle = '#ffd27a'; for (let y = h - bh + 8; y < h - 8; y += 16) for (let k = 0; k < 3; k++) if (rn() > .45) g.fillRect(x + 6 + k * 14, y, 8, 8); } }
   else if (id === 'aurora') { g.fillStyle = L('#050912', '#10223a'); g.fillRect(0, 0, w, h); for (const [col, off] of [['#3dff9a66', 0], ['#7a5cff55', 24], ['#35e0ff44', 48]]) { g.strokeStyle = col; g.lineWidth = 46; g.beginPath(); for (let x = 0; x <= w; x += 10) { const y = h * .45 + off + Math.sin(x * .012 + off) * 34 + Math.sin(x * .031) * 14; x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); } }
@@ -467,9 +530,10 @@ async function acctGate(pub) {   // salas públicas: cuenta obligatoria; salas p
 function acctBannerPick() {
   const b = $('acct-body'), cur = bannerGet(); acctMsg('');
   b.innerHTML = '<div class="pad bnpick"><h3>ELEGÍ TU BANNER</h3><small>Se ve en tu tarjeta, en tu perfil y en la tabla de jugadores de la sala.</small><div class="bngrid"></div><button type="button" class="sec" id="bn-up">Subir mi propia imagen…</button><button type="button" class="sec" id="bn-back">← Volver a mi cuenta</button></div>';
-  const grid = b.querySelector('.bngrid');
-  const items = [...BANNERS.map(([id, n]) => ['pre:' + id, n]), ...CHAR_IDS.map(id => ['char:' + id, CHARS[id].name])];
-  for (const [k, n] of items) { const bt = document.createElement('button'); bt.type = 'button'; bt.className = cur.k === k ? 'on' : ''; bt.style.backgroundImage = `url("${bannerURL({ k })}")`; bt.innerHTML = `<span>${n}</span>`; bt.addEventListener('click', () => { bannerSet({ k }); acctBannerPick(); acctMsg('Banner cambiado.', true); }); grid.appendChild(bt); }
+  const grid = b.querySelector('.bngrid'), bn = BANNERS.filter(x => !x[0].startsWith('map_')).map(([id, n]) => ['pre:' + id, n]), mp = BANNERS.filter(x => x[0].startsWith('map_')).map(([id, n]) => ['pre:' + id, n]), ch = CHAR_IDS.map(id => ['char:' + id, CHARS[id].name]);
+  const tile = (k, n) => { const bt = document.createElement('button'); bt.type = 'button'; bt.className = cur.k === k ? 'on' : ''; bt.style.backgroundImage = `url("${bannerURL({ k })}")`; bt.innerHTML = `<span>${n}</span><i>✓\uFE0E</i>`; bt.addEventListener('click', () => { bannerSet({ k }); acctBannerPick(); acctMsg('Banner cambiado.', true); }); return bt; };
+  if (cur.k === 'img') { const t = document.createElement('button'); t.type = 'button'; t.className = 'on'; t.style.backgroundImage = `url("${cur.d}")`; t.innerHTML = '<span>Tu imagen</span><i>✓\uFE0E</i>'; grid.append(Object.assign(document.createElement('h4'), { textContent: 'Tu imagen' }), t); }
+  for (const [tt, arr] of [['Clásicos', bn], ['Mapas del juego', mp], ['Personajes', ch]]) { grid.appendChild(Object.assign(document.createElement('h4'), { textContent: tt })); for (const [k, n] of arr) grid.appendChild(tile(k, n)); }
   $('bn-back').addEventListener('click', () => profileEditDraft ? acctCustomize() : acctRender());
   $('bn-up').addEventListener('click', () => {
     const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/png,image/jpeg,image/webp,image/gif';
@@ -570,7 +634,13 @@ function acctRender() {
     if (up) { const c = await ACCT.auth.createUserWithEmailAndPassword(em(), pw()), n = ($('acct-nm').value || '').trim().slice(0, 16); if (n) await c.user.updateProfile({ displayName: n }); try { await c.user.sendEmailVerification(); } catch (e) { } ACCT.user = ACCT.auth.currentUser; acctChanged(); }
     else { try { await ACCT.auth.signInWithEmailAndPassword(em(), pw()); acctFailClear(); } catch (e) { if (['auth/wrong-password', 'auth/user-not-found', 'auth/invalid-credential'].includes(e && e.code)) acctFailed(); throw e; } }
   }));
-  $('acct-gg').addEventListener('click', () => run(async () => { try { await ACCT.auth.setPersistence($('acct-rem') && !$('acct-rem').checked ? firebase.auth.Auth.Persistence.SESSION : firebase.auth.Auth.Persistence.LOCAL); } catch (e) { } await ACCT.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }));
+  $('acct-gg').addEventListener('click', () => run(async () => {
+    try { await ACCT.auth.setPersistence($('acct-rem') && !$('acct-rem').checked ? firebase.auth.Auth.Persistence.SESSION : firebase.auth.Auth.Persistence.LOCAL); } catch (e) { }
+    const prov = new firebase.auth.GoogleAuthProvider(); prov.setCustomParameters({ prompt: 'select_account' });
+    // plan B: si el navegador no deja abrir la ventana de Google (bloqueo de emergentes, cookies, etc.), entra por redirección en la misma pestaña
+    try { await ACCT.auth.signInWithPopup(prov); }
+    catch (e) { if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/web-storage-unsupported', 'auth/internal-error'].includes(e && e.code)) { acctMsg('Abriendo Google en esta pestaña…', true); await ACCT.auth.signInWithRedirect(prov); return; } throw e; }
+  }));
   if ($('acct-reset')) $('acct-reset').addEventListener('click', () => run(async () => { if (!em()) { const e = new Error(); e.code = 'auth/missing-email'; throw e; } await ACCT.auth.sendPasswordResetEmail(em()); acctMsg('Si ese correo tiene cuenta, te mandamos un enlace para cambiar la contraseña.', true); }));
   for (const id of ['acct-nm', 'acct-em', 'acct-pw']) if ($(id)) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $('acct-go').click(); });
   setTimeout(() => ($(up ? 'acct-nm' : 'acct-em')).focus(), 30);
@@ -685,13 +755,17 @@ function socialProfileActions(e){
 }
 async function socialRequire(){if(!ACCT.user){if(SOC.open)socialClose();await acctOpen();return false;}if(!ACCT.user.emailVerified){SOC.error='Verificá tu correo para usar amigos y mensajes.';socialRender();return false;}if(!SOC.ready)await socialAuthChanged();return SOC.ready;}
 async function socialRequest(uid){
-  if(!validAccountId(uid)||uid===ACCT.user?.uid)return;if(!await socialRequire())return;
+  if(!uid)return socialStatus('Pegá el código de amigo de alguien.');
+  if(uid===ACCT.user?.uid||uid===SOC.uid)return socialStatus('Ese es tu propio código 🙂');
+  if(!validAccountId(uid)||uid.length<20)return socialStatus('Ese código no es válido. Revisá que esté completo.');   // los códigos (uid de Firebase) tienen 28 caracteres
+  if(!await socialRequire())return;
   try{const target=await socialGetProfile(uid);if(!target)throw Error('No encontré ese código de amigo.');const id=socialPair(SOC.uid,uid),ref=SOC.db.collection('cf_links').doc(id),prev=SOC.links.get(id);
-    if(prev?.status==='accepted')return socialOpen(uid);if(prev?.status==='pending')return;
-    await ref.set({members:[SOC.uid,uid].sort(),by:SOC.uid,status:'pending',updated:socialStamp()});SOC.error='';socialStatus('Solicitud enviada.');socialRefreshVisible();
+    if(prev?.status==='accepted'){if($('friend-code'))$('friend-code').value='';return socialOpen(uid);}
+    if(prev?.status==='pending'){if(prev.by!==SOC.uid){if($('friend-code'))$('friend-code').value='';return socialLinkAction(id,'accepted');}return socialStatus('Ya le mandaste una solicitud. Esperá que la acepte.');}
+    await ref.set({members:[SOC.uid,uid].sort(),by:SOC.uid,status:'pending',updated:socialStamp()});SOC.error='';if($('friend-code'))$('friend-code').value='';socialStatus('Solicitud enviada a '+(target.n||'ese jugador')+'.');socialRefreshVisible();
   }catch(e){socialError(e);}
 }
-async function socialLinkAction(id,status){if(!SOC.ready||!SOC.links.has(id))return;try{await SOC.db.collection('cf_links').doc(id).update({status,updated:socialStamp()});SOC.error='';}catch(e){socialError(e);}}
+async function socialLinkAction(id,status){if(!SOC.ready||!SOC.links.has(id))return;try{await SOC.db.collection('cf_links').doc(id).update({status,updated:socialStamp()});SOC.error='';socialStatus(status==='accepted'?'¡Ahora son amigos!':status==='removed'?'Amigo quitado.':'Solicitud descartada.');}catch(e){socialError(e);}}
 async function socialBlock(uid){if(!SOC.ready)return;const yes=await uiDialog({title:'BLOQUEAR JUGADOR',msg:'No podrá enviarte solicitudes ni mensajes. Podés desbloquearlo desde Amigos.',ok:'Bloquear',cancel:'Cancelar'});if(!yes)return;try{const b=SOC.db.batch();b.set(SOC.db.collection('cf_blocks').doc(SOC.uid).collection('users').doc(uid),{at:socialStamp()});const link=SOC.links.get(socialPair(uid,SOC.uid));if(link?.status==='accepted')b.update(SOC.db.collection('cf_links').doc(link.id),{status:'removed',updated:socialStamp()});else if(link?.status==='pending')b.update(SOC.db.collection('cf_links').doc(link.id),{status:'declined',updated:socialStamp()});await b.commit();socialChatStop();socialRender();}catch(e){socialError(e);}}
 const dmDrafts=new Map();
 function dmDraftKey(){return SOC.uid&&SOC.thread?SOC.uid+':'+SOC.thread:'';}
@@ -708,14 +782,20 @@ async function socialSend(text){
 }
 function socialBuild(){
   if($('socialdlg'))return;const d=document.createElement('div');d.id='socialdlg';d.className='hidden';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','social-title');
-  d.innerHTML='<div class="social-shell"><header><div><small>TU GENTE, TU PARTIDA</small><h2 id="social-title">Amigos</h2></div><button type="button" id="social-close" aria-label="Cerrar amigos">✕</button></header><p id="social-status" role="status"></p><div class="social-layout"><aside><form id="friend-form"><label for="friend-code">Añadir por código de amigo</label><div><input id="friend-code" maxlength="128" placeholder="Pegá el código"><button type="submit" aria-label="Enviar solicitud">＋</button></div></form><button type="button" id="friend-mycode">Copiar mi código</button><label class="friend-search-label" for="friend-search">BUSCAR AMIGOS</label><input id="friend-search" type="search" maxlength="40" placeholder="Buscar por nombre…" autocomplete="off"><div id="friend-list"></div><button type="button" id="friend-blocks">Bloqueados</button></aside><section class="social-chat"><div id="dm-head">Elegí un amigo para conversar</div><div id="dm-messages" role="log" aria-live="polite"></div><form id="dm-form"><textarea id="dm-text" rows="2" maxlength="1000" placeholder="Escribí un mensaje…" aria-label="Mensaje privado"></textarea><button type="submit" id="dm-send">Enviar ↗</button></form><div class="dm-footer"><small class="dm-privacy">Solo entre amigos · Enter envía en PC</small><small id="dm-count">0 / 1000</small></div></section></div></div>';
+  d.innerHTML='<div class="social-shell soc2"><button type="button" id="social-close" aria-label="Cerrar amigos">✕</button>'
+    +'<aside class="soc-lado"><header><small>TU GENTE, TU PARTIDA</small><h2 id="social-title">Amigos</h2><p class="soc-cuenta"><b id="friend-count">0</b> amigos</p></header><div class="soc-gran" aria-hidden="true">AMIGOS</div>'
+    +'<div class="soc-codigo"><small>TU CÓDIGO</small><code id="friend-mine">—</code><button type="button" id="friend-mycode">Copiar</button></div>'
+    +'<form id="friend-form"><label for="friend-code">Añadir por código</label><div><input id="friend-code" maxlength="128" placeholder="Pegá el código" autocomplete="off" spellcheck="false"><button type="submit" aria-label="Enviar solicitud">＋</button></div></form>'
+    +'<p id="social-status" role="status"></p>'
+    +'<section class="soc-lista"><div class="soc-lista-top"><label class="friend-search-label" for="friend-search">TU LISTA</label><button type="button" id="friend-blocks">Bloqueados</button></div><input id="friend-search" type="search" maxlength="40" placeholder="Buscar por nombre…" autocomplete="off"><div id="friend-list"></div></section></aside>'
+    +'<section class="social-chat"><div id="dm-head">Elegí un amigo para conversar</div><div id="dm-messages" role="log" aria-live="polite"></div><form id="dm-form"><textarea id="dm-text" rows="2" maxlength="1000" placeholder="Escribí un mensaje…" aria-label="Mensaje privado"></textarea><button type="submit" id="dm-send">Enviar ↗</button></form><div class="dm-footer"><small class="dm-privacy">Solo entre amigos · Enter envía en PC</small><small id="dm-count">0 / 1000</small></div></section></div>';
   document.body.appendChild(d);$('social-close').onclick=socialClose;d.onclick=e=>{if(e.target===d)socialClose();};$('friend-form').onsubmit=e=>{e.preventDefault();socialRequest($('friend-code').value.trim());};$('friend-mycode').onclick=async()=>{if(!await socialRequire())return;try{await navigator.clipboard.writeText(SOC.uid);socialStatus('Código copiado.');}catch(e){$('friend-code').value=SOC.uid;socialStatus('Tu código aparece en el campo de arriba.');}};
   $('friend-search').oninput=()=>socialRender();$('dm-text').oninput=()=>{dmSaveDraft();dmCount();};$('dm-form').onsubmit=async e=>{e.preventDefault();const input=$('dm-text'),v=input.value,key=dmDraftKey();if(await socialSend(v)){if(dmDrafts.get(key)===v)dmDrafts.delete(key);if(dmDraftKey()===key){if(input.value===v)input.value='';dmCount();input.focus();}}};
   $('dm-text').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!matchMedia('(pointer: coarse)').matches){e.preventDefault();$('dm-form').requestSubmit();}};
-  $('friend-blocks').onclick=async()=>{if(!await socialRequire())return;try{const result=await SOC.db.collection('cf_blocks').doc(SOC.uid).collection('users').limit(100).get();const list=$('friend-list');list.replaceChildren();const h=document.createElement('h3');h.textContent='Bloqueados';list.appendChild(h);for(const doc of result.docs){const row=document.createElement('div');row.className='friend-row';const p=await socialGetProfile(doc.id);const text=document.createElement('span');text.textContent=p?.n||doc.id;const b=document.createElement('button');b.textContent='Desbloquear';b.onclick=async()=>{await doc.ref.delete();socialRender();};row.append(text,b);list.appendChild(row);}if(result.empty)list.appendChild(document.createTextNode('No tenés jugadores bloqueados.'));}catch(e){socialError(e);}};
+  $('friend-blocks').onclick=async()=>{if(!await socialRequire())return;try{const result=await SOC.db.collection('cf_blocks').doc(SOC.uid).collection('users').limit(100).get();const list=$('friend-list');list.replaceChildren();const back=document.createElement('button');back.type='button';back.className='friend-back';back.textContent='← Volver a tu lista';back.onclick=()=>socialRender();list.appendChild(back);const h=document.createElement('h3');h.className='friend-group';h.textContent='Bloqueados';list.appendChild(h);for(const doc of result.docs){const row=document.createElement('div');row.className='friend-row';const p=await socialGetProfile(doc.id);const text=document.createElement('span');text.textContent=p?.n||doc.id;const b=document.createElement('button');b.textContent='Desbloquear';b.onclick=async()=>{await doc.ref.delete();socialRender();};row.append(text,b);list.appendChild(row);}if(result.empty)list.appendChild(document.createTextNode('No tenés jugadores bloqueados.'));}catch(e){socialError(e);}};
 }
 function socialBadge(){const n=[...SOC.links.values()].filter(l=>l.status==='pending'&&l.by!==SOC.uid).length;const b=$('friendsbtn');if(b){b.textContent='♧ Amigos'+(n?' · '+n:'');b.setAttribute('aria-label','Amigos'+(n?', '+n+' solicitudes pendientes':''));}}
-function socialStatus(text){if($('social-status'))$('social-status').textContent=text||SOC.error||(!ACCT.user?'Iniciá sesión para añadir amigos.':!SOC.ready?'Conectando con tus amigos…':'Tu código de amigo es propio de tu cuenta.');}
+function socialStatus(text){if(text){SOC.note={text,until:Date.now()+4500};clearTimeout(SOC.noteT);SOC.noteT=setTimeout(()=>socialStatus(),4600);}const note=SOC.note&&SOC.note.until>Date.now()?SOC.note.text:'';if($('friend-mine'))$('friend-mine').textContent=SOC.uid||'— inicia sesión —';if($('social-status'))$('social-status').textContent=note||SOC.error||(!ACCT.user?'Iniciá sesión para añadir amigos.':!SOC.ready?'Conectando con tus amigos…':'Tu código de amigo es propio de tu cuenta.');}
 async function socialOpen(uid=''){
   socialBuild();const focus=document.activeElement;if(ROOM_UI.profile||ROOM_UI.open)setRoomBoard(false,false);SOC.open=true;SOC.panelFocus=focus;document.body.classList.add('social-browsing');roomClearInput();$('socialdlg').classList.remove('hidden');unlock();$('social-close').focus();socialRender();
   if(await socialRequire()){socialRender();if(uid)await socialChat(uid);}
@@ -723,18 +803,31 @@ async function socialOpen(uid=''){
 function socialClose(){dmSaveDraft();SOC.open=false;$('socialdlg')?.classList.add('hidden');document.body.classList.remove('social-browsing');roomClearInput();if(SOC.panelFocus?.isConnected)SOC.panelFocus.focus({preventScroll:true});if(G.state==='play'&&!G.paused&&!G.over&&!ROOM_UI.open&&!ROOM_UI.profile)requestLock();}
 let socialRenderTicket=0;
 async function socialRender(){
-  socialBadge();if(!SOC.open||!$('friend-list'))return;socialStatus();const ticket=++socialRenderTicket,list=$('friend-list');list.replaceChildren();
-  const links=[...SOC.links.values()].filter(l=>['accepted','pending'].includes(l.status));links.sort((a,b)=>a.status.localeCompare(b.status));
-  if(!links.length){const t=document.createElement('p');t.className='social-empty';t.textContent=ACCT.user?'Tu lista empieza con una solicitud. Tocá el perfil de alguien en Tab para añadirlo.':'Entrá a tu cuenta para encontrar a tus amigos.';list.appendChild(t);}
+  socialBadge();if(!SOC.open||!$('friend-list'))return;socialStatus();const ticket=++socialRenderTicket,list=$('friend-list');
+  // perfiles en paralelo y la lista se reemplaza de una vez (antes se vaciaba y se llenaba de a uno: parpadeaba al buscar)
+  const links=[...SOC.links.values()].filter(l=>['accepted','pending'].includes(l.status));
   const query=$('friend-search').value.trim().toLocaleLowerCase();
   const seenUids=new Set([SOC.uid]);
-  for(const l of links){const uid=l.members.find(x=>x!==SOC.uid);seenUids.add(uid);socialWatchRole(uid);let p;try{p=await socialGetProfile(uid);}catch(e){}if(ticket!==socialRenderTicket||!SOC.open)return;if(query&&!(p?.n||'Jugador').toLocaleLowerCase().includes(query))continue;const row=document.createElement('div');row.className='friend-row'+(l.status==='pending'?' pending':'')+(SOC.thread===l.id?' active':'');const av=document.createElement('img');av.src=p?.a||'assets/calfight_icon.png';av.alt='';const info=document.createElement('button');info.className='friend-info';const b=document.createElement('b'),s=document.createElement('small');b.textContent=p?.n||'Jugador';const role=SOC.roles.get(uid);if(role)b.appendChild(roleBadge(role));s.textContent=l.status==='accepted'?'Amigo · abrir chat':l.by===SOC.uid?'Solicitud enviada':'Quiere ser tu amigo';info.append(b,s);info.onclick=()=>l.status==='accepted'?socialChat(uid):socialViewAccount(uid);row.append(av,info);
+  const datos=await Promise.all(links.map(async l=>{const uid=l.members.find(x=>x!==SOC.uid);seenUids.add(uid);socialWatchRole(uid);let p=null;try{p=await socialGetProfile(uid);}catch(e){}return {l,uid,p};}));
+  if(ticket!==socialRenderTicket||!SOC.open)return;
+  list.replaceChildren();
+  if($('friend-count'))$('friend-count').textContent=datos.filter(d=>d.l.status==='accepted').length;
+  if(!links.length){const t=document.createElement('p');t.className='social-empty';t.textContent=ACCT.user?'Tu lista empieza con una solicitud. Pegá el código de un amigo a la izquierda o tocá su perfil en Tab.':'Entrá a tu cuenta para encontrar a tus amigos.';list.appendChild(t);}
+  const grupos=[['Solicitudes',d=>d.l.status==='pending'&&d.l.by!==SOC.uid,'incoming'],['Amigos',d=>d.l.status==='accepted',''],['Enviadas',d=>d.l.status==='pending'&&d.l.by===SOC.uid,'sent']];
+  let shown=0;
+  for(const [titulo,filtro,cls] of grupos){
+    const items=datos.filter(filtro).filter(d=>!query||(d.p?.n||'Jugador').toLocaleLowerCase().includes(query)).sort((a,b)=>(a.p?.n||'').localeCompare(b.p?.n||''));
+    if(!items.length)continue;
+    const h=document.createElement('h3');h.className='friend-group'+(cls?' '+cls:'');h.textContent=titulo;const cnt=document.createElement('span');cnt.textContent=items.length;h.appendChild(cnt);list.appendChild(h);
+    for(const {l,uid,p} of items){shown++;
+    const row=document.createElement('div');row.className='friend-row'+(l.status==='pending'?' pending':'')+(cls?' '+cls:'')+(SOC.thread===l.id?' active':'');const av=document.createElement('img');av.src=p?.a||'assets/calfight_icon.png';av.alt='';const info=document.createElement('button');info.className='friend-info';const b=document.createElement('b'),s=document.createElement('small');b.textContent=p?.n||'Jugador';const role=SOC.roles.get(uid);if(role)b.appendChild(roleBadge(role));s.textContent=l.status==='accepted'?'Amigo · abrir chat':l.by===SOC.uid?'Solicitud enviada':'Quiere ser tu amigo';info.append(b,s);info.onclick=()=>l.status==='accepted'?socialChat(uid):socialViewAccount(uid);row.append(av,info);
     const action=(label,fn,cls='')=>{const bt=document.createElement('button');bt.textContent=label;if(cls)bt.className=cls;bt.onclick=fn;row.appendChild(bt);};
     if(SOC.owner&&uid!==SOC.uid&&role!=='owner')action(role==='calsito'?'Quitar Calsito':'Dar Calsito',()=>socialSetRole(uid,role==='calsito'?'none':'calsito'),'owner-role-action');
-    if(l.status==='pending'){if(l.by!==SOC.uid)action('Aceptar',()=>socialLinkAction(l.id,'accepted'));action(l.by===SOC.uid?'Cancelar':'Rechazar',()=>socialLinkAction(l.id,'declined'));}
-    else{action('Perfil',()=>socialViewAccount(uid));action('×',async()=>{if(await uiDialog({title:'QUITAR AMIGO',msg:'Podrán volver a añadirse después.',ok:'Quitar',cancel:'Cancelar'}))socialLinkAction(l.id,'removed');});}list.appendChild(row);
+    if(l.status==='pending'){if(l.by!==SOC.uid)action('Aceptar',()=>socialLinkAction(l.id,'accepted'),'ok');action(l.by===SOC.uid?'Cancelar':'Rechazar',()=>socialLinkAction(l.id,'declined'));}
+    else{action('Perfil',()=>socialViewAccount(uid));action('×',async()=>{if(await uiDialog({title:'QUITAR AMIGO',msg:'Podrán volver a añadirse después.',ok:'Quitar',cancel:'Cancelar'}))socialLinkAction(l.id,'removed');},'quitar');}list.appendChild(row);
+    }
   }
-  if(links.length&&!list.children.length){const empty=document.createElement('p');empty.className='social-empty';empty.textContent='No encontramos amigos con ese nombre.';list.appendChild(empty);}
+  if(links.length&&!shown){const empty=document.createElement('p');empty.className='social-empty';empty.textContent='No encontramos amigos con ese nombre.';list.appendChild(empty);}
   if(SOC.owner&&SOC.db){
     try{
       const snap=await SOC.db.collection('cf_profiles').limit(20).get();
@@ -787,14 +880,17 @@ function socialTick(){
 }
 addEventListener('keydown',e=>{if(!SOC.open)return;if(e.code==='Escape'){e.preventDefault();socialClose();e.stopImmediatePropagation();}else if(e.code==='Tab'){const els=[...$('socialdlg').querySelectorAll('button:not(:disabled),input,textarea:not(:disabled)')],i=els.indexOf(document.activeElement);e.preventDefault();els[(i+(e.shiftKey?els.length-1:1))%els.length]?.focus();e.stopImmediatePropagation();}},true);
 const friendsButton=document.createElement('button');friendsButton.id='friendsbtn';friendsButton.type='button';friendsButton.textContent='♧ Amigos';friendsButton.onclick=()=>socialOpen();document.body.appendChild(friendsButton);
-setInterval(()=>{if(!IS_GUIDE)socialTick();},1000);
+if (window._cfSocialTimer) clearInterval(window._cfSocialTimer);
+window._cfSocialTimer = setInterval(()=>{if(!document.hidden && !IS_GUIDE)socialTick();},1000);
 
 $('acctbtn').addEventListener('click', e => { e.stopPropagation(); acctOpen(); }); $('acctbtn2').addEventListener('click', () => { try { sfx('select'); } catch (e) { } acctOpen(); });
 try { if (!IS_GUIDE && localStorage.getItem('bsb_acct') === '1') acctLoad().catch(() => { }); } catch (e) { }   // si ya había una sesión, se restaura
 
 addEventListener('keydown', e => { if (e.code === 'F9' && e.ctrlKey && e.shiftKey) { e.preventDefault(); ownerOpen(); } });
 addEventListener('keydown', e => { if (e.code === 'F4' && DEV.on && !e.repeat) { e.preventDefault(); $('devhud').classList.toggle('off'); } });
-setInterval(() => {
+if (window._cfDevHudTimer) clearInterval(window._cfDevHudTimer);
+window._cfDevHudTimer = setInterval(() => {
+  if (document.hidden) return;
   const h = $('devhud'); if (!DEV.on || h.classList.contains('off')) return;
   const p = G.player;
   h.textContent = `FPS ${Math.round(GFX.fps || 0)}  ·  calidad ${GFX.names[GFX.level]}\n` + (p ? `pos ${p.pos.x.toFixed(1)}, ${p.pos.y.toFixed(1)}, ${p.pos.z.toFixed(1)}\n` : '') + `peleadores ${G.fighters.length}  proy ${PROJ.length}  fx ${FX.length}\nestado ${G.state}${G.mp ? ' · online' : ''}${G.guide ? ' · guía' : ''}`;

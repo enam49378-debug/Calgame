@@ -91,12 +91,19 @@ window.CF_UI.crearSelector = function crearSelector(D) {
       SH.floorGlow.visible = true;
       if (ch && ch.color) SH.floorGlow.material.color.set(ch.color);
     }
+    if (document.body.classList.contains('cf-beta')) {   // tema Boceto: estudio carbón con aros finos en vez de neón
+      const carbon = 0x1c1d22; SH.scene.background.setHex(carbon); if (SH.scene.fog) { SH.scene.fog.color.setHex(carbon); SH.scene.fog.near = 12; SH.scene.fog.far = 30; }
+      if (SH.floorMat) { SH.floorMat.shininess = 6; SH.floorMat.specular.setHex(0x101114); SH.floorMat.emissive.setHex(0x16171b); }
+      if (SH.floorGlow) SH.floorGlow.material.opacity = .14;
+      if (SH.ring2) SH.ring2.material.color.set('#f3f1ec');
+    }
     if (ch) drawBackdrop(ch);
   }
 
   // Fondo gráfico ZZZ: degradado limpio, marcas diagonales, semitono punteado y tipografía de agente
   function drawBackdrop(ch) {
     const g = SH.bg.getContext('2d'), w = 1024, h = 512;
+    if (window.CF_BOCETO && CF_BOCETO.fondo && document.body.classList.contains('cf-beta')) { CF_BOCETO.fondo(g, w, h, ch); SH.bgTex.needsUpdate = true; return; }   // escenario dibujado del tema Boceto
     const gr = g.createLinearGradient(0, 0, w, h);
     gr.addColorStop(0, '#0a0b11'); gr.addColorStop(.55, '#10131e'); gr.addColorStop(1, '#07080d');
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
@@ -343,6 +350,7 @@ window.CF_UI.crearSelector = function crearSelector(D) {
       li('G', ch.awk ? { n: 'Despertar: ' + ch.ult.n, d: `Durante ${AWAKE_DUR} s tus habilidades cambian por: ${ch.awk.map(s => s.n).join(', ')}.` } : ch.ult, true);
     }
     renderZzzSkills(ch);
+    try { if (window.CF_BOCETO && CF_BOCETO.ficha) CF_BOCETO.ficha(ch, rank, STAT_NAMES); } catch (e) { }   // ficha fija del tema Boceto
 
     const hero = $('zzz-hero');
     if (hero) { hero.classList.remove('swap'); void hero.offsetWidth; hero.classList.add('swap'); }
@@ -351,6 +359,7 @@ window.CF_UI.crearSelector = function crearSelector(D) {
     if (activeMini) activeMini.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
 
     headPortrait(skin, $('skinprev'));
+    if (window.cfSkinBody) cfSkinBody(skin);
     if (!quiet) { sfx('select'); sfx('whoosh'); }
     D.netMenuPresence();
   }

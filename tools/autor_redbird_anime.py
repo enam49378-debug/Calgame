@@ -12,6 +12,8 @@ Clips generados en personajes/redbird/:
   Skills/Animation/Retroceso Láser/ : habilidad_4_retroceso, habilidad_4_picado, habilidad_4_finisher, _victima
 
 Uso:
+  python tools/autor_redbird_anime.py --solo despertar_guadana,despertar_prision --y-importar
+      (genera solo esos clips, los mezcla en el .bbmodel sin tocar los demás y los lleva al juego)
   python tools/autor_redbird_anime.py --revisar
   python tools/autor_redbird_anime.py --render <ruta.png> --solo-render
   python tools/autor_redbird_anime.py
@@ -82,6 +84,12 @@ CLIP_FOLDER = {
     "esquive_der": "Animation",
     "wall_combo": "Animation",
     "wall_combo_victima": "Animation",
+    # despertar (ulti): activación y habilidades nuevas
+    "despertar_activacion": "Skills/Ulti/Animation",
+    "despertar_guadana": "Skills/Animation/Guadaña Carmesí",
+    "despertar_fantasma_tajo": "Skills/Animation/Ejecutor Fantasma",
+    "despertar_fantasma_final": "Skills/Animation/Ejecutor Fantasma",
+    "despertar_prision": "Skills/Animation/Prisión de Láser",
 }
 
 LOOP_CLIPS = {
@@ -1044,6 +1052,131 @@ def bake_wall_combo_victima():
     return bake(Timeline(keys), L, False, lambda t: [], extra, free_air=True)
 
 
+
+# ============================================================================= DESPERTAR (ULTI)
+# Activación (2.90 s) · sincronizada con personajes/redbird/Skills/Ulti/Code/despertar_redbird.js:
+#   0.00 guardia · 0.30 baja la cabeza y lleva la mano al visor · 0.30–1.20 carga encorvado (la vibración crece)
+#   1.20 anticipación (se hunde) · 1.42 ESTALLIDO: cabeza atrás, pecho afuera, brazo izq. abierto (rayo al cielo)
+#   1.42–2.25 sostiene el rayo temblando · 2.50 corta y mira al frente · 2.90 guardia
+def bake_despertar_activacion():
+    L = 2.90
+    keys = [
+        (0.00, "sp", g_copy()),
+        (0.30, "sp", P(la=(2, 0, 0), lb=(14, -10, 0), bd=(4, -6, 0), hd=(14, 14, 0),
+                       ra=(-128, -28, -26), rap=(-0.9, 1.4, -0.5), al=(10, 0, -10),
+                       rl=(18, 4, 6), ll=(-22, 6, -5), rlp=(0, 0.8, 0), llp=(0, 0.8, 0))),
+        (0.80, "sp", P(lb=(18, -6, 0), bd=(5, -4, 0), hd=(16, 10, 0), al=(20, 6, -18), rlp=(0, 1.4, 0), llp=(0, 1.4, 0))),
+        (1.20, "in", P(la=(4, 0, 0), lb=(22, -4, 0), bd=(6, 0, 0), hd=(18, 6, 0), al=(28, 8, -22),
+                       rl=(22, 4, 8), ll=(-26, 6, -7), rlp=(0, 2.2, 0), llp=(0, 2.2, 0))),
+        (1.42, "out", P(la=(-6, 0, 0), lb=(-18, 0, 0), bd=(-8, 0, 0), hd=(-42, 8, 0),
+                        ra=(-140, -26, -28), al=(-20, 10, -95),
+                        rl=(10, 4, 14), ll=(-14, 6, -14), rlp=(0, 0.4, 0), llp=(0, 0.4, 0))),
+        (1.75, "sp", P(lb=(-20, 0, 0), hd=(-46, 6, 0), al=(-24, 10, -100))),
+        (2.25, "io", P(lb=(-18, 0, 0), hd=(-44, 6, 0), al=(-22, 10, -98))),
+        (2.50, "out", P(la=(2, 0, 0), lb=(14, 8, 0), bd=(3, 6, 0), hd=(4, -10, 0), ra=(-96, -20, 4), rap=(-0.3, 0.6, -0.2),
+                        al=(-58, 20, -20), rl=(16, 6, 6), ll=(-20, 8, -5), rlp=(0, 0.8, 0), llp=(0, 0.8, 0))),
+        (L, "io", g_copy()),
+    ]
+    def extra(t, p):
+        if 0.30 <= t <= 1.20:   # la vibración crece mientras carga
+            k = (t - 0.30) / 0.90
+            add(p, "head", "rot", (shake(t, 1.6 * k), shake(t, 1.2 * k, 1), 0))
+            add(p, "low_body", "rot", (shake(t, 1.1 * k, 2), 0, 0))
+            add(p, "left_arm", "rot", (shake(t, 2.4 * k, 3), 0, shake(t, 1.6 * k, 4)))
+        if 1.42 <= t <= 2.25:   # sostiene el rayo: tiembla fuerte
+            add(p, "head", "rot", (shake(t, 2.4), shake(t, 1.4, 5), 0))
+            add(p, "low_body", "rot", (shake(t, 1.4, 6), 0, 0))
+            add(p, "left_arm", "rot", (shake(t, 2.6, 7), 0, shake(t, 2.2, 8)))
+    return bake(Timeline(keys), L, False, lambda t: list(LEGS), extra)
+
+
+# Guadaña Carmesí (1.62 s) · rbGuadana: carga hasta 0.42, vueltas 0.42–0.92 y 0.92–1.42 (el giro lo hace el código con f.yaw)
+def bake_despertar_guadana():
+    L = 1.62
+    keys = [
+        (0.00, "sp", g_copy()),
+        (0.18, "sp", P(la=(4, 0, 0), lb=(24, -30, 0), bd=(6, -20, 0), hd=(14, 30, 0),
+                       ra=(-128, -28, -26), rap=(-0.9, 1.4, -0.5), al=(30, 10, -30),
+                       rl=(20, 6, 14), ll=(-24, 6, -14), rlp=(0, 1.8, 0), llp=(0, 1.8, 0))),
+        (0.36, "in", P(lb=(30, -40, 0), bd=(8, -26, 0), hd=(20, 36, 0), rlp=(0, 2.4, 0), llp=(0, 2.4, 0))),
+        (0.44, "out", P(la=(2, 0, -5), lb=(16, 24, 0), bd=(4, 18, 0), hd=(-4, -10, 0), al=(-10, 0, -92), rlp=(0, 2.0, 0), llp=(0, 2.0, 0))),
+        (0.90, "sp", P(lb=(18, 26, 0), al=(-12, 0, -96))),
+        (0.97, "out", P(la=(4, 0, -7), lb=(26, 30, 0), bd=(6, 20, 0), hd=(2, -12, 0), al=(-16, 0, -100), rlp=(0, 2.6, 0), llp=(0, 2.6, 0))),
+        (1.42, "io", P(lb=(24, 28, 0), al=(-14, 0, -98))),
+        (L, "io", g_copy()),
+    ]
+    def extra(t, p):
+        if t < 0.42:
+            add(p, "head", "rot", (shake(t, 1.4 * t / .42), shake(t, 1.0 * t / .42, 1), 0))
+        if 0.44 <= t <= 1.42:
+            add(p, "head", "rot", (shake(t, 1.8, 2), shake(t, 1.2, 3), 0))
+            add(p, "left_arm", "rot", (shake(t, 1.6, 4), 0, shake(t, 2.4, 5)))
+            add(p, "low_body", "rot", (shake(t, 1.0, 6), 0, 0))
+    return bake(Timeline(keys), L, False, lambda t: list(LEGS), extra)
+
+
+# Ejecutor Fantasma · tajo (0.30 s): dos latigazos de cabeza en X con la mano en el visor (rayos a 0.06 y 0.15)
+def bake_despertar_fantasma_tajo():
+    L = 0.30
+    base = dict(lb=(20, 0, 0), bd=(4, 0, 0), ra=(-128, -28, -26), rap=(-0.9, 1.4, -0.5), al=(30, 6, -24),
+                rl=(30, 6, 6), ll=(-34, 8, -6), rlp=(0, 1.2, 0), llp=(0, 1.2, 0))
+    keys = [
+        (0.00, "sp", P(hd=(-24, -26, 0), **base)),
+        (0.065, "out", P(hd=(26, 24, 0), lb=(26, 10, 0))),
+        (0.10, "sp", P(hd=(-22, 24, 0), lb=(22, 6, 0))),
+        (0.155, "out", P(hd=(26, -24, 0), lb=(28, -10, 0))),
+        (L, "io", P(hd=(6, 0, 0), lb=(20, 0, 0))),
+    ]
+    return bake(Timeline(keys), L, False, lambda t: list(LEGS))
+
+
+# Ejecutor Fantasma · final (1.30 s): se toca el visor despacio, brillo a 0.35, CHASQUIDO a 0.62 (las X detonan)
+def bake_despertar_fantasma_final():
+    L = 1.30
+    keys = [
+        (0.00, "sp", g_copy()),
+        (0.35, "io", P(la=(2, 0, 0), lb=(10, -14, 0), bd=(2, -8, 0), hd=(10, 18, 0),
+                       ra=(-128, -28, -26), rap=(-0.9, 1.4, -0.5), al=(18, 0, -14),
+                       rl=(16, 4, 5), ll=(-18, 6, -4), rlp=(0, 0.6, 0), llp=(0, 0.6, 0))),
+        (0.54, "in", P(hd=(20, 18, 0), lb=(14, -14, 0), rlp=(0, 1.0, 0), llp=(0, 1.0, 0))),
+        (0.62, "out", P(la=(-2, 0, 0), lb=(-4, -26, 0), bd=(0, -14, 0), hd=(-12, -20, 0),
+                        ra=(-30, 0, 85), rap=(0, 0, 0), al=(-30, 10, -14), rlp=(0, 0.3, 0), llp=(0, 0.3, 0))),
+        (0.95, "sp", P(ra=(-26, 0, 80), hd=(-10, -18, 0))),
+        (L, "io", g_copy()),
+    ]
+    def extra(t, p):
+        if 0.35 <= t <= 0.6:
+            add(p, "head", "rot", (shake(t, 1.6), shake(t, 1.0, 1), 0))
+    return bake(Timeline(keys), L, False, lambda t: list(LEGS), extra)
+
+
+# Prisión de Láser (2.50 s) · rbPrision: 8 barrotes entre 0.00 y 0.35 (la cabeza barre de derecha a izquierda),
+# sostiene la jaula con el brazo izquierdo que se va cerrando hasta 1.90, TIRÓN a 1.92 (el anillo corta)
+def bake_despertar_prision():
+    L = 2.50
+    keys = [(0.00, "sp", P(la=(2, 0, 0), lb=(12, 20, 0), bd=(3, 12, 0), hd=(-6, 40, 0),
+                           ra=(-128, -28, -26), rap=(-0.9, 1.4, -0.5), al=(20, 0, -16),
+                           rl=(18, 4, 8), ll=(-22, 6, -6), rlp=(0, 0.8, 0), llp=(0, 0.8, 0)))]
+    for i in range(8):
+        u = (i + .5) / 8
+        keys.append((u * .35, "sp", P(hd=(6 if i % 2 == 0 else -6, 40 - 80 * u, 0), lb=(12, 20 - 40 * u, 0), bd=(3, 12 - 24 * u, 0))))
+    keys += [
+        (0.42, "out", P(lb=(14, 0, 0), bd=(4, 0, 0), hd=(0, 0, 0), al=(-90, 0, -30),
+                        rl=(18, 4, 10), ll=(-22, 6, -10), rlp=(0, 1.2, 0), llp=(0, 1.2, 0))),
+        (1.85, "in", P(lb=(20, 0, 0), hd=(8, 0, 0), al=(-96, 0, -4), rlp=(0, 1.8, 0), llp=(0, 1.8, 0))),
+        (1.92, "out", P(lb=(30, -14, 0), bd=(8, -10, 0), hd=(18, 6, 0), al=(30, 0, -10), rlp=(0, 2.6, 0), llp=(0, 2.6, 0))),
+        (2.20, "sp", P(lb=(22, -8, 0), hd=(10, 4, 0), al=(20, 0, -12), rlp=(0, 2.0, 0), llp=(0, 2.0, 0))),
+        (L, "io", g_copy()),
+    ]
+    def extra(t, p):
+        if 0.42 <= t <= 1.9:   # cuanto más se cierra la jaula, más tiembla el brazo
+            k = (t - 0.42) / 1.48
+            add(p, "left_arm", "rot", (shake(t, 3.0 * k, 1), shake(t, 1.6 * k, 2), shake(t, 2.4 * k, 3)))
+            add(p, "head", "rot", (shake(t, 1.0 * k, 4), 0, 0))
+            add(p, "low_body", "rot", (shake(t, .8 * k, 5), 0, 0))
+    return bake(Timeline(keys), L, False, lambda t: list(LEGS), extra)
+
+
 BUILDERS = {
     "combo_1": bake_combo1,
     "combo_2": bake_combo2,
@@ -1087,11 +1220,18 @@ BUILDERS = {
     "esquive_der": bake_esquive_der,
     "wall_combo": bake_wall_combo,
     "wall_combo_victima": bake_wall_combo_victima,
+    "despertar_activacion": bake_despertar_activacion,
+    "despertar_guadana": bake_despertar_guadana,
+    "despertar_fantasma_tajo": bake_despertar_fantasma_tajo,
+    "despertar_fantasma_final": bake_despertar_fantasma_final,
+    "despertar_prision": bake_despertar_prision,
 }
 
 
-def write_bbmodel(all_frames):
-    data = json.loads(TEMPLATE.read_text(encoding="utf-8"))
+def write_bbmodel(all_frames, mezclar=False):
+    # mezclar: conserva las demás animaciones del .bbmodel (por si alguna se retocó a mano) y solo reemplaza estas
+    data = json.loads((OUT if mezclar and OUT.exists() else TEMPLATE).read_text(encoding="utf-8"))
+    viejas = [a for a in data.get("animations", []) if a["name"] not in all_frames] if mezclar else []
     group_uuid = {g["name"]: g["uuid"] for g in data["groups"]}
     anims = []
     for name, fr in all_frames.items():
@@ -1105,14 +1245,14 @@ def write_bbmodel(all_frames):
             "animators": A.frames_to_animators(fr, fr[-1][0], existing),
         })
         print(f"  {name:32s} largo={fr[-1][0]:.2f}s  keyframes={sum(len(x['keyframes']) for x in anims[-1]['animators'].values())}")
-    data["animations"] = anims
+    data["animations"] = viejas + anims
     data["name"] = "Redbird_Anime_Editar"
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print("Escrito", OUT)
 
 
-def importar():
+def importar(solo=None):
     import autor_javi_m1_bg as m1
     from importar_javi_ulti_bbmodel import editar_a_juego
     data = json.loads(OUT.read_text(encoding="utf-8"))
@@ -1120,7 +1260,7 @@ def importar():
     for anim in data["animations"]:
         name = anim["name"]
         folder = CLIP_FOLDER.get(name)
-        if not folder:
+        if not folder or (solo and name not in solo):
             continue
         dst = ANIM_DIR / folder / f"{name}.json"
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -1143,10 +1283,11 @@ def importar():
 
 
 def main():
+    solo = sys.argv[sys.argv.index("--solo") + 1].split(",") if "--solo" in sys.argv else None
     if "--importar" in sys.argv:
-        importar()
+        importar(solo)
         return
-    frames = {k: fn() for k, fn in BUILDERS.items()}
+    frames = {k: fn() for k, fn in BUILDERS.items() if not solo or k in solo}
     if "--revisar" in sys.argv:
         A.revisar(frames)
         return
@@ -1154,7 +1295,9 @@ def main():
         A.render(frames, Path(sys.argv[sys.argv.index("--render") + 1]), cols=10, views=((90, 0), (35, 10)))
         if "--solo-render" in sys.argv:
             return
-    write_bbmodel(frames)
+    write_bbmodel(frames, mezclar=bool(solo))
+    if solo and "--y-importar" in sys.argv:
+        importar(solo)
 
 
 if __name__ == "__main__":

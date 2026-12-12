@@ -51,8 +51,7 @@ const LOADER = {
     this.tip = $('loading-tip');
     if (this.tipTimer) clearInterval(this.tipTimer);
     this.tipTimer = setInterval(() => this.nextTip(), 2500);
-    // Timeout de seguridad: nunca dejar la pantalla bloqueada
-    setTimeout(() => this.finish(), 6500);
+    // (el timeout de seguridad ahora arranca con la carga real, ver cargaReal(): 25 s desde COMENZAR)
   },
   setProgress(val, text) {
     this.progress = Math.max(this.progress, Math.min(100, val));
@@ -68,6 +67,9 @@ const LOADER = {
   },
   finish() {
     if (this.done) return;
+    // Puerta de inicio (index.html): hasta que el jugador toca COMENZAR no se sale de la carga.
+    // Al tocarlo arranca cargaReal() (cerca del final de game.js), que llama a finish() cuando todo está listo.
+    if (window.__cfComenzo === false) return;
     this.done = true;
     window.__loaderReady = true;
     this.setProgress(100, '¡BIENVENIDO A CALFIGHT!');
@@ -104,6 +106,9 @@ const LOADER = {
         if (this.el) {
           this.el.classList.add('loader-done');
         }
+        // Tema Boceto: las piezas de la carga vuelan y se convierten en la portada (js/ui/transiciones.js)
+        const ocultarCarga = () => { if (this.el) this.el.style.display = 'none'; if (fl) fl.style.display = 'none'; };
+        if (window.CF_BOCETO && CF_BOCETO.salirCarga && CF_BOCETO.salirCarga(this.el, ocultarCarga)) return;
 
         // 4. Disolver el destello suavemente
         setTimeout(() => {
@@ -136,7 +141,7 @@ const {
   noiseRect, pixTex, BLOCK_TEX, CITY_GRAD, CITY_CUT, CUT_GLSL,
   HOLE_U, ZZZ_U, cityAnimeMaterial
 } = motorEscena;
-const skyFollow = () => motorEscena.skyFollow(G.apoc || 0, (typeof WX !== 'undefined' && WX.night) || 0);
+const skyFollow = () => motorEscena.skyFollow(G.apoc || 0, (typeof WX !== 'undefined' && WX.night) || 0, typeof WX !== 'undefined' && !!WX.sky && WX.sky.visible);   // con el cielo del clima activo, el domo fijo se oculta
 
 // ================= Mundo: Ciudad Aurora =================
 // Calles de 8 m, plaza abierta y manzanas bajas; la distribución es fija en todas las partidas.
@@ -461,15 +466,15 @@ if (IS_TEST_ARENA && window.CF_MUNDO && CF_MUNDO.buildTestArena) {
     up:[[0,1,1],[1,1,1],[1,1,0],[0,1,0]], down:[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]
   };
   function bbGeometry(data, textures){
-    const RW=data.resolution.width,RH=data.resolution.height,pos=[],uvs=[],idx=[],cubes=[],els=new Map(data.elements.map(e=>[e.uuid,e]));
-    const groups=[], materials=[], slots=new Map();
+    const RW=data.resolution.width,RH=data.resolution.height,pos=[],uvs=[],byMat=[],cubes=[],els=new Map(data.elements.map(e=>[e.uuid,e]));
+    const materials=[], slots=new Map();
     const T=(o)=>new THREE.Matrix4().makeTranslation(o[0],o[1],o[2]),R=(r)=>new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(r[0]*Math.PI/180,r[1]*Math.PI/180,r[2]*Math.PI/180,'ZYX'));
     const xf=(node)=>{const o=node.origin||[0,0,0],r=node.rotation||[0,0,0];return T(o).multiply(R(r)).multiply(T([-o[0],-o[1],-o[2]]));};
     const v=new V3();
     const emit=(el,mat)=>{
       if(el.type&&el.type!=='cube')return;
       const m=mat.clone();if(el.rotation)m.multiply(xf(el));
-      const f=el.from,t=el.to,i0=idx.length,fcs=[];let mnx=1e9,mny=1e9,mnz=1e9,mxx=-1e9,mxy=-1e9,mxz=-1e9,uvr=null;
+      const f=el.from,t=el.to,fcs=[],cRuns=[];let mnx=1e9,mny=1e9,mnz=1e9,mxx=-1e9,mxy=-1e9,mxz=-1e9,uvr=null;
       for(const cx of [f[0],t[0]])for(const cy of [f[1],t[1]])for(const cz of [f[2],t[2]]){v.set(cx,cy,cz).applyMatrix4(m).multiplyScalar(1/16);mnx=Math.min(mnx,v.x);mny=Math.min(mny,v.y);mnz=Math.min(mnz,v.z);mxx=Math.max(mxx,v.x);mxy=Math.max(mxy,v.y);mxz=Math.max(mxz,v.z);}
       for(const [name,face] of Object.entries(el.faces||{})){
         if(!face.uv||face.texture==null||!BB_FACES[name])continue;
@@ -477,18 +482,20 @@ if (IS_TEST_ARENA && window.CF_MUNDO && CF_MUNDO.buildTestArena) {
         if(!tex)continue;
         const [w,h]=CF_TEXTURES.uvSize(data,tex.spec);
         const alpha=CF_TEXTURES.mode(tex.map.image,tex.spec,face.uv,w,h), slot=texId+':'+alpha;
-        if(!slots.has(slot)){slots.set(slot,materials.length);materials.push(tex.material(alpha));}
-        const mi=slots.get(slot), group=groups[groups.length-1];
-        if(group?.materialIndex===mi)group.count+=6;else groups.push({start:idx.length,count:6,materialIndex:mi});
+        if(!slots.has(slot)){slots.set(slot,materials.length);materials.push(tex.material(alpha));byMat.push([]);}
+        const mi=slots.get(slot), bucket=byMat[mi], bStart=bucket.length;
         const base=pos.length/3,[u1,v1,u2,v2]=face.uv,uv4=[[u1,v2],[u2,v2],[u2,v1],[u1,v1]];
         BB_FACES[name].forEach((c,i)=>{
           v.set(c[0]?t[0]:f[0],c[1]?t[1]:f[1],c[2]?t[2]:f[2]).applyMatrix4(m).multiplyScalar(1/16);
           const [u,vt]=uv4[i];
           pos.push(v.x,v.y,v.z);uvs.push(u/w,1-vt/h);
         });
-        idx.push(base,base+1,base+2,base,base+2,base+3);if(!uvr)uvr=[u1,v1,u2,v2];fcs.push([name,u1,v1,u2,v2,mi,w,h]);
+        bucket.push(base,base+1,base+2,base,base+2,base+3);
+        const lastR=cRuns[cRuns.length-1];
+        if(lastR&&lastR[0]===mi&&lastR[1]+lastR[2]===bStart)lastR[2]+=6;else cRuns.push([mi,bStart,6]);
+        if(!uvr)uvr=[u1,v1,u2,v2];fcs.push([name,u1,v1,u2,v2,mi,w,h]);
       }
-      if(idx.length>i0)cubes.push({a:[mnx,mny,mnz,mxx,mxy,mxz],i0,n:idx.length-i0,uv:uvr,fc:fcs});
+      if(cRuns.length)cubes.push({a:[mnx,mny,mnz,mxx,mxy,mxz],rawRuns:cRuns,uv:uvr,fc:fcs});
     };
     const cols=[],isCol=n=>/^(colisi|collision|hitbox)/i.test(n.name||'');   // grupo de colisiones del modelo: colision, colisiones, collision, hitbox
     // Blockbench reciente guarda el nombre, el origen y la rotación de cada grupo en la lista "groups" y el outliner solo trae su uuid: se juntan los dos
@@ -503,6 +510,19 @@ if (IS_TEST_ARENA && window.CF_MUNDO && CF_MUNDO.buildTestArena) {
       else walk(n.children||[],mat.clone().multiply(xf(n)),col||isCol(n));
     }};
     walk(data.outliner||[],new THREE.Matrix4(),false);
+    // Reagrupar índices por material: 1 solo draw call por material en lugar de decenas/cientos de grupos intercalados
+    const idx=[], groups=[], matOffsets=new Array(byMat.length);
+    for(let mi=0;mi<byMat.length;mi++){
+      const b=byMat[mi], start=idx.length;
+      matOffsets[mi]=start;
+      for(let k=0;k<b.length;k++)idx.push(b[k]);
+      if(b.length)groups.push({start,count:b.length,materialIndex:mi});
+    }
+    for(const c of cubes){
+      c.runs=c.rawRuns.map(([mi,s,n])=>[matOffsets[mi]+s,n]);
+      c.i0=c.runs[0][0]; c.n=c.runs[0][1];
+      delete c.rawRuns;
+    }
     const g=new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
     g.setIndex(idx);g.computeVertexNormals();g.userData.cols=cols;g.userData.cubes=cubes;g.userData.RW=RW;g.userData.RH=RH;
@@ -1983,7 +2003,7 @@ const { VERITY_KINDS, _sv1, _sv2, _sv3, _vh, addSpiderLegs, addWings, buildWebDi
 // ===== Aura de llamas, lenguas de fuego y rayos (Javi): vive en js/graficos/aura_aaa.js =====
 window.CF_AURA_AAA = CF_GRAFICOS.crearAuraAAA({ scene, camera, renderer, V3, PX, ringAt, gfxLevel: () => (typeof GFX !== 'undefined' ? GFX.level : 0), getH: () => renderer.domElement.height });
 // ===== Expresiones faciales y caras: vive en js/graficos/expresiones.js =====
-const { BBS_EYES, FACE_ART, FACE_DEFAULTS, FACE_FALLBACK, FACE_FPS, FACE_IMG_CACHE, FACE_INFO_CACHE, FACE_LIB, FACE_POOL, FACE_STATES, FACE_VER, analyzeFace, bbsEyeSample, bbsEyesAttach, bbsEyesUpdate, copyCanvas, drawFace, drawFaceArt, ensureNormal, ensureNormalAll, faceAnimTick, faceCharId, faceEyeCells, faceImageTex, faceState, feFaceInfo, feGifFrames, hex2, loadFaceLib, makeNormal, paintFacePreset, refreshFaces, saveFaceLib, setFaceDecal, setupFace, updateFace, updateFaceAnims } = CF_GRAFICOS.crearExpresiones({ $, PX, camera, dist2d, fighterToonMaterial, rand, wrapA, yawTo, get feFaceBase() { return feFaceBase; }, get feRender() { return feRender; }, get CHARS() { return CHARS; }, get charSkin() { return charSkin; }, get G() { return G; }, get enemiesOf() { return enemiesOf; }, get SH() { return SH; } });
+const { ojosHuecos, ojosLeer, ojosEscribir, ojosDesdeSkin, ojosAtlas, ojosAttach, ojosRepintar, OJOS_FILA, BBS_EYES, FACE_ART, FACE_DEFAULTS, FACE_FALLBACK, FACE_FPS, FACE_IMG_CACHE, FACE_INFO_CACHE, FACE_LIB, FACE_POOL, FACE_STATES, FACE_VER, analyzeFace, bbsEyeSample, bbsEyesAttach, bbsEyesUpdate, copyCanvas, drawFace, drawFaceArt, ensureNormal, ensureNormalAll, faceAnimTick, faceCharId, faceEyeCells, faceImageTex, faceState, feFaceInfo, feGifFrames, hex2, loadFaceLib, makeNormal, paintFacePreset, refreshFaces, saveFaceLib, setFaceDecal, setupFace, updateFace, updateFaceAnims } = CF_GRAFICOS.crearExpresiones({ $, PX, camera, dist2d, fighterToonMaterial, rand, wrapA, yawTo, get feFaceBase() { return feFaceBase; }, get feRender() { return feRender; }, get CHARS() { return CHARS; }, get charSkin() { return charSkin; }, get G() { return G; }, get enemiesOf() { return enemiesOf; }, get SH() { return SH; } });
 // ===== Editor de expresiones (modo desarrollador): caras de cada personaje: vive en js/editores/editor_expresiones.js =====
 const { FE, feChangeChar, feClose, feColor, feDownload, feDrawFace, feDrawMain, feExpr, feFaceBase, feFaceCanvas, feImgChanged, feImportPNG, feInit, feLetterFor, feLib, feMsg, feOpen, fePaintAt, feRender, feRenderImg, feSelect } = CF_EDITORES.crearEditorExpresiones({ $, FACE_ART, FACE_DEFAULTS, FACE_LIB, FACE_POOL, FACE_STATES, ensureNormalAll, faceAnimTick, faceEyeCells, faceImageTex, feFaceInfo, feGifFrames, hex2, loadFaceLib, makeNormal, refreshFaces, saveFaceLib, get CHARS() { return CHARS; }, get charSkin() { return charSkin; }, get G() { return G; }, get sfx() { return sfx; }, get SH() { return SH; }, get showSelect() { return showSelect; }, get DEV() { return DEV; }, get edOpen() { return edOpen; } });
 // ===== Armas de vóxeles (lanza, cetro, espada) y ojos brillantes de los modelos: vive en js/graficos/armas.js =====
@@ -2442,6 +2462,14 @@ function blendJaviOverlay(f, clipName, oTime, dur, fadeIn, fadeOut, moving, tabl
   }
 }
 const _spWPos = new V3(), _spWQuat = new THREE.Quaternion(), _spPQuat = new THREE.Quaternion(), _spIdQ = new THREE.Quaternion();
+// funda en la cadera para una segunda arma corta: cuelga del costado izquierdo con la hoja hacia abajo
+function enFunda(model, w) {
+  if (!model || !model.torso || !w) return;
+  const funda = new THREE.Object3D();
+  funda.position.set(-4.7 * PX, 2.2 * PX, .6 * PX); funda.rotation.set(Math.PI / 2 + .3, 0, .18);
+  model.torso.add(funda); funda.add(w); w.position.set(0, 0, 0); w.quaternion.set(0, 0, 0, 1);
+  Object.defineProperty(w.userData, "funda", { value: funda, writable: true, configurable: true, enumerable: false });   // no enumerable: así clone() no intenta copiarla a JSON (la funda contiene al arma y el ciclo rompía las ilusiones)
+}
 function glideSpear(f, out, dur = .18) {
   if (!f || !f.spear) return;
   if (out && ownsMissingSpear(f)) return;
@@ -2453,10 +2481,12 @@ function glideSpear(f, out, dur = .18) {
 function updateSpearGlide(f, dt) {
   const s = f.spear, m = f.model;
   if (!s || !m) { f._spearPending = null; f.spearGlide = null; return; }
+  if (s.userData.guante) { if (f._spearPending) setSpear(f, f._spearPending.out); f._spearPending = null; f.spearGlide = null; return; }   // el guante de Gato no viaja a la espalda
   if (f._spearPending) {
     const p = f._spearPending; f._spearPending = null;
     if (p.out && ownsMissingSpear(f)) return;
-    const dst = p.out ? m.gripRot : m.backHold;
+    const funda = !p.out && s.userData.funda;   // armas con funda propia (el puñal de Gato va en la cadera)
+    const dst = p.out ? m.gripRot : (funda || m.backHold);
     if (dst && s.parent) {
       m.root.updateMatrixWorld(true);
       s.getWorldPosition(_spWPos);
@@ -2466,7 +2496,7 @@ function updateSpearGlide(f, dt) {
       dst.worldToLocal(_spWPos);
       dst.getWorldQuaternion(_spPQuat);
       const fromQuat = _spPQuat.clone().invert().multiply(_spWQuat);
-      const toPos = new V3(0, 0, p.out ? 0 : -7 * PX);
+      const toPos = new V3(0, 0, p.out || funda ? 0 : -7 * PX);
       s.position.copy(_spWPos);
       s.quaternion.copy(fromQuat);
       f.spearGlide = { t: 0, dur: p.dur, fromPos: _spWPos.clone(), fromQuat, toPos };
@@ -2660,7 +2690,7 @@ const skillsOf = f => (f.ch === CHARS.javi && (f.spearLost || f._fistKit)) ? (f.
 // Kaiza, Nyx, Volt, Brasa, Yuki y Titán están guardados en personajes/_sin_usar/ (no se cargan; ver el LEEME de esa carpeta)
 for (const id in CHARS) CHARS[id].id = id;
 // v1.15 (rediseno): personajes activos tras el rediseño anime Battlegrounds.
-const ROSTER_ACTIVO = ['javi', 'redbird'];
+const ROSTER_ACTIVO = ['javi', 'redbird', 'gato'];
 const CHAR_IDS = Object.keys(CHARS).filter(k => !CHARS[k].hidden && (!ROSTER_ACTIVO || ROSTER_ACTIVO.includes(k)));   // los personajes ocultos (invocaciones) no salen en el menú
 // muñeco de entrenamiento (no aparece en el selector)
 // Equilibrio: todos pegan algo menos (DMG_GLOBAL) y cada personaje ajusta su fuerza (dmgMul) para que ninguno domine
@@ -2677,19 +2707,19 @@ const charSkin = id => SKIN_CACHE[id] || (SKIN_CACHE[id] = CHARS[id].skinCanvas 
 function loadCharSkins() {
   const ids = Object.keys(CHARS).filter(id => CHARS[id].skinData);
   let loaded = 0;
-  LOADER.setProgress(30, 'Cargando modelos y skins de peleadores...');
+  LOADER.setProgress(30, 'Cargando skins de peleadores...');
   return Promise.all(ids.map(id => new Promise(res => {
     const img = new Image();
     img.onload = () => {
       const c = normalizeSkin(img);
       if (c) { CHARS[id].skinCanvas = c; CHARS[id].slim = detectSlim(c); }
       loaded++;
-      LOADER.setProgress(30 + (loaded / Math.max(1, ids.length)) * 48, 'Cargando peleador ' + loaded + '/' + ids.length + '...');
+      LOADER.setProgress(30 + (loaded / Math.max(1, ids.length)) * 12, 'Cargando peleador ' + loaded + '/' + ids.length + '...');
       res();
     };
     img.onerror = () => {
       loaded++;
-      LOADER.setProgress(30 + (loaded / Math.max(1, ids.length)) * 48, 'Cargando peleador ' + loaded + '/' + ids.length + '...');
+      LOADER.setProgress(30 + (loaded / Math.max(1, ids.length)) * 12, 'Cargando peleador ' + loaded + '/' + ids.length + '...');
       res();
     };
     img.src = CHARS[id].skinData;
@@ -2727,6 +2757,7 @@ class Fighter {
     if (!this.model.jlRig) setupFace(this, faceC, !o.skin);
     this.anim = new Animator(this.model);
     if (WEAPONS[this.ch.weapon]) { this.spear = WEAPONS[this.ch.weapon](); this.model.mats.push(this.spear.material); }
+    if (WEAPONS[this.ch.weapon2]) { this.arma2 = WEAPONS[this.ch.weapon2](); this.model.mats.push(this.arma2.material); enFunda(this.model, this.arma2); }   // segunda arma guardada en el cuerpo (puñal de Gato)
     if (this.ch.eyeLaser) addEyes(this.model, this.ch.color);
     if (this.ch.wings) addWings(this.model, this.ch.color);
     if (this.ch.legs) addSpiderLegs(this.model, this.ch.color);
@@ -2749,6 +2780,9 @@ class Fighter {
     if (this.ch && this.ch.id === 'jesuluto' && this.model && this.model.jlGlitch) setJesulutoGlitchModel(this, false);
     Object.assign(this, { hp: this.maxHp, ult: 0, awak: 0, seq: null, poison: null, fireT: 0, stun: 0, ragdoll: 0, iframes: 0, action: null, blocking: false, cantBlockT: 0, guardHp: 100, guardRegenT: 0, jumpLockT: 0, airStallT: 0, combatT: 0, comboIdx: 0, comboTimer: 0, m1cd: 0, dashCd: 0, sideDashCd: 0, wallCd: 0, dashT: 0, airDash: true, sprinting: false, skidT: 0, sideTarget: null, sideDashEndT: -9, heldTrash: null, lastM1Target: null, alive: true, respawnT: 0, deathT: 0, cd: [0, 0, 0, 0], rFlightT:0,rFlightCD:0,rGullCD:0,rTapUntil:0,rFlightAltitude:0, onGround: true, hurtT: 0, hurtPose: 'hurtA', getupT: 0, landT: 0, flashT: 0, frozen: 0, grabbed: false, ghostT: 0, spearThrown: false, spearLost: null, atkT: 0, flourT: rand(3, 6), twirl: null, twA: 0, catchT: 0, blockHitT: 0, victory: false, landHard: false, gbT: -9 });
     this.vel.set(0, 0, 0); this.model.root.visible = true; this.anim.reset();
+    if (this.model.torso) this.model.torso.visible = true; this.rbPie = this.rbCorteT = this.rbQT = 0;   // Corte Carmesí / quemaduras de Redbird
+    if (this._gtMats) { try { this._gtMats(); } catch (e) { } } this.gtCristalT = this.gtMarcaT = 0;   // Cristalizado / marcas de elGatopro300
+    if (this._gtA && this.spear !== this._gtA.tridente) { const d = this.spear; this.spearGlide = null; this._spearPending = null; this.spear = this._gtA.tridente; if (d && d.userData.funda) { d.userData.funda.add(d); d.position.set(0, 0, 0); d.quaternion.set(0, 0, 0, 1); d.visible = true; } this.m1set = this.m1Pre = this.m1speed = null; this.gtArma = 'tridente'; }   // elGatopro300 vuelve con el tridente
     if (this.spear) { setSpear(this, false); this.spear.visible = true; }
   }
   dispose() { this._disposed = true; clearSkillObjs(this); stopCharacterVoice(this); releaseOwnerSpear(this); disposeMount(this); endAction(this); if (this.verity) { disposeVerity(this.verity); this.verity = null; } if (this.clippy) { disposeClippy(this.clippy); this.clippy = null; } if (this.wheel) { scene.remove(this.wheel.mesh); this.wheel.mesh.geometry.dispose(); this.wheel.mat.dispose(); this.wheel.tex.dispose(); this.wheel = null; } if (this.auraMat) this.auraMat.dispose(); disposeModel(this.model); if (this.plate) this.plate.remove(); }
@@ -2822,7 +2856,7 @@ window.getBlockstrikeDiagnostics=()=>({build:FRAME_HEALTH.build,contextLost:FRAM
 
 // ================= Audio sintetizado =================
 // Preferencias locales: el volumen nunca se transmite a los demás jugadores de la sala.
-const AUDIO_LEVELS={general:100,ambient:100,game:100,music:100,voices:100};
+const AUDIO_LEVELS={general:100,ambient:100,game:100,music:100,voices:100,ui:100};   // ui: sonidos de menús y transiciones (js/ui/sonidos_ui.js)
 try{
   const saved=JSON.parse(localStorage.getItem('bsb_audio_levels_v1')||'null');
   if(saved)for(const key of Object.keys(AUDIO_LEVELS))if(typeof saved[key]==='number'&&Number.isFinite(saved[key]))AUDIO_LEVELS[key]=Math.round(clamp(saved[key],0,100));
@@ -2831,8 +2865,8 @@ let gameAudioBus=null,ambientAudioBus=null,voicesAudioBus=null;
 const HTML_AUDIO_LEVELS=new Set(), ACTIVE_DIALOGUE=new Set();
 // Original voice recordings, one channel per fighter, with priority and cooldowns.
 /* VOCES_BEGIN */
-const VOICE_PACKS={"javi":{"activate":["activar_ulti"],"kill":["baja_1","baja_2"],"near":["casi_baja_1","casi_baja_2"],"hurt":["dano_1","dano_2"],"death":["muerte_1","muerte_2","muerte_3","muerte_4"],"idle":["reposo_1","reposo_2","reposo_3"],"ready":["ulti_lista_1","ulti_lista_2"]},"randi":{"activate":["activar_ulti_1","activar_ulti_2","activar_ulti_3","activar_ulti_4"],"kill":["baja_1","baja_2","baja_3"],"near":["casi_baja_1","casi_baja_2","casi_baja_3"],"cerca_gato":["cerca_gato_1"],"cerca_jesuluto":["cerca_jesuluto_1"],"cerca_mattux":["cerca_mattux_1"],"cerca_redbird":["cerca_redbird_1"],"cerca_rocket_ulti":["cerca_rocket_ulti_1"],"cerca_sebolla":["cerca_sebolla_1"],"cerca_sekza":["cerca_sekza_1","cerca_sekza_2"],"hab_cuyes":["hab_cuyes_1"],"hab_paloma":["hab_paloma_1"],"hab_pisco":["hab_pisco_1"],"death":["muerte_1","muerte_2","muerte_3"],"reac_torbellino":["reac_torbellino_1"],"idle":["reposo_1","reposo_2","reposo_3","reposo_4","reposo_5","reposo_6"],"ready":["ulti_lista_1","ulti_lista_2"]},"redbird":{"skill":["habilidad_ulti_1"]},"rocket":{"activate":["activar_ulti_1"],"kill":["baja_1"],"near":["casi_baja_1"],"death":["muerte_1"],"idle":["reposo_1"],"ready":["ulti_lista_1"]},"sebolla":{"activate":["activar_ulti_1","activar_ulti_2","activar_ulti_3"],"kill":["baja_1","baja_2","baja_3","baja_4","baja_5","baja_6","baja_7","baja_8"],"near":["casi_baja_1","casi_baja_2","casi_baja_3","casi_baja_4","casi_baja_5","casi_baja_6","casi_baja_7"],"menu":["menu_1","menu_2","menu_3","menu_4"],"death":["muerte_1","muerte_2","muerte_3","muerte_4","muerte_5","muerte_6","muerte_7","muerte_8"],"idle":["reposo_1","reposo_2","reposo_3","reposo_4","reposo_5","reposo_6"],"ready":["ulti_lista_1"]},"sekza":{"activate":["activar_ulti_1"],"kill":["baja_1"],"near":["casi_baja_1","casi_baja_2"],"hurt":["dano_1","dano_2","dano_3","dano_4","dano_5"],"hit":["golpe_1","golpe_2","golpe_3","golpe_4","golpe_5","golpe_6","golpe_7"],"menu":["menu_1","menu_2","menu_3"],"death":["muerte_1","muerte_2","muerte_3"],"idle":["reposo_1"],"ready":["ulti_lista_1"]},"ukyo":{"activate":["activar_ulti_1"],"kill":["baja_1"],"near":["casi_baja_1"],"death":["muerte_1"],"idle":["reposo_1"],"ready":["ulti_lista_1"]}};
-const VOICE_DUR={"javi/activar_ulti":3.408,"javi/baja_1":1.8,"javi/baja_2":2.352,"javi/casi_baja_1":1.224,"javi/casi_baja_2":1.248,"javi/dano_1":1.464,"javi/dano_2":1.008,"javi/muerte_1":2.136,"javi/muerte_2":1.44,"javi/muerte_3":1.752,"javi/muerte_4":2.472,"javi/reposo_1":2.952,"javi/reposo_2":1.8,"javi/reposo_3":2.232,"javi/ulti_lista_1":2.472,"javi/ulti_lista_2":1.224,"randi/activar_ulti_1":3.696,"randi/activar_ulti_2":3.288,"randi/activar_ulti_3":3.312,"randi/activar_ulti_4":4.632,"randi/baja_1":1.752,"randi/baja_2":2.352,"randi/baja_3":2.328,"randi/casi_baja_1":2.352,"randi/casi_baja_2":3.312,"randi/casi_baja_3":2.352,"randi/cerca_gato_1":5.616,"randi/cerca_jesuluto_1":7.591,"randi/cerca_mattux_1":3.888,"randi/cerca_redbird_1":3.888,"randi/cerca_rocket_ulti_1":3.12,"randi/cerca_sebolla_1":3.888,"randi/cerca_sekza_1":3.888,"randi/cerca_sekza_2":3.312,"randi/hab_cuyes_1":4.464,"randi/hab_paloma_1":4.272,"randi/hab_pisco_1":3.312,"randi/muerte_1":2.328,"randi/muerte_2":2.328,"randi/muerte_3":1.56,"randi/reac_torbellino_1":3.888,"randi/reposo_1":3.864,"randi/reposo_2":5.04,"randi/reposo_3":4.056,"randi/reposo_4":3.288,"randi/reposo_5":7.944,"randi/reposo_6":2.736,"randi/ulti_lista_1":2.328,"randi/ulti_lista_2":2.544,"redbird/habilidad_ulti_1":4.471,"rocket/activar_ulti_1":3.648,"rocket/baja_1":2.429,"rocket/casi_baja_1":2.22,"rocket/muerte_1":1.944,"rocket/reposo_1":2.168,"rocket/ulti_lista_1":2.429,"sebolla/activar_ulti_1":4.32,"sebolla/activar_ulti_2":4.464,"sebolla/activar_ulti_3":4.584,"sebolla/baja_1":2.52,"sebolla/baja_2":1.704,"sebolla/baja_3":3.36,"sebolla/baja_4":2.952,"sebolla/baja_5":2.664,"sebolla/baja_6":2.4,"sebolla/baja_7":4.032,"sebolla/baja_8":2.664,"sebolla/casi_baja_1":3.031,"sebolla/casi_baja_2":3.031,"sebolla/casi_baja_3":3.031,"sebolla/casi_baja_4":2.999,"sebolla/casi_baja_5":2.52,"sebolla/casi_baja_6":3.072,"sebolla/casi_baja_7":2.952,"sebolla/menu_1":4.46,"sebolla/menu_2":3.542,"sebolla/menu_3":3.542,"sebolla/menu_4":4.198,"sebolla/muerte_1":1.704,"sebolla/muerte_2":2.112,"sebolla/muerte_3":2.52,"sebolla/muerte_4":2.112,"sebolla/muerte_5":2.112,"sebolla/muerte_6":1.992,"sebolla/muerte_7":2.256,"sebolla/muerte_8":1.992,"sebolla/reposo_1":4.722,"sebolla/reposo_2":4.722,"sebolla/reposo_3":4.923,"sebolla/reposo_4":2.918,"sebolla/reposo_5":1.718,"sebolla/reposo_6":5.13,"sebolla/ulti_lista_1":3.072,"sekza/activar_ulti_1":4.946,"sekza/baja_1":1.184,"sekza/casi_baja_1":2.856,"sekza/casi_baja_2":2.856,"sekza/dano_1":1.022,"sekza/dano_2":1.022,"sekza/dano_3":0.754,"sekza/dano_4":0.754,"sekza/dano_5":0.511,"sekza/golpe_1":0.841,"sekza/golpe_2":0.53,"sekza/golpe_3":0.53,"sekza/golpe_4":0.719,"sekza/golpe_5":0.841,"sekza/golpe_6":0.448,"sekza/golpe_7":0.519,"sekza/menu_1":1.638,"sekza/menu_2":3.466,"sekza/menu_3":2.277,"sekza/muerte_1":1.617,"sekza/muerte_2":2.184,"sekza/muerte_3":2.698,"sekza/reposo_1":2.09,"sekza/ulti_lista_1":3.622,"ukyo/activar_ulti_1":2.242,"ukyo/baja_1":0.68,"ukyo/casi_baja_1":1.687,"ukyo/muerte_1":4.969,"ukyo/reposo_1":1.911,"ukyo/ulti_lista_1":1.162};
+const VOICE_PACKS={"gato":{"kill":["baja_1"],"near":["casi_baja_1","casi_baja_2"],"cerca_berpol":["cerca_berpol_1"],"cerca_frann":["cerca_frann_1"],"cerca_javi":["cerca_javi_1"],"cerca_jesuluto":["cerca_jesuluto_1"],"cerca_mattux":["cerca_mattux_1"],"cerca_randi":["cerca_randi_1"],"cerca_redbird":["cerca_redbird_1"],"cerca_rocket":["cerca_rocket_1"],"cerca_sebolla":["cerca_sebolla_1"],"cerca_sekza":["cerca_sekza_1"],"cerca_soru":["cerca_soru_1"],"cerca_ukyo":["cerca_ukyo_1"],"hurt":["dano_1"],"menu":["menu_1","menu_2"],"death":["muerte_1"],"idle":["reposo_1"],"hit":["golpe_1"],"activate":["activar_ulti_1","activar_ulti_2"],"ready":["ulti_lista_1"]},"javi":{"kill":["baja_1","baja_2"],"near":["casi_baja_1","casi_baja_2"],"hurt":["dano_1","dano_2"],"death":["muerte_1","muerte_2","muerte_3","muerte_4"],"idle":["reposo_1","reposo_2","reposo_3"],"activate":["activar_ulti"],"ready":["ulti_lista_1","ulti_lista_2"]},"randi":{"kill":["baja_1","baja_2","baja_3"],"near":["casi_baja_1","casi_baja_2","casi_baja_3"],"cerca_gato":["cerca_gato_1"],"cerca_jesuluto":["cerca_jesuluto_1"],"cerca_mattux":["cerca_mattux_1"],"cerca_redbird":["cerca_redbird_1"],"cerca_rocket_ulti":["cerca_rocket_ulti_1"],"cerca_sebolla":["cerca_sebolla_1"],"cerca_sekza":["cerca_sekza_1","cerca_sekza_2"],"hab_cuyes":["hab_cuyes_1"],"hab_paloma":["hab_paloma_1"],"hab_pisco":["hab_pisco_1"],"death":["muerte_1","muerte_2","muerte_3"],"reac_torbellino":["reac_torbellino_1"],"idle":["reposo_1","reposo_2","reposo_3","reposo_4","reposo_5","reposo_6"],"activate":["activar_ulti_1","activar_ulti_2","activar_ulti_3","activar_ulti_4"],"ready":["ulti_lista_1","ulti_lista_2"]},"redbird":{"skill":["habilidad_ulti_1"]},"rocket":{"kill":["baja_1"],"near":["casi_baja_1"],"death":["muerte_1"],"idle":["reposo_1"],"activate":["activar_ulti_1"],"ready":["ulti_lista_1"]},"sebolla":{"kill":["baja_1","baja_2","baja_3","baja_4","baja_5","baja_6","baja_7","baja_8"],"near":["casi_baja_1","casi_baja_2","casi_baja_3","casi_baja_4","casi_baja_5","casi_baja_6","casi_baja_7"],"menu":["menu_1","menu_2","menu_3","menu_4"],"death":["muerte_1","muerte_2","muerte_3","muerte_4","muerte_5","muerte_6","muerte_7","muerte_8"],"idle":["reposo_1","reposo_2","reposo_3","reposo_4","reposo_5","reposo_6"],"activate":["activar_ulti_1","activar_ulti_2","activar_ulti_3"],"ready":["ulti_lista_1"]},"sekza":{"kill":["baja_1"],"near":["casi_baja_1","casi_baja_2"],"hurt":["dano_1","dano_2","dano_3","dano_4","dano_5"],"menu":["menu_1","menu_2","menu_3"],"death":["muerte_1","muerte_2","muerte_3"],"idle":["reposo_1"],"hit":["golpe_1","golpe_2","golpe_3","golpe_4","golpe_5","golpe_6","golpe_7"],"activate":["activar_ulti_1"],"ready":["ulti_lista_1"]},"ukyo":{"kill":["baja_1"],"near":["casi_baja_1"],"death":["muerte_1"],"idle":["reposo_1"],"activate":["activar_ulti_1"],"ready":["ulti_lista_1"]}};
+const VOICE_DUR={"gato/baja_1":5.985,"gato/casi_baja_1":2.042,"gato/casi_baja_2":1.895,"gato/cerca_berpol_1":3.288,"gato/cerca_frann_1":4.957,"gato/cerca_javi_1":3.647,"gato/cerca_jesuluto_1":3.839,"gato/cerca_mattux_1":2.13,"gato/cerca_randi_1":8.7,"gato/cerca_redbird_1":4.5,"gato/cerca_rocket_1":2.781,"gato/cerca_sebolla_1":3.427,"gato/cerca_sekza_1":5.52,"gato/cerca_soru_1":2.979,"gato/cerca_ukyo_1":4.178,"gato/dano_1":1.791,"gato/menu_1":4.879,"gato/menu_2":2.441,"gato/muerte_1":3.844,"gato/reposo_1":2.441,"gato/golpe_1":1.728,"gato/activar_ulti_1":4.879,"gato/activar_ulti_2":3.503,"gato/ulti_lista_1":4.881,"javi/baja_1":1.8,"javi/baja_2":2.352,"javi/casi_baja_1":1.224,"javi/casi_baja_2":1.248,"javi/dano_1":1.464,"javi/dano_2":1.008,"javi/muerte_1":2.136,"javi/muerte_2":1.44,"javi/muerte_3":1.752,"javi/muerte_4":2.472,"javi/reposo_1":2.952,"javi/reposo_2":1.8,"javi/reposo_3":2.232,"javi/activar_ulti":3.408,"javi/ulti_lista_1":2.472,"javi/ulti_lista_2":1.224,"randi/baja_1":1.752,"randi/baja_2":2.352,"randi/baja_3":2.328,"randi/casi_baja_1":2.352,"randi/casi_baja_2":3.312,"randi/casi_baja_3":2.352,"randi/cerca_gato_1":5.616,"randi/cerca_jesuluto_1":7.591,"randi/cerca_mattux_1":3.888,"randi/cerca_redbird_1":3.888,"randi/cerca_rocket_ulti_1":3.12,"randi/cerca_sebolla_1":3.888,"randi/cerca_sekza_1":3.888,"randi/cerca_sekza_2":3.312,"randi/hab_cuyes_1":4.464,"randi/hab_paloma_1":4.272,"randi/hab_pisco_1":3.312,"randi/muerte_1":2.328,"randi/muerte_2":2.328,"randi/muerte_3":1.56,"randi/reac_torbellino_1":3.888,"randi/reposo_1":3.864,"randi/reposo_2":5.04,"randi/reposo_3":4.056,"randi/reposo_4":3.288,"randi/reposo_5":7.944,"randi/reposo_6":2.736,"randi/activar_ulti_1":3.696,"randi/activar_ulti_2":3.288,"randi/activar_ulti_3":3.312,"randi/activar_ulti_4":4.632,"randi/ulti_lista_1":2.328,"randi/ulti_lista_2":2.544,"redbird/habilidad_ulti_1":4.471,"rocket/baja_1":2.429,"rocket/casi_baja_1":2.22,"rocket/muerte_1":1.944,"rocket/reposo_1":2.168,"rocket/activar_ulti_1":3.648,"rocket/ulti_lista_1":2.429,"sebolla/baja_1":2.52,"sebolla/baja_2":1.704,"sebolla/baja_3":3.36,"sebolla/baja_4":2.952,"sebolla/baja_5":2.664,"sebolla/baja_6":2.4,"sebolla/baja_7":4.032,"sebolla/baja_8":2.664,"sebolla/casi_baja_1":3.031,"sebolla/casi_baja_2":3.031,"sebolla/casi_baja_3":3.031,"sebolla/casi_baja_4":2.999,"sebolla/casi_baja_5":2.52,"sebolla/casi_baja_6":3.072,"sebolla/casi_baja_7":2.952,"sebolla/menu_1":4.46,"sebolla/menu_2":3.542,"sebolla/menu_3":3.542,"sebolla/menu_4":4.198,"sebolla/muerte_1":1.704,"sebolla/muerte_2":2.112,"sebolla/muerte_3":2.52,"sebolla/muerte_4":2.112,"sebolla/muerte_5":2.112,"sebolla/muerte_6":1.992,"sebolla/muerte_7":2.256,"sebolla/muerte_8":1.992,"sebolla/reposo_1":4.722,"sebolla/reposo_2":4.722,"sebolla/reposo_3":4.923,"sebolla/reposo_4":2.918,"sebolla/reposo_5":1.718,"sebolla/reposo_6":5.13,"sebolla/activar_ulti_1":4.32,"sebolla/activar_ulti_2":4.464,"sebolla/activar_ulti_3":4.584,"sebolla/ulti_lista_1":3.072,"sekza/baja_1":1.184,"sekza/casi_baja_1":2.856,"sekza/casi_baja_2":2.856,"sekza/dano_1":1.022,"sekza/dano_2":1.022,"sekza/dano_3":0.754,"sekza/dano_4":0.754,"sekza/dano_5":0.511,"sekza/menu_1":1.638,"sekza/menu_2":3.466,"sekza/menu_3":2.277,"sekza/muerte_1":1.617,"sekza/muerte_2":2.184,"sekza/muerte_3":2.698,"sekza/reposo_1":2.09,"sekza/golpe_1":0.841,"sekza/golpe_2":0.53,"sekza/golpe_3":0.53,"sekza/golpe_4":0.719,"sekza/golpe_5":0.841,"sekza/golpe_6":0.448,"sekza/golpe_7":0.519,"sekza/activar_ulti_1":4.946,"sekza/ulti_lista_1":3.622,"ukyo/baja_1":0.68,"ukyo/casi_baja_1":1.687,"ukyo/muerte_1":4.969,"ukyo/reposo_1":1.911,"ukyo/activar_ulti_1":2.242,"ukyo/ulti_lista_1":1.162};
 /* VOCES_END */
 
 // ===== Audio configurable: lo que el editor de audio (modo desarrollador) guarda en config/audio.json y vale para todos =====
@@ -2881,6 +2915,7 @@ const sndUrl = n => (AUDIO_CFG.amb[n] && AUDIO_CFG.amb[n].file) || voiceRel(n);
 const VOICE_EVENTS={death:{priority:5,cd:0},ready:{priority:3,cd:0},near:{priority:2,cd:8},kill:{priority:3,cd:3},idle:{priority:0,cd:20},activate:{priority:4,cd:0},hurt:{priority:1,cd:2.8},skill:{priority:4,cd:0},hit:{priority:1,cd:2.2},gulls:{priority:3,cd:2},fly:{priority:2,cd:5},menu:{priority:5,cd:0}};
 // eventos con nombre propio: cerca_<personaje>[_ulti] (frase al estar cerca de alguien), hab_<habilidad> (al usarla), reac_<algo> (reacciones)
 const voiceEv=e=>{const b=VOICE_EVENTS[e]||(e.startsWith('cerca_')?{priority:2,cd:45}:e.startsWith('hab_')?{priority:3,cd:0}:e.startsWith('reac_')?{priority:3,cd:8}:e.startsWith('ev_')?{priority:1,cd:0}:null);return b&&AUDIO_CFG.evp[e]?Object.assign({},b,AUDIO_CFG.evp[e]):b;};
+const VOICE_CHANCE={hit:.4,hurt:.55,near:.65,kill:.75,idle:.8,activate:.8,fly:.5,gulls:.7};
 const SKILL_VOICE={randiCuyes:'cuyes',randiPaloma:'paloma',randiPisco:'pisco'};
 const VOICE_DEFS=Object.fromEntries(Object.entries(VOICE_PACKS).map(([id,evs])=>[id,Object.fromEntries(Object.entries(evs).filter(([e])=>voiceEv(e)).map(([e,l])=>[e,{clips:l.map(n=>id+'/'+n),priority:voiceEv(e).priority,cd:voiceEv(e).cd}]))]));
 const JAVI_VOICES=VOICE_DEFS.javi||{};
@@ -2952,6 +2987,8 @@ function javiSpeak(f,event){
   if(s.audio&&s.audio.until<=now)stopCharacterVoice(f);
   if((s.cooldowns[event]??-Infinity)>G.time)return false;
   if(s.audio&&s.audio.priority>=def.priority){if(event==='ready')s.pendingReady=now+6000;return false;}
+  const pr=VOICE_CHANCE[event]??(event.startsWith('cerca_')?.7:1);   // no todas las frases suenan siempre
+  if(pr<1&&Math.random()>pr){s.cooldowns[event]=G.time+Math.max(def.cd,2.5);return false;}
   const choices=def.clips.filter(k=>k!==s.lastChoice[event]),key=choices[Math.floor(Math.random()*choices.length)]||def.clips[0];
   const cp=AUDIO_CFG.clip[key];if(cp){if(cp.chance!=null&&Math.random()>cp.chance)return false;if(cp.cd&&((s.clipCd||{})[key]||0)>G.time)return false;(s.clipCd||(s.clipCd={}))[key]=G.time+(cp.cd||0);}
   if(!playCharacterClip(f,key,def.priority))return false;
@@ -3214,7 +3251,10 @@ let SFX_REMAP = null;
 const REAL_SFX_REMAP = { swing: 'an_swing', hit: 'an_hit_light', m1_1: 'an_hit_light', m1_2: 'an_hit_mid', m1_3: 'an_hit_mid', m1_4: 'an_hit_heavy', heavy: 'an_hit_heavy', boom: 'an_explosion', block: 'rl_block', block_heavy: 'rl_block_heavy', break: 'rl_guard_break', dash: 'rl_dash', dash_front: 'rl_dash', dash_side: 'rl_dash_side', dash_back: 'rl_dash_back', jump: 'an_jump_air', slash: 'an_shing', grab: 'an_grab', counter: 'rl_counter', ko: 'rl_ko', ult: 'rl_ult', tp: 'rl_tp', zap: 'an_zap', beam: 'rl_beam', fire: 'rl_fire', ice: 'rl_ice', whoom: 'an_swing_heavy', rush: 'an_swing_heavy', crash: 'an_explosion', clank: 'rl_block_heavy', step: 'an_step', slide: 'an_drag', wind: 'an_swing_heavy' };
 const ANIME_SFX = CF_AUDIO.crearSfxAnime({ get AC() { return AC; }, connectOneShot });
 window.sfx = sfx;
+// sonidos de interfaz (js/ui/sonidos_ui.js) usan el mismo audio y volumen ("Sonidos del juego") del juego
+window.CF_AUDIO_JUEGO = { get AC() { return AC; }, get bus() { return gameAudioBus; }, get master() { return master; }, get niveles() { return AUDIO_LEVELS; }, init: () => { try { initAudio(); } catch (e) { } } };
 function sfx(k, pos, mul = 1, { range = 45, title = false } = {}) {
+  if (k === 'select' && window.CF_SONIDO_UI && CF_SONIDO_UI.activo()) return;   // el clic de menú lo pone el tema (sonidos_ui.js)
   if (SFX_REMAP && SFX_REMAP[k]) k = SFX_REMAP[k];
   else if (REAL_SFX_REMAP[k] && !(AUDIO_CFG.sfx[k] && AUDIO_CFG.sfx[k].file)) k = REAL_SFX_REMAP[k];
   if (!AC || AC.state!=='running' || AUDIO_LEVELS.general===0 || AUDIO_LEVELS.game===0 || (G.state !== 'play' && !(title && G.state === 'title') && !UI_SFX.has(k) && !SFX_FORCE)) return;
@@ -3403,7 +3443,7 @@ function applyHit(att, t, o) {   // si el golpe ocurre en OTRO mundo (abismo vs 
   if (!me || (!!att.abyss === !!me.abyss && !!t.abyss === !!me.abyss)) {
     const r = applyHit0(att, t, o);
     // golpes fuertes de Javi DESPERTADO (ulti): estrella de impacto manga (VFX estilo TSB)
-    if (r === true && att.ch && att.ch.id === 'javi' && (att.awak || 0) > 0 && (o.guardBreak || o.ragdoll || (o.kb || 0) >= 12 || (o.hitstop || 0) >= .07 || !t.alive)) { try { VFXTSB.mangaHit(chestOf(t), { scale: !t.alive ? 1.4 : 1 }); } catch (e) { } }
+    if (r === true && att.ch && att.ch.id === 'javi' && (att.awak || 0) > 0 && (o.guardBreak || o.ragdoll || (o.kb || 0) >= 12 || (o.hitstop || 0) >= .07 || !t.alive)) { try { VFXTSB.mangaHit(chestOf(t), { scale: !t.alive ? 1.4 : 1 }); } catch (e) { console.warn('mangaHit', e); } }
     return r;
   }
   const hs = G.hitstop, sh = G.shake, sl = G.slowT; FX_MUTE = true; let r; try { r = applyHit0(att, t, o); } finally { FX_MUTE = false; } G.hitstop = hs; G.shake = sh; G.slowT = sl; return r;
@@ -3518,6 +3558,7 @@ function applyHit0(att, t, o) {
   if (G.rules.ultHit && att.isPlayer && att.awak <= 0) att.ult = 100;   // regla: la ulti se carga con un solo golpe
   att.lastAtkT = G.time;
   t.flashT = .12; t.lastHurtT = G.time;
+  if (t.choreTrack && dmg > 0) victimFlinch(t, att, dmg);   // víctima agarrada: reacciona al golpe encima de su animación
   if (dmg > 0) { att.combatT = Math.max(att.combatT || 0, 9); t.combatT = Math.max(t.combatT || 0, 9); }
   const armored = t.action && t.action.armor;
   // acumulación: muchos golpes seguidos tiran al rival en ragdoll (los golpes chicos de ráfagas y rayos cuentan menos)
@@ -3840,13 +3881,15 @@ function doM1(f, upVariant, slamArg) {
     else slam = !!slamArg;
     if (slam) upVariant = false;
   }
-  const unarmed = ownsMissingSpear(f), set = unarmed ? null : f.ch.m1set;
+  const unarmed = ownsMissingSpear(f), set = unarmed ? null : (f.m1set || f.ch.m1set);   // f.m1set: combo del arma que tiene en la mano (el puñal de Gato)
+  const m1Pre = unarmed ? '' : (f.m1Pre || '');   // prefijo de los clips del combo según el arma
   const isJaviM1 = f.ch && f.ch.id === 'javi' && !unarmed;
-  const isAnimeTimingM1 = isJaviM1 || (f.ch && f.ch.id === 'redbird');
-  const hasDownslamClip = !unarmed && !!(bbSet(f.ch.id) && bbSet(f.ch.id).combo_4_abajo);
-  const m1Dur = isAnimeTimingM1 ? (slam ? .58 : fin ? .56 : i === 2 ? .42 : .38) : (fin ? .4 : .26);
-  const m1At = isAnimeTimingM1 ? (slam ? .155 : fin ? (upVariant ? .15 : .155) : i === 2 ? .135 : i === 1 ? .12 : .115) : (fin ? .09 : .07);
-  f.comboIdx = fin ? 0 : i + 1; f.comboTimer = 1.5; f.m1cd = (fin ? (isAnimeTimingM1 ? 1.05 : 1.0) : (isAnimeTimingM1 ? (i === 2 ? .41 : .37) : .27)) * (f.ch.m1speed || 1); f.atkT = 0;   // ritmo del combo estilo Battlegrounds; tras el 4o golpe hay recuperacion
+  const isAnimeTimingM1 = isJaviM1 || (f.ch && (f.ch.id === 'redbird' || (f.ch.id === 'gato' && !unarmed)));
+  const m1Vel = unarmed ? 1 : (f.m1speed || 1);   // arma más ligera (puñal de Gato): golpe más corto
+  const hasDownslamClip = !unarmed && !!(bbSet(f.ch.id) && bbSet(f.ch.id)[m1Pre + 'combo_4_abajo']);
+  const m1Dur = (isAnimeTimingM1 ? (slam ? .58 : fin ? .56 : i === 2 ? .42 : .38) : (fin ? .4 : .26)) * m1Vel;
+  const m1At = (isAnimeTimingM1 ? (slam ? .155 : fin ? (upVariant ? .15 : .155) : i === 2 ? .135 : i === 1 ? .12 : .115) : (fin ? .09 : .07)) * m1Vel;
+  f.comboIdx = fin ? 0 : i + 1; f.comboTimer = 1.5; f.m1cd = (fin ? (isAnimeTimingM1 ? 1.05 : 1.0) : (isAnimeTimingM1 ? (i === 2 ? .41 : .37) : .27)) * (f.m1speed || f.ch.m1speed || 1); f.atkT = 0;   // ritmo del combo estilo Battlegrounds; tras el 4o golpe hay recuperacion
   f.cantBlockT = Math.max(f.cantBlockT || 0, fin ? .95 : .50);   // castigo estilo Battlegrounds: lanzar golpe abre breve ventana sin escudo
   f.jumpLockT = Math.max(f.jumpLockT || 0, fin ? (isAnimeTimingM1 ? .48 : .35) : (isAnimeTimingM1 ? (i === 2 ? .42 : .38) : .29));     // bloquea salto durante la cadena M1 para sacar Uppercut limpio desde el suelo
   if ((f.isPlayer || f.roomBot) && G.mp) netAct({ k: 'm', i, u: upVariant ? 1 : 0, s: slam ? 1 : 0 }, f);
@@ -3854,7 +3897,7 @@ function doM1(f, upVariant, slamArg) {
   const SLAM_DEF = { anim: [[0, 'slamUp', 800], [.07, 'slamDown', 1300]], arc: { tilt: -1.3, r: 1.7, w: .7, len: 2.5, dir: -1 }, reach: 1.0, r: 1.5 };
   const def = slam ? SLAM_DEF : (set && set[fin ? (upVariant ? 4 : 3) : i]) || (fin ? (upVariant ? { anim: [[0, 'upper_w', 800], [.08, 'upper', 1100]], arc: { tilt: 1.57, r: 1.6, len: 2.4 } } : { anim: [[0, 'kick_w', 800], [.08, 'kick', 1100]], arc: { tilt: -.45, r: 1.95, w: .75, len: 2.8, dir: -1 } }) : M1[i]);   // si el personaje no define ese golpe (p. ej. el uppercut), usa el generico
   startAction(f, {
-    name: 'm1', hitClean: false, unarmed, bbClip: slam ? (hasDownslamClip ? 'combo_4_abajo' : undefined) : fin ? (upVariant ? 'combo_4_arriba' : 'combo_4') : 'combo_'+(i+1), dur: m1Dur, aim: true, speedMul: fin ? .08 : .42, anim: def.anim, spin: def.spin, eyes: !!def.eyeStab,
+    name: 'm1', hitClean: false, unarmed, bbClip: slam ? (hasDownslamClip ? m1Pre + 'combo_4_abajo' : undefined) : m1Pre + (fin ? (upVariant ? 'combo_4_arriba' : 'combo_4') : 'combo_'+(i+1)), dur: m1Dur, aim: true, speedMul: fin ? .08 : .42, anim: def.anim, spin: def.spin, eyes: !!def.eyeStab,
     steps: [{
       at: m1At, fn: () => {
         const F = fwd(f.yaw), lg = def.lunge || 2.3;
@@ -5040,390 +5083,7 @@ const MOVES = {
       } }],
     });
   },
-                  // ---------- Seb0lla: habilidades originales (memes de Minecraft y Verity) ----------
-  // Paquete Misterioso: se lanza en arco, tiembla un instante y se abre de sorpresa
-  sebPackage(f, o) {
-    const tg = findTarget(f, 22), F = fwd(f.yaw);
-    startAction(f, {
-      name: 'sebPackage', bbClip: 'habilidad_1_paquete', dur: .6, speedMul: .25, aim: true,
-      steps: [{ at: .25, fn: () => {
-        const dest = clampArena(tg ? tg.pos.clone() : new V3(f.pos.x + F.x * 11, 0, f.pos.z + F.z * 11), 1.5); dest.y = groundAt(dest.x, dest.z);
-        const start = front(f, .8, 2.0), T = .8, grp = new THREE.Group(), bg = new THREE.BoxGeometry(.8, .8, .8), bm = new THREE.MeshBasicMaterial({ color: '#b08040' }), rg = new THREE.BoxGeometry(.84, .16, .84), rm = new THREE.MeshBasicMaterial({ color: '#ffffff' });
-        const r1 = new THREE.Mesh(rg, rm), r2 = new THREE.Mesh(rg, rm); r2.rotation.y = Math.PI / 2; grp.add(new THREE.Mesh(bg, bm), r1, r2); grp.position.copy(start); scene.add(grp);
-        sfx('swing', f.pos); warnCircle(dest, 3.6, o.color, T + .8); let t = 0, landed = false, wait = 0, closed = false, untrack = () => {};
-        const done = () => { if (closed) return; closed = true; untrack(); scene.remove(grp); bg.dispose(); bm.dispose(); rg.dispose(); rm.dispose(); };
-        untrack = trackSkillObj(f, 3.0, done);
-        const nd = ndt(); const tick = () => { if (closed) return; const dt = nd();
-          t += dt;
-          if (!landed) {
-            const u = Math.min(1, t / T); grp.position.set(start.x + (dest.x - start.x) * u, start.y + (dest.y + .4 - start.y) * u + 4.5 * Math.sin(Math.PI * u), start.z + (dest.z - start.z) * u); grp.rotation.x += .25; grp.rotation.z += .17;
-            if (u >= 1) { landed = true; grp.rotation.set(0, 0, 0); sfx('hit', dest, .6); burst(new V3(dest.x, dest.y + .3, dest.z), 8, '#d8d0c0', 3, .2, .4, .5); }
-          } else {
-            wait += dt; grp.position.y = dest.y + .4 + Math.abs(Math.sin(wait * 30)) * .08 * wait; grp.rotation.y = Math.sin(wait * 40) * .25;
-            if (wait >= .8) {
-              const c = new V3(dest.x, dest.y + .6, dest.z); explode(f, c, 3.6, { dmg: o.dmg || 8, stun: 1.0, kb: 8, up: 9, ragdoll: .5, color: o.color, hitstop: .08, shake: .4 });
-              popText(c, '¡SORPRESA!', '#ffd91a', 24); burst(c, 30, '#ffd91a', 9, .22, .6, .5); done(); return;
-            }
-          }
-          if (G.state === 'play') later(0, tick); else done();
-        };
-        tick();
-      } }],
-    });
-  },
-  // Perla de Ender: se teletransporta a donde cae
-  sebPearl(f, o) {
-    const tg = findTarget(f, 24), F = fwd(f.yaw);
-    startAction(f, {
-      name: 'sebPearl', bbClip: 'habilidad_2_perla', dur: .45, speedMul: .3, aim: true,
-      steps: [{ at: .18, fn: () => {
-        const dest = tg ? tg.pos.clone() : new V3(f.pos.x + F.x * 12, 0, f.pos.z + F.z * 12);
-        if (tg) { const back = new V3(f.pos.x - dest.x, 0, f.pos.z - dest.z).normalize(); dest.addScaledVector(back, 2); }
-        clampArena(dest, 1.5); dest.y = groundAt(dest.x, dest.z);
-        const start = front(f, .8, 1.6), T = .55, bg = new THREE.SphereGeometry(.24, 10, 8), bm = glowMat('#2fe0b0', .95), ball = new THREE.Mesh(bg, bm); ball.position.copy(start); scene.add(ball); sfx('tp', f.pos); let t = 0, closed = false, untrack = () => {};
-        const done = () => { if (closed) return; closed = true; untrack(); scene.remove(ball); bg.dispose(); bm.dispose(); };
-        untrack = trackSkillObj(f, 2.0, done);
-        const nd = ndt(); const tick = () => { if (closed) return; const dt = nd();
-          t += dt; const u = Math.min(1, t / T);
-          ball.position.set(start.x + (dest.x - start.x) * u, start.y + (dest.y + .5 - start.y) * u + 3 * Math.sin(Math.PI * u), start.z + (dest.z - start.z) * u);
-          emit(ball.position.x, ball.position.y, ball.position.z, rand(-1, 1), rand(-1, 1), rand(-1, 1), '#b57aff', .14, .3, 0, 0);
-          if (u < 1 && G.state === 'play') { later(0, tick); return; }
-          done();
-          if (G.state !== 'play') return;
-          ghost(f, '#b57aff', .6, .4); burst(chestOf(f), 22, '#b57aff', 6, .2, .5, -.2);
-          if (!f.remote) { f.pos.set(dest.x, dest.y, dest.z); f.vel.set(0, 0, 0); }
-          ringAt(new V3(dest.x, dest.y + .1, dest.z), '#b57aff', 3, .4); sfx('tp', dest);
-          explode(f, new V3(dest.x, dest.y + .8, dest.z), 2.4, { dmg: o.dmg || 5, stun: .6, kb: 5, up: 4, color: '#b57aff', hitstop: .06, shake: .25 });
-        };
-        tick();
-      } }],
-    });
-  },
-  // Creeper: "ssssss" mientras carga (no lo pueden interrumpir) y explota
-  sebCreeper(f, o) {
-    const R = o.r || 5.5;
-    startAction(f, {
-      name: 'sebCreeper', bbClip: 'habilidad_3_creeper', dur: 1.0, speedMul: .1, armor: true, aim: true,
-      start: () => { popText(chestOf(f), 'Ssssss…', '#7dff6a', 22); sfx('zap', f.pos); warnCircle(new V3(f.pos.x, groundAt(f.pos.x, f.pos.z), f.pos.z), R, '#7dff6a', .95); },
-      tick: (a, t) => { f.flashT = Math.floor(t * 10) % 2 === 0 ? .08 : 0; if (Math.random() < .5) emit(f.pos.x + rand(-.4, .4), f.pos.y + rand(.5, 1.8), f.pos.z + rand(-.4, .4), 0, rand(1, 3), 0, '#7dff6a', .16, .4, 0, 1); },
-      steps: [{ at: .9, fn: () => {
-        const c = new V3(f.pos.x, f.pos.y + 1, f.pos.z); popText(chestOf(f), '¡BOOM!', '#ffb03a', 28);
-        explode(f, c, R, { dmg: o.dmg || 12, kb: 12, up: 9, ragdoll: 1, color: '#ffb03a', guardBreak: true, hitstop: .12, shake: .6 }); burst(c, 40, '#7dff6a', 10, .25, .7, .3);
-      } }],
-    });
-  },
-  // Yunque: la marca sigue al rival un momento y cae un yunque
-  sebAnvil(f, o) {
-    const tg = findTarget(f, 22), F = fwd(f.yaw), P = clampArena(tg ? tg.pos.clone() : new V3(f.pos.x + F.x * 8, 0, f.pos.z + F.z * 8), 1.5);
-    startAction(f, {
-      name: 'sebAnvil', bbClip: 'habilidad_4_yunque', dur: .7, speedMul: .2, aim: true,
-      steps: [{ at: .3, fn: () => {
-        const bg = new THREE.BoxGeometry(1.3, .5, .9), tg2 = new THREE.BoxGeometry(.8, .45, .6), bm = new THREE.MeshBasicMaterial({ color: '#4a505c' }), an = new THREE.Group(), b = new THREE.Mesh(bg, bm), t2 = new THREE.Mesh(tg2, bm); t2.position.y = .45; an.add(b, t2); scene.add(an);
-        sfx('whoosh', P); let t = 0, warned = false, closed = false, untrack = () => {}; const R = 2.6;
-        const done = () => { if (closed) return; closed = true; untrack(); scene.remove(an); bg.dispose(); tg2.dispose(); bm.dispose(); };
-        untrack = trackSkillObj(f, 2.5, done);
-        const nd = ndt(); const tick = () => { if (closed) return; const dt = nd();
-          t += dt;
-          if (t < .6 && tg && tg.alive) { P.x += (tg.pos.x - P.x) * .08; P.z += (tg.pos.z - P.z) * .08; }
-          P.y = groundAt(P.x, P.z);
-          if (!warned) { warned = true; warnCircle(P, R, '#cfd3da', .9); }
-          const u = clamp((t - .6) / .35, 0, 1); an.position.set(P.x, P.y + .3 + 16 * (1 - u * u), P.z);
-          if (t >= .95) {
-            const c = new V3(P.x, P.y + .8, P.z); explode(f, c, R, { dmg: o.dmg || 11, kb: 2, up: 3, ragdoll: 1.2, color: '#cfd3da', guardBreak: true, hitstop: .12, shake: .6 }); crackDecal(new V3(P.x, P.y, P.z), 3); sfx('heavy', c); popText(c, '¡CLONC!', '#ffffff', 24);
-            later(.6, done); return;
-          }
-          if (G.state === 'play') later(0, tick); else done();
-        };
-        tick();
-      } }],
-    });
-  },
-  // Rayo de Verity (despierta): Verity se pone delante, se enfada y dispara
-  sebBeam(f, o) {
-    verityGo(f, () => front(f, 3.4, 2.4), 2.1, 1.5, 'angry');
-    MOVES.beam(f, { eyes: false, len: 30, width: 1.1, dur: 1.2, dmg: o.dmg || 3, charge: .7, push: 8, gb: true, color: '#ffd91a', fromFn: () => (f.verity ? f.verity.pos.clone() : front(f, 3.4, 2.4)), bbClip: 'despertar_rayo' });
-  },
-  // Variantes (despierta): Lovity lo cura y Antiverity dispara sombras
-  sebVariants(f, o) {
-    startAction(f, {
-      name: 'sebVariants', bbClip: 'despertar_variantes', dur: .9, speedMul: .15, aim: true,
-      steps: [{ at: .38, fn: () => {
-        const dur = o.dur || 9, ents = ['love', 'anti'].map((k, i) => { const v = makeVerity(k); v.g.scale.setScalar(.01); v.pos = new V3(f.pos.x, f.pos.y + 2, f.pos.z); scene.add(v.g); return { v, kind: k, ang: i * Math.PI, cd: .8 + i * .4 }; });
-        sfx('tp', f.pos); burst(chestOf(f), 20, '#ff7ab8', 6, .2, .5, .3); popText(chestOf(f), '¡Mis amigas!', '#ff7ab8', 20); let t = 0, closed = false, untrack = () => {};
-        const stop = () => { if (closed) return; closed = true; untrack(); ents.forEach(e => disposeVerity(e.v)); };
-        untrack = trackSkillObj(f, dur + 1.0, stop);
-        const nd = ndt(); const loop = () => { if (closed) return; const dt = nd();
-          t += dt;
-          for (const e of ents) {
-            e.ang += dt * 2.2; const tx = f.pos.x + Math.cos(e.ang) * 2.3, tz = f.pos.z + Math.sin(e.ang) * 2.3, ty = f.pos.y + 2 + .4 * Math.sin(t * 3 + e.ang);
-            e.v.pos.lerp(new V3(tx, ty, tz), Math.min(1, dt * 8)); e.v.g.position.copy(e.v.pos); e.v.g.scale.setScalar(Math.max(.01, Math.min(1, t * 3) * .55 * (t > dur - 1 ? Math.max(0, dur - t) : 1))); verityBillboard(e.v);
-            e.cd -= dt;
-            if (e.cd <= 0 && f.alive) {
-              if (e.kind === 'love') { e.cd = 1; if (f.hp < f.maxHp) { f.hp = Math.min(f.maxHp, f.hp + 1.5); burst(chestOf(f), 5, '#ff7ab8', 3, .14, .4, 1); } }
-              else {
-                let best = null, bd = 20; for (const g of enemiesOf(f)) { const d = chestOf(g).distanceTo(e.v.pos); if (d < bd) { bd = d; best = g; } }
-                if (best) { e.cd = 1.1; const c = chestOf(best); spawnProj(f, Math.atan2(c.x - e.v.pos.x, c.z - e.v.pos.z), { from: e.v.pos.clone(), color: '#7a5cff', speed: 34, size: .28, long: 1.4, homing: 3.5, range: 24, dmg: 3, stun: .35, kb: 2 }); sfx('zap', e.v.pos, .4); } else e.cd = .3;
-              }
-            }
-          }
-          if (t < dur && f.alive && G.state === 'play') later(0, loop); else stop();
-        };
-        loop();
-      } }],
-    });
-  },
-  // Eclipse (despierta): Verity se hace enorme sobre el rival y cae de golpe
-  sebEclipse(f, o) {
-    const tg = findTarget(f, 22), F = fwd(f.yaw), C = clampArena(tg ? tg.pos.clone() : new V3(f.pos.x + F.x * 8, 0, f.pos.z + F.z * 8), 2), R = o.r || 6.5; C.y = groundAt(C.x, C.z);
-    startAction(f, {
-      name: 'sebEclipse', bbClip: 'despertar_eclipse', dur: 2.2, speedMul: .15, aim: true, armor: true,
-      steps: [
-        { at: .4, fn: () => { verityGo(f, () => new V3(C.x, C.y + 9, C.z), 1.4, 3.4, 'open'); warnCircle(C, R, '#ffd91a', 1.45); sfx('whoosh', C); popText(chestOf(f), '¡Eclipse!', '#ffd91a', 24); screenFlash(.2); } },
-        { at: 1.75, fn: () => verityGo(f, () => new V3(C.x, C.y + 1.4, C.z), .35, 3.4, 'angry') },
-        { at: 1.9, fn: () => { explode(f, new V3(C.x, C.y + 1, C.z), R, { dmg: o.dmg || 14, kb: 10, up: 12, ragdoll: 1.2, color: '#ffd91a', guardBreak: true, hitstop: .12, shake: .6 }); lightColumn(C, '#ffd91a', 24); screenFlash(.5); sfx('boom', C); } },
-      ],
-    });
-  },
-      // ---------- Seb0lla v3 ----------
-  // Control Remoto: manejas a Verity con el teclado mientras Seb0lla se queda quieto
-  sebRemote(f, o) {
-    const dur = o.dur || 3.4;
-    startAction(f, {
-      name: 'sebRemote', dur: dur + .5, noControl: true, speedMul: 0, anim: [[0, 'point', 500]],
-      start: () => {
-        popText(chestOf(f), '¡Control remoto!', '#ffd91a', 20); sfx('tp', f.pos);
-        const P = front(f, 1.5, 2.2); f.sebRem = { pos: P.clone(), t: 0, dur, hit: new Map(), dmg: o.dmg || 3.5 };
-        verityGo(f, () => (f.sebRem ? f.sebRem.pos : front(f, .4, 2.6)), dur + .3, 1.1, 'open');
-      },
-      onEnd: () => { f.sebRem = null; if (f.verity) f.verity.ov = null; },
-    });
-  },
-  // Ruleta de Verity: apuesta con resultado al azar
-  sebRoulette(f, o) {
-    const tg = findTarget(f, 22), F = fwd(f.yaw), C = tg ? tg.pos.clone() : new V3(f.pos.x + F.x * 6, f.pos.y, f.pos.z + F.z * 6);
-    startAction(f, {
-      name: 'sebRoulette', dur: 1.5, noControl: true, speedMul: 0, aim: true, anim: [[0, 'castUp', 500]],
-      start: () => {
-        popText(chestOf(f), '¡Gira, Verity!', '#ffd91a', 20); sfx('whoosh', f.pos);
-        const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g2 = cv.getContext('2d'), cols = ['#ff4d4d', '#4dd2ff', '#ffd91a', '#7dff6a', '#b06bff'];
-        for (let i = 0; i < 5; i++) { g2.fillStyle = cols[i]; g2.beginPath(); g2.moveTo(64, 64); g2.arc(64, 64, 62, i / 5 * TAU, (i + 1) / 5 * TAU); g2.fill(); }
-        g2.strokeStyle = '#fff'; g2.lineWidth = 5; g2.beginPath(); g2.arc(64, 64, 61, 0, TAU); g2.stroke(); g2.fillStyle = '#1b1306'; g2.beginPath(); g2.arc(64, 64, 9, 0, TAU); g2.fill();
-        const tex = new THREE.CanvasTexture(cv), ge = new THREE.CircleGeometry(1.2, 20), ma = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide }), wh = new THREE.Mesh(ge, ma);
-        addFx(wh, 1.2, (ob, k) => { ob.position.set(f.pos.x, f.pos.y + 3.6, f.pos.z); ob.quaternion.copy(camera.quaternion); ob.rotateZ(-(1 - Math.pow(1 - k, 3)) * 22); const sc = k < .15 ? k / .15 : k > .85 ? 1 + (k - .85) * 2 : 1; ob.scale.setScalar(Math.max(.01, sc)); ma.opacity = k > .9 ? (1 - k) / .1 : 1; }, () => { ge.dispose(); ma.dispose(); tex.dispose(); });
-      },
-      steps: [{ at: 1.2, fn: () => {
-        const r = Math.random() * 100;
-        if (r < 28) { popText(chestOf(f), '¡BOOM!', '#ff4d4d', 28); explode(f, new V3(C.x, groundAt(C.x, C.z) + 1, C.z), 4.2, { dmg: o.dmg || 11, kb: 10, up: 11, ragdoll: 1, color: '#ff4d4d', guardBreak: true, hitstop: .1, shake: .5 }); }
-        else if (r < 50) { popText(chestOf(f), '¡CURA!', '#4dd2ff', 28); f.hp = Math.min(f.maxHp, f.hp + 26); burst(chestOf(f), 24, '#4dd2ff', 6, .2, .6, .4); ringAt(new V3(f.pos.x, f.pos.y + .1, f.pos.z), '#4dd2ff', 3, .5); }
-        else if (r < 72) { popText(chestOf(f), '¡TURBO!', '#ffd91a', 28); f.turbo = 6; burst(chestOf(f), 24, '#ffd91a', 8, .2, .6, .4); }
-        else if (r < 92) { popText(chestOf(f), '¡ESCUDO!', '#7dff6a', 28); f.sebShield = 20; f.sebShieldT = 5; f.sebAbs = 0; burst(chestOf(f), 24, '#7dff6a', 6, .2, .6, .4); }
-        else { popText(chestOf(f), 'Nada…', '#b06bff', 24); burst(chestOf(f), 8, '#b06bff', 4, .15, .5, .3); }
-        sfx('tp', f.pos);
-      } }],
-    });
-  },
-  // Cuenta Regresiva: calcomanía-bomba que se contagia
-  sebBomb(f, o) {
-    const tg = findTarget(f, 22); if (!tg) return false;
-    startAction(f, {
-      name: 'sebBomb', dur: .8, speedMul: .2, aim: true, anim: [[0, 'throw', 500]],
-      start: () => popText(chestOf(f), '¡Pégate, Verity!', '#ffd91a', 20),
-      steps: [
-        { at: .2, fn: () => { verityGo(f, () => chestOf(tg).add(new V3(0, .8, 0)), .55, .9, 'angry'); slashLine(chestOf(f), chestOf(tg), '#ffd91a', .3, .12); sfx('whoosh', f.pos); } },
-        { at: .55, fn: () => { if (tg.alive) { tg.sebBomb = { t: 3.4, by: f, dmg: o.dmg || 12 }; popText(chestOf(tg), '¡3!', '#ffd91a', 30); burst(chestOf(tg), 14, '#ffd91a', 6, .18, .4, .2); sfx('hit', tg.pos); } } },
-      ],
-    });
-  },
-  // Buffering: círculo de carga sobre todos los rivales
-  sebBuffer(f, o) {
-    startAction(f, {
-      name: 'sebBuffer', dur: 1.0, noControl: true, speedMul: 0, armor: true, anim: [[0, 'castUp', 500]],
-      start: () => popText(chestOf(f), 'Cargando…', '#ffd91a', 22),
-      steps: [{ at: .4, fn: () => {
-        const dur = o.dur || 3.5; verityGo(f, () => new V3(f.pos.x, f.pos.y + 6, f.pos.z), 1.2, 2.2, 'open'); screenFlash(.2); sfx('ult', f.pos);
-        for (const g of enemiesOf(f)) { if (Math.hypot(g.pos.x - f.pos.x, g.pos.z - f.pos.z) > 32) continue; g.buf = dur; popText(chestOf(g), '⌛', '#ffd91a', 24); ringAt(new V3(g.pos.x, g.pos.y + .1, g.pos.z), '#ffd91a', 2.5, .6); }
-      } }],
-    });
-  },
-  // ---------- Seb0lla y Verity ----------
-  // Verity Rebotona: pelota que rebota por el piso y las paredes y vuelve
-  sebBounce(f, o) {
-    startAction(f, {
-      name: 'sebBounce', dur: .6, speedMul: .25, aim: true, anim: [[0, 'throw', 500]],
-      start: () => popText(chestOf(f), '¡Verity, rebota!', '#ffd91a', 20),
-      steps: [{ at: .2, fn: () => {
-        const F = fwd(f.yaw), pos = front(f, .8, 1.6), vel = new V3(F.x * 21, 5, F.z * 21), hit = new Map(), nd = ndt(); let bounces = 0, life = 0, back = false, done = false;
-        verityGo(f, () => pos, 7, .9, 'open'); sfx('whoosh', pos);
-        const end = () => { if (done) return; done = true; if (f.verity) f.verity.ov = null; };
-        const tick = () => {
-          const dt = nd(); life += dt;
-          if (!back) {
-            vel.y -= 24 * dt; pos.addScaledVector(vel, dt);
-            const gy = groundAt(pos.x, pos.z) + .5;
-            if (pos.y < gy) {
-              pos.y = gy; vel.y = Math.abs(vel.y) * .88 + 3; bounces++;
-              ringAt(new V3(pos.x, gy - .4, pos.z), '#ffd91a', 2.4, .3); burst(pos, 8, '#ffd91a', 5, .14, .3, .2); sfx('hit', pos, .5);
-              hitArea(f, pos, 2.1, { dmg: o.dmg || 4, kb: 5, up: 7, stun: .3, color: '#ffd91a', hitstop: .03 });
-            }
-            if (groundAt(pos.x + vel.x * dt * 3, pos.z + vel.z * dt * 3) > pos.y + .1) { vel.x *= -.9; vel.z *= -.9; }
-            for (const t of enemiesOf(f)) if (chestOf(t).distanceTo(pos) < 1.4 && G.time - (hit.get(t) || -9) > .45) { hit.set(t, G.time); if (applyHit(f, t, { dmg: o.dmg || 4, kb: 7, up: 6, stun: .3, color: '#ffd91a', hitstop: .04 }) && f.verity) f.verity.angryT = .4; }
-            if (bounces >= 5 || life > 2.8) back = true;
-          } else {
-            const d = chestOf(f).sub(pos); if (d.length() < 1.3) { end(); return; } pos.addScaledVector(d.normalize(), 28 * dt);
-          }
-          emit(pos.x, pos.y, pos.z, rand(-1, 1), rand(0, 1), rand(-1, 1), '#ffd91a', .12, .3, 0, 1);
-          if (f.alive && G.state === 'play' && life < 6) later(0, tick); else end();
-        };
-        tick();
-      } }],
-    });
-  },
-  // Sonrisa Eterna: pozo de gravedad con Verity gigante que sonríe y luego parpadea
-  sebStare(f, o) {
-    const tg = findTarget(f, 22), F = fwd(f.yaw), C = clampArena(tg ? tg.pos.clone() : new V3(f.pos.x + F.x * 8, 0, f.pos.z + F.z * 8), 2), R = o.r || 5; C.y = groundAt(C.x, C.z);
-    startAction(f, {
-      name: 'sebStare', dur: .9, speedMul: .2, aim: true, anim: [[0, 'point', 500]],
-      start: () => popText(chestOf(f), '¡Sonríe!', '#ffd91a', 22),
-      steps: [{ at: .35, fn: () => {
-        verityGo(f, () => new V3(C.x, C.y + 3.4, C.z), 2.9, 2.6, 'happy'); warnCircle(C, R, '#ffd91a', 2.6); sfx('whoosh', C);
-        const nd = ndt(); let t = 0, blinked = false;
-        const tick = () => {
-          const dt = nd(); t += dt;
-          for (const g of enemiesOf(f)) {
-            if (g.remote || g.ragdoll > 0 || g.cineLock) continue;
-            const dx = C.x - g.pos.x, dz = C.z - g.pos.z, d = Math.hypot(dx, dz);
-            if (d < R && d > .7) { const st = Math.min(d - .6, 6 * dt); g.pos.x += dx / d * st; g.pos.z += dz / d * st; }
-          }
-          if (Math.random() < .5) { const a = rand(0, TAU), r = rand(R * .5, R); emit(C.x + Math.cos(a) * r, C.y + .3, C.z + Math.sin(a) * r, -Math.cos(a) * 5, rand(0, 2), -Math.sin(a) * 5, '#ffd91a', .14, .4, 0, 1); }
-          if (t > 2.1 && !blinked) { blinked = true; verityGo(f, () => new V3(C.x, C.y + 1.8, C.z), .7, 3, 'angry'); popText(new V3(C.x, C.y + 3, C.z), '*parpadea*', '#ffd91a', 20); }
-          if (t >= 2.5) { explode(f, new V3(C.x, C.y + 1, C.z), R, { dmg: o.dmg || 10, kb: 9, up: 12, ragdoll: 1.2, color: '#ffd91a', guardBreak: true, hitstop: .1, shake: .5 }); lightColumn(C, '#ffd91a', 18); return; }
-          if (f.alive && G.state === 'play') later(0, tick);
-        };
-        tick();
-      } }],
-    });
-  },
-  // ¡Cámbiame, Verity!: Verity vuela y Seb0lla se cambia de lugar con ella (o con el rival que esté ahí)
-  sebSwap(f, o) {
-    const tg = findTarget(f, 26), F = fwd(f.yaw), dest = clampArena(tg ? tg.pos.clone() : new V3(f.pos.x + F.x * 12, 0, f.pos.z + F.z * 12), 1.5); dest.y = groundAt(dest.x, dest.z);
-    const from = f.pos.clone();
-    startAction(f, {
-      name: 'sebSwap', dur: .75, speedMul: .2, aim: true, anim: [[0, 'point', 500]],
-      start: () => popText(chestOf(f), '¡Cámbiame, Verity!', '#ffd91a', 20),
-      steps: [
-        { at: .15, fn: () => { verityGo(f, () => new V3(dest.x, dest.y + 1.6, dest.z), .55, 1.1, 'angry'); ringAt(new V3(dest.x, dest.y + .1, dest.z), '#ffd91a', 3, .4); slashLine(chestOf(f), new V3(dest.x, dest.y + 1.6, dest.z), '#ffd91a', .3, .15); sfx('whoosh', dest); } },
-        { at: .45, fn: () => {
-          const sw = enemiesOf(f).find(g => !g.remote && g.alive && Math.hypot(g.pos.x - dest.x, g.pos.z - dest.z) < 2.7);
-          burst(chestOf(f), 22, '#ffd91a', 7, .2, .5, .2); ringAt(new V3(from.x, from.y + .1, from.z), '#ffd91a', 2.5, .4);
-          f.pos.set(dest.x, dest.y, dest.z); f.vel.set(0, 0, 0); burst(chestOf(f), 22, '#ffffff', 7, .2, .5, .2); sfx('tp', f.pos);
-          if (sw) { sw.pos.set(from.x, from.y, from.z); sw.vel.set(0, 0, 0); applyHit(f, sw, { dmg: o.dmg || 6, stun: .9, kb: 0, up: 4, color: '#ffd91a', guardBreak: true, hitstop: .08 }); popText(chestOf(sw), '¡CAMBIADO!', '#ffd91a', 22); }
-          else explode(f, new V3(dest.x, dest.y + 1, dest.z), 3.2, { dmg: o.dmg || 6, stun: .8, kb: 6, up: 6, color: '#ffd91a' });
-          verityGo(f, () => front(f, .4, 2.6), .6, 1, 'happy');
-        } },
-      ],
-    });
-  },
-  // Muro de Risa: escudo que absorbe y devuelve en una onda
-  sebWall(f, o) {
-    startAction(f, {
-      name: 'sebWall', dur: .75, speedMul: .3, anim: [[0, 'castUp', 500]],
-      start: () => popText(chestOf(f), '¡Muro de risa!', '#ffd91a', 20),
-      steps: [{ at: .3, fn: () => {
-        const dur = o.dur || 4; f.sebShield = o.hp || 28; f.sebShieldT = dur; f.sebAbs = 0; sfx('tp', f.pos);
-        verityGo(f, () => { const a = G.time * 5; return new V3(f.pos.x + Math.cos(a) * 1.7, f.pos.y + 1.4 + Math.sin(a * 1.3) * .3, f.pos.z + Math.sin(a) * 1.7); }, dur, 1.1, 'happy');
-        const g = new THREE.SphereGeometry(1.7, 18, 12), mt = glowMat('#ffd91a', .22), sh = new THREE.Mesh(g, mt);
-        addFx(sh, dur + .1, (o2, k) => { o2.position.set(f.pos.x, f.pos.y + 1.1, f.pos.z); mt.opacity = f.sebShield > 0 ? .12 + .14 * Math.sin(k * 60) * .5 + .1 * (f.sebShield / (o.hp || 28)) : 0; }, () => { g.dispose(); mt.dispose(); });
-      } }],
-    });
-  },
-  // Mirada Fija (despierta): paraliza al rival con la mirada y lo fulmina
-  sebGaze(f, o) {
-    const tg = findTarget(f, 24); if (!tg) return false;
-    startAction(f, {
-      name: 'sebGaze', dur: 2.4, speedMul: .1, aim: true, armor: true, anim: [[0, 'point', 500]],
-      start: () => popText(chestOf(f), '¡Mírame!', '#ffd91a', 22),
-      steps: [
-        { at: .3, fn: () => {
-          const dir = new V3(f.pos.x - tg.pos.x, 0, f.pos.z - tg.pos.z).normalize();
-          verityGo(f, () => new V3(tg.pos.x + dir.x * 2.8, tg.pos.y + 2.2, tg.pos.z + dir.z * 2.8), 1.9, 1.8, 'open');
-          if (!tg.remote) { tg.stun = Math.max(tg.stun, 1.55); tg.vel.set(0, 0, 0); }
-          popText(chestOf(tg), '¡TE VEO!', '#ffd91a', 24); warnCircle(tg.pos, 2.2, '#ffd91a', 1.4); sfx('whoosh', tg.pos);
-        } },
-        { at: 1.7, fn: () => {
-          const vp = f.verity ? f.verity.pos.clone() : front(f, 3, 2.4), c = chestOf(tg);
-          if (f.verity) f.verity.angryT = .6; slashLine(vp, c, '#ffd91a', .5, 1.1); slashLine(vp, c, '#ffffff', .4, .45); sfx('beam', c); screenFlash(.35);
-          applyHit(f, tg, { dmg: o.dmg || 14, kb: 10, up: 10, ragdoll: 1.2, guardBreak: true, color: '#ffd91a', hitstop: .12, shake: .6 });
-          lightColumn(new V3(tg.pos.x, tg.pos.y, tg.pos.z), '#ffd91a', 16);
-        } },
-      ],
-    });
-  },
-  // Coro de Veritys (despierta): seis mini Veritys que disparan
-  sebChoir(f, o) {
-    startAction(f, {
-      name: 'sebChoir', dur: 1.0, speedMul: .15, aim: true,
-      steps: [{ at: .4, fn: () => {
-        const dur = o.dur || 8, ents = [];
-        for (let i = 0; i < 6; i++) { const v = makeVerity('verity'); v.g.scale.setScalar(.01); v.pos = new V3(f.pos.x, f.pos.y + 2, f.pos.z); scene.add(v.g); ents.push({ v, ang: i / 6 * TAU, cd: .5 + i * .18 }); }
-        sfx('tp', f.pos); burst(chestOf(f), 24, '#ffd91a', 7, .2, .5, .3); popText(chestOf(f), '¡Coro!', '#ffd91a', 22); let t = 0, done = false, untrack = () => {};
-        const nd = ndt(), stop = () => { if (done) return; done = true; untrack(); ents.forEach(e => disposeVerity(e.v)); };
-        untrack = trackSkillObj(f, dur + 2, stop);
-        const tick = () => {
-          if (done) return;
-          const dt = nd(); t += dt;
-          for (const e of ents) {
-            e.ang += dt * 1.9; const R = 2.9, tx = f.pos.x + Math.cos(e.ang) * R, tz = f.pos.z + Math.sin(e.ang) * R, ty = f.pos.y + 1.9 + .5 * Math.sin(t * 3 + e.ang * 2);
-            e.v.pos.lerp(new V3(tx, ty, tz), Math.min(1, dt * 8)); e.v.g.position.copy(e.v.pos); e.v.g.scale.setScalar(Math.max(.01, Math.min(1, t * 3) * .4 * (t > dur - 1 ? Math.max(0, dur - t) : 1))); verityBillboard(e.v);
-            e.cd -= dt;
-            if (e.cd <= 0 && f.alive) {
-              let best = null, bd = 22; for (const g of enemiesOf(f)) { const d = chestOf(g).distanceTo(e.v.pos); if (d < bd) { bd = d; best = g; } }
-              if (best) { e.cd = 1.4; const c = chestOf(best); verityFace(e.v, 'angry'); spawnProj(f, Math.atan2(c.x - e.v.pos.x, c.z - e.v.pos.z), { from: e.v.pos.clone(), color: '#ffd91a', speed: 36, size: .26, long: 1.3, homing: 3.2, range: 26, dmg: 1.8, stun: .25, kb: 2 }); sfx('zap', e.v.pos, .35); } else e.cd = .3;
-            } else if (e.cd < .9) verityFace(e.v, 'happy');
-          }
-          if (t < dur && f.alive && !f._disposed && G.state === 'play') later(0, tick); else stop();
-        };
-        tick();
-      } }],
-    });
-  },
-  // Error Analógico (despierta): zona de VHS dañado que teletransporta a saltos
-  sebGlitch(f, o) {
-    const tg = findTarget(f, 22), F = fwd(f.yaw), C = clampArena(tg ? tg.pos.clone() : new V3(f.pos.x + F.x * 9, 0, f.pos.z + F.z * 9), 2), R = o.r || 5.5; C.y = groundAt(C.x, C.z);
-    startAction(f, {
-      name: 'sebGlitch', dur: 1.0, speedMul: .15, aim: true, armor: true,
-      start: () => popText(chestOf(f), '¡Error!', '#7af7ff', 22),
-      steps: [{ at: .35, fn: () => {
-        verityGo(f, () => new V3(C.x, C.y + 4, C.z), 4.6, 1.6, 'angry'); warnCircle(C, R, '#7af7ff', 1); sfx('zap', C);
-        const nd = ndt(); let t = 0, acc = 0, ring = 0;
-        const tick = () => {
-          const dt = nd(); t += dt; acc += dt; ring += dt;
-          for (let i = 0; i < 4; i++) { const a = rand(0, TAU), r = rand(0, R); emit(C.x + Math.cos(a) * r, C.y + rand(.2, 3), C.z + Math.sin(a) * r, 0, rand(0, 2), 0, ['#7af7ff', '#ff3df0', '#ffffff'][Math.random() * 3 | 0], rand(.2, .5), .25, 0, 1); }
-          if (ring > .9) { ring = 0; warnCircle(C, R, '#7af7ff', .9); }
-          if (acc >= .5) {
-            acc = 0;
-            for (const g of enemiesOf(f)) {
-              if (Math.hypot(g.pos.x - C.x, g.pos.z - C.z) > R || !g.alive) continue;
-              applyHit(f, g, { dmg: o.dmg || 1.8, stun: .25, kb: 0, up: 0, color: '#7af7ff', hitstop: .02, noPico: true });
-              if (!g.remote && g.ragdoll <= 0) { const a = rand(0, TAU), d = rand(1.5, 3), nx = g.pos.x + Math.cos(a) * d, nz = g.pos.z + Math.sin(a) * d; if (Math.hypot(nx - C.x, nz - C.z) < R + 1 && groundAt(nx, nz) <= g.pos.y + .2) { burst(chestOf(g), 8, '#ff3df0', 6, .2, .3, 0); g.pos.x = nx; g.pos.z = nz; burst(chestOf(g), 8, '#7af7ff', 6, .2, .3, 0); } }
-            }
-          }
-          if (t < 4.5 && f.alive && G.state === 'play') later(0, tick);
-        };
-        tick();
-      } }],
-    });
-  },
-  // Todo lo Ve (despierta): marca a todos los rivales
-  sebSee(f, o) {
-    startAction(f, {
-      name: 'sebSee', dur: 1.1, speedMul: .15, armor: true, anim: [[0, 'castUp', 500]],
-      start: () => popText(chestOf(f), '¡Todo lo ve!', '#ffd91a', 24),
-      steps: [{ at: .4, fn: () => {
-        const dur = o.dur || 7; verityGo(f, () => new V3(f.pos.x, f.pos.y + 8, f.pos.z), dur * .6, 3.2, 'open'); screenFlash(.3); sfx('ult', f.pos);
-        for (const g of enemiesOf(f)) { g.seen = dur; g.seenBy = f; popText(chestOf(g), 'OBSERVADO', '#ffd91a', 16); burst(chestOf(g), 10, '#ffd91a', 5, .16, .4, 0); }
-      } }],
-    });
-  },
+  // Habilidades de Seb0lla y Verity viven en personajes/sebolla/Skills/Code/sebollaMoves.js
   beam(f, o) {
     const len = o.len || 22, w = o.width || .9, dur = o.dur || 1, charge = o.charge || .4;
     let grp = null, acc = 0, base = null;
@@ -5824,7 +5484,7 @@ const DEST_DEFAULT = {
   serious: 0, chore: 1.2, zone: .5, shoot: .3, orbitals: .3, slam: 1.5, javiDive: 1.5, beam: .9, rush: .8, airCombo: .6, dashCombo: .6, pillar: 1.3, blink: 0, wave: 1.3, illusion: 0, barrage: .5,
   slash: .7, lunge: .5, spearThrow: .6, whirl: .6, spearRain: 1.1, eyeBolts: .5, optoJump: .5, sekBoomerang: .4, sekDive: 1, sekParry: 0, sekUpdraft: .6, rkWeb: 0, rkZip: .2, rkBite: .3, rkTraps: .3,
   ukSweep: .6, ukLunge: .5, ukKnives: .3, ukFireball: 1, sebPackage: .5, sebPearl: .4, sebCreeper: 1.8, sebAnvil: 1.4, randiPaloma: .2, randiCuyes: .7, randiNazca: 1, randiLlamas: 1.2, randiPisco: 0, capAdapt: 0,
-  jlError: .3, jlClippy: .2, jlUndo: 0, jlFormat: .4, cuts: .5, flameline: .9, nova: 1.5, iceage: 1, grab: 0, counter: 0, meteor: 2, rbBeam: .9, rbRicochet: .7, rbVisorGrab: .8, rbRecoilDive: 1.1, rbOverload: 1.2, rbMirrors: .2, rbSatellite: 1, rbChain: .4,
+  jlError: .3, jlClippy: .2, jlUndo: 0, jlFormat: .4, cuts: .5, flameline: .9, nova: 1.5, iceage: 1, grab: 0, counter: 0, meteor: 2, rbBeam: .9, rbRicochet: .7, rbVisorGrab: .8, rbRecoilDive: 1.1, rbOverload: 1.2, rbMirrors: .2, rbSatellite: 1, rbChain: .4, rbGuadana: .4, gtTridente: .3, gtPaso: .1, gtPunal: .2, gtCaida: .22, gtLluvia: .4, gtEjercito: .32, gtCadena: .16, gtYggdrasil: .9, rbFantasma: .3, rbPrision: .3,
   sekRain: 1, sekFlight: .5, sekLock: .3, rkLegStabs: .4, rkWebField: 0, rkSwarm: .2, ukSun: 1.5, ukPhoenix: 1.4, ukRing: 1.2, sebBeam: 1.2, sebVariants: .6, sebEclipse: 1.8,
   sebBrawlA: .6, sebBallA: 1, sebSandA: .8, sebRemote: .3, sebRoulette: .8, sebBomb: 1, sebParry: 0, sebMount: 1.6, sebBuffer: 0, sebBounce: .5, sebStare: 1, sebSwap: .6, sebWall: 1, sebGaze: 1.4, sebChoir: .3, sebGlitch: .4, sebSee: 0,
   randiMahoraga: 0, randiCondor: 1.2, randiPerros: .3, randiTinku: 0, jlRain: .8, jlGiant: 1.6, jlWave: 1.2, pullStrike: .6, m: 0, c: 0,
@@ -5853,7 +5513,7 @@ function useSkill(f, i) {
   prepWeapon(f);
   f.destPow = s.dest != null ? s.dest : (DEST_DEFAULT[s.k] != null ? DEST_DEFAULT[s.k] : .6);   // cuánto rompe esta habilidad en los edificios
   const ok = MOVES[s.k](f, Object.assign({ color: f.ch.color, slot: i }, s.o));
-  if (ok !== false) { try { skillSound(f, s); } catch (e) { } }   // sonidos propios de la habilidad (personajes/<id>/Skills/Sound/<Habilidad>/)
+  if (ok !== false) { try { skillSound(f, s); } catch (e) { console.warn('skillSound', s && s.k, e); } }   // sonidos propios de la habilidad (personajes/<id>/Skills/Sound/<Habilidad>/)
   if (ok !== false) { javiSpeak(f, 'hab_' + (SKILL_VOICE[s.k] || s.k.toLowerCase())); javiSpeak(f, 'ev_skill_' + (i + 1)); }   // voz propia de esa habilidad (si el personaje la tiene)
   if (ok !== false && (f.isPlayer || f.roomBot) && G.mp && s.k !== 'chore') netAct({ k: 's', i, w: f.awak > 0 ? 1 : 0, x: ownsMissingSpear(f) ? 1 : 0, g: f.onGround ? 1 : 0, p: r2(f.isPlayer ? cam.pitch : .25), l4: hadS4Link ? 1 : 0 }, f);   // las coreografías mandan su propio aviso ('c') al agarrar
   f.cd[i] = ok === false ? .4 : s.cd;
@@ -6675,7 +6335,7 @@ function cityCull0() {
     const propRangeSq = (range * 0.72) ** 2;
     const smallPropRangeSq = Math.min(propRangeSq, ([105, 82, 62, 48, 36][GFX.level] || 62) ** 2);
     const bldgRangeSq = (range + 18) ** 2;
-    const bldgLodSq = ([110, 86, 66, 50, 38][GFX.level] || 66) ** 2;
+    const bldgLodSq = ([82, 68, 54, 42, 32][GFX.level] || 54) ** 2;
     for (let i = 0; i < window.BBM.length; i++) {
       const m = window.BBM[i];
       if (!m || (m.userData.mapItem && m.userData.mapItem.del)) continue;
@@ -7398,16 +7058,64 @@ function tickTimers(f, dt) {
   const dy = wrapA(f.yaw - f.prevYaw); f.yawVel = f.yawVel * .8 + (dy / Math.max(dt, 1e-3)) * .2; f.prevYaw = f.yaw;
   if (!f.alive) {
     f.deathT += dt;
-    if (f.deathT > 1.1 && f.model.root.visible) { f.model.root.visible = false; burst(chestOf(f), 30, '#dddddd', 5, .3, .8, -.2); burst(chestOf(f), 14, f.ch.color, 5, .25, .6, -.2); }
+    if (f.deathT > 1.1 && f.model.root.visible && !(f.rbCorteT > G.time) && !(f.gtCristalT > G.time - .2)) { f.model.root.visible = false; burst(chestOf(f), 30, '#dddddd', 5, .3, .8, -.2); burst(chestOf(f), 14, f.ch.color, 5, .25, .6, -.2); }
     f.respawnT -= dt; if (f.respawnT <= 0 && !G.over && !f.isBoss) respawn(f);
   }
+}
+// ===== Reacción de las víctimas (agarres, combos y remates de todos los personajes) =====
+// La animación de víctima es fija; encima se suma un resorte por golpe (el cuerpo se va hacia donde lo empujan,
+// la cabeza da un latigazo con retraso, los brazos se sacuden y las rodillas ceden) y un forcejeo continuo.
+const VR_CH = ['tx', 'tz', 'hx', 'hz', 'alx', 'alz', 'arx', 'arz', 'by'];
+const VR_K = { tx: 170, tz: 170, hx: 120, hz: 120, alx: 140, alz: 140, arx: 140, arz: 140, by: 220 };
+const VR_MAX = { tx: .45, tz: .35, hx: .7, hz: .5, alx: .9, alz: .7, arx: .9, arz: .7, by: 3 };
+function victimFlinch(t, att, dmg) {
+  const r = t._vr || (t._vr = { p: {}, v: {}, seed: Math.random() * 9 });
+  const s = clamp(dmg / 6, .45, 1.7);
+  let dx = t.pos.x - att.pos.x, dz = t.pos.z - att.pos.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
+  const F = fwd(t.yaw), R = rightOf(t.yaw);
+  const fb = dx * F.x + dz * F.z, lr = dx * R.x + dz * R.z;   // fb > 0: lo golpean por la espalda
+  const kick = (ch, val) => { r.v[ch] = (r.v[ch] || 0) + val; };
+  kick('tx', fb * 7 * s); kick('tz', -lr * 6 * s);
+  kick('hx', fb * 12 * s - 3 * s); kick('hz', -lr * 9 * s);
+  kick('alx', (-fb * 8 + rand(-4, 4)) * s); kick('arx', (-fb * 8 + rand(-4, 4)) * s);
+  kick('alz', rand(-7, 2) * s); kick('arz', rand(-2, 7) * s);
+  kick('by', -26 * s);
+  r.hitT = G.time;
+}
+function victimLayer(f, dt) {
+  const r = f._vr || (f._vr = { p: {}, v: {}, seed: Math.random() * 9 });
+  if (dt > 0) {
+    const h = Math.min(dt, 1 / 30), n = Math.max(1, Math.ceil(dt / h));
+    for (let i = 0; i < n; i++) for (const ch of VR_CH) {
+      const k = VR_K[ch], c = 2 * .42 * Math.sqrt(k);
+      let p = r.p[ch] || 0, v = r.v[ch] || 0;
+      v += (-k * p - c * v) * (dt / n); p += v * (dt / n);
+      r.p[ch] = clamp(p, -VR_MAX[ch], VR_MAX[ch]); r.v[ch] = v;
+    }
+  }
+  const x = f.anim.x, saved = {};
+  for (const ch of VR_CH) saved[ch] = x[ch];
+  // forcejeo: mientras sigue vivo y atrapado se retuerce un poco (más justo después de un golpe)
+  const T = G.time + r.seed, vivo = f.alive;
+  const tras = clamp(1 - (G.time - (r.hitT || -9)) / .6, 0, 1), lucha = vivo ? .035 + .03 * tras : 0;
+  x.tx += (r.p.tx || 0) + Math.sin(T * 6.1) * lucha * .6;
+  x.tz += (r.p.tz || 0) + Math.sin(T * 4.3) * lucha * .5;
+  x.hx += (r.p.hx || 0) + Math.sin(T * 7.7) * lucha;
+  x.hz += (r.p.hz || 0) + Math.sin(T * 5.2 + 1) * lucha;
+  x.alx += (r.p.alx || 0) + Math.sin(T * 9.1) * lucha * 1.6; x.alz += r.p.alz || 0;
+  x.arx += (r.p.arx || 0) + Math.sin(T * 8.3 + 2) * lucha * 1.6; x.arz += r.p.arz || 0;
+  x.by += r.p.by || 0;
+  f.anim.apply();
+  for (const ch of VR_CH) x[ch] = saved[ch];
 }
 function animate(f, dt) {
   const a = f.action, T = G.time, sp = Math.hypot(f.vel.x, f.vel.z);
   const walkMul = (f.ch && f.ch.id === 'javi') ? (f.sprinting ? 1.18 : 1.25) : 1.4;
   f.walk += dt * sp * walkMul;
   let pose, k = 300, z = .72, spin = 0, keyed = null;
-  if (!f.alive || f.ragdoll > 0) {
+  if (f.gtCristalT > G.time) return;   // Cristalizado de elGatopro300: se queda congelado en la pose en la que lo atrapó
+  if (f.rbPie > G.time) { pose = POSE.idle; k = 500; z = .8; }   // Corte Carmesí de Redbird: las piernas se quedan paradas un momento
+  else if (!f.alive || f.ragdoll > 0) {
     // caída natural con amortiguación realista: sin rotaciones de hélice ni espasmos
     const hs = Math.hypot(f.vel.x, f.vel.z), airSpd = Math.hypot(hs, f.vel.y);
     const basePose = f.rdPose === 1 ? POSE.downB : POSE.down;
@@ -7474,6 +7182,7 @@ function animate(f, dt) {
   const bbPlayed=emoteClip ? CF_EMOTES.playClip(f,a,dt) : bbSelection ? playJaviBB(f,bbSelection,dt) : false;
   if (!bbPlayed && !f.choreTrack) f.anim.bbR6=false;
   if (!bbPlayed && (f.frozen <= 0 || f.choreTrack)) { if (keyed) { if (!f.choreTrack || f.choreFrame !== G.time) f.anim.play(keyed, f.choreTrack ? f.choreTime : a.t, dt, !!f.choreTrack); } else f.anim.update(dt, pose, k, z, spin); }
+  if (f.choreTrack) victimLayer(f, dt);   // víctimas de agarres y remates: retroceso, latigazo y forcejeo
   if (a && a.spinX && !bbPlayed) { a.spinA = (a.spinA || 0) + a.spinX * dt; f.anim.x.ix = a.spinA; f.anim.apply(); }   // gira como una bola
   const m = f.model;
   if (!(f.frozen > 0) || f.choreTrack) jlLocomotion(f, dt, sp);
@@ -7499,7 +7208,8 @@ function animate(f, dt) {
   updateVerity(f, m, dt, T);
   updateJesuluto(f, m, dt, T);
   updateCapitan(f, m, dt, T);
-  if (CF_A.CAPUCHA) CF_A.CAPUCHA.update(f, m, dt, T);   // capucha de Javi (js/capucha.js)
+  if (CF_A.ACCESORIOS) CF_A.ACCESORIOS.update(f, m, dt, T);   // accesorios con física de cada personaje (js/accesorios.js; la capucha de Javi es uno)
+  else if (CF_A.CAPUCHA) CF_A.CAPUCHA.update(f, m, dt, T);
 }
 
 // ================= HUD =================
@@ -7777,9 +7487,14 @@ const _hudCache = {
 };
 function updateHUD(dt) {
   for (const f of G.fighters) {
+    const fDistSq = camera.position.distanceToSquared(f.pos);
+    if (f.model && f.model.outlines) {
+      const wantOl = fDistSq < 484;
+      if (f._olVis !== wantOl) { f._olVis = wantOl; for (const ol of f.model.outlines) ol.visible = wantOl; }
+    }
     if (!f.plate) continue;
     const h = f._hud || (f._hud = { vis: null, tf: '', w: '', bg: '', awk: null });
-    const vis = !G.cine && f.alive && f.model.root.visible && camera.position.distanceToSquared(f.pos) < 2025;
+    const vis = !G.cine && f.alive && f.model.root.visible && fDistSq < 2025;
     let s = null;
     if (vis) {
       _platePos.set(f.pos.x, f.pos.y + 2.55, f.pos.z);
@@ -7823,6 +7538,7 @@ function updateHUD(dt) {
   const hpW = (Math.max(0, p.hp) / p.maxHp * 100).toFixed(2) + '%';
   if (hpW !== hc.hpW) { hc.hpW = hpW; $('hpbar').style.width = hpW; }
   const hpBg = p.hp < p.maxHp * .3 ? 'var(--hp-low)' : 'var(--hp)';
+  if ((p.hp < p.maxHp * .3) !== hc.hpLow) { hc.hpLow = p.hp < p.maxHp * .3; $('vitals').classList.toggle('low', hc.hpLow); }
   if (hpBg !== hc.hpBg) { hc.hpBg = hpBg; $('hpbar').style.background = hpBg; }
   const hpTxt = `${Math.max(0, Math.ceil(p.hp))} / ${p.maxHp}`;
   if (hpTxt !== hc.hpTxt) { hc.hpTxt = hpTxt; $('hptxt').textContent = hpTxt; }
@@ -7830,7 +7546,7 @@ function updateHUD(dt) {
   if (ultW !== hc.ultW) { hc.ultW = ultW; $('ultbar').style.width = ultW; }
   const ultFull = p.ult >= 100;
   if (ultFull !== hc.ultFull) { hc.ultFull = ultFull; $('ultwrap').classList.toggle('full', ultFull); }
-  const ultTxt = p.awak > 0 ? `DESPERTAR ${Math.ceil(p.awak)}s` : ultFull ? `¡${bindKeyLabel(BINDS.ult || 'KeyG')} PARA DESPERTAR!` : `${Math.floor(p.ult)}%`;
+  const ultTxt = p.awak > 0 ? `DESPERTAR ${Math.ceil(p.awak)}s` : ultFull ? `ACTIVAR ULTI CON ${bindKeyLabel(BINDS.ult || 'KeyG')}` : `${Math.floor(p.ult)}%`;
   if (ultTxt !== hc.ultTxt) { hc.ultTxt = ultTxt; $('ulttxt').textContent = ultTxt; }
   const aiTxt = G.mp ? `${NET.code.slice(3)} · ${NET.proxies.size + 1} jugando${NET.named && NET.named.isHost ? ' · anfitrión' : ''}` : (Math.round(G.botLvl * 10) / 10) + (G.auto ? ' ⇅' : '');
   if (aiTxt !== hc.aiTxt) { hc.aiTxt = aiTxt; $('ailvl').textContent = aiTxt; }
@@ -8156,7 +7872,7 @@ const { SH, ZZZ_RANK, drawBackdrop, renderZzzSkills, showSelect, syncStudioBeta,
 // ================= Partida =================
 function clearFighters() {
   G.matchGen++;
-  if (G.chore) { try { choreEnd(G.chore); } catch (e) {} }
+  if (G.chore) { try { choreEnd(G.chore); } catch (e) { console.warn('choreEnd', e); } }
   clearSkillObjs();
   setRoomBoard(false, false);
   clearSekzaFlocks();
@@ -8799,6 +8515,7 @@ const CF_A = (() => {
     get buildSword() { return buildSword; },
     get WEAPONS() { return WEAPONS; },
     get setSpear() { return setSpear; },
+    get glideSpear() { return glideSpear; },
     get JOINTS() { return JOINTS; },
     get CINE_PARTS() { return CINE_PARTS; },
     get JDEF() { return JDEF; },
@@ -9206,6 +8923,11 @@ const CF_A = (() => {
     updateElevatorDoors,
     updateElevator,
     ndt,
+    verityGo,
+    makeVerity,
+    disposeVerity,
+    verityBillboard,
+    verityFace,
     poisonOn,
     tickTimers,
     animate,
@@ -10131,6 +9853,9 @@ function ownerRender() {
 
 // ===== Cuentas Firebase y sistema social: vive en js/red/cuentas_social.js =====
 const { ACCT, ACCT_ERR, BANNERS, BN_CACHE, PROFILE_AURAS, PROFILE_EFFECTS, PROFILE_FRAMES, PROFILE_MAP_BANNERS, PROFILE_STICKERS, PROFILE_THEMES, SOC, acctBannerPick, acctBuild, acctChanged, acctClose, acctCustomize, acctErr, acctGate, acctLoad, acctMsg, acctOpen, acctPaint, acctRefreshVerified, acctRender, acctSha, avatarGet, bannerDecals, bannerDraw, bannerGet, bannerKey, bannerSet, bannerURL, cleanCosmetics, cleanProfileDecor, compactProfileImage, cosmeticKey, cosmeticSave, cosmeticsGet, decorateProfile, dmCount, dmDraftKey, dmDrafts, dmSaveDraft, drawMapBanner, enableDecalDrag, friendsButton, profileText, roleBadge, roleOfEntry, socialAuthChanged, socialBadge, socialBlock, socialBuild, socialChat, socialChatStop, socialCheckEntry, socialClose, socialDecorateIdentity, socialEntryUid, socialError, socialGetProfile, socialLinkAction, socialLoad, socialOpen, socialPair, socialProfileActions, socialPublishSession, socialRefreshVisible, socialRender, socialRenderMessages, socialRequest, socialRequire, socialReset, socialSaveProfile, socialSend, socialSetRole, socialStamp, socialStatus, socialTick, socialViewAccount, socialWait, socialWatchRole, stickerNode, uploadProfileAvatar, validAccountId } = CF_RED.crearCuentasSocial({ $, CHARS, CHAR_IDS, DEV, FX, G, GFX, IS_GUIDE, IS_LOCAL_HOST, NET, PROFILE_IMAGE_MAX, PROJ, ROOM_UI, ST, charSkin, clamp, cleanPublicProfile, devApply, devHasLocalToken, entryProfile, headPortrait, localPublicProfile, netShareProfile, ownerOpen, playerProfileOpen, profileCardContent, profileCardStats, profileCareerStats, rawEntryProfile, refreshRoomBoard, requestLock, roomClearInput, roomEntries, setRoomBoard, sfx, stForget, syncFriendsBtnPlace, syncOwnerBeta, uiAlert, uiDialog, unlock, get OWNER_AUTHED() { return OWNER_AUTHED; }, set OWNER_AUTHED(v) { OWNER_AUTHED = v; }, get netMenuPresence() { return netMenuPresence; }, get tmClose() { return tmClose; } });
+// Vista previa del perfil SOLO en local (localhost/file): CF_PERFIL_DEMO() dibuja la ficha con una cuenta inventada, sin Firebase.
+// Sirve para diseñar la pantalla de perfil sin iniciar sesión. En la web publicada no existe.
+if (IS_LOCAL_HOST) window.CF_PERFIL_DEMO = async (n = 'JesulutoXD') => { await acctOpen(); ACCT.user = { uid: 'demoLocal0000000000000000000', displayName: n, email: 'demo@local.test', emailVerified: true, providerData: [{ providerId: 'google.com' }], photoURL: '' }; acctRender(); };
 $('devoff').addEventListener('click', () => { sfx('select'); if (/^(localhost|127\.|\[::1\])/.test(location.hostname)) uiAlert('En localhost el modo desarrollador siempre está activo. Para verlo como jugador abrí la página por la web publicada.'); else devLock(); });
 const ownerHash = () => { if (/^#(dueno|due%C3%B1o|dueño|owner)$/i.test(location.hash)) { history.replaceState(null, '', location.pathname + location.search); ownerOpen(); } };
 addEventListener('hashchange', ownerHash); setTimeout(ownerHash, 600);
@@ -10162,7 +9887,7 @@ function rtcMesh(R, myId, sigSend, onData) {
       e.dc = ch;
       ch.onopen = () => { e.open = true; const c = cool.get(id); if (c) c.fails = 0; };
       ch.onclose = () => { e.open = false; };
-      ch.onmessage = ev => { try { const m = JSON.parse(ev.data); if (m && m.t === 'p') onData(id, m.d); } catch (x) { } };
+      ch.onmessage = ev => { try { const m = JSON.parse(ev.data); if (m && m.t === 'p') onData(id, m.d); } catch (x) { if (DEV.on) console.warn('rtc msg', x); } };
     };
     if (initiator) {
       wire(e.pc.createDataChannel('g', { ordered: false, maxRetransmits: 0 }));
@@ -11075,7 +10800,10 @@ function setCustomSkin(c, msg) {
   G.customSkin = c; G.customSlim = c ? detectSlim(c) : false;
   $('skinreset').classList.toggle('hidden', !c);
   $('skinmsg').textContent = msg;
+  if (!c) G.mcName = '';
+  if (typeof ojosUI === 'function' && $('ojotipo')) try { ojosUI(); } catch (e) { }
   if (G.state === 'menu') showSelect(G.charId, true);
+  else cfSkinBody(c || charSkin(G.charId));
   netShareSkin();
 }
 function openTab(name) {
@@ -11183,11 +10911,12 @@ function pubStart() {
   PUB.pt = setInterval(put, 6000);
 }
 addEventListener('pagehide', () => { try { pubStop(); } catch (e) { } });
-const TM = { vis: 'private', busy: false, bots: true, found: null };
+const TM = { vis: 'private', busy: false, bots: true, found: null, view: 'home' };
 const tmMsg = (t, ok) => { const m = $('tm-msg'); m.textContent = t || ''; m.classList.toggle('ok', !!ok); };
 function tmView(v) {
-  for (const id of ['home', 'solo-v', 'create-v', 'public-v', 'join-v']) $('tm-' + (id === 'home' ? 'home' : id)).classList.toggle('hidden', id !== (v === 'home' ? 'home' : v));
-  $('tm-title').textContent = { home: 'JUGAR', 'solo-v': 'JUGAR SOLO', 'create-v': 'CREAR SALA', 'public-v': 'SALAS PÚBLICAS', 'join-v': 'ENTRAR CON CÓDIGO' }[v]; tmMsg('');
+  TM.view = v;
+  for (const id of ['home', 'multi-v', 'solo-v', 'create-v', 'public-v', 'join-v']) $('tm-' + (id === 'home' ? 'home' : id)).classList.toggle('hidden', id !== (v === 'home' ? 'home' : v));
+  $('tm-title').textContent = { home: 'JUGAR', 'multi-v': 'MULTIJUGADOR', 'solo-v': 'JUGAR SOLO', 'create-v': 'CREAR SALA', 'public-v': 'SALAS PÚBLICAS', 'join-v': 'ENTRAR CON CÓDIGO' }[v]; tmMsg('');
   if (v === 'join-v') { TM.found = null; $('tm-jcard').classList.add('hidden'); $('tm-jgo').classList.add('hidden'); $('tm-jcode').value = ''; setTimeout(() => $('tm-jcode').focus({ preventScroll: true }), 30); }
   if (v === 'solo-v') {
     $('tm-nbots').value = $('nbots').value; $('tm-lvl').value = $('lvl').value; $('tm-goal').value = $('goalsel').value; $('tm-auto').checked = $('auto').checked;
@@ -11241,8 +10970,9 @@ async function tmFind() {
 function tmWire() {
   $('tplay').addEventListener('click', e => { e.stopImmediatePropagation(); e.stopPropagation(); if (TITLE.on && TITLE.lt == null) tmOpen(); }, true);
   $('tm-x').addEventListener('click', tmClose);
-  $('tm-solo').addEventListener('click', () => tmView('solo-v')); $('tm-pub').addEventListener('click', () => tmView('public-v')); $('tm-new').addEventListener('click', () => tmView('create-v')); $('tm-global').addEventListener('click', () => tmGlobal($('tm-global')));
-  document.querySelectorAll('[data-tmback]').forEach(b => b.addEventListener('click', () => tmView('home')));
+  $('tm-solo').addEventListener('click', () => tmView('solo-v')); $('tm-multi').addEventListener('click', () => tmView('multi-v')); $('tm-pub').addEventListener('click', () => tmView('public-v')); $('tm-new').addEventListener('click', () => tmView('create-v')); $('tm-global').addEventListener('click', () => tmGlobal($('tm-global')));
+  const tmBack = () => tmView(['create-v', 'public-v', 'join-v'].includes(TM.view) ? 'multi-v' : 'home');
+  document.querySelectorAll('[data-tmback]').forEach(b => b.addEventListener('click', tmBack));
   $('tm-nbots').addEventListener('input', () => { $('tm-nbots-o').textContent = $('tm-nbots').value; }); $('tm-lvl').addEventListener('input', () => { $('tm-lvl-o').textContent = $('tm-lvl').value; });
   $('tm-solo-go').addEventListener('click', () => {
     $('nbots').value = $('tm-nbots').value; $('nbots').dispatchEvent(new Event('input')); $('lvl').value = $('tm-lvl').value; $('lvl').dispatchEvent(new Event('input'));
@@ -11257,7 +10987,7 @@ function tmWire() {
   document.querySelectorAll('#tm-bots button').forEach(b => b.addEventListener('click', () => { TM.bots = b.dataset.bots === '1'; document.querySelectorAll('#tm-bots button').forEach(x => x.classList.toggle('on', x === b)); }));
   $('tm-create-go').addEventListener('click', () => { const code = cleanCode($('tm-code').value); $('tm-code').value = code; tmEnter(code, TM.vis === 'public', $('tm-create-go')); });
   $('tm-code').addEventListener('keydown', e => { if (e.key === 'Enter') $('tm-create-go').click(); });
-  addEventListener('keydown', e => { if (e.code === 'Escape' && !$('tmodal').classList.contains('hidden')) { e.preventDefault(); e.stopImmediatePropagation(); if (!$('tm-home').classList.contains('hidden')) tmClose(); else tmView('home'); } }, true);
+  addEventListener('keydown', e => { if (e.code === 'Escape' && !$('tmodal').classList.contains('hidden')) { e.preventDefault(); e.stopImmediatePropagation(); if (!$('tm-home').classList.contains('hidden')) tmClose(); else tmView(['create-v', 'public-v', 'join-v'].includes(TM.view) ? 'multi-v' : 'home'); } }, true);
 }
 // selector de peleador: flecha para abandonar la sala (o volver al menú principal) con confirmación
 const inRoomNow = () => !!(NET.named && G.mode === 'mp');
@@ -11307,15 +11037,299 @@ addEventListener('hashchange', () => {
   if (NET.room) joinRoom();
 });
 $('skinbtn').addEventListener('click', () => $('skinfile').click());
-$('skinreset').addEventListener('click', () => { setCustomSkin(null, 'Skin quitada. Se usa la del peleador.'); try { localStorage.removeItem('bsb_skin'); } catch (e) { } });
+$('skinreset').addEventListener('click', () => { setCustomSkin(null, 'Skin quitada. Se usa la del peleador.'); try { localStorage.removeItem('bsb_skin'); localStorage.removeItem('bsb_mc'); } catch (e) { } G.mcName = ''; mcPintarRecientes(); });
+
+// ================= Skin por usuario de Minecraft (NameMC) =================
+// NameMC no deja que otras webs lean sus imágenes, así que la skin se baja de servicios que sí lo permiten
+// (mc-heads, minotar, mineskin). Se acepta el nombre o el enlace de un perfil de NameMC.
+const MC_FUENTES = (n, id) => [...(id ? [`https://mc-heads.net/skin/${id}`, `https://crafatar.com/skins/${id}`] : []), `https://mc-heads.net/skin/${n}`, `https://minotar.net/skin/${n}`, `https://mineskin.eu/skin/${n}`];
+// Comprueba que la cuenta exista (y trae el nombre bien escrito y su id). null = no existe; {} = no se pudo comprobar.
+async function mcPerfil(n) {
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000);
+    const r = await fetch('https://playerdb.co/api/player/minecraft/' + encodeURIComponent(n), { signal: ctl.signal }); clearTimeout(t);
+    const j = await r.json().catch(() => null);
+    if (j && j.code === 'player.found' && j.data && j.data.player) return { nombre: j.data.player.username, id: String(j.data.player.raw_id || j.data.player.id || '').replace(/-/g, '') };
+    if (j && /invalid_username|not.?found/i.test(j.code || '')) return null;
+  } catch (e) { }
+  return {};
+}
+function mcNombreDe(txt) {
+  txt = (txt || '').trim();
+  const m = /namemc\.com\/(?:[a-z]{2}\/)?profile\/([A-Za-z0-9_]{1,16})/i.exec(txt);
+  if (m) return m[1];
+  return /^[A-Za-z0-9_]{1,16}$/.test(txt) ? txt : null;
+}
+function mcCargarImg(url, ms = 9000) {
+  return new Promise((ok, mal) => {
+    const img = new Image(), t = setTimeout(() => { img.src = ''; mal(new Error('tiempo')); }, ms);
+    img.crossOrigin = 'anonymous';
+    img.onload = () => { clearTimeout(t); ok(img); };
+    img.onerror = () => { clearTimeout(t); mal(new Error('no carga')); };
+    img.src = url;
+  });
+}
+function mcRecientes() { try { const a = JSON.parse(localStorage.getItem('bsb_mc_recent') || '[]'); return Array.isArray(a) ? a.filter(x => typeof x === 'string' && mcNombreDe(x)).slice(0, 6) : []; } catch (e) { return []; } }
+function mcPintarRecientes() {
+  const box = $('mcrecent'); if (!box) return;
+  box.innerHTML = '';
+  for (const n of mcRecientes()) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'skn-chip' + (G.mcName && G.mcName.toLowerCase() === n.toLowerCase() ? ' on' : ''); b.title = 'Usar la skin de ' + n;
+    const i = document.createElement('img'); i.alt = ''; i.loading = 'lazy'; i.src = `https://mc-heads.net/avatar/${encodeURIComponent(n)}/32`; i.onerror = () => i.remove();
+    const t = document.createElement('span'); t.textContent = n;
+    b.append(i, t); b.addEventListener('click', () => { $('mcname').value = n; mcBuscar(n); });
+    box.appendChild(b);
+  }
+  const nm = $('mcnamemc');
+  if (nm) { nm.classList.toggle('hidden', !G.mcName); if (G.mcName) nm.href = 'https://namemc.com/profile/' + encodeURIComponent(G.mcName); }
+}
+let mcBuscando = 0;
+async function mcBuscar(txt) {
+  let n = mcNombreDe(txt); const btn = $('mcgo');
+  if (!n) { $('skinmsg').textContent = 'Ese nombre no vale: usa de 1 a 16 letras, números o "_" (o el enlace de tu perfil de NameMC).'; $('mcname').classList.add('bad'); return; }
+  $('mcname').classList.remove('bad');
+  const id = ++mcBuscando;
+  btn.disabled = true; btn.textContent = '…'; $('skinmsg').textContent = `Buscando la skin de ${n}…`;
+  const perfil = await mcPerfil(n);
+  if (id !== mcBuscando) return;
+  if (!perfil) { btn.disabled = false; btn.textContent = 'Buscar'; $('skinmsg').textContent = `No existe ninguna cuenta de Minecraft llamada "${n}". Revisa cómo se escribe.`; $('mcname').classList.add('bad'); return; }
+  if (perfil.nombre) n = perfil.nombre;
+  let c = null;
+  for (const url of MC_FUENTES(encodeURIComponent(n), /^[0-9a-f]{32}$/i.test(perfil.id || '') ? perfil.id : '')) {
+    try { c = normalizeSkin(await mcCargarImg(url)); if (c) break; } catch (e) { }
+    if (id !== mcBuscando) return;
+  }
+  if (id !== mcBuscando) return;
+  btn.disabled = false; btn.textContent = 'Buscar';
+  if (!c) { $('skinmsg').textContent = `No encontramos la skin de "${n}". Revisa el nombre (cuenta de Java) o sube el PNG.`; return; }
+  G.mcName = n; $('mcname').value = n;
+  try {
+    localStorage.setItem('bsb_skin', c.toDataURL()); localStorage.setItem('bsb_mc', n);
+    localStorage.setItem('bsb_mc_recent', JSON.stringify([n, ...mcRecientes().filter(x => x.toLowerCase() !== n.toLowerCase())].slice(0, 6)));
+  } catch (e) { }
+  setCustomSkin(c, `¡Skin de ${n} puesta${detectSlim(c) ? ' (brazos finos)' : ''}! Se usa con el peleador elegido.`);
+  const pn = $('pname-in');
+  if (pn && (!pn.value.trim() || pn.value.trim() === 'Jugador')) { pn.value = n.slice(0, 16); pn.dispatchEvent(new Event('change')); }
+  mcPintarRecientes(); sfx('select');
+}
+$('mcgo').addEventListener('click', () => mcBuscar($('mcname').value));
+$('mcname').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); mcBuscar($('mcname').value); } });
+$('mcname').addEventListener('input', () => $('mcname').classList.remove('bad'));
+// Vista de cuerpo entero de la skin (frente), dibujada píxel a píxel
+function cfSkinBody(skin, lienzo, slim) {
+  const out = lienzo || $('skinbody'); if (!out || !skin) return;
+  const g = out.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, 16, 32);
+  const alto = (skin.height || skin.naturalHeight) >= 64, fino = slim != null ? slim : skin === G.customSkin ? G.customSlim : false, aw = fino ? 3 : 4;
+  const parte = (sx, sy, w, h, dx, dy, espejo) => {
+    if (!espejo) { g.drawImage(skin, sx, sy, w, h, dx, dy, w, h); return; }
+    g.save(); g.translate(dx + w, dy); g.scale(-1, 1); g.drawImage(skin, sx, sy, w, h, 0, 0, w, h); g.restore();
+  };
+  // capa base
+  parte(8, 8, 8, 8, 4, 0); parte(20, 20, 8, 12, 4, 8);
+  parte(44, 20, aw, 12, 4 - aw, 8);                                   // brazo derecho (a la izquierda en pantalla)
+  alto ? parte(36, 52, aw, 12, 12, 8) : parte(44, 20, aw, 12, 12, 8, true);
+  parte(4, 20, 4, 12, 4, 20);
+  alto ? parte(20, 52, 4, 12, 8, 20) : parte(4, 20, 4, 12, 8, 20, true);
+  // segunda capa (gorro, chaqueta, mangas, pantalón)
+  parte(40, 8, 8, 8, 4, 0);
+  if (alto) { parte(20, 36, 8, 12, 4, 8); parte(44, 36, aw, 12, 4 - aw, 8); parte(52, 52, aw, 12, 12, 8); parte(4, 36, 4, 12, 4, 20); parte(4, 52, 4, 12, 8, 20); }
+  if (lienzo) return;
+  const tag = $('skintag');
+  if (tag) tag.textContent = skin === G.customSkin && G.customSkin ? (G.mcName ? G.mcName.toUpperCase() : 'TU SKIN') : 'SKIN DEL PELEADOR';
+}
+window.cfSkinBody = cfSkinBody;
+try { G.mcName = localStorage.getItem('bsb_mc') || ''; if (G.mcName) $('mcname').value = G.mcName; } catch (e) { }
+mcPintarRecientes();
+
+// ================= Ojos animados de la skin + outfits =================
+// El diseño de los ojos se guarda dentro del PNG de la skin (ver ojosLeer en js/graficos/expresiones.js).
+const OJO = { o: null, borrar: false, pintando: false, ult: '' };
+const rgbHex = c => '#' + [c[0], c[1], c[2]].map(v => (v | 0).toString(16).padStart(2, '0')).join('');
+const hexRgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16), 255];
+function ojoCeldaTipo(x, y, alto) {
+  if (y === 3 && [1, 2, 5, 6].includes(x)) return 'ceja';
+  if (y >= OJOS_FILA && y < OJOS_FILA + alto) { if (x === 1 || x === 6) return 'blanco'; if (x === 2 || x === 5) return 'pupila'; }
+  return null;
+}
+function ojoGuardar(msg) {
+  if (!G.customSkin) return;
+  ojosEscribir(G.customSkin, OJO.o);
+  try { localStorage.setItem('bsb_skin', G.customSkin.toDataURL()); } catch (e) { }
+  netShareSkin();
+  if (msg) $('skinmsg').textContent = msg;
+}
+// aplica el diseño al personaje del menú al instante (sin rehacer el modelo si se puede)
+function ojoVista() {
+  const f = SH.fig;
+  if (f && f.faceCtx && !f.facePreset) {
+    if (OJO.o && f.eyes3d) ojosRepintar(f, OJO.o);
+    else { f.ojosCF = OJO.o; if (!OJO.o && f.eyes3d) { f.eyes3d.grp.parent && f.eyes3d.grp.parent.remove(f.eyes3d.grp); f.eyes3d = null; f.faceCtx.putImageData(f.faceOrig, 8, 8); f.faceCtx.putImageData(f.hatOrig, 40, 8); f.model.tex.needsUpdate = true; } }
+  }
+  ojoDibujar();
+}
+function ojoDibujar() {
+  const cv = $('ojocv'); if (!cv) return;
+  const g = cv.getContext('2d'), S = 32, o = OJO.o, sk = G.customSkin;
+  g.imageSmoothingEnabled = false; g.clearRect(0, 0, 256, 256);
+  if (!sk || !o) return;
+  g.drawImage(sk, 8, 8, 8, 8, 0, 0, 256, 256); g.drawImage(sk, 40, 8, 8, 8, 0, 0, 256, 256);
+  // lo que no se pinta queda apagado
+  g.fillStyle = 'rgba(3,8,20,.22)';
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if (!ojoCeldaTipo(x, y, o.alto)) g.fillRect(x * S, y * S, S, S);
+  g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1;
+  for (let i = 1; i < 8; i++) { g.beginPath(); g.moveTo(i * S + .5, 0); g.lineTo(i * S + .5, 256); g.moveTo(0, i * S + .5); g.lineTo(256, i * S + .5); g.stroke(); }
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+    const t = ojoCeldaTipo(x, y, o.alto); if (!t) continue;
+    const c = o.celdas[x + ',' + y];
+    if (t !== 'ceja' || (c && c[3])) { g.fillStyle = c && c[3] ? `rgb(${c[0]},${c[1]},${c[2]})` : '#000'; g.fillRect(x * S, y * S, S, S); }
+    else { g.fillStyle = 'rgba(255,255,255,.08)'; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) g.fillRect(x * S + i * 8, y * S + j * 8, 8, 8); }
+    g.strokeStyle = t === 'ceja' ? '#ffd400' : t === 'pupila' ? '#5ad2ff' : '#ffffff'; g.lineWidth = 2; g.setLineDash([5, 4]);
+    g.strokeRect(x * S + 2, y * S + 2, S - 4, S - 4); g.setLineDash([]);
+  }
+}
+function ojoPaleta() {
+  const box = $('ojopal'); if (!box) return; box.innerHTML = '';
+  const cols = new Map(), sk = G.customSkin;
+  ['#ffffff', '#000000'].forEach(h => cols.set(h, 99));
+  if (sk) { const d = sk.getContext('2d', { willReadFrequently: true }).getImageData(8, 8, 8, 8).data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { const h = rgbHex([d[i], d[i + 1], d[i + 2]]); cols.set(h, (cols.get(h) || 0) + 1); } }
+  [...cols.entries()].sort((a, b) => b[1] - a[1]).slice(0, 14).forEach(([h]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.style.background = h; b.title = h;
+    b.addEventListener('click', () => { $('ojocol').value = h; OJO.borrar = false; $('ojogoma').classList.remove('on'); });
+    box.appendChild(b);
+  });
+}
+// pone la pestaña de ojos al día con la skin actual
+function ojosUI() {
+  const sk = G.customSkin;
+  OJO.o = sk ? ojosLeer(sk) : null;
+  const alto = OJO.o ? OJO.o.alto : 0;
+  document.querySelectorAll('#ojotipo button').forEach(b => { b.classList.toggle('on', +b.dataset.alto === alto); b.disabled = !sk; });
+  $('ojo-badge').textContent = !sk ? 'NECESITA TU SKIN' : alto === 1 ? 'STEVE · 1×' : alto === 2 ? 'ALEX · 2×' : 'SIN OJOS';
+  $('ojo-hint').textContent = !sk ? 'Primero pon tu skin (con tu usuario de Minecraft o subiendo el PNG) y luego elige sus ojos.' : 'Elige el tamaño de los ojos de tu skin: Steve tiene ojos de 1 píxel de alto y Alex de 2.';
+  $('ojoed').classList.toggle('hidden', !OJO.o);
+  if (OJO.o) { $('ojolid').value = rgbHex(OJO.o.parpado); ojoPaleta(); }
+  ojoDibujar();
+}
+document.querySelectorAll('#ojotipo button').forEach(b => b.addEventListener('click', () => {
+  if (!G.customSkin) return;
+  const alto = +b.dataset.alto, prev = OJO.o;
+  if (!alto) { OJO.o = null; ojoGuardar('Ojos quitados: tu skin vuelve a tener la cara quieta.'); }
+  else if (!prev || prev.alto !== alto) {
+    // cambia de tamaño: la cara se lee de la skin (sin los agujeros) y se conservan las cejas y colores pintados
+    const nuevo = ojosDesdeSkin(G.customSkin, alto);
+    if (prev) { nuevo.parpado = prev.parpado; nuevo.hueco = prev.hueco; for (const k of ['1,3', '2,3', '5,3', '6,3', '0,4', '7,4']) if (prev.celdas[k]) nuevo.celdas[k] = prev.celdas[k]; }
+    OJO.o = nuevo; ojoGuardar(`Ojos de ${alto === 1 ? 'Steve (1×)' : 'Alex (2×)'} puestos. Ahora píntalos para que queden como tu skin.`);
+  }
+  sfx('select');
+  ojosUI(); ojoVista();
+}));
+// pinta un píxel de la cara de la skin (capa base) y quita el del sombrero encima, para borrar ojos viejos o retocar
+function ojoPiel(x, y, c) {
+  const g = G.customSkin.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; g.fillRect(8 + x, 8 + y, 1, 1); g.clearRect(40 + x, 8 + y, 1, 1);
+  OJO.piel = true;
+}
+// la cara del personaje del menú toma los píxeles nuevos de la skin al instante
+function ojoPielVista() {
+  const f = SH.fig, g = G.customSkin.getContext('2d', { willReadFrequently: true });
+  if (f && f.faceCtx && !f.facePreset) { f.faceOrig = g.getImageData(8, 8, 8, 8); f.hatOrig = g.getImageData(40, 8, 8, 8); if (OJO.o) ojosHuecos(f, OJO.o); else { f.faceCtx.putImageData(f.faceOrig, 8, 8); f.faceCtx.putImageData(f.hatOrig, 40, 8); f.model.tex.needsUpdate = true; } }
+}
+function ojoPintar(e) {
+  const o = OJO.o; if (!o) return;
+  const r = $('ojocv').getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * 8), y = Math.floor((e.clientY - r.top) / r.height * 8);
+  if (x < 0 || x > 7 || y < 0 || y > 7) return;
+  const t = ojoCeldaTipo(x, y, o.alto);
+  if (!t) {
+    if (OJO.borrar) return;
+    const c = hexRgb($('ojocol').value), key = 'p' + x + ',' + y + ':' + c.join(); if (key === OJO.ult) return; OJO.ult = key;
+    ojoPiel(x, y, c); if ($('ojosim').checked) ojoPiel(7 - x, y, c);
+    ojoPielVista(); ojoDibujar(); return;
+  }
+  const c = OJO.borrar ? (t === 'ceja' ? [0, 0, 0, 0] : null) : hexRgb($('ojocol').value);
+  if (!c) return;
+  const key = x + ',' + y + ':' + c.join(); if (key === OJO.ult) return; OJO.ult = key;
+  o.celdas[x + ',' + y] = c;
+  if ($('ojosim').checked) o.celdas[(7 - x) + ',' + y] = c;
+  ojoVista();
+}
+$('ojocv').addEventListener('pointerdown', e => { OJO.pintando = true; OJO.ult = ''; $('ojocv').setPointerCapture(e.pointerId); ojoPintar(e); });
+$('ojocv').addEventListener('pointermove', e => { if (OJO.pintando) ojoPintar(e); });
+const ojoFin = () => { if (!OJO.pintando) return; OJO.pintando = false; ojoGuardar(); if (OJO.piel) { OJO.piel = false; cfSkinBody(G.customSkin); headPortrait(G.customSkin, $('skinprev')); ojoPaleta(); } };
+$('ojocv').addEventListener('pointerup', ojoFin); $('ojocv').addEventListener('pointercancel', ojoFin);
+$('ojocv').addEventListener('contextmenu', e => e.preventDefault());
+$('ojogoma').addEventListener('click', () => { OJO.borrar = !OJO.borrar; $('ojogoma').classList.toggle('on', OJO.borrar); });
+$('ojocol').addEventListener('input', () => { OJO.borrar = false; $('ojogoma').classList.remove('on'); });
+$('ojolid').addEventListener('input', e => { if (!OJO.o) return; const c = hexRgb(e.target.value); OJO.o.parpado = c; OJO.o.hueco = [c[0] * .38 | 0, c[1] * .34 | 0, c[2] * .34 | 0, 255]; ojoVista(); });
+$('ojolid').addEventListener('change', () => ojoGuardar());
+$('ojolimpia').addEventListener('click', () => {
+  if (!OJO.o || !G.customSkin) return;
+  const piel = OJO.o.parpado;
+  for (let r = -1; r <= OJO.o.alto; r++) for (let x = 0; x < 8; x++) {
+    const y = OJOS_FILA + r; if (ojoCeldaTipo(x, y, OJO.o.alto)) continue;
+    if (r === -1 && x !== 3 && x !== 4) continue;            // la fila de las cejas solo entre ellas (el pelo de los lados se respeta)
+    ojoPiel(x, y, piel);
+  }
+  ojoPielVista(); ojoDibujar(); OJO.pintando = true; ojoFin();
+  $('skinmsg').textContent = 'Ojos viejos borrados de la textura: ahora solo se ven los ojos 3D.';
+});
+$('ojoauto').addEventListener('click', () => { if (!OJO.o || !G.customSkin) return; OJO.o = ojosDesdeSkin(G.customSkin, OJO.o.alto); ojoGuardar('Ojos copiados de la cara de tu skin.'); ojosUI(); ojoVista(); });
+// la cámara del menú se acerca a la cara mientras pintas los ojos
+$('ojoed').addEventListener('pointerenter', () => { SH.faceZoom = true; });
+$('ojoed').addEventListener('pointerleave', () => { if (!OJO.pintando) SH.faceZoom = false; });
+
+// ---- Outfits: skins guardadas (con sus ojos) ----
+const OUTF_MAX = 12;
+function outfLeer() { try { const a = JSON.parse(localStorage.getItem('bsb_outfits') || '[]'); return Array.isArray(a) ? a.filter(x => x && typeof x.d === 'string' && x.d.startsWith('data:image/png')).slice(0, OUTF_MAX) : []; } catch (e) { return []; } }
+function outfEscribir(a) { try { localStorage.setItem('bsb_outfits', JSON.stringify(a)); return true; } catch (e) { $('outf-msg').textContent = 'No hay espacio para guardar más outfits en este navegador.'; return false; } }
+function outfPintar() {
+  const box = $('outfits'); if (!box) return; box.innerHTML = '';
+  const lista = outfLeer();
+  $('outf-count').textContent = `${lista.length} / ${OUTF_MAX}`;
+  if (!lista.length) { const p = document.createElement('p'); p.className = 'outf-empty'; p.textContent = 'Aún no tienes outfits guardados.'; box.appendChild(p); return; }
+  lista.forEach((it, i) => {
+    const card = document.createElement('div'); card.className = 'outf'; card.title = 'Ponerte ' + (it.n || 'este outfit');
+    const cv = document.createElement('canvas'); cv.width = 16; cv.height = 32; cv.className = 'px';
+    const img = new Image(); img.onload = () => { const c = normalizeSkin(img); if (c) cfSkinBody(c, cv, detectSlim(c)); }; img.src = it.d;
+    const nm = document.createElement('span'); nm.textContent = it.n || 'Outfit';
+    if (it.ojos) { const b = document.createElement('i'); b.className = 'outf-ojo'; b.textContent = '👁'; b.title = 'Con ojos animados'; card.appendChild(b); }
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'outf-del'; del.textContent = '✕'; del.title = 'Borrar outfit';
+    del.addEventListener('click', ev => { ev.stopPropagation(); const a = outfLeer(); a.splice(i, 1); outfEscribir(a); outfPintar(); $('outf-msg').textContent = `Outfit "${it.n}" borrado.`; });
+    card.append(cv, nm, del);
+    card.addEventListener('click', () => {
+      const im = new Image();
+      im.onload = () => {
+        const c = normalizeSkin(im); if (!c) return;
+        G.mcName = it.mc || '';
+        try { localStorage.setItem('bsb_skin', c.toDataURL()); if (it.mc) localStorage.setItem('bsb_mc', it.mc); else localStorage.removeItem('bsb_mc'); } catch (e) { }
+        setCustomSkin(c, `Outfit "${it.n}" puesto.`); mcPintarRecientes(); sfx('select');
+      };
+      im.src = it.d;
+    });
+    box.appendChild(card);
+  });
+}
+$('outfsave').addEventListener('click', () => {
+  if (!G.customSkin) { $('outf-msg').textContent = 'Primero pon una skin para poder guardarla.'; return; }
+  const a = outfLeer();
+  if (a.length >= OUTF_MAX) { $('outf-msg').textContent = `Ya tienes ${OUTF_MAX} outfits: borra uno para guardar otro.`; return; }
+  const n = ($('outfname').value.trim() || G.mcName || `Outfit ${a.length + 1}`).slice(0, 20);
+  a.unshift({ n, d: G.customSkin.toDataURL('image/png'), mc: G.mcName || '', ojos: !!ojosLeer(G.customSkin), t: Date.now() });
+  if (!outfEscribir(a)) return;
+  $('outfname').value = ''; outfPintar(); sfx('select');
+  $('outf-msg').textContent = `Outfit "${n}" guardado${ojosLeer(G.customSkin) ? ' con sus ojos animados' : ''}.`;
+});
+$('outfname').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('outfsave').click(); });
+ojosUI(); outfPintar();
 $('skinfile').addEventListener('change', e => {
   const file = e.target.files && e.target.files[0]; if (!file) return;
   const url = URL.createObjectURL(file), img = new Image();
   img.onload = () => {
     const c = normalizeSkin(img); URL.revokeObjectURL(url);
     if (!c) { $('skinmsg').textContent = 'Ese PNG no es una skin: tiene que medir 64×64 o 64×32.'; return; }
+    G.mcName = '';
     setCustomSkin(c, `Skin cargada${detectSlim(c) ? ' (brazos finos)' : ''}. Se usa con el peleador elegido.`);
-    try { localStorage.setItem('bsb_skin', c.toDataURL()); } catch (err) { }
+    try { localStorage.setItem('bsb_skin', c.toDataURL()); localStorage.removeItem('bsb_mc'); } catch (err) { }
+    mcPintarRecientes();
   };
   img.onerror = () => { URL.revokeObjectURL(url); $('skinmsg').textContent = 'No se pudo leer la imagen. Probá con otro PNG.'; };
   img.src = url; e.target.value = '';
@@ -11368,7 +11382,7 @@ function titleAudio(on){
     titleSong(startSong);
     for(const [name,volume] of [['breeze',.16]]){
       const el=new Audio(sndUrl(name));el.loop=true;
-      const record=trackHtmlAudio(el,volume*(AUDIO_CFG.amb[name]?.vol??1),'ambient','title');
+      const record=trackHtmlAudio(el,0,'ambient','title');record.meta=volume*(AUDIO_CFG.amb[name]?.vol??1);   // sube junto con la música (titleUpdate)
       TITLE.amb.push(record);playTrackedAudio(record,true);
     }
     return;
@@ -11416,6 +11430,7 @@ function titleBuild() {
   const fig = { model, anim: new Animator(model), ch, alive: true, hp: 1, maxHp: 1, blinkT: rand(1, 3) }; fig.anim.bbR6 = true;
   if (!model.jlRig) setupFace(fig, faceC, !G.customSkin);
   if (WEAPONS[ch.weapon]) { fig.spear = WEAPONS[ch.weapon](); model.mats.push(fig.spear.material); setSpear(fig, false); }   // el arma, guardada en la espalda
+  if (WEAPONS[ch.weapon2]) { fig.arma2 = WEAPONS[ch.weapon2](); model.mats.push(fig.arma2.material); enFunda(model, fig.arma2); }
   TITLE.fig = fig; for (const j of JOINTS) fig.anim.x[j] = JDEF[j] || 0; TITLE.baseIdx = -1;
 }
 function titleFinish() {
@@ -11657,26 +11672,76 @@ function titleUpdate(dt) {
     const ry = $('trays'); ry.style.setProperty('--sx', sx.toFixed(1) + '%'); ry.style.setProperty('--sy', sy.toFixed(1) + '%'); ry.style.opacity = vis ? .55 : 0;
     const fls = document.querySelectorAll('.tfl'), mx = 50 - sx, my = 50 - sy;
     fls.forEach((el, i) => { const k = [.35, .7, 1.15, 1.5][i]; el.style.left = (sx + mx * k).toFixed(1) + '%'; el.style.top = (sy + my * k).toFixed(1) + '%'; el.style.opacity = vis && !TITLE.lt ? .85 : 0; }); }
-  if(TITLE.mus)fadeAudioTrack(TITLE.mus,MUS.vol*TITLE.mus.trim*MUS.duck*(SETTINGS_EXT?.65:1),dt);
+  // la música del menú no suena mientras está la carga; cuando empieza la transición a la portada entra suave (~4 s)
+  if(TITLE.mus){
+    // "visible" = la carga ya está volando hacia la portada (bk-morph) o ya se ocultó; antes de eso, silencio
+    const lel=LOADER.el, visible=LOADER.done&&(!lel||lel.style.display==='none'||lel.classList.contains('bk-morph'));
+    for(const r of TITLE.amb)if(r.meta!=null)fadeAudioTrack(r,visible?r.meta:0,dt,1.5);
+    if(!visible){ TITLE.musIn=0; fadeAudioTrack(TITLE.mus,0,dt); }
+    else{ TITLE.musIn=(TITLE.musIn||0)+dt; const sube=TITLE.musIn<6?1.5:.25;
+      fadeAudioTrack(TITLE.mus,MUS.vol*TITLE.mus.trim*MUS.duck*(SETTINGS_EXT?.65:1),dt,sube); }
+  }
   if (TITLE.rim && TITLE.rim.parent) { const sdv = TITLE_LP, d = new V3(sdv.x - px, 0, sdv.z - pz).normalize(); TITLE.rim.position.set(px + d.x * 3.6, gy + 2.4, pz + d.z * 3.6); TITLE.fill.position.set(camera.position.x, camera.position.y + .5, camera.position.z); TITLE.top.position.set(px, gy + 6, pz - d.z * 2); }
   if (L != null && L > .95) { TITLE.thud = false; titleFinish(); }
 }
 $('tplay').addEventListener('click', e => { e.stopPropagation(); titleLeave(); });
 tmWire();
+// AMIGOS del menú de la portada: es parte del menú (#title), usa la misma función del botón de amigos
+// (js/red/cuentas_social.js crea #friendsbtn; en la portada ese queda oculto y este copia su texto con el contador).
+{ const ta = $('tamigos');
+  const copiar = () => { const fb = $('friendsbtn'); if (ta && fb) ta.textContent = fb.textContent.replace(/^♧\s*/, '♧ ').toUpperCase(); };
+  ta.addEventListener('click', e => { e.stopPropagation(); const fb = $('friendsbtn'); if (fb) fb.click(); });
+  const mirar = () => { const fb = $('friendsbtn'); if (!fb) return setTimeout(mirar, 500); copiar(); new MutationObserver(copiar).observe(fb, { childList: true, characterData: true, subtree: true }); };
+  mirar(); }
 $('tscene').addEventListener('click', e => { e.stopPropagation(); if (TITLE.lt != null) return; TITLE.idx = 1 - TITLE.idx; try { localStorage.setItem('bsb_title_idx', String(TITLE.idx)); } catch (x) { } });
-loadCharSkins().then(() => {
-  LOADER.setProgress(92, 'Generando entorno y shaders cel-shaded...');
-  ensureNormalAll();
-  renderRoster();
-  showSelect(G.charId, true);
-  titleStart();
-  setTimeout(() => LOADER.finish(), 250);
-});
+// ---- Carga real: empieza al tocar COMENZAR (index.html) o directo si no hay puerta (?test=1, editor).
+// Cada fase espera algo de verdad y mueve la barra según lo que de verdad falta; la portada recién sale al terminar.
+function cargaReal() {
+  if (cargaReal.va) return; cargaReal.va = true;
+  const seguro = setTimeout(() => LOADER.finish(), 25000);   // nunca dejar la pantalla trabada
+  const frame = () => new Promise(r => requestAnimationFrame(() => r()));
+  const hasta = (cond, max, cada) => new Promise(res => { const t0 = performance.now(); const f = () => { let ok = false; try { if (cada) cada(); ok = cond(); } catch (e) { ok = true; } if (ok || performance.now() - t0 > max) res(); else setTimeout(f, 80); }; f(); });
+  (async () => {
+    try { initAudio(); } catch (e) { }   // también empieza a bajar los sonidos del juego (loadSounds)
+    // 0. la ciudad (15 → 28) y sus texturas: espera a que la red quede quieta (nada nuevo llega en 700 ms)
+    if (!construirMundo.hecho) { LOADER.setProgress(18, 'Iniciando ciudad y motores...'); await frame(); await frame(); construirMundo(); await frame(); }
+    { let n = -1, quieto = performance.now();
+      await hasta(() => performance.now() - quieto > 700, 12000, () => { const k = performance.getEntriesByType('resource').length; if (k !== n) { n = k; quieto = performance.now(); } LOADER.setProgress(Math.min(29, LOADER.progress + .3), 'Cargando texturas de la ciudad...'); }); }
+    // 1. skins de los peleadores (30 → 42)
+    await loadCharSkins();
+    // 2. sonidos del juego (42 → 70): cuenta los que ya llegaron de verdad
+    const voces = new Set(CHARACTER_VOICE_FILES), total = SND_LIST.filter(n => !voces.has(n)).length || 1;
+    await hasta(() => SND.state !== 'loading', 15000, () => { const n = Object.keys(SND.buf).length + SND.missing.size; LOADER.setProgress(42 + 28 * Math.min(1, n / total), 'Cargando sonidos ' + Math.min(n, total) + '/' + total + '...'); });
+    // 3. fuentes e imágenes de la interfaz (70 → 74)
+    LOADER.setProgress(70, 'Cargando interfaz...');
+    try { if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 4000))]); } catch (e) { }
+    await hasta(() => [...document.images].every(im => im.complete || im.loading === 'lazy'), 6000);
+    // 4. armar la portada 3D (74 → 84): personajes, lista y escena del título
+    LOADER.setProgress(74, 'Armando la ciudad y los peleadores...'); await frame(); await frame();
+    ensureNormalAll();
+    renderRoster();
+    showSelect(G.charId, true);
+    titleStart();
+    LOADER.setProgress(84, 'Cargando música...'); await frame();
+    // 5. música del menú lista para sonar (84 → 92)
+    await hasta(() => !TITLE.mus || !TITLE.mus.el || TITLE.mus.el.readyState >= 3 || !!TITLE.mus.el.error, 8000, () => { const e = TITLE.mus && TITLE.mus.el; if (e && e.buffered && e.buffered.length && e.duration) LOADER.setProgress(84 + 8 * Math.min(1, e.buffered.end(0) / Math.min(e.duration, 20))); });
+    // 6. sonidos de la interfaz (92 → 95)
+    LOADER.setProgress(92, 'Preparando sonidos de la interfaz...');
+    try { if (window.CF_SONIDO_UI && AC) await Promise.race([CF_SONIDO_UI.renderTodo(), new Promise(r => setTimeout(r, 4000))]); } catch (e) { }
+    // 7. compilar los shaders de la escena para que la portada no se trabe al aparecer (95 → 100)
+    LOADER.setProgress(95, 'Generando entorno y shaders cel-shaded...'); await frame();
+    try { if (renderer.compileAsync) await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 6000))]); else renderer.compile(scene, camera); } catch (e) { }
+    await frame(); await frame();
+    clearTimeout(seguro);
+    LOADER.finish();
+  })();
+}
+if (window.__cfComenzo === false) addEventListener('cf-comenzar', cargaReal, { once: true }); else cargaReal();
 if (!IS_GUIDE) netInit();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (SH.fig) drawBackdrop(SH.fig.ch); });
 try {
   const d = localStorage.getItem('bsb_skin');
-  if (d) { const img = new Image(); img.onload = () => { const c = normalizeSkin(img); if (c) setCustomSkin(c, 'Usando tu skin guardada.'); }; img.src = d; }
+  if (d) { const img = new Image(); img.onload = () => { const c = normalizeSkin(img); if (c) { const mc = localStorage.getItem('bsb_mc'); setCustomSkin(c, 'Usando tu skin guardada.'); if (mc) { G.mcName = mc; mcPintarRecientes(); cfSkinBody(c); } } }; img.src = d; }
 } catch (e) { }
 
 // ================= Bucle principal =================
@@ -11916,9 +11981,11 @@ function loop(now){
       GFX_LIMIT.skip = (GFX_LIMIT.skip || 0) + 1; if (GFX_LIMIT.skip < every) return; GFX_LIMIT.skip = 0;
     }
   }
+  const _fT0 = performance.now();
+  let _fRen0 = _fT0, rawDt = 0;
   try{
-  const rawDt=Number.isFinite(now)&&Number.isFinite(last)?Math.max(0,(now-last)/1000):0,rdt=Math.min(.05,rawDt);last=Number.isFinite(now)?now:performance.now();
-  frameTask('contador',()=>{gfxWatch(rawDt);fpsTick(rawDt);});
+  rawDt=Number.isFinite(now)&&Number.isFinite(last)?Math.max(0,(now-last)/1000):0;const rdt=Math.min(.05,rawDt);last=Number.isFinite(now)?now:performance.now();
+  frameTask('contador',()=>{gfxWatch(rawDt);});
   frameTask('caras',()=>updateFaceAnims(now/1000));
   frameTask('aurora',()=>{const want=(G.state==='play'||TITLE.on||(typeof ME!=='undefined'&&ME.open))&&MAPCUR.id==='A';if(want!==BEACH.off)playaApply(want);if(CITY.auroraRoot)CITY.auroraRoot.visible=want;if(want&&CITY.tick)CITY.tick(now/1000);});
   {
@@ -11969,7 +12036,7 @@ function loop(now){
   if(G.over&&G.winner&&G.winner.victory&&G.fighters.includes(G.winner))frameTask('victoria',()=>animate(G.winner,rdt));
   frameTask('camara:efectos',()=>updateCamFx(rdt));frameTask('camara',()=>{updateCamera(rdt);if(GS.on)guideCam(rdt);});if(TRAVEL.on&&CF_A.MAPAS)frameTask('mapas:camara',()=>CF_A.MAPAS.cam(rdt));frameTask('cielo',skyFollow);frameTask('rayos_sol',()=>updateGodRays());
   frameTask('clima',()=>updateCityWeather(G.paused&&!G.mp?0:rdt));frameTask('ambiente',()=>updateAmbience(rdt));frameTask('musica',()=>updateMusic(rawDt>.5?.05:rdt));
-  frameTask('culling',()=>cityCull());frameTask('playa',()=>MR('playa',rdt,updateBeach));frameTask('mar',()=>MR('mar',rdt,updateSea));frameTask('cartel_mall',()=>MR('mall',rdt,updateMallBillboard));frameTask('ciudad_pro',()=>MR('cpro',G.paused&&!G.mp?0:rdt,updateCityPro));frameTask('bajoagua',()=>updateUnderwater(rdt));frameTask('voley',()=>updateVolley(rdt),()=>{if(VB.on)vbEnd('error');});
+  frameTask('culling',()=>cityCull());if(!IS_TEST_ARENA){frameTask('playa',()=>MR('playa',rdt,updateBeach));frameTask('mar',()=>MR('mar',rdt,updateSea));frameTask('cartel_mall',()=>MR('mall',rdt,updateMallBillboard));frameTask('ciudad_pro',()=>MR('cpro',G.paused&&!G.mp?0:rdt,updateCityPro));frameTask('bajoagua',()=>updateUnderwater(rdt));frameTask('voley',()=>updateVolley(rdt),()=>{if(VB.on)vbEnd('error');});}
   if(G.hitstop>0&&G.chore&&G.chore.tg.model){const m=G.chore.tg.model.root;m.position.copy(G.chore.tg.pos);const pulse=Math.min(1,G.hitstop/.06);m.position.x+=Math.sin(now*.14)*.035*pulse;m.position.y+=Math.sin(now*.18)*.018*pulse;}
   else if(G.hitstop>0&&ZZZ_U.beta.value>.5&&G.hitVictim&&G.hitVictim.model&&G.hitVictim.alive){const m=G.hitVictim.model.root;m.position.copy(G.hitVictim.pos);const pulse=Math.min(1,G.hitstop/.06);m.position.x+=Math.sin(now*.16)*.042*pulse;m.position.y+=Math.sin(now*.21)*.02*pulse;}
   else if(G.hitstop<=0&&G.hitVictim){if(G.hitVictim.model)G.hitVictim.model.root.position.copy(G.hitVictim.pos);G.hitVictim=null;}
@@ -11977,14 +12044,24 @@ function loop(now){
   frameTask('interfaz',()=>updateHUD(rdt));frameTask('lineas',()=>drawLines(rdt));
   if(G.cine&&!G.cine.inMap&&G.cine.shot===1)frameTask('paneles',()=>drawPanelBorders());
   }catch(error){reportFrameError('cuadro',error);}
-  finally{drawFrameSafely();if(GS.on)guideBlit();}
+  finally{_fRen0=performance.now();drawFrameSafely();const _fEnd=performance.now();fpsTick(rawDt,_fRen0-_fT0,_fEnd-_fRen0);if(GS.on)guideBlit();}
 }
 
-LOADER.setProgress(22, 'Iniciando ciudad y motores...');
-buildSeaWorld();
-if (!IS_TEST_ARENA) initMallBillboard();
-initCiudadPro();
-LOADER.setProgress(28, 'Generando texturas anime...');
+// La ciudad se arma recién al tocar COMENZAR (dentro de cargaReal), así la carga hace el trabajo de verdad.
+// Si no hay puerta (?test=1, editor) o se entra por link de sala, se arma ya como antes.
+function construirMundo() {
+  if (construirMundo.hecho) return; construirMundo.hecho = true;
+  LOADER.setProgress(22, 'Iniciando ciudad y motores...');
+  if (!IS_TEST_ARENA) {
+    buildSeaWorld();
+    initMallBillboard();
+    initCiudadPro();
+  }
+  LOADER.setProgress(28, 'Generando texturas anime...');
+}
+if (!(window.__cfComenzo === false && !/[#?](sala|room|j=|join)/i.test(location.hash + location.search))) construirMundo();
+else LOADER.setProgress(15, 'Listo para empezar');
+window.__cfJuegoCorre = true;   // desde acá la barra la maneja LOADER (index.html deja de contar scripts)
 initWeatherControls();
 initPauseAudioControls();
 gfxInit();

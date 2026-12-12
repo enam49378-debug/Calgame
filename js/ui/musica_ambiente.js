@@ -64,7 +64,8 @@ function dialogueAudible(){
 }
 function updateMusic(dt){
   const xs=G.state==='play'&&window.CF_MUS_SCENE?CF_MUS_SCENE():null;   // {id, src}: pista propia de una zona (el abismo)
-  const want=xs?'x:'+xs.id:G.state==='menu'?'menu':G.state==='play'?'fight':'';
+  // mientras está la pantalla de carga no suena la música del menú (la portada trae la suya con fade)
+  const want=xs?'x:'+xs.id:G.state==='menu'&&window.__loaderReady?'menu':G.state==='play'?'fight':'';
   if(want!==MUS.want){
     if(MUS.want==='menu')stopMenuVoice();
     MUS.want=want;

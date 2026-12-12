@@ -79,7 +79,7 @@ body.cine #hud{opacity:0}
 .plate i,.plate b{border-radius:4px;transform:none}
 
 #topl{position:absolute;left:14px;top:12px;display:flex;gap:5px;flex-wrap:wrap;max-width:calc(100vw - 170px);align-items:center}
-.chip{background:rgba(12,15,20,.52);backdrop-filter:blur(5px);border:1px solid rgba(255,255,255,.10);border-radius:5px;padding:4px 9px;font-weight:600;font-size:11px;color:#dce3ef;font-variant-numeric:tabular-nums;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.chip{background:rgba(12,15,20,.74);border:1px solid rgba(255,255,255,.12);border-radius:5px;padding:4px 9px;font-weight:600;font-size:11px;color:#dce3ef;font-variant-numeric:tabular-nums;box-shadow:0 2px 6px rgba(0,0,0,.25)}
 .chip b{color:#fff;font-weight:700}
 .chip .sep{color:var(--muted);margin:0 3px}
 #combo{position:absolute;left:22px;right:auto;top:30%;text-align:left;opacity:0;transition:opacity .22s;pointer-events:none;z-index:4}
@@ -94,7 +94,7 @@ body.cine #hud{opacity:0}
 .fe{background:rgba(12,15,20,.60);border:1px solid rgba(255,255,255,.09);border-radius:5px;padding:4px 10px;font-size:11px;font-weight:600;animation:fin .25s ease-out}
 .fe em{font-style:normal;color:#ef5350;margin:0 6px;font-weight:800}
 @keyframes fin{from{transform:translateX(30px);opacity:0}}
-#vitals{position:absolute;left:16px;bottom:14px;display:flex;gap:8px;align-items:center;width:min(228px,calc(100vw - 32px));background:rgba(12,15,20,.54);backdrop-filter:blur(5px);border:1px solid rgba(255,255,255,.10);border-radius:6px;padding:5px 8px;box-shadow:0 2px 10px rgba(0,0,0,.32)}
+#vitals{position:absolute;left:16px;bottom:14px;display:flex;gap:8px;align-items:center;width:min(228px,calc(100vw - 32px));background:rgba(12,15,20,.76);border:1px solid rgba(255,255,255,.12);border-radius:6px;padding:5px 8px;box-shadow:0 2px 10px rgba(0,0,0,.32)}
 #hface{width:34px;height:34px;border:1px solid rgba(255,255,255,.18);border-radius:4px;box-shadow:none;flex:none;background:#0e1218}
 .vbody{flex:1;min-width:0}
 #pname{font-family:var(--body);font-weight:700;font-size:12px;line-height:1.15;color:#eef3fa;text-shadow:0 1px 2px rgba(0,0,0,.85);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -111,7 +111,7 @@ body.cine #hud{opacity:0}
 @keyframes shine{to{background-position:-200% 0}}
 #ultwrap span{font-size:8px;letter-spacing:.04em;opacity:.88}
 #skills{position:relative;right:auto;bottom:auto;display:flex;gap:4px;flex-wrap:nowrap;justify-content:center;align-items:stretch;max-width:calc(100vw - 32px)}
-.slot{position:relative;width:58px;height:54px;background:rgba(12,15,20,.58);backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,.18);border-bottom:1.5px solid rgba(255,255,255,.28);border-radius:4px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:4px 3px;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.slot{position:relative;width:58px;height:54px;background:rgba(12,15,20,.78);border:1px solid rgba(255,255,255,.18);border-bottom:1.5px solid rgba(255,255,255,.28);border-radius:4px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:4px 3px;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 .slot .cd{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.74);height:0}
 .slot .key{position:static;font-family:var(--body);font-weight:800;font-size:11px;line-height:1;color:#edf2fa;text-shadow:0 1px 2px #000}
 .slot .sn{position:relative;font-size:9px;font-weight:600;color:#d6deea;text-align:center;line-height:1.1;padding:0 2px}
@@ -282,7 +282,7 @@ tr.me td{color:var(--hot);font-weight:700}
 .btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .big{font-family:var(--display);font-size:22px;letter-spacing:.04em;padding:10px 26px;border:0;background:var(--hot);color:#000;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}
 .big.alt{background:var(--panel-2);color:var(--ink)}
-@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition:none!important}}
+body.cf-reducir {*{animation-duration:.01ms!important;transition:none!important}}
 #viewbtn{font-family:var(--display);font-size:18px;letter-spacing:.06em;background:var(--panel);color:var(--hot);border:1px solid var(--hot);padding:8px 18px;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}
 body:not(.dev) .devonly{display:none!important}
 body:not(.cf-beta) .cf-beta-only{display:none!important}
@@ -539,7 +539,7 @@ body.room-browsing,body.room-browsing *{cursor:auto!important}body.room-browsing
 .plate .role-title{display:block;font:800 12px/1.2 var(--body);text-align:center;letter-spacing:.06em;text-shadow:0 1px 3px #000,0 0 6px #000}.plate .role-title[data-role="owner"]{color:#fff}.plate .role-title[data-role="calsito"]{color:#ffdc43}.plate.self-role-plate{min-width:90px}.plate.self-role-plate .role-title{font-size:13px}.ab-t .account-role{font-size:9px;padding:1px 4px;margin-top:4px}
 body.lite-profiles .profile-avatar{animation:none!important;box-shadow:none!important}body.lite-profiles .public-card,body.lite-profiles .social-shell{box-shadow:none}
 #acctdlg .cardp{background:var(--profile-bg)}#acctdlg .cardp .bn .edit{right:54px}.public-card[data-theme="sakura"],#acctdlg .box[data-theme="sakura"],.pe-preview[data-theme="sakura"]{--profile-bg:#281e30;--profile-panel:#3a2942;--profile-muted:#dbc0db}.public-card[data-theme="ocean"],#acctdlg .box[data-theme="ocean"],.pe-preview[data-theme="ocean"]{--profile-bg:#10252e;--profile-panel:#183943;--profile-muted:#a9cfd4}.public-card[data-theme="glass"],#acctdlg .box[data-theme="glass"],.pe-preview[data-theme="glass"]{--profile-bg:#172938;--profile-panel:#234152;--profile-muted:#b2d8e7}.public-card[data-theme="ember"],#acctdlg .box[data-theme="ember"],.pe-preview[data-theme="ember"]{--profile-bg:#2a1c21;--profile-panel:#42262c;--profile-muted:#d6b6ab}.public-card[data-theme="mono"],#acctdlg .box[data-theme="mono"],.pe-preview[data-theme="mono"]{--profile-bg:#161616;--profile-panel:#292929;--profile-muted:#bcbcbc}
-@media(prefers-reduced-motion:reduce){.profile-avatar{animation:none!important}}
+body.cf-reducir {.profile-avatar{animation:none!important}}
 @media(max-width:650px){#socialdlg{padding:8px}.social-shell{height:calc(100dvh - 16px);border-radius:14px}.social-shell header{padding:16px 16px 8px}.social-layout{grid-template-columns:1fr;grid-template-rows:minmax(120px,35%) 1fr}.social-layout aside{padding:10px 14px}.social-layout #friend-list{display:flex;gap:10px;overflow-x:auto}.friend-row{min-width:200px}.social-shell #social-status{padding:0 16px}.dm-privacy{font-size:8px}#playerdlg{padding:10px}.public-banner{height:140px}.public-head,#acctdlg .cardp .head{padding:0 18px;gap:12px}.public-head img,#acctdlg .cardp .head img{width:85px;height:85px;border-radius:27px}.public-head h2{font-size:23px}.public-extras,.profile-extras,.public-actions{padding-left:18px;padding-right:18px}.public-stats{padding-left:18px;padding-right:18px}.public-back{width:calc(100% - 36px);margin-left:18px;margin-right:18px}.pe-top h3{font-size:17px!important}body.has-match #friendsbtn,#topl #friendsbtn{padding:6px 12px 6px 8px;font-size:11px}.account-role{font-size:9px}}
 
 #touch-controls{display:none;position:fixed;inset:0;z-index:25;pointer-events:none;touch-action:none}body.touch-play #touch-controls{display:block}body.touch-play #wrap canvas{touch-action:none}body.touch-play #skills{pointer-events:auto;right:12px;bottom:118px;gap:4px;max-width:55vw}body.touch-play #skills .slot{pointer-events:auto;touch-action:none;min-width:48px;width:clamp(48px,8vw,72px);height:60px}body.touch-play #skills .slot .sn{font-size:9px}body.touch-play #lockhint{display:none!important}
@@ -785,7 +785,7 @@ html,body{overscroll-behavior:none}
 .pe-options button.on,.pe-options button:focus-visible{border-color:var(--hot);color:var(--hot)}
 #pe-decal-help{width:min(100%,480px);margin:0 auto 10px;color:#bcc4d8;font:12px/1.4 var(--body)}
 #pe-place{margin-top:8px;padding:7px 10px;background:#232838;border:1px solid #ffffff30;color:#e1ed9e;font:700 11px var(--body)}
-@media(prefers-reduced-motion:reduce){[data-frame]::before,[data-effect]::before{animation:none!important}}
+body.cf-reducir {[data-frame]::before,[data-effect]::before{animation:none!important}}
 
 
 .audio-actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}

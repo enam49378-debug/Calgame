@@ -22,12 +22,14 @@ window.CF_PERF = (function () {
   // fx = multiplicador de partículas/efectos, dest = destrucción, dist = distancia de dibujado (m)
   // prMax = tope de densidad de píxeles, shEvery = cada cuántos cuadros se recalculan las sombras
   const PRESETS = {
-    ultra: { nombre: 'Ultra', shadows: 'ultra', bloom: 'anime', scale: 1.0, outlines: true, speedlines: true, godrays: true, auras: true, dust: true, contactShadows: true, dist: 400, fx: 1.3, dest: 1.15, prMax: 2.0, shEvery: 1 },
-    0: { nombre: 'Alta', shadows: 'soft', bloom: 'anime', scale: 1.0, outlines: true, speedlines: true, godrays: true, auras: true, dust: true, contactShadows: true, dist: 400, fx: 1.0, dest: 1, prMax: 1.5, shEvery: 2 },
-    1: { nombre: 'Media', shadows: 'hard', bloom: 'subtle', scale: 1.0, outlines: true, speedlines: true, godrays: true, auras: true, dust: true, contactShadows: true, dist: 280, fx: 0.8, dest: 1, prMax: 1.25, shEvery: 2 },
-    2: { nombre: 'Baja', shadows: 'off', bloom: 'off', scale: 1.0, outlines: false, speedlines: true, godrays: false, auras: true, dust: true, contactShadows: true, dist: 200, fx: 0.55, dest: 0.8, prMax: 1.0, shEvery: 3 },
-    3: { nombre: 'Mínima', shadows: 'off', bloom: 'off', scale: 0.85, outlines: false, speedlines: false, godrays: false, auras: false, dust: false, contactShadows: false, dist: 150, fx: 0.35, dest: 0.55, prMax: 1.0, shEvery: 3 },
-    4: { nombre: 'Ultra baja', shadows: 'off', bloom: 'off', scale: 0.7, outlines: false, speedlines: false, godrays: false, auras: false, dust: false, contactShadows: false, dist: 115, fx: 0.2, dest: 0.3, prMax: 1.0, shEvery: 3 },
+    pcdx:  { nombre: 'PC DirectX', shadows: 'pcdx', bloom: 'anime', scale: 1.0, outlines: true, speedlines: true, godrays: true, auras: true, dust: true, contactShadows: true, dist: 400, fx: 1.35, dest: 1.25, prMax: 1.75, shEvery: 2 },
+    ultra: { nombre: 'Ultra', shadows: 'ultra', bloom: 'anime', scale: 1.0, outlines: true, speedlines: true, godrays: true, auras: true, dust: true, contactShadows: true, dist: 380, fx: 1.25, dest: 1.15, prMax: 1.5, shEvery: 3 },
+    comp: { nombre: 'Competitivo', shadows: 'off', bloom: 'off', scale: 1.0, outlines: true, speedlines: true, godrays: false, auras: true, dust: false, contactShadows: true, dist: 260, fx: 0.75, dest: 0.85, prMax: 1.0, shEvery: 5 },
+    0: { nombre: 'Alta', shadows: 'soft', bloom: 'anime', scale: 1.0, outlines: true, speedlines: true, godrays: true, auras: true, dust: true, contactShadows: true, dist: 340, fx: 1.0, dest: 1, prMax: 1.25, shEvery: 4 },
+    1: { nombre: 'Media', shadows: 'hard', bloom: 'subtle', scale: 1.0, outlines: true, speedlines: true, godrays: true, auras: true, dust: true, contactShadows: true, dist: 260, fx: 0.8, dest: 1, prMax: 1.0, shEvery: 4 },
+    2: { nombre: 'Baja', shadows: 'off', bloom: 'off', scale: 1.0, outlines: false, speedlines: true, godrays: false, auras: true, dust: true, contactShadows: true, dist: 190, fx: 0.55, dest: 0.8, prMax: 1.0, shEvery: 5 },
+    3: { nombre: 'Mínima', shadows: 'off', bloom: 'off', scale: 0.80, outlines: false, speedlines: false, godrays: false, auras: false, dust: false, contactShadows: false, dist: 135, fx: 0.30, dest: 0.45, prMax: 0.9, shEvery: 6 },
+    4: { nombre: 'Ultra baja', shadows: 'off', bloom: 'off', scale: 0.68, outlines: false, speedlines: false, godrays: false, auras: false, dust: false, contactShadows: false, dist: 100, fx: 0.15, dest: 0.25, prMax: 0.75, shEvery: 6 },
   };
 
   // ------------------------------------------------------------------ detección
@@ -35,7 +37,7 @@ window.CF_PERF = (function () {
   const RE_WEAK = /mali-(4|t[0-9])|mali-g(31|51|52|57|68)|adreno.?\(?tm\)? ?[1-5]\d\d|adreno.?\(?tm\)? ?6[0-1][0-2]|powervr|sgx|vivante|videocore|intel.*[^u]hd graphics( [2-5]\d{2,3})?\b|intel.*gma|radeon r[2-5]|geforce (8|9|[1-7]\d\d)\d?\b/i;
   const RE_INTEGRATED = /intel.*(uhd|iris|hd)|radeon.*(graphics|vega)|vega \d|mali|adreno|apple gpu|angle.*intel/i;
   const RE_STRONG = /rtx|gtx 10[78]0|gtx 1660|gtx 980|rx ?5[67]00|rx ?[67]\d{3}|radeon pro|arc a[57]|apple m[1-4]/i;
-  const INFO = { gpu: '', movil: false, nucleos: nav.hardwareConcurrency || 0, ram: nav.deviceMemory || 0, dpr: (typeof devicePixelRatio !== 'undefined' && devicePixelRatio) || 1, puntaje: 0, nivel: 0, soft: false, debil: false, integrada: false, fuerte: false, motivo: [] };
+  const INFO = { gpu: '', movil: false, nucleos: (typeof window !== 'undefined' && window.__CF_PC_APP && window.__CF_PC_APP.cores) || nav.hardwareConcurrency || 0, ram: (typeof window !== 'undefined' && window.__CF_PC_APP && window.__CF_PC_APP.ramGb) || nav.deviceMemory || 0, dpr: (typeof devicePixelRatio !== 'undefined' && devicePixelRatio) || 1, puntaje: 0, nivel: 0, soft: false, debil: false, integrada: false, fuerte: false, motivo: [] };
   let detectado = false;
   function detectar(renderer) {
     if (detectado) return INFO;
@@ -108,10 +110,12 @@ window.CF_PERF = (function () {
   // ------------------------------------------------------------------ tareas decorativas a medio ritmo
   const LT = {};
   function medioRitmo(clave, dt, fn) {
-    if (STATE.nivel < 3 || STATE.ultra) return fn(dt);
-    const e = LT[clave] || (LT[clave] = { acc: 0, n: 0 });
-    e.acc += dt; e.n ^= 1;
-    if (e.n) return;                                    // este cuadro se salta
+    // Tareas decorativas (playa, mar, tráfico lejano, cartel): limitar a ~45 Hz en Alta/Ultra y ~28 Hz en Media/Baja
+    // evita desperdiciar CPU a 144-240 Hz sin que se note diferencia visual.
+    const minStep = (STATE.nivel >= 2 && !STATE.ultra) ? (1 / 28) : (1 / 45);
+    const e = LT[clave] || (LT[clave] = { acc: 0 });
+    e.acc += dt;
+    if (e.acc < minStep) return;
     const d = e.acc; e.acc = 0;
     return fn(d);
   }
@@ -164,5 +168,84 @@ window.CF_PERF = (function () {
     if (window.BBM) estatico(window.BBM);
   }
 
-  return { PRESETS, INFO, STATE, detectar, distancia, medioRitmo, estatico, marcarCiudad };
+  // ------------------------------------------------------------------ fusión de mallas estáticas por material
+  // Reduce drásticamente los draw calls sin cambiar un solo píxel visual.
+  function fusionarEstaticos(root, onlyDirect = false) {
+    if (!root || typeof THREE === 'undefined') return 0;
+    root.updateMatrixWorld(true);
+    const invRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
+    const rel = new THREE.Matrix4();
+    const buckets = new Map();
+    const collect = (node, blocked) => {
+      const stop = blocked || !!(node.userData && node.userData.noMerge);
+      const list = node.children ? node.children.slice() : [];
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i];
+        if (c.visible === false) continue;
+        const cStop = stop || !!(c.userData && c.userData.noMerge);
+        if (!cStop && c.isMesh && !c.isInstancedMesh && !c.isSkinnedMesh && (!c.children || !c.children.length) && c.geometry && c.geometry.attributes && c.geometry.attributes.position && c.material && !Array.isArray(c.material)) {
+          const a = c.geometry.attributes;
+          const key = c.material.uuid + '|' + (c.castShadow ? 1 : 0) + '|' + (c.receiveShadow ? 1 : 0) + '|' + (a.uv ? 1 : 0) + '|' + (a.color ? 1 : 0) + '|' + (c.frustumCulled ? 1 : 0);
+          let b = buckets.get(key);
+          if (!b) { b = { mat: c.material, cast: c.castShadow, recv: c.receiveShadow, uv: !!a.uv, col: !!a.color, fc: c.frustumCulled, meshes: [] }; buckets.set(key, b); }
+          b.meshes.push(c);
+        } else if (!onlyDirect && !cStop && c.children && c.children.length) {
+          collect(c, cStop);
+        }
+      }
+    };
+    collect(root, false);
+    let saved = 0;
+    buckets.forEach(b => {
+      if (b.meshes.length < 2) return;
+      const geos = [];
+      let totalVerts = 0;
+      for (let i = 0; i < b.meshes.length; i++) {
+        const m = b.meshes[i];
+        const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+        rel.multiplyMatrices(invRoot, m.matrixWorld);
+        g.applyMatrix4(rel);
+        if (!g.attributes.normal) g.computeVertexNormals();
+        totalVerts += g.attributes.position.count;
+        geos.push(g);
+      }
+      const pos = new Float32Array(totalVerts * 3);
+      const nrm = new Float32Array(totalVerts * 3);
+      const uv = b.uv ? new Float32Array(totalVerts * 2) : null;
+      const col = b.col ? new Float32Array(totalVerts * 3) : null;
+      let off3 = 0, off2 = 0;
+      for (let i = 0; i < geos.length; i++) {
+        const g = geos[i], gp = g.attributes.position, gn = g.attributes.normal;
+        pos.set(gp.array, off3);
+        nrm.set(gn.array, off3);
+        if (uv && g.attributes.uv) uv.set(g.attributes.uv.array, off2);
+        if (col && g.attributes.color) col.set(g.attributes.color.array, off3);
+        off3 += gp.count * 3;
+        off2 += gp.count * 2;
+        g.dispose();
+      }
+      const mg = new THREE.BufferGeometry();
+      mg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      mg.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+      if (uv) mg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      if (col) mg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      mg.computeBoundingSphere();
+      const merged = new THREE.Mesh(mg, b.mat);
+      merged.castShadow = b.cast;
+      merged.receiveShadow = b.recv;
+      merged.frustumCulled = b.fc;
+      merged.updateMatrix();
+      merged.matrixAutoUpdate = false;
+      root.add(merged);
+      for (let i = 0; i < b.meshes.length; i++) {
+        const m = b.meshes[i];
+        if (m.parent) m.parent.remove(m);
+        if (m.geometry && !(m.geometry.userData && m.geometry.userData.shared)) m.geometry.dispose();
+      }
+      saved += b.meshes.length - 1;
+    });
+    return saved;
+  }
+
+  return { PRESETS, INFO, STATE, detectar, distancia, medioRitmo, estatico, marcarCiudad, fusionarEstaticos };
 })();

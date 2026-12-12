@@ -1,0 +1,139 @@
+/* ==========================================================================
+   Menú de OPCIONES · estilo boceto "artístico"
+   Panel ancho: banda de color arriba, pestañas verticales con flecha a la izquierda,
+   tarjetas con sombra dura para cada ajuste, deslizadores rellenos y casillas cuadradas.
+   Todo va detrás de body.cf-beta y solo cuando la vista de opciones está abierta.
+   ========================================================================== */
+@keyframes opSlide { from { opacity: 0; translate: 0 14px; } to { opacity: 1; translate: 0 0; } }
+@keyframes opBanda { from { background-position: 0 0; } to { background-position: 56px 0; } }
+
+html body.cf-beta #pause .obox:has(#pause-settings:not(.hidden)) {
+  width: min(960px, calc(100vw - 32px)); max-width: none; padding: 0; gap: 0; overflow: hidden; text-align: left;
+  background:
+    radial-gradient(120% 80% at 100% 100%, color-mix(in srgb, var(--bk-acc) 14%, transparent), transparent 60%),
+    linear-gradient(180deg, #1c1d24, #13141a);
+}
+html body.cf-beta #pause #pause-settings:not(.hidden) {
+  display: grid; grid-template-columns: 236px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 0;
+  height: min(660px, calc(100dvh - 56px)); width: 100%;
+}
+
+/* --- cabecera: banda de color con rayas --- */
+html body.cf-beta #pause-settings > h2 {
+  grid-column: 1 / -1; margin: 0; padding: 20px 40px 20px 34px; text-align: left; position: relative; overflow: hidden;
+  background: var(--bk-acc); color: #111; text-shadow: none; font: 800 28px var(--body, system-ui); font-style: normal; letter-spacing: .42em;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 34px) 100%, 0 100%); width: calc(100% - 20px);
+}
+html body.cf-beta #pause-settings > h2::before { content: "✦"; margin-right: 14px; font-size: .8em; vertical-align: .08em; }
+html body.cf-beta #pause-settings > h2::after {
+  content: ""; position: absolute; inset: 0 0 0 auto; width: 46%; pointer-events: none;
+  background: repeating-linear-gradient(115deg, #0000 0 18px, #0000001c 18px 28px); animation: opBanda 5s linear infinite;
+}
+
+/* --- pestañas verticales --- */
+html body.cf-beta #pause-settings .set-tabs {
+  grid-column: 1; grid-row: 2; display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 8px; flex-wrap: nowrap;
+  margin: 0; padding: 24px 0 20px 18px; border-right: 2px solid #ffffff14; background: #0000002e;
+}
+html body.cf-beta #pause-settings .set-tabs button {
+  position: relative; display: flex; align-items: center; gap: 12px; text-align: left; padding: 13px 22px 13px 16px; margin: 0;
+  background: #ffffff0a !important; color: #f3f1ecb3 !important; border: 0 !important; border-bottom: 0 !important; font: 800 12px var(--body, system-ui) !important;
+  font-style: normal !important; letter-spacing: .2em !important; text-transform: uppercase; cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%);
+  transition: transform .2s var(--bk-ease, ease), background .2s, color .2s;
+}
+html body.cf-beta #pause-settings .set-tabs button::before { width: 24px; text-align: center; font: 900 17px/1 var(--body, system-ui); color: var(--bk-acc); transition: color .2s, transform .25s var(--bk-ease, ease); }
+html body.cf-beta #pause-settings .set-tabs button[data-cat=snd]::before { content: "♪"; }
+html body.cf-beta #pause-settings .set-tabs button[data-cat=gfx]::before { content: "◈"; }
+html body.cf-beta #pause-settings .set-tabs button[data-cat=ctl]::before { content: "⌘"; }
+html body.cf-beta #pause-settings .set-tabs button[data-cat=hud]::before { content: "▣"; }
+html body.cf-beta #pause-settings .set-tabs button[data-cat=misc]::before { content: "✧"; }
+html body.cf-beta #pause-settings .set-tabs button:not(.on):hover { background: #ffffff18 !important; color: #fff !important; transform: translateX(6px); }
+html body.cf-beta #pause-settings .set-tabs button:not(.on):hover::before { transform: rotate(-12deg) scale(1.2); }
+html body.cf-beta #pause-settings .set-tabs button.on { background: var(--bk-acc) !important; color: #111 !important; transform: translateX(12px); width: calc(100% - 0px); }
+html body.cf-beta #pause-settings .set-tabs button.on::before { color: #111; }
+
+/* --- contenido --- */
+html body.cf-beta #pause-settings > section {
+  grid-column: 2; grid-row: 2; min-height: 0; overflow: auto; padding: 26px 34px 30px 40px; gap: 14px; scrollbar-width: thin; scrollbar-color: var(--bk-acc) #0005;
+  border: 0 !important; background: none !important; animation: opSlide .35s var(--bk-ease, ease) both;
+}
+html body.cf-beta #pause-settings > section > h3 {
+  margin: 0 0 6px; padding: 0 0 14px; position: relative; font: 800 13px var(--body, system-ui); letter-spacing: .34em; color: var(--bk-acc); text-transform: uppercase;
+}
+html body.cf-beta #pause-settings > section > h3::after {
+  content: ""; position: absolute; left: 0; bottom: 0; width: 100%; height: 6px; background: linear-gradient(90deg, var(--bk-acc) 0 72px, #ffffff1c 72px 100%);
+  clip-path: polygon(0 0, 100% 0, 100% 40%, 0 100%); opacity: 1;
+}
+
+/* tarjetas de ajuste */
+html body.cf-beta #pause-settings .field, html body.cf-beta #pause-settings label.chk {
+  position: relative; padding: 14px 18px; background: #ffffff0b; border: 2px solid #000; border-left: 4px solid #ffffff26; box-shadow: 4px 4px 0 #000;
+  transition: transform .18s var(--bk-ease, ease), border-color .18s, box-shadow .18s, background .18s;
+}
+html body.cf-beta #pause-settings .field:hover, html body.cf-beta #pause-settings label.chk:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 #000; border-left-color: var(--bk-acc); background: #ffffff12; }
+html body.cf-beta #pause-settings .field > label { display: flex; align-items: center; justify-content: space-between; gap: 12px; font: 800 12px var(--body, system-ui) !important; letter-spacing: .18em !important; color: #f3f1ec !important; text-transform: uppercase; }
+html body.cf-beta #pause-settings .field > label output {
+  min-width: 54px; text-align: center; padding: 2px 10px; background: var(--bk-acc); color: #111 !important; font: 900 13px var(--body, system-ui); letter-spacing: .04em; transform: skewX(-12deg); box-shadow: 2px 2px 0 #000;
+}
+html body.cf-beta #pause-settings .field small, html body.cf-beta #pause-settings .set-note { color: #f3f1ec99; font-size: 12px; line-height: 1.45; letter-spacing: 0; text-transform: none; }
+
+/* deslizadores rellenos */
+html body.cf-beta #pause-settings input[type=range] {
+  -webkit-appearance: none; appearance: none; height: 16px; margin: 10px 0 4px; border: 2px solid #000; border-radius: 0; cursor: pointer; width: 100%;
+  background: linear-gradient(90deg, var(--bk-acc) var(--v, 50%), #ffffff1c var(--v, 50%)); box-shadow: 3px 3px 0 #000;
+}
+html body.cf-beta #pause-settings input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 22px; height: 28px; background: #fff; border: 3px solid #000; border-radius: 0; box-shadow: 3px 3px 0 var(--bk-acc);
+  clip-path: polygon(50% 0, 100% 30%, 100% 100%, 0 100%, 0 30%); transition: transform .15s var(--bk-ease, ease);
+}
+html body.cf-beta #pause-settings input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.15) rotate(-6deg); }
+html body.cf-beta #pause-settings input[type=range]::-moz-range-thumb { width: 18px; height: 26px; background: #fff; border: 3px solid #000; border-radius: 0; }
+html body.cf-beta #pause-settings input[type=range]:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+/* casillas cuadradas */
+html body.cf-beta #pause-settings label.chk { display: flex; align-items: flex-start; gap: 16px; align-self: stretch; cursor: pointer; }
+html body.cf-beta #pause-settings label.chk > span { flex: 1; font: 700 13px var(--body, system-ui); color: #f3f1ec; line-height: 1.3; }
+html body.cf-beta #pause-settings label.chk small { display: block; margin-top: 4px; font: 400 12px var(--body, system-ui); color: #f3f1ec8c; }
+html body.cf-beta #pause-settings label.chk > input[type=checkbox] {
+  -webkit-appearance: none; appearance: none; flex: 0 0 24px; width: 24px; height: 24px; margin: 1px 0 0; border: 2px solid #000; background: #0008; box-shadow: 3px 3px 0 #000; display: grid; place-items: center; cursor: pointer;
+  transition: background .15s, transform .15s var(--bk-ease, ease); accent-color: var(--bk-acc);
+}
+html body.cf-beta #pause-settings label.chk > input[type=checkbox]::after { content: "✓"; font: 900 16px/1 var(--body, system-ui); color: #111; transform: scale(0) rotate(-30deg); transition: transform .2s var(--bk-ease, ease); }
+html body.cf-beta #pause-settings label.chk > input[type=checkbox]:checked { background: var(--bk-acc); transform: rotate(-4deg); }
+html body.cf-beta #pause-settings label.chk > input[type=checkbox]:checked::after { transform: scale(1) rotate(0); }
+html body.cf-beta #pause-settings label.chk:has(input:checked) { border-left-color: var(--bk-acc); }
+html body.cf-beta #pause-settings label.chk > input[type=checkbox]:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+/* listas desplegables y botones */
+html body.cf-beta #pause-settings select {
+  width: 100%; margin-top: 8px; padding: 10px 12px; background: #0b0c12; color: #f3f1ec; border: 2px solid #000; border-radius: 0; box-shadow: 3px 3px 0 #000; font: 600 13px var(--body, system-ui); cursor: pointer;
+}
+html body.cf-beta #pause-settings select:focus-visible { outline: 2px solid var(--bk-acc); outline-offset: 2px; }
+html body.cf-beta #pause-settings .audio-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 6px 0 4px; }
+html body.cf-beta #pause-settings .audio-actions button, html body.cf-beta #pause-settings button.btn {
+  padding: 11px 20px; min-height: 0; background: #ffffff10; color: #f3f1ec; border: 2px solid #000; border-radius: 0; box-shadow: 4px 4px 0 #000; font: 800 11px var(--body, system-ui); letter-spacing: .16em; text-transform: uppercase; cursor: pointer;
+  clip-path: none; transition: transform .16s var(--bk-ease, ease), box-shadow .16s, background .16s, color .16s;
+}
+html body.cf-beta #pause-settings .audio-actions button:hover, html body.cf-beta #pause-settings button.btn:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--bk-acc); background: var(--bk-acc); color: #111; }
+html body.cf-beta #pause-settings .audio-actions button[aria-pressed=true] { background: var(--bk-acc); color: #111; }
+html body.cf-beta #pause-settings .binds-grid { gap: 10px; }
+
+/* pie: volver */
+html body.cf-beta #pause-settings > .pause-back {
+  grid-column: 1 / -1; grid-row: 3; position: static; justify-content: flex-end; padding: 14px 34px 16px; background: #0a0b10; border-top: 2px solid #ffffff14; margin: 0;
+}
+html body.cf-beta #pause-settings > .pause-back .big { width: auto; min-width: 200px; }
+
+@media (max-width: 760px) {
+  html body.cf-beta #pause .obox:has(#pause-settings:not(.hidden)) { overflow: auto; }
+  html body.cf-beta #pause #pause-settings:not(.hidden) { grid-template-columns: 1fr; grid-template-rows: auto auto minmax(0, 1fr) auto; height: calc(100dvh - 24px); }
+  html body.cf-beta #pause-settings .set-tabs { grid-column: 1; grid-row: 2; flex-direction: row; flex-wrap: wrap; padding: 12px 14px; border-right: 0; border-bottom: 2px solid #ffffff14; gap: 6px; }
+  html body.cf-beta #pause-settings .set-tabs button { padding: 9px 12px; clip-path: none; letter-spacing: .1em !important; }
+  html body.cf-beta #pause-settings .set-tabs button::before { display: none; }
+  html body.cf-beta #pause-settings .set-tabs button.on { transform: none; width: auto; }
+  html body.cf-beta #pause-settings > section { grid-column: 1; grid-row: 3; padding: 18px 16px 22px; }
+  html body.cf-beta #pause-settings > .pause-back { grid-row: 4; padding: 12px 16px; }
+  html body.cf-beta #pause-settings > h2 { font-size: 20px; padding: 14px 20px; }
+}
+body.cf-reducir #pause-settings :is(h2::after, section) { animation: none !important; }

@@ -5,6 +5,7 @@
 - **Servidor y Lógica:** Node.js puro sin dependencias externas en `server/`, `js/arbitro.js` (árbitro, salas, monstruos, Kraken) y `js/ambiente.js` (clima de la sala, compartido con el juego). Al subir el servidor a Oracle se copian los dos.
 - **Herramientas:** Scripts en Python dentro de `tools/` (`tools/parches_antiguos/`, `tools/audio/`, `tools/discord/`, `tools/launcher/` para utilidades no activas).
 - **Documentación:** En `docs/` (`docs/ORDEN_DEL_PROYECTO.md`, `docs/GRAFICOS.md`, etc.).
+- **Accesorios con física** (bufandas, capas, pelo, plumas, colas): sistema en `js/accesorios.js`; cada accesorio en `personajes/<id>/Accesorios/<nombre>/accesorio.js`. Leer `docs/ACCESORIOS.md` antes de crear uno.
 - **Animaciones estilo anime:** antes de crear o retocar animaciones de personajes (`.bbmodel`), leer `docs/ANIMACION_ANIME.md` (ejes, estilo, generador `tools/autor_javi_ulti_anime.py`, solvers y sincronía con el código).
 - **Pruebas:** En JS con `node tests/...`.
 

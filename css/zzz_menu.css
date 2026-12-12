@@ -1293,7 +1293,7 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+body.cf-reducir {
   #menu::after,
   #roster .rc.sel::before,
   #roster .rc,

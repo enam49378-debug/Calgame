@@ -49,6 +49,28 @@ def sha(path):
     return hashlib.sha256(open(path, 'rb').read().replace(bytes([13, 10]), bytes([10]))).hexdigest() if os.path.exists(path) else ''
 
 
+IGNORED_CLIPS = {'idle_anterior', 'idle_bbs_6s'}
+
+
+def _compact_num(v, dec=3):
+    if isinstance(v, float):
+        r = round(v, dec)
+        if r == 0.0:
+            return 0
+        if r.is_integer():
+            return int(r)
+        return r
+    return v
+
+
+def _compact_clip(obj):
+    if isinstance(obj, dict) and 'samples' in obj and isinstance(obj['samples'], list):
+        out = dict(obj)
+        out['samples'] = [[_compact_num(row[0], 4)] + [_compact_num(x, 3) for x in row[1:]] for row in obj['samples']]
+        return out
+    return obj
+
+
 def generar():
     partes = ['// ====================================================================',
               '// GENERADO por tools/actualizar_personajes.py  ·  NO editar a mano',
@@ -63,7 +85,9 @@ def generar():
             continue
         data = {}
         for stem in sorted(files, key=lambda s: (s != 'idle', s)):
-            data[stem] = json.load(open(files[stem], encoding='utf-8'))
+            if stem in IGNORED_CLIPS:
+                continue
+            data[stem] = _compact_clip(json.load(open(files[stem], encoding='utf-8')))
         g, m = GLOBAL_OF[cid], MARK_OF[cid]
         partes.append('/* %s_DATA_BEGIN */' % m)
         partes.append('const %s = %s;' % (g, json.dumps(data, ensure_ascii=False, separators=(',', ':'))))

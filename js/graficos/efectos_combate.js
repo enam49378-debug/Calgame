@@ -86,7 +86,10 @@ window.CF_GRAFICOS.crearEfectosCombate = function crearEfectosCombate(dep) {
     for(let i=FX.length-1;i>=0;i--){
       const f=FX[i];if(!f)continue;f.t+=dt;const k=f.t/f.dur;
       if(k>=1||!Number.isFinite(k)){removeFx(f);continue;}
-      dep.frameTask('efecto:animacion',()=>f.upd(f.obj,k),()=>removeFx(f));
+      // Paso fijo de 60 por segundo: muchos efectos suman giros fijos por llamada (rotation.y += .3), y en monitores
+      // de 144/240 Hz iban 2-4 veces más rápido. Así giran igual en cualquier pantalla (y a 30 FPS no van en cámara lenta).
+      f.acc=(f.acc||0)+dt;let n=0;while(f.acc>=1/60&&n<4){f.acc-=1/60;n++;}if(n>=4)f.acc=0;
+      for(let s=0;s<n;s++)dep.frameTask('efecto:animacion',()=>f.upd(f.obj,k),()=>removeFx(f));
     }
   }
 

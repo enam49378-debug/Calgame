@@ -12,7 +12,7 @@
     name: 'Javicubito', title: 'Lancero Cúbico', role: 'LANCERO', color: '#3fa9ff', hp: 92, spd: 0.88, ai: 'melee', stance: 'lancer', weapon: 'spear', m1set: [] /* ver Ataques basicos/Code/ataques-basicos.js */, introDraw: .15,
     desc: 'Pelea con una lanza de Minecraft que lleva en la espalda y saca al atacar. Golpea de lejos, embiste y arroja una lanza que vuelve sola a su mano.',
     stats: [3, 4, 3, 4, 3],
-    skinData: 'personajes/javi/skin.png',
+    skinData: 'personajes/javi/skin.png?v=2',
     skin: { skin: '#c8a07a', hair: '#4a2f1b', eye: '#3b82f6', shirt: '#2f6fd6', pants: '#22324d', shoes: '#333333', sleeve: 12 },
     skills: [
       { n: 'Lanza Relámpago', d: 'Combo Extender: estocada perforante que engancha con barrido relámpago para M1×3. Variante de Muerte (poca vida): lanza al rival al cielo, lo caza con 2 cortes en el aire y lo estrella en cráter meteórico. En el aire: caída meteórica rompe-guardia.', k: 'lunge', cd: 14, o: { dmg: 12 }, r: [2, 13], tags: 'gap close' },

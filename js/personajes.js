@@ -23,7 +23,7 @@ window.CF_ORDEN = ["javi", "redbird", "gato", "sekza", "rocket", "ukyo", "mattux
     name: 'Javicubito', title: 'Lancero Cúbico', role: 'LANCERO', color: '#3fa9ff', hp: 92, spd: 0.88, ai: 'melee', stance: 'lancer', weapon: 'spear', m1set: [] /* ver Ataques basicos/Code/ataques-basicos.js */, introDraw: .15,
     desc: 'Pelea con una lanza de Minecraft que lleva en la espalda y saca al atacar. Golpea de lejos, embiste y arroja una lanza que vuelve sola a su mano.',
     stats: [3, 4, 3, 4, 3],
-    skinData: 'personajes/javi/skin.png',
+    skinData: 'personajes/javi/skin.png?v=2',
     skin: { skin: '#c8a07a', hair: '#4a2f1b', eye: '#3b82f6', shirt: '#2f6fd6', pants: '#22324d', shoes: '#333333', sleeve: 12 },
     skills: [
       { n: 'Lanza Relámpago', d: 'Combo Extender: estocada perforante que engancha con barrido relámpago para M1×3. Variante de Muerte (poca vida): lanza al rival al cielo, lo caza con 2 cortes en el aire y lo estrella en cráter meteórico. En el aire: caída meteórica rompe-guardia.', k: 'lunge', cd: 14, o: { dmg: 12 }, r: [2, 13], tags: 'gap close' },
@@ -109,14 +109,14 @@ window.CF_ORDEN = ["javi", "redbird", "gato", "sekza", "rocket", "ukyo", "mattux
   const TAU = Math.PI * 2;
   CF_PERSONAJES['redbird'] = {
     name: 'Redbird', title: 'Visor Carmesí', role: 'LÁSER', color: '#ff2d55', hp: 95, spd: 1, ai: 'ranged', stance: 'redStance', eyeLaser: true, m1set: [] /* ver Ataques basicos/Code/ataques-basicos.js */,
-    desc: 'Visor Carmesí estilo Cíclope: rayo óptico continuo, disparos de rebote en el suelo, agarre con cañonazo a quemarropa y retroceso acrobático con picado láser.',
+    desc: 'Visor Carmesí estilo Cíclope: sus rayos dejan Quemaduras (hasta 3) y sus remates parten al rival en dos por la cintura. Rayo continuo, rebote en abanico, agarre con tajo láser y retroceso acrobático con picado.',
     stats: [3, 4, 4, 5, 3],
     skinData: 'personajes/redbird/skin.png',
     skin: { skin: '#e8c79c', hair: '#3e9b35', eye: '#ff2020', shirt: '#2b5fbf', pants: '#f0b400', shoes: '#1d3a8a', sleeve: 12, goggles: '#ff2020' },
     skills: [
-      { n: 'Rayo Óptico', d: 'Láser carmesí continuo desde el visor que empuja y quema el suelo. Remate mortal a poca vida.', k: 'rbBeam', cd: 12, o: { len: 24, dmg: 2.1, width: .52 }, r: [2, 22], tags: 'proj' },
-      { n: 'Rebote Táctico', d: 'Dispara al suelo para rebotar el láser en ángulo hacia el rival y atraerlo en combo (en el aire ataca en picada).', k: 'rbRicochet', cd: 8, o: { dmg: 11.5 }, r: [2, 18], tags: 'proj gap' },
-      { n: 'Furia del Visor', d: 'Embestida que agarra al rival, lo golpea en combo y lo remata con un cañonazo óptico a quemarropa.', k: 'rbVisorGrab', cd: 11, o: { dmg: 16 }, r: [0, 7.5], tags: 'close' },
+      { n: 'Rayo Óptico', d: 'Rayo carmesí continuo que se hace más grueso mientras dura, quema al rival y deja surcos ardientes en el piso; al final detona. A poca vida lo parte en dos (Corte Carmesí).', k: 'rbBeam', cd: 12, o: { len: 24, dmg: 2.1, width: .52 }, r: [2, 22], tags: 'proj' },
+      { n: 'Rebote Táctico', d: 'Dispara al suelo y el láser rebota abierto en tres rayos; el central atrae al rival hacia ti. En el aire cae en picada y deja un anillo de brasas. Remate: Triángulo Mortal.', k: 'rbRicochet', cd: 8, o: { dmg: 11.5 }, r: [2, 18], tags: 'proj gap' },
+      { n: 'Furia del Visor', d: 'Embestida que agarra al rival, lo golpea en combo y cierra con el Tajo Visor: un barrido láser en abanico que pega a todos los de adelante. Remate: Ejecución.', k: 'rbVisorGrab', cd: 11, o: { dmg: 16 }, r: [0, 7.5], tags: 'close' },
       { n: 'Retroceso Láser', d: 'En suelo: dispara al piso, rompe guardias y salta en mortal atrás. En el aire: picado meteórico láser.', k: 'rbRecoilDive', cd: 9, o: { dmg: 16.5 }, r: [0, 14], tags: 'close aoe gb' },
     ],
     ult: { n: 'Visor Máximo', d: 'Abre el visor del todo: un rayo gigante que rompe guardias.', k: 'beam', o: { eyes: true, len: 38, width: 1.6, dur: 1.4, dmg: 2.4, gb: true, push: 8, charge: .9 }, r: [2, 28] },
@@ -126,20 +126,20 @@ window.CF_ORDEN = ["javi", "redbird", "gato", "sekza", "rocket", "ukyo", "mattux
     flourish: { dur: 1.0, anim: [[0, 'visorTouch', 600], [.55, 'point', 600], [.85, 'redStance', 400]], eyes: true },
     // Habilidades que reemplazan a las normales al despertar (ulti)
     awk: [
-    { n: 'Sobrecarga del Visor', d: 'Carga el visor al máximo y suelta un rayo enorme que rompe guardias y empuja muy lejos.', k: 'rbOverload', cd: 10, o: { hold: 1.95 }, r: [4, 26], tags: 'proj gb' },
-    { n: 'Prismas Reflectantes', d: 'Deja tres prismas alrededor del rival y el rayo rebota en todos, pegando más fuerte en cada rebote.', k: 'rbMirrors', cd: 11, o: {}, r: [3, 24], tags: 'proj gap' },
-    { n: 'Bombardeo Orbital', d: 'Una marca persigue al rival con retraso y el satélite dispara un pilar con dos ondas de columnas.', k: 'rbSatellite', cd: 14, o: { at: 1.7 }, r: [4, 26], tags: 'aoe' },
+    { n: 'Guadaña Carmesí', d: 'Gira sobre sí mismo con un láser gigante a la altura del pecho: dos vueltas completas que queman, rompen guardias y dejan surcos ardientes. Parte en dos a los que tengan poca vida.', k: 'rbGuadana', cd: 11, o: { radio: 12 }, r: [0, 12], tags: 'aoe gb' },
+    { n: 'Ejecutor Fantasma', d: 'Se teletransporta detrás de hasta 4 rivales y les marca una X ardiente; al tocarse el visor, todas detonan a la vez. Parte en dos a los marcados con poca vida.', k: 'rbFantasma', cd: 12, o: { alcance: 22 }, r: [2, 22], tags: 'gap aoe gb' },
+    { n: 'Prisión de Láser', d: 'Clava 8 rayos alrededor del rival como una jaula que gira y se cierra; tocar los barrotes quema. Al final se juntan en un anillo que corta a los de adentro.', k: 'rbPrision', cd: 13, o: { alcance: 24 }, r: [3, 24], tags: 'proj aoe gb' },
     { n: 'Ojo del Cosmos', d: 'Redbird camina hasta quedar frente a la cámara, cae de rodillas y suelta un rayo gigante desde el visor. Si el rayo mata a 2 rivales o más, el cosmos responde: el rayo se vuelve más fuerte, rompe un trozo de la Tierra y la cámara baja entre nubes hasta volver a la pelea.', k: 'rbCosmos', cd: 40, o: { need: 2, dmg: 8.5 }, r: [0, 40], tags: 'proj aoe gb' },
     ],
     // Consejos de uso que salen en el Libro de habilidades (S1-S4 normales, A1-A4 despierto, F sin lanza, U ulti)
     consejos: {
-      'S1': 'Apuntá con la cámara mientras dura el rayo: empuja al rival y remata con Vaporización Carmesí si tiene poca vida.',
-      'S2': 'Rebota el láser desde el suelo para agarrar al rival por la espalda y atraerlo directo a tus golpes básicos.',
-      'S3': 'Úsala de cerca para atrapar al rival y encadenar el combo de furia; si tiene poca vida lo ejecuta a quemarropa.',
+      'S1': 'Apuntá con la cámara mientras dura el rayo: cada 3 toques quema al rival y se pone más fuerte al final. Pasalo por el piso delante del rival para dejarle surcos ardientes. Cada Quemadura hace que el remate funcione con más vida.',
+      'S2': 'Los tres rayos del rebote cubren bastante: sirve contra grupos. El rival del centro viene directo a tus golpes básicos.',
+      'S3': 'Úsala de cerca: el combo quema al rival agarrado y el Tajo Visor pega también a los que estén alrededor por delante. Si tiene poca vida lo clava al piso y lo parte en dos.',
       'S4': 'En suelo esquiva en mortal atrás rompiendo guardias cercanas; en el aire o justo tras saltar vuelve a activarla para caer en picado láser.',
-      'A1': 'Carga casi 2 s: no la uses con rivales encima. Desde lejos rompe guardias y los manda muy lejos.',
-      'A2': 'Cada rebote pega más fuerte: funciona mejor contra un rival que se queda en el lugar.',
-      'A3': 'La marca persigue con retraso: obligá al rival a moverse o usala cuando esté atrapado.',
+      'A1': 'Úsala rodeado: la primera vuelta quema y la segunda rompe guardias y lanza. Con rivales quemados y poca vida los parte en dos.',
+      'A2': 'Mientras salta de rival en rival es casi intocable. Las X detonan juntas: ideal para rematar a varios a la vez.',
+      'A3': 'Apuntá al rival antes de soltarla: la jaula sale donde está. No lo deja escapar, y el anillo final corta a todos los que quedaron adentro.',
       'A4': 'Cinemática: Redbird carga y dispara un rayo gigante (no puedes moverte). Si el rayo mata a 2 rivales o más, la escena sigue en el espacio. Apunta hacia donde haya más rivales juntos.',
       'U': 'Un rayo gigante que rompe guardias: apuntalo a una fila de rivales.',
     },
@@ -174,40 +174,40 @@ window.CF_ORDEN = ["javi", "redbird", "gato", "sekza", "rocket", "ukyo", "mattux
 (function () {
   const TAU = Math.PI * 2;
   CF_PERSONAJES['gato'] = {
-    name: 'elGatopro300', title: 'Dios del Engaño', role: 'ILUSIONISTA', color: '#3ddc84', hp: 92, spd: 1.08, ai: 'mid', stance: 'elegant', weapon: 'scepter', m1set: [] /* ver Ataques basicos/Code/ataques-basicos.js */, introDraw: .45,
-    desc: 'Loki, el Dios del Engaño, pelea de cerca y sucio: se lanza como una serpiente, te rodea con puñales a la velocidad de la luz, te agarra para apuñalarte por la espalda y te estrella desde el aire. Al despertar maneja el cetro: paliza, mil puñaladas, cadena mágica y el Truco Final.',
+    name: 'elGatopro300', title: 'Dios del Engaño', role: 'ILUSIONISTA', color: '#3ddc84', hp: 92, spd: 1.08, ai: 'mid', stance: 'elegant', weapon: 'scepter', weapon2: 'daga', m1set: [] /* ver Ataques basicos/Code/ataques-basicos.js */, introDraw: .45,
+    desc: 'El Dios del Engaño pelea con el Tridente de las Mentiras y nunca está donde crees: deja ilusiones de cristal, aparece a tu espalda y cada golpe de sus copias te deja una Marca del Engaño. Con poca vida, sus remates te cristalizan y te rompen en pedazos. Al despertar, su corona brilla y llama al árbol del mundo.',
     stats: [2, 4, 4, 4, 5],
     skinData: 'personajes/gato/skin.png',
     skin: { skin: '#f3bdab', hair: '#ebebeb', eye: '#4c3b3b', shirt: '#84292d', pants: '#48698c', shoes: '#2e2728', sleeve: 12 },
     skills: [
-      { n: 'Embestida Traicionera', d: 'Se lanza como una serpiente hacia el rival y, si lo alcanza, lo remata con un gancho al cielo que rompe la guardia.', k: 'rush', cd: 8, o: { dmg: 8, fin: 'upper' }, r: [2, 12], tags: 'gap gb' },
-      { n: 'Danza de Puñales', d: 'Aparece alrededor del rival en zigzag y lo acuchilla cuatro veces a la velocidad de la luz; el último tajo lo lanza por los aires.', k: 'dashCombo', cd: 8, o: { n: 4, zig: true, dmg: 3, dmg2: 8 }, r: [2, 16], tags: 'gap gb' },
-      { n: 'Puñal en la Espalda', d: 'Lo agarra, lo sujeta de espaldas y lo apuñala una y otra vez antes de lanzarlo de una patada. No se puede bloquear.', k: 'cineGrab', cd: 13, o: { style: 'shadow', dmg: 10 }, r: [0, 3.5], tags: 'close gb' },
-      { n: 'Caída del Dios', d: 'Gancho al cielo, salta tras él, lo castiga en el aire y lo estrella contra el piso.', k: 'airCombo', cd: 10, o: { dmg: 10 }, r: [0, 3], tags: 'close' },
+      { n: 'Tridente Traicionero', d: 'Lanza el tridente como jabalina. Si pega, aparece junto al rival, lo empala, lo levanta clavado en las puntas y lo estrella contra el piso. Si falla, se teletransporta hasta donde se clavó. Remate: lo cristaliza.', k: 'gtTridente', cd: 8, o: { dmg: 6, alcance: 24, remate: 16 }, r: [3, 22], tags: 'proj gap' },
+      { n: 'Paso Fantasma', d: 'Deja una ilusión de cristal que estalla si la tocan, avanza invisible y reaparece a la espalda del rival más cercano para clavarle el tridente. Desde atrás no se puede bloquear. Remate: lo cristaliza.', k: 'gtPaso', cd: 9, o: { dmg: 9, alcance: 8, remate: 15 }, r: [2, 10], tags: 'gap gb' },
+      { n: 'Puñal en la Espalda', d: 'Se lanza a agarrarlo, pero el que lo agarra es una ilusión que se rompe: el verdadero ya está detrás, lo apuñala tres veces y lo despide de una patada. No se puede bloquear. Remate: la tercera puñalada lo cristaliza.', k: 'gtPunal', cd: 12, o: { dmg: 6, remate: 18 }, r: [0, 3.2], tags: 'close gb' },
+      { n: 'Caída del Dios', d: 'Gancho al cielo con el tridente, salta tras él, tres tajos girando en el aire y lo clava contra el piso con una onda de cristales. Remate: el golpe al piso lo cristaliza.', k: 'gtCaida', cd: 10, o: { dmg: 8, remate: 18 }, r: [0, 3.2], tags: 'close' },
     ],
-    ult: { n: 'Ejército de Ilusiones', d: 'Seis copias salen en círculo, persiguen a todos y explotan.', k: 'illusion', o: { count: 5, dmg: 5.5, speed: 14, life: 3, army: true }, r: [0, 22] },
+    ult: { n: 'Rey de los Engaños', d: 'Su corona brilla, llamas verdes lo rodean y alza el tridente al cielo: aparecen seis ilusiones a su alrededor y despierta su poder.', k: 'illusion', o: { count: 5, dmg: 5.5, speed: 14, life: 3, army: true }, r: [0, 22] },
     intro: [[0, 'cross', 500], [.45, 'signs', 600], [.8, 'point', 700], [1.2, 'elegant', 400]],
     cine: [[0, 'signs'], [.5, 'cross'], [.78, 'magicPalm'], [1.0, 'scepterW'], [1.35, 'bow'], [1.6, 'gatoHero']],
     cineTwirl: [[1.0, 1, .4], [1.6, 2, .45]],
     flourish: { dur: 1.3, anim: [[0, 'cross', 500], [.4, 'magicPalm', 700], [.8, 'bow', 500], [1.1, 'elegant', 400]], twirl: [1, .4], needWeapon: true, magic: .45 },
     // Habilidades que reemplazan a las normales al despertar (ulti)
     awk: [
-    { n: 'Paliza del Cetro', d: 'Lo agarra, lo sujeta y lo golpea con el cetro cuatro veces antes de un remate mágico que lo lanza lejos. No se puede bloquear.', k: 'cineGrab', cd: 14, o: { style: 'magic', dmg: 13 }, r: [0, 3.5], tags: 'close gb' },
-    { n: 'Mil Puñaladas', d: 'Seis cortes en zigzag a través del rival, cada vez más rápido, y un tajo final que lo manda por los aires.', k: 'dashCombo', cd: 12, o: { n: 6, zig: true, dmg: 2.6, dmg2: 9 }, r: [2, 18], tags: 'gap gb' },
-    { n: 'Cadena Mágica', d: 'Lo atrae con magia, lo frena, golpecito en la frente... y estalla.', k: 'chore', cd: 12, o: { id: 'gatoChain' }, r: [4, 20], tags: 'proj gap', cine: 1 },
-    { n: 'Truco Final', d: 'Reverencia burlona, lo da vuelta en el aire y una copia lo remata.', k: 'chore', cd: 14, o: { id: 'gatoTrick' }, r: [0, 3.5], tags: 'close gb', cine: 1 },
+    { n: 'Lluvia de Tridentes', d: 'Seis ilusiones aparecen en círculo alrededor del rival y le lanzan sus tridentes una tras otra. Cierra él con un lanzamiento que revienta el piso. Remate: lo cristaliza.', k: 'gtLluvia', cd: 11, o: { n: 6, radio: 5, alcance: 24, dmg: 9, remate: 20 }, r: [0, 22], tags: 'proj' },
+    { n: 'Ejército de Ilusiones', d: 'Abre los brazos y salen seis copias de cristal con tridente: cada una persigue a un rival distinto, lo apuñala y se rompe. Remate: la copia lo cristaliza.', k: 'gtEjercito', cd: 12, o: { n: 6, alcance: 26, dmg: 5.5, remate: 16 }, r: [0, 24], tags: 'proj' },
+    { n: 'Cadena del Embustero', d: 'Lanza una cadena dorada, atrapa al rival y lo arrastra hasta él. Golpecito en la frente, reverencia burlona... y estalla. No se puede bloquear. Remate: se cristaliza.', k: 'gtCadena', cd: 12, o: { alcance: 20, dmg: 12, remate: 22 }, r: [3, 20], tags: 'proj gap gb' },
+    { n: 'Expansión de Dominio', d: 'Junta las manos, alza el guante y encierra a todos en una cúpula: adentro es el Estudio del Animador. Un cursor gigante te cliquea y te arrastra, un lápiz traza líneas que explotan y el cabezal de la línea de tiempo congela al que toca. Nadie sale. Al final la cúpula se agrieta y estalla. Remate: los cristaliza.', k: 'gtDominio', cd: 24, o: { radio: 17, dura: 7.2, dmg: 10, dmgCursor: 5, dmgLapiz: 8, dmgCabezal: 3, remate: 24 }, r: [0, 15], tags: 'close' },
     ],
     // Consejos de uso que salen en el Libro de habilidades (S1-S4 normales, A1-A4 despierto, F sin lanza, U ulti)
     consejos: {
-      'S1': 'Cierra la distancia de golpe: si conecta, el gancho final lo manda al aire para seguir con otra habilidad.',
-      'S2': 'Cuatro puñaladas desde distintos lados: es difícil de esquivar corriendo, mejor bloquear o salir de rango.',
-      'S3': 'Agarre de cerca que no se bloquea: el rival queda a tu merced unos segundos, úsalo cuando esté distraído.',
-      'S4': 'Combo de cerca: lanza, salta y estrella. Ideal después de aturdirlo con la Embestida.',
-      'A1': 'Agarre con cetro: cuatro golpes mágicos y un remate. Úsalo cuando el rival no pueda esquivar.',
-      'A2': 'Seis cortes seguidos desde todos los lados: la más rápida de tus habilidades para hacer daño.',
-      'A3': 'Rayo muy rápido y largo: perfecto para cortar a alguien que huye y dejarlo quieto 1,3 s.',
-      'A4': 'La más vistosa: usala de cerca para cerrar la pelea.',
-      'U': 'Seis copias salen en círculo y persiguen a todos: ideal cuando hay varios rivales alrededor.',
+      'S1': 'Sirve para atacar y para escapar: si falla, igual apareces donde se clavó el tridente.',
+      'S2': 'Deja la ilusión donde te van a perseguir: si la tocan, estalla. Tu estocada por la espalda no se bloquea.',
+      'S3': 'Agarre de cerca que no se bloquea. Tres puñaladas dejan Marca del Engaño para que el remate entre antes.',
+      'S4': 'Combo aéreo de cerca. El golpe al piso también le pega a los que estén alrededor.',
+      'A1': 'Seis tridentes desde todos los lados: cada uno deja una marca, y con tres marcas el remate entra con más vida.',
+      'A2': 'Cada copia persigue a un rival distinto: ideal cuando hay varios enemigos.',
+      'A3': 'Atrapa a uno de lejos y lo trae: perfecto para el que huye. No se puede bloquear.',
+      'A4': 'Lánzala con varios rivales cerca: los que queden adentro no pueden salir. Esquiva las líneas del lápiz cuando parpadean y aléjate del cabezal rojo.',
+      'U': 'Activa el despertar: te cura y cambia tus habilidades por las del Rey de los Engaños.',
     },
     // Multiplicador de daño ajustado con duelos de bots (1 = normal)
     dmgMul: 1,
@@ -225,6 +225,14 @@ window.CF_ORDEN = ["javi", "redbird", "gato", "sekza", "rocket", "ukyo", "mattux
   { anim: [[0, 'twirlPose', 800], [.07, 'magicPalm', 1400]], palm: true, reach: 1.6, r: 1.4 },
   { anim: [[0, 'scepterW', 900], [.09, 'scepterSmash', 1400], [.26, 'gatoHero', 450]], arc: { tilt: 1.4, len: 2.4, r: 2.2, w: .7, dir: -1 }, reach: 1.6, r: 1.6, magic: true, twirl: true },
   { anim: [[0, 'thrust_w', 900], [.08, 'upthrust', 1400]], arc: { tilt: 1.57, len: 1.6, r: 2.2 }, reach: 1.6, r: 1.3, magic: true, twirl: true },
+  ];
+  // Combo con el Puñal del Engaño en la mano (tras usar Paso Fantasma o Puñal en la Espalda): más rápido y corto, cortes y estocadas.
+  CF_PERSONAJES['gato'].m1setDaga = [
+  { anim: [[0, 'sweep_w', 1100], [.05, 'sweep', 1600], [.14, 'sweepRec', 600]], arc: { tilt: .35, len: 1.7, r: 1.4, w: .3, dir: 1 }, reach: 1.25, r: 1.3, lunge: 2.8 },
+  { anim: [[0, 'scepterW', 1100], [.05, 'sweep', 1600], [.14, 'sweepRec', 600]], arc: { tilt: -.45, len: 1.7, r: 1.4, w: .3, dir: -1 }, reach: 1.25, r: 1.3, lunge: 2.8 },
+  { anim: [[0, 'thrust_w', 1100], [.05, 'thrust', 1700], [.14, 'thrustRec', 600]], stab: true, reach: 1.6, r: 1.05, lunge: 3.2 },
+  { anim: [[0, 'sweep_w', 900], [.08, 'thrust', 1500], [.24, 'thrustRec', 450]], stab: true, reach: 1.7, r: 1.2, lunge: 3.6, magic: true },
+  { anim: [[0, 'thrust_w', 900], [.08, 'upthrust', 1400]], arc: { tilt: 1.57, len: 1.5, r: 1.6 }, reach: 1.4, r: 1.25, magic: true },
   ];
 })();
 

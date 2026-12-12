@@ -42,6 +42,7 @@ function setupFace(f, canvas, usePreset) {
   f.faceInfo = analyzeFace(f.faceOrig, f.hatOrig);
   f.faceKey = ''; f.blinkT = rand(1, 4);
   f.facePreset = usePreset ? faceCharId(f.ch) : null;
+  f.ojosCF = usePreset ? null : ojosLeer(canvas); f.eyes3d = null;
 }
 function drawFace(f, eyes, mouth) {
   const g = f.faceCtx, I = f.faceInfo, y = I.row, dark = '#1d120c';
@@ -80,6 +81,12 @@ function loadFaceLib() {
   try {
     const saved = JSON.parse(localStorage.getItem('bsb_faces') || 'null');
     if (saved && saved.__v === FACE_VER) for (const id in saved) if (id !== '__v' && FACE_LIB[id] && saved[id] && Array.isArray(saved[id].exprs)) FACE_LIB[id] = saved[id];
+  } catch (e) { }
+  // los lentes de Javi ahora son un accesorio 3D (personajes/javi/Accesorios/lentes): se quitan de su cara guardada si seguían pintados
+  try {
+    const n = FACE_LIB.javi && FACE_LIB.javi.exprs.find(e => e.id === 'normal');
+    if (n && n.grid[5] === 'wSSxzSSC') n.grid[5] = 'DSSDDSSD';
+    if (n && n.grid[6] === 'DxzEEzCD') n.grid[6] = 'DDEEEEDD';
   } catch (e) { }
 }
 function refreshFaces() { for (const f of D.G.fighters) f.faceKey = ''; if (D.SH.fig) D.SH.fig.faceKey = ''; }
@@ -146,7 +153,7 @@ function faceState(f, dt) {
 }
 /* FACE_DATA_BEGIN */
 const FACE_VER = 6;
-const FACE_DEFAULTS = {"javi":{"pal":{"S":"#f3cbba","T":"#e0a590","K":"#3c302d","W":"#dedaf3","A":"#a3c6f8","B":"#576a95","X":"#ffffff","m":"#6b1f1f","p":"#e49a8c","r":"#e8707a","b":"#7cc4ff","y":"#d7f0ff","c":"#ff4d4d","d":"#576a95","e":"#a3c6f8","f":"#a3c6f8","g":"#3c302d","h":"#3c302d","j":"#dedaf3","i":"#50372c","k":"#9f6b48","l":"#b27a54","n":"#634131","o":"#a9734e","q":"#df9d82","s":"#875d40","t":"#f0beaa","u":"#674934","v":"#b8b5d9","w":"#eeae41","x":"#f5c749","z":"#e7b631","C":"#d4823c","D":"#f2cfad","E":"#f7d9b9","F":"#ff4d4d","H":"#dedaf3"},"exprs":[{"id":"normal","label":"Normal (cara sin ojos)","grid":["iklnklli","ollkkllo","okkqqkko","stttttts","uSSSSSSu","wSSxzSSC","DxzEEzCD","DDEEEEDD"]},{"id":"open","label":"Ojos abiertos (los de siempre)","grid":["........","........","........","........",".Hh..hH.",".fd..df.","........","........"]},{"id":"blink","label":"Parpadeo","grid":["........","........","........","........",".SS..SS.",".KK..KK.","........","........"]},{"id":"ko","label":"K.O.","grid":["........","........","........",".K....K.",".SK..KS.",".KS..SK.","........","........"]},{"id":"lookL","label":"Mira a la izquierda","grid":["........","........","........","........",".Kj..KW.",".BA..BA.","........","........"]},{"id":"lookR","label":"Mira a la derecha","grid":["........","........","........","........",".WK..WK.",".AB..AB.","........","........"]},{"id":"lookU","label":"Mira arriba","grid":["........","........","........","........",".jK..Kj.",".ed..de.","........","........"]},{"id":"lookD","label":"Mira abajo","grid":["........","........","........","........",".jW..jj.",".eK..Ke.","........","........"]},{"id":"spiral","label":"Ojos de remolino","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"spiral","fit":{"s":1,"ox":0,"oy":0},"hideEyes":true}},{"id":"kawaii","label":"Ojos kawaii","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"kawaii","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"sparkle","label":"Ojos brillantes","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"sparkle","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"hearts","label":"Ojos de corazón","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"hearts","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"stars","label":"Ojos de estrella","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"stars","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"cat","label":"Ojos de gato","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"cat","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"money","label":"Ojos de dinero","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"money","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"fire","label":"Ojos de fuego","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"fire","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"rage","label":"Ojos furiosos","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"rage","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"orbit","label":"Mareado (estrellitas)","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"orbit","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"sleepy","label":"Dormido (Zzz)","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"sleepy","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"cry","label":"Llorando a mares","grid":["........","........","........","........",".Hh..hH.",".fd..df.","........","........"],"img":{"kind":"preset","id":"tears","hideEyes":false,"fit":{"s":1,"ox":0,"oy":0}}}],"use":{"blink":"blink","ko":"ko","glanceL":"lookL","glanceR":"lookR","glanceU":"lookU","glanceD":"lookD","idle":"open"}},"gato":{"pal":{"S":"#f3bdab","T":"#d99f8e","K":"#2e2728","W":"#ece6e6","A":"#958387","B":"#403334","X":"#ffffff","m":"#6b1f1f","p":"#e5a69b","r":"#e8707a","b":"#7cc4ff","y":"#d7f0ff","c":"#84292d","d":"#e5d2d2","e":"#efefef","f":"#d0b8bc","g":"#4c3b3b","h":"#362c2e","i":"#bbb0b1","j":"#fdd6c1","k":"#584643","l":"#ffffff","n":"#958387","o":"#958387","q":"#584643","s":"#2e2728","t":"#f3bdab"},"exprs":[{"id":"normal","label":"Normal (cara sin ojos)","grid":["cdeeeedc","fffddfff","fgBggBgf","BSSSBhBB","hSSSSSSh","hSSSSSSh","jjSppSjj","SSjjjjSS"]},{"id":"open","label":"Ojos abiertos (los de siempre)","grid":["........","........","........","........",".KK..KK.",".AB..Bi.",".Xk..kX.","........"]},{"id":"blink","label":"Parpadeo","grid":["........","........","........","........",".SS..SS.",".KK..KK.","........","........"]},{"id":"ko","label":"K.O.","grid":["........","........","........",".K....K.",".SK..KS.",".KS..SK.","........","........"]},{"id":"lookL","label":"Mira a la izquierda","grid":["........","........","........","........",".ss..ss.",".qo..qo.",".ql..ql.","........"]},{"id":"lookR","label":"Mira a la derecha","grid":["........","........","........","........",".ss..ss.",".oq..oq.",".lq..lq.","........"]},{"id":"lookU","label":"Mira arriba","grid":["........","........","........","........","........",".oqt.qo.",".ll..ll.","........"]},{"id":"lookD","label":"Mira abajo","grid":["........","........","........","........","........",".oo..oo.",".lq..ql.","........"]},{"id":"spiral","label":"Ojos de remolino","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"spiral","fit":{"s":1,"ox":0,"oy":0},"hideEyes":true}},{"id":"kawaii","label":"Ojos kawaii","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"kawaii","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"sparkle","label":"Ojos brillantes","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"sparkle","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"hearts","label":"Ojos de corazón","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"hearts","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"stars","label":"Ojos de estrella","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"stars","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"cat","label":"Ojos de gato","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"cat","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"money","label":"Ojos de dinero","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"money","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"fire","label":"Ojos de fuego","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"fire","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"rage","label":"Ojos furiosos","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"rage","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"orbit","label":"Mareado (estrellitas)","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"orbit","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"sleepy","label":"Dormido (Zzz)","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"sleepy","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"cry","label":"Llorando a mares","grid":["........","........","........","........",".KK..KK.",".AB..Bi.",".Xk..kX.","........"],"img":{"kind":"preset","id":"tears","hideEyes":false,"fit":{"s":1,"ox":0,"oy":0}}}],"use":{"blink":"blink","ko":"ko","glanceL":"lookL","glanceR":"lookR","glanceU":"lookU","glanceD":"lookD","idle":"open"}}};
+const FACE_DEFAULTS = {"javi":{"pal":{"S":"#f3cbba","T":"#e0a590","K":"#3c302d","W":"#dedaf3","A":"#a3c6f8","B":"#576a95","X":"#ffffff","m":"#6b1f1f","p":"#e49a8c","r":"#e8707a","b":"#7cc4ff","y":"#d7f0ff","c":"#ff4d4d","d":"#576a95","e":"#a3c6f8","f":"#a3c6f8","g":"#3c302d","h":"#3c302d","j":"#dedaf3","i":"#50372c","k":"#9f6b48","l":"#b27a54","n":"#634131","o":"#a9734e","q":"#df9d82","s":"#875d40","t":"#f0beaa","u":"#674934","v":"#b8b5d9","w":"#eeae41","x":"#f5c749","z":"#e7b631","C":"#d4823c","D":"#f2cfad","E":"#f7d9b9","F":"#ff4d4d","H":"#dedaf3"},"exprs":[{"id":"normal","label":"Normal (cara sin ojos)","grid":["iklnklli","ollkkllo","okkqqkko","stttttts","uSSSSSSu","DSSDDSSD","DDEEEEDD","DDEEEEDD"]},{"id":"open","label":"Ojos abiertos (los de siempre)","grid":["........","........","........","........",".Hh..hH.",".fd..df.","........","........"]},{"id":"blink","label":"Parpadeo","grid":["........","........","........","........",".SS..SS.",".KK..KK.","........","........"]},{"id":"ko","label":"K.O.","grid":["........","........","........",".K....K.",".SK..KS.",".KS..SK.","........","........"]},{"id":"lookL","label":"Mira a la izquierda","grid":["........","........","........","........",".Kj..KW.",".BA..BA.","........","........"]},{"id":"lookR","label":"Mira a la derecha","grid":["........","........","........","........",".WK..WK.",".AB..AB.","........","........"]},{"id":"lookU","label":"Mira arriba","grid":["........","........","........","........",".jK..Kj.",".ed..de.","........","........"]},{"id":"lookD","label":"Mira abajo","grid":["........","........","........","........",".jW..jj.",".eK..Ke.","........","........"]},{"id":"spiral","label":"Ojos de remolino","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"spiral","fit":{"s":1,"ox":0,"oy":0},"hideEyes":true}},{"id":"kawaii","label":"Ojos kawaii","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"kawaii","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"sparkle","label":"Ojos brillantes","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"sparkle","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"hearts","label":"Ojos de corazón","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"hearts","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"stars","label":"Ojos de estrella","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"stars","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"cat","label":"Ojos de gato","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"cat","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"money","label":"Ojos de dinero","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"money","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"fire","label":"Ojos de fuego","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"fire","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"rage","label":"Ojos furiosos","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"rage","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"orbit","label":"Mareado (estrellitas)","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"orbit","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"sleepy","label":"Dormido (Zzz)","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"sleepy","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"cry","label":"Llorando a mares","grid":["........","........","........","........",".Hh..hH.",".fd..df.","........","........"],"img":{"kind":"preset","id":"tears","hideEyes":false,"fit":{"s":1,"ox":0,"oy":0}}}],"use":{"blink":"blink","ko":"ko","glanceL":"lookL","glanceR":"lookR","glanceU":"lookU","glanceD":"lookD","idle":"open"}},"gato":{"pal":{"S":"#f3bdab","T":"#d99f8e","K":"#2e2728","W":"#ece6e6","A":"#958387","B":"#403334","X":"#ffffff","m":"#6b1f1f","p":"#e5a69b","r":"#e8707a","b":"#7cc4ff","y":"#d7f0ff","c":"#84292d","d":"#e5d2d2","e":"#efefef","f":"#d0b8bc","g":"#4c3b3b","h":"#362c2e","i":"#bbb0b1","j":"#fdd6c1","k":"#584643","l":"#ffffff","n":"#958387","o":"#958387","q":"#584643","s":"#2e2728","t":"#f3bdab"},"exprs":[{"id":"normal","label":"Normal (cara sin ojos)","grid":["cdeeeedc","fffddfff","fgBggBgf","BSSSBhBB","hSSSSSSh","hSSSSSSh","jjSppSjj","SSjjjjSS"]},{"id":"open","label":"Ojos abiertos (los de siempre)","grid":["........","........","........","........",".KK..KK.",".AB..Bi.",".Xk..kX.","........"]},{"id":"blink","label":"Parpadeo","grid":["........","........","........","........",".SS..SS.",".KK..KK.","........","........"]},{"id":"ko","label":"K.O.","grid":["........","........","........",".K....K.",".SK..KS.",".KS..SK.","........","........"]},{"id":"lookL","label":"Mira a la izquierda","grid":["........","........","........","........",".ss..ss.",".qo..qo.",".ql..ql.","........"]},{"id":"lookR","label":"Mira a la derecha","grid":["........","........","........","........",".ss..ss.",".oq..oq.",".lq..lq.","........"]},{"id":"lookU","label":"Mira arriba","grid":["........","........","........","........","........",".oqt.qo.",".ll..ll.","........"]},{"id":"lookD","label":"Mira abajo","grid":["........","........","........","........","........",".oo..oo.",".lq..ql.","........"]},{"id":"spiral","label":"Ojos de remolino","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"spiral","fit":{"s":1,"ox":0,"oy":0},"hideEyes":true}},{"id":"kawaii","label":"Ojos kawaii","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"kawaii","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"sparkle","label":"Ojos brillantes","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"sparkle","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"hearts","label":"Ojos de corazón","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"hearts","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"stars","label":"Ojos de estrella","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"stars","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"cat","label":"Ojos de gato","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"cat","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"money","label":"Ojos de dinero","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"money","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"fire","label":"Ojos de fuego","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"fire","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"rage","label":"Ojos furiosos","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"rage","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"orbit","label":"Mareado (estrellitas)","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"orbit","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"sleepy","label":"Dormido (Zzz)","grid":["........","........","........","........","........","........","........","........"],"img":{"kind":"preset","id":"sleepy","hideEyes":true,"fit":{"s":1,"ox":0,"oy":0}}},{"id":"cry","label":"Llorando a mares","grid":["........","........","........","........",".KK..KK.",".AB..Bi.",".Xk..kX.","........"],"img":{"kind":"preset","id":"tears","hideEyes":false,"fit":{"s":1,"ox":0,"oy":0}}}],"use":{"blink":"blink","ko":"ko","glanceL":"lookL","glanceR":"lookR","glanceU":"lookU","glanceD":"lookD","idle":"open"}}};
 /* FACE_DATA_END */
 /* BBS_EYES_BEGIN */
 const BBS_EYES = {"tex":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABwklEQVR4AZSSzytEURTHzz33YcY0aiQLv4uGsCBlYStEskdZSmyUUpSMja3ERBa25A/wezZjrVDTMFIsbE3zhvnVzFzvXO+ON4Myp/u995zPOee+d+97CIZNdjSK5R63MNzcGGutcv7GqWCqv1PMjHSL0d4WgRPtDVmCL4kkUAP5JKfm0IVhz/GEsHLKvUUTtEBZCQdssttYo60MlGTGmCi25qZ7oMTAcjhsGuixJGicAa5fh5jHfwtKqY+4PIria1d3Mr/tj6fAtPpqF+xsrsLe1hqgajBzciFGkoFlUmxlZR7QXikzKOciJ2rWy9tgdmIRMPbqa95fHAWrSh12RrIy8ompZ9XU1sl7w8PNjScF1bo71y9IKlarlb0/XsLSgRdwxutjxYg2c7oHmNK/7sDj8WAgcFRKzYWSG+j3ZyIaupCKBE/lZ6TCSPCLL4z3ZWqZM0msUEiNDOU+MoecAzEScpMzBlzTIBw4zm0OpmE2LdzZTMYMAYy/F+h8JzdhTWTz610dIyxXaDoITISQczMEYIyB/nAuhrtcaYb59XRUKDBEjjmknl7ROpjfaVTQW1W0Df3g391GkXVk0mlr+Kf/CQAA//9hTt9DAAAABklEQVQDAGGo00upiPkUAAAAAElFTkSuQmCC","cubes":[{"n":"eye_r","f":[1.0,3.0,-3.8],"s":[2.0,2.0,1.0],"uv":{"top":[3.0,4.0,1.0,3.0],"left":[3.0,4.0,4.0,6.0],"bottom":[5.0,3.0,3.0,4.0],"back":[4.0,4.0,6.0,6.0],"front":[1.0,4.0,3.0,6.0],"right":[0.0,4.0,1.0,6.0]}},{"n":"eyebrow_er","f":[2.975,3.975,-4.05],"s":[1.0,1.0,1.0],"uv":{"top":[2.0,9.0,1.0,8.0],"left":[2.0,9.0,3.0,10.0],"bottom":[3.0,8.0,2.0,9.0],"back":[3.0,9.0,4.0,10.0],"front":[1.0,9.0,2.0,10.0],"right":[0.0,9.0,1.0,10.0]}},{"n":"eyebrow_r","f":[1.0,4.975,-4.05],"s":[2.0,1.0,1.0],"uv":{"top":[3.0,7.0,1.0,6.0],"left":[3.0,7.0,4.0,8.0],"bottom":[5.0,6.0,3.0,7.0],"back":[4.0,7.0,6.0,8.0],"front":[1.0,7.0,3.0,8.0],"right":[0.0,7.0,1.0,8.0]}},{"n":"pupil_l","f":[-2.0,3.0,-3.85],"s":[1.0,2.0,1.0],"uv":{"top":[8.0,1.0,7.0,0.0],"left":[8.0,1.0,9.0,3.0],"bottom":[9.0,0.0,8.0,1.0],"back":[9.0,1.0,10.0,3.0],"front":[7.0,1.0,8.0,3.0],"right":[6.0,1.0,7.0,3.0]}},{"n":"eyelid_rt","f":[1.0,5.0,-3.95],"s":[2.0,0.9,1.0],"uv":{"top":[3.0,11.0,1.0,10.0],"left":[3.0,11.0,4.0,12.0],"bottom":[5.0,10.0,3.0,11.0],"back":[4.0,11.0,6.0,12.0],"front":[1.0,11.0,3.0,12.0],"right":[0.0,11.0,1.0,12.0]}},{"n":"eyebrow_l","f":[-3.0,4.975,-4.05],"s":[2.0,1.0,1.0],"uv":{"top":[9.0,7.0,7.0,6.0],"left":[9.0,7.0,10.0,8.0],"bottom":[11.0,6.0,9.0,7.0],"back":[10.0,7.0,12.0,8.0],"front":[7.0,7.0,9.0,8.0],"right":[6.0,7.0,7.0,8.0]}},{"n":"eyelid_lt","f":[-3.0,5.0,-3.95],"s":[2.0,0.9,1.0],"uv":{"top":[9.0,11.0,7.0,10.0],"left":[9.0,11.0,10.0,12.0],"bottom":[11.0,10.0,9.0,11.0],"back":[10.0,11.0,12.0,12.0],"front":[7.0,11.0,9.0,12.0],"right":[6.0,11.0,7.0,12.0]}},{"n":"anchor","f":[1.0,3.0,-4.0],"s":[0.0,2.0,1.0],"uv":{"right":[1.0,14.0,2.0,16.0]}},{"n":"anchor","f":[3.0,3.0,-4.0],"s":[0.0,2.0,1.0],"uv":{"left":[0.0,14.0,1.0,16.0]}},{"n":"anchor","f":[1.0,5.0,-4.0],"s":[2.0,0.0,1.0],"uv":{"bottom":[2.0,14.0,4.0,15.0]}},{"n":"anchor","f":[1.0,3.0,-4.0],"s":[2.0,0.0,1.0],"uv":{"top":[2.0,15.0,4.0,16.0]}},{"n":"anchor","f":[-3.0,3.0,-4.0],"s":[0.0,2.0,1.0],"uv":{"right":[7.0,14.0,8.0,16.0]}},{"n":"anchor","f":[-1.0,3.0,-4.0],"s":[0.0,2.0,1.0],"uv":{"left":[6.0,14.0,7.0,16.0]}},{"n":"anchor","f":[-3.0,5.0,-4.0],"s":[2.0,0.0,1.0],"uv":{"bottom":[8.0,14.0,10.0,15.0]}},{"n":"anchor","f":[-3.0,3.0,-4.0],"s":[2.0,0.0,1.0],"uv":{"top":[8.0,15.0,10.0,16.0]}},{"n":"eye_l","f":[-3.0,3.0,-3.8],"s":[2.0,2.0,1.0],"uv":{"top":[9.0,4.0,7.0,3.0],"left":[9.0,4.0,10.0,6.0],"bottom":[11.0,3.0,9.0,4.0],"back":[10.0,4.0,12.0,6.0],"front":[7.0,4.0,9.0,6.0],"right":[6.0,4.0,7.0,6.0]}},{"n":"eyebrow_el","f":[-3.975,3.975,-4.05],"s":[1.0,1.0,1.0],"uv":{"top":[8.0,9.0,7.0,8.0],"left":[8.0,9.0,9.0,10.0],"bottom":[9.0,8.0,8.0,9.0],"back":[9.0,9.0,10.0,10.0],"front":[7.0,9.0,8.0,10.0],"right":[6.0,9.0,7.0,10.0]}},{"n":"eyelid_lb","f":[-3.0,2.1,-3.95],"s":[2.0,0.9,1.0],"uv":{"top":[9.0,13.0,7.0,12.0],"left":[9.0,13.0,10.0,14.0],"bottom":[11.0,12.0,9.0,13.0],"back":[10.0,13.0,12.0,14.0],"front":[7.0,13.0,9.0,14.0],"right":[6.0,13.0,7.0,14.0]}},{"n":"eyelid_rb","f":[1.0,2.1,-3.95],"s":[2.0,0.9,1.0],"uv":{"top":[3.0,13.0,1.0,12.0],"left":[3.0,13.0,4.0,14.0],"bottom":[5.0,12.0,3.0,13.0],"back":[4.0,13.0,6.0,14.0],"front":[1.0,13.0,3.0,14.0],"right":[0.0,13.0,1.0,14.0]}},{"n":"pupil_r","f":[1.0,3.0,-3.85],"s":[1.0,2.0,1.0],"uv":{"top":[2.0,1.0,1.0,0.0],"left":[2.0,1.0,3.0,3.0],"bottom":[3.0,0.0,2.0,1.0],"back":[3.0,1.0,4.0,3.0],"front":[1.0,1.0,2.0,3.0],"right":[0.0,1.0,1.0,3.0]}}]};
@@ -194,10 +201,146 @@ function bbsEyesUpdate(f, st, neutral) {
     o.position.set(o.userData.base.x + dx * PX, o.userData.base.y + dy * PX, o.userData.base.z); o.scale.y = sy;
   });
 }
+// ===== Ojos 3D en skins personalizadas (los mismos cubos que los ojos de Javi) =====
+// El diseño de los ojos viaja DENTRO de la skin: en el rincón (0,0)-(8,8) del PNG, que Minecraft no usa.
+//   fila 0: (0,0) marca CF · (1,0) R = alto de los ojos (1 Steve, 2 Alex) · (2,0) color del párpado · (3,0) color del hueco
+//   filas 3..5: la zona de ojos tal como se ve en la cara (x = columna de la cara, y = fila de la cara):
+//     fila 3 columnas 1,2,5,6 = cejas · fila 4 columnas 0 y 7 = punta de la ceja
+//     fila 4 (y 5 si son de Alex) columnas 1 y 6 = blanco del ojo, columnas 2 y 5 = pupila
+// Así la skin guardada, los outfits y la skin que ven los demás jugadores ya llevan los ojos puestos.
+const OJOS_MARCA = [207, 231, 1], OJOS_FILA = 4;
+function ojosLeer(cv) {
+  try {
+    const d = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, 8, 8).data, px = (x, y) => { const i = (y * 8 + x) * 4; return [d[i], d[i + 1], d[i + 2], d[i + 3]]; };
+    const m = px(0, 0); if (m[3] !== 255 || m[0] !== OJOS_MARCA[0] || m[1] !== OJOS_MARCA[1] || m[2] !== OJOS_MARCA[2]) return null;
+    const alto = px(1, 0)[0] === 1 ? 1 : 2, celdas = {};
+    for (let y = 3; y <= 5; y++) for (let x = 0; x < 8; x++) celdas[x + ',' + y] = px(x, y);
+    return { alto, parpado: px(2, 0), hueco: px(3, 0), celdas };
+  } catch (e) { return null; }
+}
+function ojosEscribir(cv, o) {
+  const g = cv.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, 8, 8);
+  if (!o) return;
+  const put = (x, y, c) => { if (!c || c[3] === 0) return; g.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${(c[3] == null ? 255 : c[3]) / 255})`; g.fillRect(x, y, 1, 1); };
+  put(0, 0, [...OJOS_MARCA, 255]); put(1, 0, [o.alto === 1 ? 1 : 2, 0, 0, 255]); put(2, 0, o.parpado); put(3, 0, o.hueco);
+  for (const k in o.celdas) { const [x, y] = k.split(',').map(Number); put(x, y, o.celdas[k]); }
+}
+// Diseño inicial a partir de la cara de la skin (se ve igual que antes, pero ya animado)
+function ojosDesdeSkin(cv, alto) {
+  const g = cv.getContext('2d', { willReadFrequently: true }), base = g.getImageData(8, 8, 8, 8).data, hat = g.getImageData(40, 8, 8, 8).data;
+  const at = (x, y) => { const i = (y * 8 + x) * 4; return hat[i + 3] > 128 ? [hat[i], hat[i + 1], hat[i + 2], 255] : [base[i], base[i + 1], base[i + 2], 255]; };
+  const cnt = {}; let piel = at(3, 6), best = 0;
+  // la piel se toma de entre los ojos y de debajo de ellos (casi siempre es piel; el resto de la cara puede ser pelo o barba)
+  for (const [x, y, w] of [[3, 4, 3], [4, 4, 3], [3, 5, 2], [4, 5, 2], [3, 3, 1], [4, 3, 1], [0, 5, 1], [7, 5, 1], [1, 6, 1], [6, 6, 1]]) { const p = at(x, y), k = p.slice(0, 3).join(); cnt[k] = (cnt[k] || 0) + w; if (cnt[k] > best) { best = cnt[k]; piel = p; } }
+  const celdas = {};
+  for (const x of [1, 2, 5, 6]) celdas[x + ',3'] = at(x, 3);
+  celdas['0,4'] = [0, 0, 0, 0]; celdas['7,4'] = [0, 0, 0, 0];
+  for (let r = 0; r < alto; r++) for (const x of [1, 2, 5, 6]) celdas[x + ',' + (OJOS_FILA + r)] = at(x, OJOS_FILA + r);
+  return { alto, parpado: piel, hueco: [piel[0] * .38 | 0, piel[1] * .34 | 0, piel[2] * .34 | 0, 255], celdas };
+}
+// arma la textura 16×16 de los cubos de ojos con el diseño
+function ojosAtlas(o, out) {
+  const c = out || document.createElement('canvas'); c.width = c.height = 16;
+  const g = c.getContext('2d'); g.clearRect(0, 0, 16, 16);
+  const col = p => p && p[3] ? `rgba(${p[0]},${p[1]},${p[2]},${p[3] / 255})` : null;
+  const cel = (x, y) => o.celdas[x + ',' + y] || [0, 0, 0, 0];
+  const fila = r => OJOS_FILA + Math.min(r, o.alto - 1);   // con ojos de 1 de alto, las dos filas del cubo usan la misma
+  const caras = ['left', 'right', 'top', 'bottom', 'back'];
+  const llenar = (r, c2) => { if (!r) return; const x0 = Math.min(r[0], r[2]), y0 = Math.min(r[1], r[3]), w = Math.abs(r[2] - r[0]), h = Math.abs(r[3] - r[1]); g.clearRect(x0, y0, w, h); const cc = col(c2); if (cc) { g.fillStyle = cc; g.fillRect(x0, y0, w, h); } };
+  const frente = (r, fn) => { if (!r) return; const x0 = Math.min(r[0], r[2]), y0 = Math.min(r[1], r[3]), w = Math.abs(r[2] - r[0]), h = Math.abs(r[3] - r[1]); for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) { g.clearRect(x0 + u, y0 + v, 1, 1); const cc = col(fn(u, v)); if (cc) { g.fillStyle = cc; g.fillRect(x0 + u, y0 + v, 1, 1); } } };
+  for (const cb of BBS_EYES.cubes) {
+    const n = cb.n; let main, fn;
+    if (n === 'eye_r') { main = cel(1, fila(0)); fn = (u, v) => cel(1, fila(v)); }
+    else if (n === 'eye_l') { main = cel(6, fila(0)); fn = (u, v) => cel(6, fila(v)); }
+    else if (n === 'pupil_r') { main = cel(2, fila(0)); fn = (u, v) => cel(2, fila(v)); }
+    else if (n === 'pupil_l') { main = cel(5, fila(0)); fn = (u, v) => cel(5, fila(v)); }
+    else if (n === 'eyebrow_r') { main = cel(1, 3); fn = u => cel(1 + u, 3); }
+    else if (n === 'eyebrow_l') { main = cel(5, 3); fn = u => cel(5 + u, 3); }
+    else if (n === 'eyebrow_er') { main = cel(0, 4); fn = () => cel(0, 4); }
+    else if (n === 'eyebrow_el') { main = cel(7, 4); fn = () => cel(7, 4); }
+    else if (n.startsWith('eyelid')) { main = o.parpado; fn = () => o.parpado; }
+    else { for (const k in cb.uv) llenar(cb.uv[k], o.hueco); continue; }   // paredes del hueco
+    for (const k of caras) llenar(cb.uv[k], main);
+    frente(cb.uv.front, fn);
+  }
+  return c;
+}
+// ajustes por pieza para ojos de 1 de alto (Steve): se aplastan a la mitad y los párpados de abajo suben 1 px
+function ojosAjuste(n, s, alto) {
+  if (alto !== 1) return { sy: 1, dy: 0 };
+  if (/^(eye_|pupil_)/.test(n) || (n === 'anchor' && s[1] === 2)) return { sy: .5, dy: .5 };
+  if (/^eyelid_.b$/.test(n)) return { sy: 1, dy: 1 };
+  if (n === 'anchor' && s[1] === 0 && s[0] === 2) return { sy: 1, dy: 0 };
+  return { sy: 1, dy: 0 };
+}
+function ojosAttach(f, o) {
+  const m = f.model; if (!m || !m.head) return;
+  if (f.eyes3d) { f.eyes3d.grp.parent && f.eyes3d.grp.parent.remove(f.eyes3d.grp); try { for (const mt of f.eyes3d.mats) { const i = m.mats.indexOf(mt); if (i >= 0) m.mats.splice(i, 1); mt.dispose(); } f.eyes3d.tex.dispose(); } catch (e) { } f.eyes3d = null; }
+  const atlas = ojosAtlas(o), tex = new THREE.CanvasTexture(atlas);
+  tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+  // dentro de la cuenca (ojo, pupila, párpados y paredes del hueco) la luz llega menos: más oscuro y sin brillo.
+  // Las cejas van sobre la cara (capa de afuera) y se iluminan como la piel.
+  const matIn = fighterToonMaterial(tex, 0.5, THREE.FrontSide, { color: 0xa9a9a9, spec: 0.08, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const matOut = fighterToonMaterial(tex, 0.5, THREE.FrontSide, { spec: 0.22, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const grp = new THREE.Group(), parts = {}, face = ['left', 'right', 'top', 'bottom', 'front', 'back'];
+  for (const c of BBS_EYES.cubes) {
+    const mat = c.n.startsWith('eyebrow') ? matOut : matIn;
+    // las paredes de abajo del hueco suben 1 px con ojos de Steve
+    const aj = ojosAjuste(c.n, c.s, o.alto), bajo = o.alto === 1 && c.n === 'anchor' && c.s[1] === 0 && c.f[1] === 3;
+    const sz = c.s.map(v => Math.max(v, .02)), g = new THREE.BoxGeometry(sz[0] * PX, sz[1] * PX, sz[2] * PX), uv = g.attributes.uv;
+    face.forEach((k, i) => { const r = c.uv[k] || [0, 0, 1, 1]; uv.setXY(i * 4, r[0] / 16, 1 - r[1] / 16); uv.setXY(i * 4 + 1, r[2] / 16, 1 - r[1] / 16); uv.setXY(i * 4 + 2, r[0] / 16, 1 - r[3] / 16); uv.setXY(i * 4 + 3, r[2] / 16, 1 - r[3] / 16); });
+    const mesh = new THREE.Mesh(g, mat); mesh.renderOrder = 7;
+    mesh.position.set(-(c.f[0] + c.s[0] / 2) * PX, (c.f[1] + c.s[1] / 2 - 1 + aj.dy + (bajo ? 1 : 0)) * PX, -(c.f[2] + c.s[2] / 2) * PX);
+    mesh.scale.y = aj.sy; mesh.userData.base = mesh.position.clone(); mesh.userData.sy0 = aj.sy;
+    grp.add(mesh); (parts[c.n] = parts[c.n] || []).push(mesh);
+  }
+  const hm = m.head.children.find(x => x.isMesh); if (hm) { hm.material.alphaTest = .5; hm.material.needsUpdate = true; }
+  m.head.add(grp); f.eyes3d = { grp, parts, tex, mats: [matIn, matOut], atlas, alto: o.alto };
+  if (m.mats) for (const mt of [matIn, matOut]) if (!m.mats.includes(mt)) m.mats.push(mt);   // recibe la misma luz, brillo al recibir golpes y aura que el resto del cuerpo (antes se veía encendido en el mapa)
+  ojosHuecos(f, o);
+}
+// abre los agujeros de los ojos en la cara (capa base y sombrero) para que se vean los cubos de detrás
+function ojosHuecos(f, o) {
+  const g = f.faceCtx; if (!g) return;
+  g.putImageData(f.faceOrig, 8, 8); g.putImageData(f.hatOrig, 40, 8);
+  for (let r = 0; r < o.alto; r++) for (const cx of [1, 2, 5, 6]) { g.clearRect(8 + cx, 8 + OJOS_FILA + r, 1, 1); g.clearRect(40 + cx, 8 + OJOS_FILA + r, 1, 1); }
+  f.model.tex.needsUpdate = true;
+}
+// cambia los colores de los ojos sin rehacer los cubos (para el editor: se ve al instante mientras pintas)
+function ojosRepintar(f, o) {
+  if (!f || !f.eyes3d) return;
+  if (f.eyes3d.alto !== o.alto) { f.ojosCF = o; ojosAttach(f, o); return; }
+  f.ojosCF = o; ojosAtlas(o, f.eyes3d.atlas); f.eyes3d.tex.needsUpdate = true;
+}
+// animación de los ojos según lo que pasa: parpadeo, mirada, cejas fruncidas al atacar, ojos entrecerrados al recibir golpes
+function ojosUpdate(f, dt) {
+  const E = f.eyes3d; if (!E) return;
+  const st = faceState(f, dt), alto = E.alto;
+  f.ojoT = (f.ojoT || 0) + dt;
+  const cerrar = st === 'blink' || st === 'ko' ? 1 : st === 'hurt' || st === 'grabbed' || st === 'ragdoll' ? .55 : st === 'stun' ? .45 : st === 'lowhp' ? .2 : 0;
+  const ceja = ['attack', 'attackShout', 'block', 'awaken', 'glow'].includes(st) ? -.35 : ['happy', 'victory', 'flourish'].includes(st) ? .3 : st === 'hurt' ? .2 : 0;
+  const gx = st === 'glanceL' ? -.5 : st === 'glanceR' ? .5 : 0, gy = st === 'glanceU' ? .4 * alto / 2 : st === 'glanceD' ? -.4 * alto / 2 : 0;
+  const k = 1 - Math.exp(-dt * 26);
+  E.s = E.s || { lid: 0, ceja: 0, gx: 0, gy: 0 };
+  E.s.lid += (cerrar - E.s.lid) * k; E.s.ceja += (ceja - E.s.ceja) * k; E.s.gx += (gx - E.s.gx) * k; E.s.gy += (gy - E.s.gy) * k;
+  const lidMov = alto === 1 ? .55 : 1;
+  for (const n in E.parts) E.parts[n].forEach(o => {
+    let dx = 0, dy = 0;
+    if (n === 'eyelid_rt' || n === 'eyelid_lt') dy = -E.s.lid * lidMov;
+    else if (n === 'eyelid_rb' || n === 'eyelid_lb') dy = E.s.lid * lidMov;
+    else if (n === 'pupil_l' || n === 'pupil_r') { dx = E.s.gx; dy = E.s.gy; }
+    else if (n.startsWith('eyebrow')) dy = E.s.ceja;
+    o.position.set(o.userData.base.x + dx * PX, o.userData.base.y + dy * PX, o.userData.base.z);
+  });
+  E.grp.visible = true;
+}
+
 // elige la expresión según lo que esté pasando: parpadeo, enojo al atacar, dolor, K.O., alegría, despertar
 function updateFace(f, dt) {
   if (!f.faceCtx) return;
   f.blinkT -= dt; if (f.blinkT < -.13) f.blinkT = rand(1.8, 4.5);
+  if (f.ojosCF) { if (!f.eyes3d) ojosAttach(f, f.ojosCF); ojosUpdate(f, dt); return; }
+  if (!f.facePreset) return;   // skin personalizada sin ojos: la cara queda tal cual (las expresiones pixeladas antiguas se quitaron)
   if (f.facePreset && FACE_LIB[f.facePreset]) {
     const lib = FACE_LIB[f.facePreset], st = faceState(f, dt), id = f.faceForce != null ? f.faceForce : (lib.use[st] || lib.use[FACE_FALLBACK[st]] || lib.use.idle || '');   // una situación sin expresión usa la de reposo (ojos abiertos), no la cara sin ojos
     let id2 = id;
@@ -435,5 +578,5 @@ function setFaceDecal(f, img) {
   m.decal.scale.set(s, s, 1); m.decal.position.set((fit.ox || 0) * PX, (8 - (row + .5) + (fit.oy || 0)) * PX, 5.2 * PX); m.decal.visible = true;
 }
 
-  return { BBS_EYES, FACE_ART, FACE_DEFAULTS, FACE_FALLBACK, FACE_FPS, FACE_IMG_CACHE, FACE_INFO_CACHE, FACE_LIB, FACE_POOL, FACE_STATES, FACE_VER, analyzeFace, bbsEyeSample, bbsEyesAttach, bbsEyesUpdate, copyCanvas, drawFace, drawFaceArt, ensureNormal, ensureNormalAll, faceAnimTick, faceCharId, faceEyeCells, faceImageTex, faceState, feFaceInfo, feGifFrames, hex2, loadFaceLib, makeNormal, paintFacePreset, refreshFaces, saveFaceLib, setFaceDecal, setupFace, updateFace, updateFaceAnims };
+  return { ojosHuecos, ojosLeer, ojosEscribir, ojosDesdeSkin, ojosAtlas, ojosAttach, ojosRepintar, OJOS_FILA, BBS_EYES, FACE_ART, FACE_DEFAULTS, FACE_FALLBACK, FACE_FPS, FACE_IMG_CACHE, FACE_INFO_CACHE, FACE_LIB, FACE_POOL, FACE_STATES, FACE_VER, analyzeFace, bbsEyeSample, bbsEyesAttach, bbsEyesUpdate, copyCanvas, drawFace, drawFaceArt, ensureNormal, ensureNormalAll, faceAnimTick, faceCharId, faceEyeCells, faceImageTex, faceState, feFaceInfo, feGifFrames, hex2, loadFaceLib, makeNormal, paintFacePreset, refreshFaces, saveFaceLib, setFaceDecal, setupFace, updateFace, updateFaceAnims };
 };

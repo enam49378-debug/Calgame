@@ -76,9 +76,10 @@
 #acctdlg .profile-editor .pe-preview{border:3px solid #050608!important;box-shadow:8px 8px 0 #000!important}
 #acctdlg .pe-footer #pe-save{transform:skewX(-6deg);box-shadow:4px 4px 0 #000}
 
-@media (prefers-reduced-motion:reduce){#acctdlg .box:has(.cardp),#acctdlg .box:has(.profile-editor),#acctdlg .pe-controls fieldset{animation:none}}
+body.cf-reducir{#acctdlg .box:has(.cardp),#acctdlg .box:has(.profile-editor),#acctdlg .pe-controls fieldset{animation:none}}
 @media (max-width:650px){#acctdlg .cardp .stats b{font-size:20px}.pe-tabs{margin:0 -10px;padding-inline:10px}}
 
 /* login: la casilla "Recordarme" ya no se estira a todo el ancho */
 #acctdlg input[type=checkbox]{display:inline-block;width:18px!important;height:18px!important;min-height:0!important;flex:none;margin:0;accent-color:#ffd400}
 #acctdlg label:has(#acct-rem){display:flex!important;flex-wrap:wrap;gap:4px 8px;text-transform:none;letter-spacing:0}
+.pe-workspace>.pe-tabs{grid-column:1/-1;margin:0}   /* la barra de pestañas ahora va fuera de .pe-controls (js/red/cuentas_social.js) */

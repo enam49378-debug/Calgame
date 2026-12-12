@@ -75,6 +75,8 @@ window.CF_MUNDO.crearCiudadPro = function crearCiudadPro(D) {
     makeBox(grp, 0.35, 0.1, 0.12, '#354350', -w * 0.5 - 0.15, h * 0.35, 0);
     makeBox(grp, 0.35, 0.1, 0.12, '#354350', -w * 0.5 - 0.15, -h * 0.35, 0);
     grp.updateMatrixWorld(true);
+    if (window.CF_PERF && window.CF_PERF.fusionarEstaticos) window.CF_PERF.fusionarEstaticos(grp);
+    grp.traverse(o => { o.matrixAutoUpdate = false; });
     scene.add(grp);
     addPropCull(grp, x, y, z, h * 0.8 + 1, 1.05);
   }
@@ -88,6 +90,7 @@ window.CF_MUNDO.crearCiudadPro = function crearCiudadPro(D) {
     makeBox(grp, 0.58, 0.58, 0.08, '#28323c', -0.22, 0.43, 0.35);
     // Aspa del ventilador que gira lentamente
     const fan = new THREE.Group();
+    fan.userData.noMerge = true;
     fan.position.set(-0.22, 0.43, 0.40);
     makeBox(fan, 0.46, 0.1, 0.03, '#6e7e8c', 0, 0, 0);
     makeBox(fan, 0.1, 0.46, 0.03, '#6e7e8c', 0, 0, 0);
@@ -126,8 +129,12 @@ window.CF_MUNDO.crearCiudadPro = function crearCiudadPro(D) {
     const bulbMat = new THREE.MeshLambertMaterial({ color: '#ff3b4e', emissive: '#ff2038', emissiveIntensity: 1.4 });
     const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.24), bulbMat);
     bulb.position.y = height + 0.12;
+    bulb.userData.noMerge = true;
     grp.add(bulb);
     BLINKERS.push({ mat: bulbMat, phase: (x * 0.37 + z * 0.19) % TAU });
+    grp.updateMatrixWorld(true);
+    if (window.CF_PERF && window.CF_PERF.fusionarEstaticos) window.CF_PERF.fusionarEstaticos(grp);
+    grp.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; });
     scene.add(grp);
     addPropCull(grp, x, y + height * 0.5, z, height + 1, 1.4);
   }
@@ -164,6 +171,8 @@ window.CF_MUNDO.crearCiudadPro = function crearCiudadPro(D) {
     // Ranura de retiro
     makeBox(grp, 0.72, 0.32, 0.06, '#1f2833', 0, 0.38, 0.35);
     grp.add = innerAdd;
+    grp.updateMatrixWorld(true);
+    grp.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; });
     scene.add(grp);
     addPropCull(grp, x, y + 1.4, z, 3.0, 0.85);
   }
@@ -255,6 +264,7 @@ window.CF_MUNDO.crearCiudadPro = function crearCiudadPro(D) {
     const inner = buildPropMeshRaw(kind);
     const k = PROP_SCALE[kind] || 1.5;
     inner.scale.setScalar(k);
+    if (window.CF_PERF && window.CF_PERF.fusionarEstaticos) window.CF_PERF.fusionarEstaticos(inner);
     outer.add(inner);
     return outer;
   }

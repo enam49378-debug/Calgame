@@ -389,7 +389,7 @@
 .pe-names [data-choice=dorado]{color:#ffd75a!important}
 .pe-names [data-choice=glitch]{text-shadow:2px 0 #ff2d6f,-2px 0 #2de2ff}
 
-@media (prefers-reduced-motion:reduce){.pf-fx i,.pf-deco,.pf-deco::before,.pf-deco::after,.pf-deco i,.profile-showcase .public-head h2{animation:none!important}}
+body.cf-reducir{.pf-fx i,.pf-deco,.pf-deco::before,.pf-deco::after,.pf-deco i,.profile-showcase .public-head h2{animation:none!important}}
 body.lite-profiles .pf-fx{display:none}
 #acctdlg .pf-fx,#playerdlg .pf-fx,.profile-editor .pf-fx{display:block!important}
 

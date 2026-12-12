@@ -28,7 +28,7 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
     if (THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass) {
       composer = new THREE.EffectComposer(renderer);
       renderPass = new THREE.RenderPass(scene, camera);
-      bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(Math.min(512, Math.floor(innerWidth / 2)), Math.min(512, Math.floor(innerHeight / 2))), .10, .18, .96);
+      bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(Math.min(384, Math.floor(innerWidth / 3)), Math.min(256, Math.floor(innerHeight / 3))), .10, .18, .96);
       composer.addPass(renderPass); composer.addPass(bloomPass);
       if (THREE.ShaderPass) {
         caPass = new THREE.ShaderPass({
@@ -75,10 +75,12 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
           fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uTexel; uniform float uSharp, uZzz, uBeta, uImpact, uNight, uSunset; uniform vec3 uImpactCol; varying vec2 vUv;
             void main(){
               vec3 c = texture2D(tDiffuse, vUv).rgb;
-              vec3 nb = texture2D(tDiffuse, vUv + vec2(uTexel.x, 0.)).rgb + texture2D(tDiffuse, vUv - vec2(uTexel.x, 0.)).rgb + texture2D(tDiffuse, vUv + vec2(0., uTexel.y)).rgb + texture2D(tDiffuse, vUv - vec2(0., uTexel.y)).rgb;
-              vec3 sharpD = (c - nb * .25) * uSharp;
-              if (uBeta > .5) sharpD = clamp(sharpD, vec3(-.14), vec3(.14));
-              c = clamp(c + sharpD, 0., 1.);
+              if (uSharp > .005) {
+                vec3 nb = texture2D(tDiffuse, vUv + vec2(uTexel.x, 0.)).rgb + texture2D(tDiffuse, vUv - vec2(uTexel.x, 0.)).rgb + texture2D(tDiffuse, vUv + vec2(0., uTexel.y)).rgb + texture2D(tDiffuse, vUv - vec2(0., uTexel.y)).rgb;
+                vec3 sharpD = (c - nb * .25) * uSharp;
+                if (uBeta > .5) sharpD = clamp(sharpD, vec3(-.14), vec3(.14));
+                c = clamp(c + sharpD, 0., 1.);
+              }
               float l = dot(c, vec3(.299, .587, .114));
               if (uZzz > .5) {
                 if (uBeta > .5) {
@@ -216,12 +218,14 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
   }
 
   const SHADOW_PROFILES_BETA = {
-    ultra: { type: THREE.PCFSoftShadowMap, size: 2048, span: 48, near: 2, far: 185, bias: -0.00028, normalBias: 0.016 },
-    soft:  { type: THREE.PCFSoftShadowMap, size: 1024, span: 38, near: 2, far: 165, bias: -0.00032, normalBias: 0.018 },
+    pcdx:  { type: THREE.PCFSoftShadowMap, size: 2048, span: 56, near: 2, far: 205, bias: -0.00024, normalBias: 0.015 },
+    ultra: { type: THREE.PCFSoftShadowMap, size: 1536, span: 48, near: 2, far: 185, bias: -0.00028, normalBias: 0.016 },
+    soft:  { type: THREE.PCFShadowMap,     size: 1024, span: 38, near: 2, far: 165, bias: -0.00032, normalBias: 0.018 },
     hard:  { type: THREE.PCFShadowMap,     size: 1024, span: 42, near: 2, far: 165, bias: -0.00045, normalBias: 0.025 },
   };
   const SHADOW_PROFILES_PUBLIC = {
-    soft:  { type: THREE.PCFSoftShadowMap, size: 1024, span: 78, near: 0.5, far: 260, bias: -0.0005, normalBias: 0.025 },
+    pcdx:  { type: THREE.PCFSoftShadowMap, size: 2048, span: 84, near: 0.5, far: 270, bias: -0.0004, normalBias: 0.022 },
+    soft:  { type: THREE.PCFShadowMap,     size: 1024, span: 78, near: 0.5, far: 260, bias: -0.0005, normalBias: 0.025 },
     hard:  { type: THREE.PCFShadowMap,     size: 1024, span: 78, near: 0.5, far: 260, bias: -0.0005, normalBias: 0.025 },
   };
 
@@ -237,8 +241,8 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
       composer.setPixelRatio && composer.setPixelRatio(pr);
       composer.setSize(GFX.post ? innerWidth : 16, GFX.post ? innerHeight : 16);
       if (bloomPass && bloomPass.setSize && GFX.post) {
-        const bDiv = drsFactor < 0.85 ? 2.5 : 2;
-        bloomPass.setSize(Math.max(128, Math.floor(innerWidth / bDiv)), Math.max(128, Math.floor(innerHeight / bDiv)));
+        const bDiv = drsFactor < 0.85 ? 4 : 3;
+        bloomPass.setSize(Math.min(384, Math.max(128, Math.floor(innerWidth / bDiv))), Math.min(256, Math.max(96, Math.floor(innerHeight / bDiv))));
       }
     }
   }
@@ -263,11 +267,10 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
       const table = beta ? SHADOW_PROFILES_BETA : SHADOW_PROFILES_PUBLIC;
       const prof = table[effShadows] || table.soft;
       const maxTex = (renderer.capabilities && renderer.capabilities.maxTextureSize) || 2048;
-      const crisp = beta && GFX.level === 0 && !(WEAK_PC || LOW_PC) && prof.size === 1024;   // en equipos buenos las sombras 'suaves' usan el doble de resolucion: bordes mas estables, sin temblor
-      const mapDim = Math.min(crisp ? 2048 : prof.size, maxTex);
+      const mapDim = Math.min(prof.size, maxTex);
       renderer.shadowMap.type = prof.type;
       sun.shadow.mapSize.set(mapDim, mapDim);
-      const spanK = crisp ? 1.45 : 1.15;   // las sombras cubren una zona mas grande alrededor del jugador (antes de lejos desaparecian)
+      const spanK = effShadows === 'ultra' ? 1.28 : 1.12;
       Object.assign(sun.shadow.camera, {
         left: -prof.span * spanK, right: prof.span * spanK, top: prof.span * spanK, bottom: -prof.span * spanK, near: prof.near, far: prof.far
       });
@@ -304,7 +307,7 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
     if (typeof WX !== 'undefined' && WX.sky && dep.updateCityWeather) dep.updateCityWeather(0, true);
     if (GFX_CFG.drs === false) GFX.dynScale = 1.0;
     if (PERF) {
-      const pr = GFX.ultra ? PERF.PRESETS.ultra : PERF.PRESETS[GFX.level] || PERF.PRESETS[0];
+      const pr = GFX_CFG.preset === 'pcdx' ? PERF.PRESETS.pcdx : GFX.ultra ? PERF.PRESETS.ultra : GFX_CFG.preset === 'comp' ? PERF.PRESETS.comp : PERF.PRESETS[GFX.level] || PERF.PRESETS[0];
       const St = PERF.STATE;
       St.nivel = GFX.level; St.ultra = GFX.ultra;
       St.fx = Math.max(0.15, Math.min(1.4, +GFX_CFG.particles || pr.fx));
@@ -314,6 +317,26 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
       St.prMax = pr.prMax;
       St.superficie = GFX.level <= 2;          // rayo para leer el color del material en cráteres
       if (GFX.softStep) { St.dist *= Math.pow(0.78, GFX.softStep); St.fx *= Math.pow(0.7, GFX.softStep); St.shEvery += GFX.softStep; }
+    }
+    // Escalado realista por gama de GPU: ACES Filmic en PC DirectX y anisotropía progresiva (16x / 8x / 4x / 1x)
+    const isPcDx = GFX_CFG.preset === 'pcdx';
+    if (THREE.ACESFilmicToneMapping != null) {
+      renderer.toneMapping = isPcDx ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+      renderer.toneMappingExposure = isPcDx ? 1.08 : 1.0;
+    }
+    if (renderer.capabilities && renderer.capabilities.getMaxAnisotropy) {
+      const cap = renderer.capabilities.getMaxAnisotropy() || 4;
+      const wantAniso = isPcDx ? Math.min(16, cap) : GFX.ultra ? Math.min(8, cap) : GFX.level === 0 ? Math.min(4, cap) : 1;
+      scene.traverse(o => {
+        if (!o.isMesh || !o.material) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) {
+          if (m && m.map && m.map.magFilter !== THREE.NearestFilter && m.map.anisotropy !== wantAniso) {
+            m.map.anisotropy = wantAniso;
+            m.map.needsUpdate = true;
+          }
+        }
+      });
     }
     applyDynamicScale();
     OUTLINE_MAT.visible = !!GFX_CFG.outlines;
@@ -325,14 +348,16 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
   }
 
   function gfxApplyPreset(level, isAuto = false, save = true) {
-    const ultra = level === 'ultra';
-    level = ultra ? 0 : clamp(level | 0, 0, 4);
+    const pcdx = level === 'pcdx';
+    const ultra = level === 'ultra' || pcdx;
+    const comp = level === 'comp';
+    level = ultra ? 0 : comp ? 2 : clamp(level | 0, 0, 4);
     GFX.level = level;
     GFX.ultra = ultra;
     GFX.softStep = 0;
     GFX.auto = !!isAuto;
-    GFX_CFG.preset = isAuto ? 'auto' : ultra ? 'ultra' : String(level);
-    const P = PERF ? (ultra ? PERF.PRESETS.ultra : PERF.PRESETS[level]) : null;
+    GFX_CFG.preset = isAuto ? 'auto' : pcdx ? 'pcdx' : ultra ? 'ultra' : comp ? 'comp' : String(level);
+    const P = PERF ? (pcdx ? PERF.PRESETS.pcdx : ultra ? PERF.PRESETS.ultra : comp ? PERF.PRESETS.comp : PERF.PRESETS[level]) : null;
     if (P) {
       for (const k of ['shadows', 'bloom', 'scale', 'outlines', 'speedlines', 'godrays', 'auras', 'dust', 'contactShadows']) GFX_CFG[k] = P[k];
       GFX_CFG.drawDist = P.dist;
@@ -364,7 +389,9 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
     } catch (e) {}
     if (savedCfg && typeof savedCfg === 'object') {
       if (savedCfg.preset === 'auto') gfxApplyPreset(gfxAutoLevel(), true, false);
+      else if (savedCfg.preset === 'pcdx') gfxApplyPreset('pcdx', false, false);
       else if (savedCfg.preset === 'ultra') gfxApplyPreset('ultra', false, false);
+      else if (savedCfg.preset === 'comp') gfxApplyPreset('comp', false, false);
       else if (savedCfg.preset !== 'custom' && savedCfg.preset != null) gfxApplyPreset(+savedCfg.preset, false, false);
       else GFX.auto = false;
       // con un preset (o Auto) solo se recuperan las preferencias propias; antes se pisaba todo el preset con lo
@@ -382,10 +409,26 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
     document.querySelectorAll('.gfxsel').forEach(el => el.addEventListener('change', () => {
       if (el.value === 'auto') gfxApplyPreset(gfxAutoLevel(), true);
       else if (el.value === 'custom') { GFX.auto = false; GFX_CFG.preset = 'custom'; gfxApply(true); }
+      else if (el.value === 'pcdx') gfxApplyPreset('pcdx', false);
       else if (el.value === 'ultra') gfxApplyPreset('ultra', false);
+      else if (el.value === 'comp') gfxApplyPreset('comp', false);
       else gfxApplyPreset(+el.value, false);
       GFX.bad = 0; GFX.cool = 6;
     }));
+    // Controles exclusivos de Edición PC (CalFight_Rust.exe): DirectX 11 / DirectX 12 + preset PC DirectX
+    if (typeof window !== 'undefined' && window.__CF_PC_APP) {
+      document.querySelectorAll('.opt-pcdx').forEach(o => { o.hidden = false; o.style.display = ''; });
+      const dxBox = $('pc-dx-box'), dxSel = $('gfx-dx-api'), dxBtn = $('gfx-dx-apply'), dxNote = $('gfx-dx-status');
+      if (dxBox) dxBox.classList.remove('hidden');
+      if (dxSel && window.__CF_PC_APP.dx) dxSel.value = window.__CF_PC_APP.dx;
+      if (dxNote) dxNote.textContent = 'Activo: ' + (window.__CF_PC_APP.label || 'DirectX 12') + (window.__CF_PC_APP.ramGb ? (' · ' + window.__CF_PC_APP.ramGb + ' GB RAM · ' + window.__CF_PC_APP.cores + ' hilos · caché ' + window.__CF_PC_APP.ramCacheMb + ' MB') : '');
+      if (dxBtn && dxSel) dxBtn.addEventListener('click', () => {
+        const mode = dxSel.value === 'dx11' ? 'dx11' : 'dx12';
+        dxBtn.disabled = true;
+        dxBtn.textContent = 'Reiniciando...';
+        fetch('/__cf_pc/dx?mode=' + mode + '&restart=1').catch(() => {});
+      });
+    }
     const gst = $('gfx-style');
     if (gst) gst.addEventListener('change', () => {
       GFX_CFG.style = gst.value === 'classic' ? 'classic' : 'zenless'; gfxApply(true);
@@ -512,11 +555,10 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
         renderer.shadowMap.needsUpdate = false;
       } else {
         GFX.shFrame = (GFX.shFrame + 1) | 0;
-        // las sombras del sol cambian poco: en Alta se recalculan cada 2 cuadros si ya hay más de 90 FPS no hace falta saltar
-        const every = PERF ? PERF.STATE.shEvery : 2;
+        // las sombras del sol cambian poco: actualizar cada 2-3 cuadros ahorra gran parte del tiempo de GPU en monitores rápidos
+        const every = PERF ? PERF.STATE.shEvery : 3;
         const cadence = (sc !== scene || inStudio) ? 1
-          : (GFX.ultra || (GFX.fps >= 90 && GFX.dynScale >= 0.95)) ? 1
-          : (GFX.fps < 36 || GFX.dynScale < 0.80) ? Math.max(3, every) : every;
+          : (GFX.fps < 36 || GFX.dynScale < 0.80) ? Math.max(4, every) : every;
         const doSh = GFX.shForce || (GFX.shFrame % cadence) === 0;
         renderer.shadowMap.needsUpdate = doSh;
         if (doSh) GFX.shForce = false; else GFX.shSkip++;
@@ -574,7 +616,12 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
           if (u.uNight) u.uNight.value = ZZZ_U.night.value;
           if (u.uSunset) u.uSunset.value = ZZZ_U.sunset.value;
         }
-        renderPass.scene = sc; renderPass.camera = cm; composer.render(); completed = true;
+        renderPass.scene = sc; renderPass.camera = cm;
+        const prevAuto = renderer.info.autoReset;
+        renderer.info.autoReset = false;
+        renderer.info.reset();
+        try { composer.render(); } finally { renderer.info.autoReset = prevAuto; }
+        completed = true;
       } catch (error) { reportFrameError('imagen:shaders', error); GFX.post = false; }
       finally { renderer.setRenderTarget(target); renderer.autoClear = autoClear; renderer.setClearColor(color, alpha); }
       if (!completed) renderer.render(sc, cm);
@@ -686,20 +733,27 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
     LG.globalAlpha = 1;
   }
 
-  const FPS = { el: null, n: 0, t: 0, on: false, ms: 0, worst: 0 };
+  const FPS = { el: null, n: 0, t: 0, on: false, ms: 0, worst: 0, jsAcc: 0, renAcc: 0 };
   try { FPS.on = localStorage.getItem('bsb_fps') === '1'; } catch (e) { FPS.on = false; }
   addEventListener('keydown', e => { if (e.code === 'F2') { e.preventDefault(); FPS.on = !FPS.on; try { localStorage.setItem('bsb_fps', FPS.on ? '1' : '0'); } catch (x) { } if ($('opt-fps')) $('opt-fps').checked = FPS.on; if (FPS.el) FPS.el.style.display = FPS.on ? 'block' : 'none'; } });
-  function fpsTick(raw) {
+  function fpsTick(raw, jsMs = 0, renMs = 0) {
     if (!FPS.on && !FPS.el) return;
-    if (!FPS.el) { FPS.el = document.createElement('div'); FPS.el.style.cssText = 'position:fixed;top:6px;right:8px;z-index:99;pointer-events:none;font:700 12px/1.2 "Chakra Petch",monospace;color:#d7ff2f;text-shadow:0 1px 3px #000;background:#0008;padding:3px 7px;border-radius:5px;letter-spacing:.5px'; document.body.appendChild(FPS.el); }
+    if (!FPS.el) { FPS.el = document.createElement('div'); FPS.el.id = 'cf-fps'; FPS.el.style.cssText = 'position:fixed;top:6px;right:8px;z-index:99;pointer-events:none;font:700 12px/1.2 "Chakra Petch",monospace;color:#d7ff2f;text-shadow:0 1px 3px #000;background:#0008;padding:3px 7px;border-radius:5px;letter-spacing:.5px'; document.body.appendChild(FPS.el); }
     FPS.el.style.display = FPS.on ? 'block' : 'none'; FPS.n++; FPS.t += raw; FPS.ms = Math.max(FPS.ms, raw * 1000);
+    FPS.jsAcc += jsMs; FPS.renAcc += renMs;
     if (FPS.t >= .4) {
       const fps = FPS.n / FPS.t;
       const frameMs = (1000 / Math.max(1, fps)).toFixed(1);
+      const avgJs = (FPS.jsAcc / Math.max(1, FPS.n)).toFixed(1);
+      const avgRen = (FPS.renAcc / Math.max(1, FPS.n)).toFixed(1);
+      const info = renderer && renderer.info && renderer.info.render;
+      const calls = info ? info.calls : 0;
+      const trisK = info ? Math.round((info.triangles || 0) / 1000) : 0;
       FPS.el.style.color = fps >= 180 ? '#3ee07a' : fps >= 120 ? '#4fc3ff' : fps >= 50 ? '#d7ff2f' : fps >= 30 ? '#ffd23f' : '#ff4757';
       const drsNote = (GFX.auto && GFX.drs && GFX.dynScale < 0.99) ? (' · res ' + Math.round(GFX.dynScale * 100) + '%') : '';
-      FPS.el.textContent = Math.round(fps) + ' FPS · ' + frameMs + ' ms · pico ' + Math.round(FPS.ms) + ' ms' + drsNote;
-      FPS.n = 0; FPS.t = 0; FPS.ms = 0;
+      const dxTag = (typeof window !== 'undefined' && window.__CF_PC_APP && window.__CF_PC_APP.dx) ? (' · ' + window.__CF_PC_APP.dx.toUpperCase()) : '';
+      FPS.el.textContent = `${Math.round(fps)} FPS · ${frameMs}ms (JS ${avgJs} · Ren ${avgRen}) · ${calls} calls · ${trisK}k tris${drsNote}${dxTag}`;
+      FPS.n = 0; FPS.t = 0; FPS.ms = 0; FPS.jsAcc = 0; FPS.renAcc = 0;
     }
   }
 

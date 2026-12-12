@@ -168,12 +168,14 @@
       const A = ANIMS[anim] || ANIMS.idle; if (WP.key !== anim) { WP.key = anim; WP.track = buildTrack(A.seq, Object.assign({}, REST), 0); WP.t0 = now; WP.an.reset(); }
       const t = ((now - WP.t0) / 1000) % (A.dur + .3); WP.an.bbR6 = false; WP.an.play(WP.track, Math.min(t, A.dur - 1e-3), dt, false);
       rot += dt * (yawDrag ? 0 : .5); WP.model.root.rotation.y = rot;
+      { const kk = Math.min(1, Math.max(0, (now - (WP.born || now) - 150) / 650)), ez = 1 + 2.2 * Math.pow(kk - 1, 3) + 1.2 * Math.pow(kk - 1, 2), pp = 1 + .07 * Math.max(0, 1 - (now - (WP.pop || 0)) / 260); if (WP.s0 == null) WP.s0 = WP.model.root.scale.x || 1; WP.model.root.scale.setScalar(WP.s0 * Math.max(.001, ez) * pp); WP.model.root.rotation.y = rot + (1 - kk) * -2.2; }
       const c = WP.fl._cos; if (c) for (const o of c.objs) if (o.userData.anim) { try { o.userData.anim(now / 1000, WP.fl); } catch (e) { } }
       WP.rr.render(WP.scene, WP.cam); WP.raf = requestAnimationFrame(wpFrame);
     }
     function previewIds() { const ids = Object.assign({}, eq); const c = byId(selId); if (c) ids[c.slot] = c.id; return SLOTS.map(([s]) => ids[s]).filter(Boolean); }
     const TABS = [['all', 'Todos'], ['head', 'Cabeza'], ['face', 'Cara'], ['back', 'Espalda'], ['shoulders', 'Hombros'], ['aura', 'Aura']], SLOT_COL = { head: '#ffd54f', face: '#ff8fb0', back: '#7df9ff', shoulders: '#b388ff', aura: '#7dffb0' }; let tab = 'all';
-    const SLOT_NAME = Object.fromEntries(SLOTS);
+    const SLOT_NAME = Object.fromEntries(SLOTS), ICO_SLOT = { head: 'corona', face: 'mascara', back: 'capa', shoulders: 'hombrera', aura: 'aura' };
+    const icoSlot = sl => { try { return window.CF_BOCETO ? window.CF_BOCETO.svgIcono(ICO_SLOT[sl] || 'chispa') : ''; } catch (e) { return ''; } };
     const how = c => owned(c) ? (eq[c.slot] === c.id ? 'Equipado' : (isOwner() ? 'Dueño: desbloqueado' : 'Desbloqueado')) : c.boss ? 'Derrota al Kraken (' + c.boss + (c.boss > 1 ? ' veces' : ' vez') + ')' : 'Premio al azar cada 50 kills';
     function build() {
       D.innerHTML = '<div class="box"><div class="pv"><canvas></canvas><div class="an"></div><div class="info"></div></div><div class="lst"><div class="hd"><h2>COSMÉTICOS</h2><span class="cnt"></span><button class="b" id="cosx" type="button">Listo</button></div><div class="tabs"></div><div class="gr"></div></div></div>';
@@ -183,7 +185,7 @@
       cv.addEventListener('pointermove', e => { if (down) { rot += (e.clientX - lx) * .012; lx = e.clientX; } });
       cv.addEventListener('pointerup', () => { down = false; yawDrag = 0; cv.style.cursor = 'grab'; });
       try { if (WP.rr) WP.rr.dispose(); } catch (e) { } WP.ok = null; WP.rr = null; WP.key = ''; WP.scene = null; WP.model = null;
-      if (wpInit()) { if (!WP.raf) { WP.t0 = performance.now(); WP.last = 0; WP.raf = requestAnimationFrame(wpFrame); } }
+      WP.born = performance.now(); WP.s0 = null; if (wpInit()) { if (!WP.raf) { WP.t0 = performance.now(); WP.last = 0; WP.raf = requestAnimationFrame(wpFrame); } }
       refresh();
     }
     function refresh() {
@@ -194,17 +196,17 @@
       D.querySelector('.info').innerHTML = h;
       D.querySelector('.cnt').textContent = CAT.filter(owned).length + ' de ' + CAT.length + ' desbloqueados' + (isOwner() ? ' · dueño' : '');
       D.querySelector('.tabs').innerHTML = TABS.map(([k, n]) => '<button type="button" data-tab="' + k + '" class="' + (k === tab ? 'on' : '') + '">' + n + '</button>').join('');
-      D.querySelector('.gr').innerHTML = list.map(c => { const ok = owned(c), on = eq[c.slot] === c.id; return '<button type="button" class="it' + (ok ? '' : ' lock') + (on ? ' on' : '') + (c.id === selId ? ' sel' : '') + '" data-id="' + c.id + '"><span class="sw" style="background:' + SLOT_COL[c.slot] + '"></span><b>' + c.n + '</b><small>' + (tab === 'all' ? SLOT_NAME[c.slot] + ' · ' : '') + how(c) + '</small></button>'; }).join('');
-      D.querySelectorAll('.it').forEach(b => b.addEventListener('click', () => { selId = +b.dataset.id; refresh(); }));
+      D.querySelector('.gr').innerHTML = list.map((c, ci) => { const ok = owned(c), on = eq[c.slot] === c.id; return '<button type="button" style="--i:' + ci + ';--sc:' + SLOT_COL[c.slot] + '" class="it' + (ok ? '' : ' lock') + (on ? ' on' : '') + (c.id === selId ? ' sel' : '') + '" data-id="' + c.id + '"><span class="sw" style="background:' + SLOT_COL[c.slot] + '"></span><i class="ico">' + icoSlot(c.slot) + '</i><b>' + c.n + '</b><small>' + SLOT_NAME[c.slot] + (ok ? '' : ' · ' + how(c)) + '</small></button>'; }).join('');
+      D.querySelectorAll('.it').forEach(b => b.addEventListener('click', () => { selId = +b.dataset.id; WP.pop = performance.now(); refresh(); }));
       D.querySelectorAll('[data-an]').forEach(b => b.addEventListener('click', () => { anim = b.dataset.an; refresh(); }));
-      D.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; refresh(); }));
+      D.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; D.classList.add('abre'); clearTimeout(D._ab); D._ab = setTimeout(() => D.classList.remove('abre'), 900); refresh(); }));
       const eqb = D.querySelector('#coseq'); if (eqb) eqb.onclick = () => { const c = byId(selId); if (!c || !owned(c)) return; if (eq[c.slot] === c.id) delete eq[c.slot]; else eq[c.slot] = c.id; save(); refresh(); };
       const cl = D.querySelector('#cosclr'); if (cl) cl.onclick = () => { eq = {}; save(); refresh(); };
       if (WP.ok && WP.fl) mountFor(WP.fl, previewIds());
     }
     const paint = build;
-    function openPanel() { if (G.state !== 'play') return; if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) { } } panelOn = true; window.__uiOpen = true; D.classList.add('on'); selId = 0; build(); }
-    function closePanel() { panelOn = false; window.__uiOpen = false; D.classList.remove('on'); try { if (WP.rr) WP.rr.dispose(); } catch (e) { } WP.ok = null; WP.rr = null; WP.fl = null; D.innerHTML = ''; }
+    function openPanel() { if (G.state !== 'play') return; if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) { } } panelOn = true; window.__uiOpen = true; D.classList.remove('out'); D.classList.add('on', 'abre'); clearTimeout(D._ab); D._ab = setTimeout(() => D.classList.remove('abre'), 1400); selId = 0; build(); }
+    function closePanel() { if (!panelOn) return; panelOn = false; window.__uiOpen = false; D.classList.add('out'); setTimeout(() => { if (panelOn) return; D.classList.remove('on', 'out'); try { if (WP.rr) WP.rr.dispose(); } catch (e) { } WP.ok = null; WP.rr = null; WP.fl = null; D.innerHTML = ''; }, 180); }
     D.addEventListener('click', e => { if (e.target === D) closePanel(); });
     addEventListener('keydown', e => { if (panelOn && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closePanel(); } }, true);
     function injectBtn() {

@@ -17,7 +17,7 @@
 <!-- Google AdSense: verificacion del sitio y anuncios para juegos (adBreak). Los anuncios automaticos quedan APAGADOS en AdSense: los lugares los decide js/ui/anuncios.js -->
 <script async data-ad-frequency-hint="60s" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3852843220372937" crossorigin="anonymous"></script>
 <script>window.adsbygoogle=window.adsbygoogle||[];window.adBreak=window.adConfig=function(o){adsbygoogle.push(o);};</script>
-<script>if(!/^(localhost|127\.|\[::1\])/.test(location.hostname)||/[?&]csp=1/.test(location.search))document.write("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com https://www.gstatic.com https://apis.google.com https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.google.com https://*.doubleclick.net https://*.googleadservices.com https://*.adtrafficquality.google https://fundingchoicesmessages.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: data: https:; connect-src 'self' https://163-176-41-73.sslip.io https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://www.gstatic.com https://*.googlesyndication.com https://*.google.com https://*.doubleclick.net https://*.adtrafficquality.google https://fundingchoicesmessages.google.com wss: ws: blob: data:; frame-src 'self' https://calgame.firebaseapp.com https://accounts.google.com https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://fundingchoicesmessages.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests\">");</script>
+<script>if(!/^(localhost|127\.|\[::1\])/.test(location.hostname)||/[?&]csp=1/.test(location.search))document.write("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com https://www.gstatic.com https://apis.google.com https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.google.com https://*.doubleclick.net https://*.googleadservices.com https://*.adtrafficquality.google https://fundingchoicesmessages.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: data: https:; connect-src 'self' https://playerdb.co https://163-176-41-73.sslip.io https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://www.gstatic.com https://*.googlesyndication.com https://*.google.com https://*.doubleclick.net https://*.adtrafficquality.google https://fundingchoicesmessages.google.com wss: ws: blob: data:; frame-src 'self' https://calgame.firebaseapp.com https://accounts.google.com https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://fundingchoicesmessages.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests\">");</script>
 <meta name="referrer" content="no-referrer">
 <meta property="og:type" content="website"><meta property="og:site_name" content="CalFight"><meta property="og:title" content="CalFight — Juego de Peleas Anime 3D Online">
 <meta property="og:description" content="Peleas anime en una ciudad de bloques destructible. Elige tu peleador, rompe edificios y juega con tus amigos. Gratis, en el navegador.">
@@ -49,12 +49,19 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Bungee&family=Chakra+Petch:wght@400;600;700&display=swap">
 
 <!-- Estilos modulares del juego -->
-<link rel="stylesheet" href="css/style.css?v=7.8">
+<link rel="stylesheet" href="css/style.css?v=8.0">
 <link rel="stylesheet" href="css/mobile.css?v=6.8">
-<link rel="stylesheet" href="css/cuentas.css?v=3">
-<link rel="stylesheet" href="css/perfil.css?v=3">
-<link rel="stylesheet" href="css/zzz_menu.css?v=2">
-<link rel="stylesheet" href="css/tema_bg.css?v=5">
+<link rel="stylesheet" href="css/cuentas.css?v=5">
+<link rel="stylesheet" href="css/perfil.css?v=4">
+<link rel="stylesheet" href="css/zzz_menu.css?v=3">
+<link rel="stylesheet" href="css/tema_bg.css?v=9">
+<link rel="stylesheet" href="css/ui_boceto.css?v=35">
+<link rel="stylesheet" href="css/perfil_efectos.css?v=6">
+<link rel="stylesheet" href="css/opciones_boceto.css?v=1">
+<link rel="stylesheet" href="css/personajes_boceto.css?v=2">
+<link rel="stylesheet" href="css/hud_boceto.css?v=5">
+<link rel="stylesheet" href="css/emotes_boceto.css?v=3">
+<link rel="stylesheet" href="css/cosmeticos_boceto.css?v=4">
 
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -98,13 +105,15 @@
 <!-- ==================================================================== -->
 <!-- PANTALLA DE CARGA SUPER ARTÍSTICA ANIME (Makoto Shinkai / Pastel Ghibli)-->
 <!-- ==================================================================== -->
-<div id="loading-screen" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="15" aria-label="Cargando CalFight">
+<div id="loading-screen" class="ld-puerta" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="15" aria-label="Cargando CalFight">
   <canvas id="ld-sky"></canvas>
   <div class="ld-sun"></div>
   <div class="ld-cubes"><i style="--s:10px;--x:0%;--y:35%;--c:#ffd400;--d:9s;--l:-0.5s"></i><i style="--s:13px;--x:37%;--y:14%;--c:#5fd8ff;--d:10s;--l:-1.2s"></i><i style="--s:16px;--x:74%;--y:43%;--c:#8ecae6;--d:10s;--l:-1.9s"></i><i style="--s:19px;--x:15%;--y:22%;--c:#bfeaff;--d:11s;--l:-2.8s"></i><i style="--s:22px;--x:52%;--y:51%;--c:#9fb4ff;--d:11s;--l:-3.8s"></i><i style="--s:25px;--x:89%;--y:30%;--c:#ffd400;--d:12s;--l:-4.9s"></i><i style="--s:12px;--x:30%;--y:9%;--c:#5fd8ff;--d:12s;--l:-6.2s"></i><i style="--s:15px;--x:67%;--y:38%;--c:#8ecae6;--d:9s;--l:-4.2s"></i><i style="--s:18px;--x:8%;--y:17%;--c:#bfeaff;--d:10s;--l:-5.3s"></i><i style="--s:21px;--x:45%;--y:46%;--c:#9fb4ff;--d:10s;--l:-6.5s"></i><i style="--s:24px;--x:82%;--y:25%;--c:#ffd400;--d:11s;--l:-7.8s"></i><i style="--s:11px;--x:23%;--y:54%;--c:#5fd8ff;--d:11s;--l:-9.2s"></i><i style="--s:14px;--x:60%;--y:33%;--c:#8ecae6;--d:12s;--l:-10.7s"></i><i style="--s:17px;--x:1%;--y:12%;--c:#bfeaff;--d:12s;--l:-12.4s"></i><i style="--s:20px;--x:38%;--y:41%;--c:#9fb4ff;--d:9s;--l:-7.9s"></i><i style="--s:23px;--x:75%;--y:20%;--c:#ffd400;--d:10s;--l:-9.4s"></i></div>
   <div class="ld-shell">
     <div class="ld-logo"><img src="assets/calfight_logo.png" alt="CalFight"></div>
     <div class="ld-tag">PELEAS ANIME · CIUDAD DE BLOQUES</div>
+    <button type="button" id="ld-comenzar" class="ld-comenzar">COMENZAR <b>▸</b></button>
+    <div class="ld-aviso">Haz clic para empezar · se activa el sonido</div>
     <h2 class="ld-title">CARGANDO<span><i>.</i><i>.</i><i>.</i></span></h2>
     <div class="ld-bar"><div id="loading-bar-fill" style="width:15%"></div></div>
     <div class="ld-meta"><span id="loading-status">Invocando el mundo de bloques...</span><span id="loading-pct">15%</span></div>
@@ -120,36 +129,39 @@ for(var L=0;L<2;L++){B.forEach(function(b,i){var k=L?1:.62,bh=b.h*k,by=H-bh-(L?0
 addEventListener('resize',function(){seed();draw()});seed();draw()})();
 </script>
 <div id="loading-flash"></div>
+<script>
+// Puerta de inicio: logo + COMENZAR. El clic es el permiso del navegador para el sonido; recién ahí se ve la carga.
+// (Los archivos se siguen bajando por detrás mientras tanto, así la espera es más corta.) game.js espera este clic en LOADER.finish.
+(function(){
+  var ls=document.getElementById('loading-screen'), b=document.getElementById('ld-comenzar');
+  if(/[?&](test=1|editor=1)|notitle/i.test(location.search+location.hash)||!ls||!b){ if(ls) ls.classList.remove('ld-puerta'); window.__cfComenzo=true; return; }
+  window.__cfComenzo=false;
+  function go(){
+    if(window.__cfComenzo) return; window.__cfComenzo=true;
+    try{ var j=window.CF_AUDIO_JUEGO; if(j){ j.init(); if(j.AC&&j.AC.state==='suspended') j.AC.resume(); } }catch(e){}
+    try{ var r=window.CF_SONIDO_UI&&CF_SONIDO_UI.renderTodo(); Promise.resolve(r).then(function(){ setTimeout(function(){ try{ CF_SONIDO_UI.tocar('cargaEntra'); }catch(e){} },30); }); }catch(e){}
+    ls.classList.remove('ld-puerta'); ls.classList.add('ld-arranca');
+    window.dispatchEvent(new Event('cf-comenzar'));
+  }
+  b.addEventListener('click',go);
+  addEventListener('keydown',function(e){ if(!window.__cfComenzo&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); go(); } });
+  setTimeout(function(){ try{ b.focus({preventScroll:true}); }catch(e){} },300);
+})();
+</script>
 
 <script>
-// Animación fluida de precarga mientras descargan los scripts pesados de red
+// Barra de la carga antes de que corra game.js: cuenta los scripts del juego que YA se descargaron de verdad (0 → 15 %).
+// Desde ahí la maneja LOADER en game.js con las fases reales (cargaReal).
 (function(){
-  var p = 15;
-  var bar = document.getElementById('loading-bar-fill');
-  var pct = document.getElementById('loading-pct');
-  var status = document.getElementById('loading-status');
-  var steps = [
-    { target: 35, text: "Despertando la ciudad de bloques..." },
-    { target: 60, text: "Cargando peleadores y animaciones 3D..." },
-    { target: 82, text: "Sintonizando shaders y auras cel-shaded..." },
-    { target: 94, text: "Preparando escenario anime..." }
-  ];
-  var sIdx = 0;
-  window.__artBootTimer = setInterval(function() {
-    if (window.__loaderReady) { clearInterval(window.__artBootTimer); return; }
-    var cur = bar ? parseFloat(bar.style.width) || 0 : 0;
-    if (cur > p) { p = cur; }                               // el juego ya avanzó más: este temporizador no la hace retroceder
-    if (sIdx < steps.length) {
-      if (p < steps[sIdx].target) {
-        p += 1.8;
-        if (bar) bar.style.width = p.toFixed(0) + '%';
-        if (pct) pct.textContent = p.toFixed(0) + '%';
-        if (status && steps[sIdx].text && cur <= p - 1.8) status.textContent = steps[sIdx].text;
-      } else {
-        sIdx++;
-      }
-    }
-  }, 90);
+  var bar=document.getElementById('loading-bar-fill'), pct=document.getElementById('loading-pct'), status=document.getElementById('loading-status');
+  window.__artBootTimer=setInterval(function(){
+    if(window.__loaderReady||window.__cfJuegoCorre){ clearInterval(window.__artBootTimer); return; }
+    var srcs=[].slice.call(document.querySelectorAll('script[src]')).map(function(s){ return s.src.split('?')[0]; });   // se recuentan: el HTML sigue llegando
+    var hechos={}; (performance.getEntriesByType?performance.getEntriesByType('resource'):[]).forEach(function(e){ hechos[e.name.split('?')[0]]=1; });
+    var n=srcs.filter(function(s){ return hechos[s]; }).length, p=srcs.length?15*n/srcs.length:0;
+    if(bar) bar.style.width=p.toFixed(0)+'%'; if(pct) pct.textContent=p.toFixed(0)+'%';
+    if(status) status.textContent='Descargando el juego '+n+'/'+srcs.length+'...';
+  },100);
 })();
 </script>
 
@@ -180,6 +192,7 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
     <button class="chip" id="bookbtn" type="button" title="Guía de combate (K)" aria-label="Guía de combate"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 4.5C4 3.7 4.7 3 5.5 3H11v16H5.5c-.6 0-1 .2-1.5.5V4.5zM13 3h5.5c.8 0 1.5.7 1.5 1.5v15c-.5-.3-.9-.5-1.5-.5H13V3zM4 21h7v-.2c0-.4-.3-.8-.8-.8H5.5c-.8 0-1.5.4-1.5 1zm9 0h7c0-.6-.7-1-1.5-1h-4.7c-.5 0-.8.4-.8.8v.2z"/></svg><span>Guía</span> <b id="bookkbd">K</b></button>
   </div>
   <canvas id="minimap" width="432" height="432" aria-label="Minimapa"></canvas>
+  <div id="mmframe" aria-hidden="true"><i>MAPA</i><em>N</em></div>
   <div id="combo"><b id="combon">0</b><small id="combolbl">GOLPES</small><div id="combodmg"><span id="combodmg-total">0 DAÑO</span><em id="combodmg-last">+0</em></div></div>
   <div id="feed"></div>
   <div id="vitals">
@@ -226,17 +239,27 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
   <div class="tlogo"><img src="assets/calfight_logo.png" alt="CalFight"><p id="tchar"></p></div><div id="tsun"></div>
   <button type="button" id="title-fullscreen" class="mobile-fullscreen">⛶ Pantalla completa</button>
   <button type="button" id="tplay">▶ JUGAR</button>
-  <button type="button" id="tscene">CAMBIAR ESCENA ⟳</button><button type="button" id="tset">⚙ AJUSTES</button><button type="button" id="acctbtn" aria-label="Tu cuenta"><span class="ab-bg"></span><img class="ab-av" alt="" src="assets/calfight_icon.png"><span class="ab-t"><b>INICIAR SESIÓN</b><small>CREÁ TU CUENTA</small></span></button><div id="tspeed"></div>
+  <button type="button" id="tscene">CAMBIAR ESCENA ⟳</button><button type="button" id="tset">⚙ AJUSTES</button><button type="button" id="tamigos">♧ AMIGOS</button><button type="button" id="acctbtn" aria-label="Tu cuenta"><span class="ab-bg"></span><img class="ab-av" alt="" src="assets/calfight_icon.png"><span class="ab-t"><b>INICIAR SESIÓN</b><small>CREÁ TU CUENTA</small></span></button><div id="tspeed"></div>
   <div id="tmodal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="tm-title">
     <div class="tm-box">
       <button type="button" class="tm-x" id="tm-x" aria-label="Cerrar">✕</button>
       <h2 id="tm-title">JUGAR</h2>
-      <div id="tm-home" class="tm-view">
+      <div id="tm-home" class="tm-view tm-mode-grid">
+        <button type="button" class="tm-art-card" id="tm-solo">
+          <div class="tm-art-bg tm-art-solo"><img src="assets/ui/card_solo.png" alt="" onerror="this.style.display='none'"></div>
+          <div class="tm-art-info"><b>JUGAR SOLO</b><small>Peleá contra bots</small></div>
+        </button>
+        <button type="button" class="tm-art-card" id="tm-multi">
+          <div class="tm-art-bg tm-art-multi"><img src="assets/ui/card_multi.png" alt="" onerror="this.style.display='none'"></div>
+          <div class="tm-art-info"><b>MULTIJUGADOR</b><small>Sala global, públicas o con amigos</small></div>
+        </button>
+      </div>
+      <div id="tm-multi-v" class="tm-view hidden">
         <button type="button" class="tm-big" id="tm-global"><b>SALA GLOBAL</b><small>Entra directo a una partida en línea con gente de todo el mundo</small></button>
-        <button type="button" class="tm-big" id="tm-solo"><b>JUGAR SOLO</b><small>Peleá contra bots</small></button>
         <button type="button" class="tm-big" id="tm-pub"><b>SALAS PÚBLICAS</b><small>Entrá a una sala con más gente</small></button>
         <button type="button" class="tm-big cf-beta-only" id="tm-join"><b>ENTRAR CON CÓDIGO</b><small>Escribe el código de una sala y mira quién la creó antes de entrar</small></button>
         <button type="button" class="tm-big" id="tm-new"><b>CREAR SALA</b><small>Privada con tus amigos o pública para todos</small></button>
+        <div class="tm-row"><button type="button" class="tm-sec" data-tmback>← Volver</button></div>
       </div>
       <div id="tm-solo-v" class="tm-view hidden">
         <div class="tm-field"><label for="tm-nbots">Rivales <output id="tm-nbots-o">5</output></label><input id="tm-nbots" type="range" min="1" max="9" value="5"></div>
@@ -277,7 +300,7 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
       <h1 class="logo"><img src="assets/calfight_logo.png" alt="CalFight"></h1>
       <nav class="tabs" aria-label="Menú">
         <button type="button" class="on" data-tab="sel">AGENTES</button>
-        <button type="button" data-tab="cfg">SKIN Y SALA</button>
+        <button type="button" data-tab="cfg">SKIN</button>
       </nav>
       <button type="button" id="invbtn" class="hidden">INVITAR ▸</button>
       <button type="button" id="acctbtn2">👤 CUENTA</button>
@@ -285,7 +308,7 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
         <button type="button" id="devtoggle" class="devbtn" aria-haspopup="true" aria-expanded="false">🛠 HERRAMIENTAS ▾</button>
         <div id="devpop" class="hidden" role="menu">
           <button type="button" id="viewbtn" role="menuitem">SALA DE CINEMÁTICAS ▸</button>
-          <button type="button" id="feb" role="menuitem">EDITOR DE EXPRESIONES ▸</button>
+          <button type="button" id="feb" role="menuitem" class="hidden" hidden>EDITOR DE EXPRESIONES ▸</button>
           <button type="button" id="animedbtn" role="menuitem">EDITOR DE ANIMACIONES ▸</button>
           <button type="button" id="mapedbtn" role="menuitem">EDITOR DE MAPA ▸</button>
           <button type="button" id="audedbtn" role="menuitem">EDITOR DE AUDIO ▸</button>
@@ -314,7 +337,7 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
       <div id="zzz-roster-pills" role="navigation" aria-label="Abrir detalles">
         <button type="button" class="zzz-mode-pill" data-open="base"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 13h4v8H3v-8zm7-6h4v14h-4V7zm7-4h4v18h-4V3z"/></svg>Base</button>
         <button type="button" class="zzz-mode-pill" data-open="skills"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2l2.4 7.4h7.6l-6.1 4.5 2.3 7.4L12 16.8l-6.2 4.5 2.3-7.4L2 9.4h7.6z"/></svg>Habilidades</button>
-        <button type="button" class="zzz-mode-pill" data-open="skin"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 12c2.7 0 5-2.3 5-5s-2.3-5-5-5-5 2.3-5 5 2.3 5 5 5zm0 2c-3.3 0-10 1.7-10 5v3h20v-3c0-3.3-6.7-5-10-5z"/></svg>Skin y Sala</button>
+        <button type="button" class="zzz-mode-pill" data-open="skin"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 12c2.7 0 5-2.3 5-5s-2.3-5-5-5-5 2.3-5 5 2.3 5 5 5zm0 2c-3.3 0-10 1.7-10 5v3h20v-3c0-3.3-6.7-5-10-5z"/></svg>Skin</button>
       </div>
       <div class="zzz-id-row">
         <i id="crank">S</i>
@@ -352,9 +375,9 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
           <div class="zzz-base-quick">
             <div class="zq-txt">
               <strong id="zzz-mode-summary">Contra Bots · 5 rivales · Meta 10 K.O.</strong>
-              <small>Personaliza tu skin PNG, tu apodo o arma una sala en línea.</small>
+              <small>Pon la skin de tu cuenta de Minecraft o sube un PNG.</small>
             </div>
-            <button type="button" class="zzz-ghost-btn" id="zzz-go-skin">Skin y Sala ▸</button>
+            <button type="button" class="zzz-ghost-btn" id="zzz-go-skin">Skin ▸</button>
           </div>
         </div>
       </div>
@@ -369,22 +392,68 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
 
     <section class="mpanel hidden" id="tab-cfg">
       <p id="touchnote" class="hidden">En celular: usá el joystick y arrastrá la pantalla para mirar. Recomendamos jugar en horizontal.</p>
-      <div class="zzz-panel-card">
-        <div class="zzz-card-kicker"><span>APARIENCIA Y JUGADOR</span><span>MINECRAFT SKIN</span></div>
-        <div class="field"><label for="pname-in">Tu nombre</label><input id="pname-in" type="text" maxlength="16" value="Jugador"></div>
-        <div class="field" style="margin-top:6px">
-          <span class="flabel">Tu skin de Minecraft</span>
-          <div class="skinrow">
-            <canvas id="skinprev" class="px" width="8" height="8"></canvas>
-            <button class="btn" id="skinbtn" type="button">Subir skin PNG</button>
-            <button class="btn hidden" id="skinreset" type="button">Quitar</button>
-            <input id="skinfile" type="file" accept="image/png" class="hidden">
-            <small id="skinmsg">PNG de 64×64 o 64×32. Se pone sobre el peleador elegido.</small>
+      <div class="zzz-panel-card skn-card">
+        <div class="zzz-card-kicker"><span>TU SKIN</span><span>MINECRAFT</span></div>
+        <div class="skn-wrap">
+          <div class="skn-stage">
+            <canvas id="skinbody" class="px" width="16" height="32" aria-label="Vista de tu skin"></canvas>
+            <span class="skn-tag" id="skintag">SKIN DEL PELEADOR</span>
           </div>
+          <div class="skn-side">
+            <label class="flabel" for="mcname">Usuario de Minecraft</label>
+            <div class="skn-search">
+              <canvas id="skinprev" class="px" width="8" height="8"></canvas>
+              <input id="mcname" type="text" maxlength="40" placeholder="Ej: Notch" autocomplete="off" spellcheck="false">
+              <button class="btn skn-go" id="mcgo" type="button">Buscar</button>
+            </div>
+            <small class="skn-hint">Escribe tu nombre de Minecraft (Java) o pega el enlace de tu perfil de NameMC.</small>
+            <div class="skn-recent" id="mcrecent" aria-label="Skins recientes"></div>
+            <div class="skn-actions">
+              <a class="btn skn-namemc hidden" id="mcnamemc" target="_blank" rel="noopener noreferrer">Ver en NameMC ↗</a>
+              <button class="btn" id="skinbtn" type="button">Subir PNG</button>
+              <button class="btn hidden" id="skinreset" type="button">Quitar</button>
+              <input id="skinfile" type="file" accept="image/png" class="hidden">
+            </div>
+            <small id="skinmsg" role="status">La skin se pone sobre el peleador que elijas.</small>
+          </div>
+        </div>
+        <div class="field skn-name"><label for="pname-in">Tu nombre en la partida</label><input id="pname-in" type="text" maxlength="16" value="Jugador"></div>
+      </div>
+
+      <div class="zzz-panel-card ojo-card">
+        <div class="zzz-card-kicker"><span>OJOS ANIMADOS</span><span id="ojo-badge">SIN OJOS</span></div>
+        <div class="seg3" id="ojotipo" role="radiogroup" aria-label="Tipo de ojos">
+          <button type="button" data-alto="0" class="on">SIN OJOS</button>
+          <button type="button" data-alto="1">STEVE · 1×</button>
+          <button type="button" data-alto="2">ALEX · 2×</button>
+        </div>
+        <small class="skn-hint" id="ojo-hint">Elige el tamaño de los ojos de tu skin: Steve tiene ojos de 1 píxel de alto y Alex de 2.</small>
+        <div id="ojoed" class="hidden">
+          <div class="ojo-ed">
+            <canvas id="ojocv" width="256" height="256" aria-label="Cara para pintar los ojos"></canvas>
+            <div class="ojo-tools">
+              <div class="ojo-leg"><span><i class="lg-ceja"></i>Cejas</span><span><i class="lg-blanco"></i>Blanco del ojo</span><span><i class="lg-pupila"></i>Pupila</span></div>
+              <label class="flabel" for="ojocol">Color del pincel</label>
+              <div class="ojo-pincel"><input type="color" id="ojocol" value="#ffffff"><button type="button" class="btn" id="ojogoma" title="Borra la ceja (solo cejas)">Goma</button></div>
+              <div class="ojo-pal" id="ojopal" aria-label="Colores de tu skin"></div>
+              <label class="flabel" for="ojolid">Color del párpado (piel)</label>
+              <input type="color" id="ojolid" value="#c89a7a">
+              <label class="chk"><input id="ojosim" type="checkbox" checked><span>Simetría (pinta los dos ojos a la vez)</span></label>
+              <div class="ojo-pincel"><button type="button" class="btn" id="ojolimpia" title="Pinta del color de la piel lo que queda de los ojos dibujados en la skin">Borrar ojos de la textura</button><button type="button" class="btn" id="ojoauto">Copiar de la skin</button></div>
+            </div>
+          </div>
+          <small class="skn-hint">Los cuadros marcados son los ojos 3D; el resto pinta la textura de la cara (úsalo para borrar los ojos viejos de tu skin). Al pasar el ratón por aquí, la cámara se acerca a la cara para que veas cómo queda.</small>
         </div>
       </div>
 
-      <div class="zzz-panel-card">
+      <div class="zzz-panel-card outf-card">
+        <div class="zzz-card-kicker"><span>MIS OUTFITS</span><span id="outf-count">0 / 12</span></div>
+        <div class="outf-grid" id="outfits"></div>
+        <div class="outf-save"><input id="outfname" type="text" maxlength="20" placeholder="Nombre del outfit"><button class="btn" id="outfsave" type="button">Guardar outfit</button></div>
+        <small class="skn-hint" id="outf-msg">Guarda tu skin actual (con sus ojos) para ponértela con un clic.</small>
+      </div>
+
+      <div class="zzz-panel-card hidden" id="cfg-sala" hidden>
         <div class="zzz-card-kicker"><span>MODO DE PARTIDA</span><span id="zzz-cfg-badge">ARENA</span></div>
         <div class="field"><span class="flabel">Modo</span><div class="seg2" id="modesel"><button type="button" class="on" data-mode="bots">CONTRA BOTS</button><button type="button" data-mode="mp">CON AMIGOS</button></div></div>
         <div class="field"><span class="flabel">Escenario</span><div class="seg2" id="arenasel"><button type="button" class="on" data-arena="plaza">PLAZA BATTLEGROUNDS</button><button type="button" data-arena="city">CIUDAD AURORA</button></div></div>
@@ -399,7 +468,7 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
           <div class="field"><label for="nbots">Rivales <output id="nbots-o">5</output></label><input id="nbots" type="range" min="1" max="9" value="5"></div>
           <div class="field"><label for="lvl">Nivel de los bots <output id="lvl-o">5 · Peleador</output></label><input id="lvl" type="range" min="1" max="10" step="1" value="5"></div>
           <label class="chk"><input id="auto" type="checkbox" checked><span>Auto-equilibrio<small>Si vas ganando muy fácil los bots suben de nivel; si perdés seguido, bajan (hasta 3 niveles).</small></span></label>
-          <div class="field"><label>Calidad gráfica (si va lento, bájala)</label><select class="gfxsel" aria-label="Calidad gráfica"><option value="auto">Auto (recomendado)</option><option value="ultra">Ultra (PC potente)</option><option value="0">Alta</option><option value="1">Media</option><option value="2">Baja</option><option value="3">Mínima</option><option value="4">Ultra baja (PC muy modesta)</option><option value="custom">Personalizada</option></select></div>
+          <div class="field"><label>Calidad gráfica (si va lento, bájala)</label><select class="gfxsel" aria-label="Calidad gráfica"><option value="auto">Auto (recomendado)</option><option value="pcdx" class="opt-pcdx" style="display:none" hidden>PC DirectX (Cinematográfico Ultra)</option><option value="comp">Competitivo (Máx. FPS, nítido)</option><option value="ultra">Ultra (PC potente)</option><option value="0">Alta</option><option value="1">Media</option><option value="2">Baja</option><option value="3">Mínima</option><option value="4">Ultra baja (PC muy modesta)</option><option value="custom">Personalizada</option></select></div>
           <div class="field"><label for="goalsel">Meta de K.O.</label><select id="goalsel"><option>5</option><option selected>10</option><option>20</option></select></div>
         </div>
       </div>
@@ -422,7 +491,7 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
     <div id="zzz-bottom-tabs" role="tablist" aria-label="Secciones de agente">
       <button type="button" class="on" data-ztab="base" role="tab">Base</button>
       <button type="button" data-ztab="skills" role="tab">Habilidades</button>
-      <button type="button" data-ztab="skin" role="tab">Skin y Sala</button>
+      <button type="button" data-ztab="skin" role="tab">Skin</button>
     </div>
   </div>
 
@@ -517,6 +586,11 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
           <input id="volume-voices" data-volume="voices" type="range" min="0" max="100" step="1" value="100">
           <small>Las voces de los personajes. La música baja mientras hablan.</small>
         </div>
+        <div class="field audio-field">
+          <label for="volume-ui">Interfaz <output id="volume-ui-value" for="volume-ui">100%</output></label>
+          <input id="volume-ui" data-volume="ui" type="range" min="0" max="100" step="1" value="100">
+          <small>Clics, ventanas, transiciones y sonidos de los menús.</small>
+        </div>
         <div class="audio-actions">
           <button type="button" id="music-toggle" aria-pressed="true">Música activada</button>
           <button type="button" id="audio-reset">Restablecer volúmenes</button>
@@ -528,7 +602,9 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
           <label for="pause-quality">Preajuste general</label>
           <select id="pause-quality" class="gfxsel" aria-label="Calidad gráfica">
             <option value="auto">Auto (detecta tu equipo y se adapta)</option>
-            <option value="ultra">Ultra (PC potente: sombras 2048, nitidez retina, más efectos)</option>
+            <option value="pcdx" class="opt-pcdx" style="display:none" hidden>PC DirectX (Cinematográfico: ACES Filmic, sombras 2048, anisotropía 16x)</option>
+            <option value="comp">Competitivo (Máx. FPS: 100% nítido, sin bloom ni sombras)</option>
+            <option value="ultra">Ultra (PC potente: sombras 1536, nitidez retina, más efectos)</option>
             <option value="0">Alta (Estilo Anime Completo)</option>
             <option value="1">Media (Equilibrada)</option>
             <option value="2">Baja (Rápida, sin sombras)</option>
@@ -538,6 +614,17 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
           </select>
           <small class="set-note">Auto elige según tu equipo y, si va lento en plena pelea, primero recorta distancia y efectos (sin tirones) antes de bajar de nivel.</small>
           <small class="set-note" id="gfx-hw" style="opacity:.85"></small>
+        </div>
+        <div class="field hidden" id="pc-dx-box">
+          <label for="gfx-dx-api">API Gráfica de PC (DirectX)</label>
+          <div style="display:flex;gap:8px;align-items:center">
+            <select id="gfx-dx-api" style="flex:1">
+              <option value="dx12">DirectX 12 (Moderno · WebGPU/D3D12)</option>
+              <option value="dx11">DirectX 11 (Clásico · Máxima compatibilidad)</option>
+            </select>
+            <button type="button" id="gfx-dx-apply" class="btn" style="padding:6px 12px;white-space:nowrap">Aplicar y reiniciar</button>
+          </div>
+          <small class="set-note" id="gfx-dx-status">Solo disponible en la versión PC (.exe).</small>
         </div>
         <div class="field">
           <label for="gfx-style">Estilo Visual (Gráficos)</label>
@@ -684,6 +771,7 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
         <label class="chk"><input id="hud-hide-all" type="checkbox"><span>Ocultar toda la interfaz (Modo limpio / Cine)<small>Esconde todas las barras, botones y textos de la pantalla durante la pelea.</small></span></label>
         <label class="chk"><input id="opt-mm" type="checkbox" checked><span>Mostrar Minimapa<small>Mapa de la ciudad y la costa arriba a la derecha.</small></span></label>
         <div class="field"><label for="mm-zoom">Zoom del minimapa <output id="mm-zoom-o">2.0×</output></label><input id="mm-zoom" type="range" min="1" max="3" step="0.25" value="2"></div>
+        <label class="chk"><input id="opt-reducir" type="checkbox"><span>Reducir animaciones<small>Transiciones y entradas de menú casi instantáneas (para quien se marea o prefiere menos movimiento).</small></span></label>
         <label class="chk"><input id="opt-fps" type="checkbox"><span>Mostrar contador de FPS<small>Cuadros por segundo arriba a la derecha (también con F2).</small></span></label>
         <label class="chk"><input id="hud-vitals" type="checkbox" checked><span>Mostrar barra de vida y despertar<small>Retrato, nombre, salud y barra de ulti abajo a la izquierda.</small></span></label>
         <label class="chk"><input id="hud-skills" type="checkbox" checked><span>Mostrar barra de habilidades<small>Casillas 1–4 y Despertar abajo a la derecha.</small></span></label>
@@ -730,7 +818,7 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
         <button type="button" data-hour="6.5">Amanecer</button><button type="button" data-hour="12">Día</button><button type="button" data-hour="17.8">Atardecer</button><button type="button" data-hour="23">Noche</button>
       </div>
       <label class="wx-time" for="wx-hour">Hora <input id="wx-hour" type="range" min="0" max="23.95" step=".05" value="11"></label>
-      <label class="wx-check"><input type="checkbox" id="wx-cycle" checked> Ciclo de día y noche <small>8 minutos</small></label>
+      <label class="wx-check"><input type="checkbox" id="wx-cycle" checked> Ciclo de día y noche <small>20 minutos</small></label>
       <div class="wx-grid">
         <label for="wx-weather">Clima<select id="wx-weather"><option value="auto">Cambiante</option><option value="clear">Despejado</option><option value="cloudy">Nublado</option><option value="rain">Lluvia</option><option value="storm">Tormenta eléctrica</option><option value="drizzle">Llovizna</option><option value="fog">Neblina</option><option value="densefog">Niebla densa</option><option value="wind">Viento</option><option value="snow">Nieve</option><option value="blizzard">Ventisca</option></select></label>
         <label for="wx-quality">Lluvia<select id="wx-quality"><option value="full">Completa</option><option value="light">Ligera</option></select></label>
@@ -755,34 +843,41 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
 <!-- ==================================================================== -->
 <!-- Librerías de motor 3D y red (Locales para juego 100% offline)        -->
 <!-- ==================================================================== -->
-<script defer src="lib/three.min.js?v=6.8"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./lib/three/three.module.min.js",
+    "three/webgpu": "./lib/three/three.webgpu.min.js",
+    "three/tsl": "./lib/three/three.tsl.min.js",
+    "three/addons/": "./lib/three/addons/"
+  }
+}
+</script>
+<script type="module" src="lib/three_bridge.js?v=3"></script>
+<script defer src="js/ui/transiciones.js?v=20"></script>
+<script defer src="js/ui/opciones_rango.js?v=1"></script>
+<script defer src="js/ui/sonidos_ui.js?v=4"></script>
 <script defer src="js/texturas.js?v=1"></script>
-<script defer src="lib/CopyShader.js?v=6.8"></script>
-<script defer src="lib/LuminosityHighPassShader.js?v=6.8"></script>
-<script defer src="lib/EffectComposer.js?v=6.8"></script>
-<script defer src="lib/RenderPass.js?v=6.8"></script>
-<script defer src="lib/ShaderPass.js?v=6.8"></script>
-<script defer src="lib/UnrealBloomPass.js?v=6.8"></script>
 <script defer src="lib/mqtt.min.js?v=6.8"></script>
 
 <!-- ==================================================================== -->
 <!-- Módulos de gráficos y renderizado 3D (js/graficos/)                  -->
 <!-- ==================================================================== -->
-<script defer src="js/graficos/motor_escena.js?v=7"></script>
-<script defer src="js/graficos/materiales_peleador.js?v=3"></script>
+<script defer src="js/graficos/motor_escena.js?v=8"></script>
+<script defer src="js/graficos/materiales_peleador.js?v=6"></script>
 <script defer src="js/graficos/escenario_ulti.js?v=2"></script>
-<script defer src="js/graficos/efectos_combate.js?v=26"></script>
-<script defer src="js/graficos/rendimiento.js?v=4"></script>
-<script defer src="js/graficos/calidad_post.js?v=14"></script>
+<script defer src="js/graficos/efectos_combate.js?v=27"></script>
+<script defer src="js/graficos/rendimiento.js?v=11"></script>
+<script defer src="js/graficos/calidad_post.js?v=20"></script>
 
 <!-- ==================================================================== -->
 <!-- Scripts modulares del juego                                          -->
 <!-- ==================================================================== -->
 <script defer src="js/physics.js?v=7.7"></script>
 <script defer src="js/destruction.js?v=7.4"></script>
-<script defer src="js/animations.js?v=7.51"></script>
-<script defer src="js/personajes.js?v=8.24"></script>
-<script defer src="js/habilidades.js?v=7.56"></script>
+<script defer src="js/animations.js?v=7.58"></script>
+<script defer src="js/personajes.js?v=8.31"></script>
+<script defer src="js/habilidades.js?v=7.78"></script>
 <script defer src="personajes/soru/personaje.js?v=3"></script>
 <script defer src="personajes/soru/habilidades.js?v=4"></script>
 <script defer src="personajes/frann/personaje.js?v=3"></script>
@@ -791,8 +886,8 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
 <script defer src="personajes/berpol/habilidades.js?v=2"></script>
 <script defer src="js/emote_list.js?v=4"></script>
 <script defer src="js/roblox_emotes.js?v=4"></script>
-<script defer src="js/emotes.js?v=10"></script>
-<script defer src="js/cosmetics.js?v=3"></script>
+<script defer src="js/emotes.js?v=12"></script>
+<script defer src="js/cosmetics.js?v=5"></script>
 <script defer src="js/bbmodelos.js?v=5"></script>
 <script defer src="js/sonidos.js?v=1"></script>
 <script defer src="js/mini.js?v=3"></script>
@@ -800,54 +895,61 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
 <script defer src="js/abismo.js?v=16"></script>
 <script defer src="js/ranking.js?v=1"></script>
 <script defer src="js/owner.js?v=4"></script>
-<script defer src="js/disco.js?v=7"></script>
+<script defer src="js/disco.js?v=8"></script>
 <script defer src="js/mapas.js?v=5"></script>
 <script defer src="personajes/javi/Accesorios/capucha/capucha.js?v=1"></script>
-<script defer src="js/capucha.js?v=5"></script>
+<script defer src="js/capucha.js?v=6"></script>
+<script defer src="js/accesorios.js?v=5"></script>
+<script defer src="personajes/javi/Accesorios/lentes/accesorio.js?v=4"></script>
+<script defer src="personajes/redbird/Accesorios/visor/accesorio.js?v=2"></script>
+<script defer src="personajes/redbird/Accesorios/chaqueta/accesorio.js?v=2"></script>
+<script defer src="personajes/gato/Accesorios/corona/accesorio.js?v=1"></script>
+<script defer src="personajes/gato/Accesorios/capa/accesorio.js?v=1"></script>
 <script defer src="js/titulo.js?v=11"></script>
 <script defer src="js/carga_partida.js?v=5"></script>
 <script defer src="config/servidor.js?v=3"></script>
 <script defer src="config/anuncios.js?v=2"></script>
 <script defer src="js/ui/anuncios.js?v=2"></script>
-<script defer src="js/ambiente.js?v=1"></script>
+<script defer src="js/ambiente.js?v=2"></script>
 <!-- partes del juego separadas de game.js (cada una es una fábrica que game.js crea en su lugar) -->
 <script defer src="js/ui/ventanitas.js?v=1"></script>
-<script defer src="js/ui/minimapa.js?v=4"></script>
+<script defer src="js/ui/minimapa.js?v=5"></script>
 <script defer src="js/editores/exportar_roblox.js?v=2"></script>
 <script defer src="js/editores/editor_mapa.js?v=8"></script>
 <script defer src="js/editores/editor_audio.js?v=4"></script>
 <script defer src="js/modos/voley.js?v=1"></script>
 <script defer src="js/editores/editor_animaciones.js?v=2"></script>
 <script defer src="js/editores/editor_expresiones.js?v=1"></script>
-<script defer src="js/graficos/armas.js?v=2"></script>
+<script defer src="js/graficos/armas.js?v=8"></script>
 <script defer src="js/graficos/manchas_anime.js?v=1"></script>
 <script defer src="js/graficos/vfx_rbx_datos.js?v=1"></script>
 <script defer src="js/graficos/emisor_rbx.js?v=6"></script>
-<script defer src="js/graficos/vfx_tsb.js?v=3"></script>
+<script defer src="js/graficos/vfx_tsb.js?v=5"></script>
 <script defer src="js/graficos/jesuluto_ulti_clip.js?v=2"></script>
 <script defer src="js/graficos/jesuluto_glitch.js?v=1"></script>
 <script defer src="js/graficos/jesuluto_fx.js?v=7"></script>
 <script defer src="js/graficos/despertar_fx.js?v=1"></script>
 <script defer src="js/graficos/aura_aaa.js?v=3"></script>
 <script defer src="js/graficos/vfx_3d_anime.js?v=2"></script>
-<script defer src="js/graficos/expresiones.js?v=1"></script>
-<script defer src="js/clima/atmosfera.js?v=5"></script>
+<script defer src="js/graficos/expresiones.js?v=6"></script>
+<script defer src="js/clima/atmosfera.js?v=8"></script>
 <script defer src="js/combate/destello_negro.js?v=3"></script>
 <script defer src="js/combate/secuencias.js?v=16"></script>
 <script defer src="js/combate/intro_entrada.js?v=3"></script>
 <script defer src="js/mundo/vida_marina.js?v=1"></script>
-<script defer src="js/mundo/cartel_mall.js?v=7"></script>
-<script defer src="js/mundo/ciudad_pro.js?v=9"></script>
-<script defer src="js/mundo/ciudad_aurora_bg.js?v=17"></script>
+<script defer src="js/mundo/cartel_mall.js?v=11"></script>
+<script defer src="js/mundo/ciudad_pro.js?v=11"></script>
+<script defer src="js/mundo/ciudad_aurora_bg.js?v=21"></script>
 <script defer src="js/mundo/arena_pruebas.js?v=4"></script>
 <script defer src="js/mundo/cameos_playa.js?v=1"></script>
-<script defer src="js/red/cuentas_social.js?v=1"></script>
-<script defer src="js/ui/musica_ambiente.js?v=6"></script>
-<script defer src="js/ui/selector.js?v=2"></script>
+<script defer src="js/red/cuentas_social.js?v=9"></script>
+<script defer src="js/ui/musica_ambiente.js?v=61"></script>
+<script defer src="js/ui/selector.js?v=4"></script>
 <script defer src="js/ui/visor_cinematicas.js?v=1"></script>
 <script defer src="js/ui/libro_habilidades.js?v=1"></script>
 <script defer src="js/audio/sfx_anime.js?v=3"></script>
-<script defer src="js/game.js?v=15.17"></script>
+<script defer src="js/graficos/guante_loki.js?v=3"></script>
+<script defer src="js/game.js?v=15.48"></script>
 
 <noscript><main style="padding:24px;max-width:720px;margin:auto;color:#f3f4f8;font-family:sans-serif"><h1>CalFight — Juego de Peleas Anime 3D Online</h1><p>Pelea en una ciudad de bloques destructible gratis desde tu navegador, en solitario contra bots o multijugador con amigos en <a href="https://calfight.vercel.app/">calfight.vercel.app</a>.</p></main></noscript>
 <div id="gamever" aria-hidden="true">v1.17.1</div>

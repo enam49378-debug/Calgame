@@ -182,7 +182,7 @@ window.CF_GRAFICOS.crearMotorEscena = function crearMotorEscena(dep = {}) {
   // Sombreado por bandas y color con más saturación, también cuando se desactiva el posprocesado.
   // Corte transparente (como en los juegos de vista isométrica): lo que queda entre la cámara y el jugador se disuelve con trama,
   // así las paredes y techos de los edificios no tapan al personaje ni obligan a acercar la cámara.
-  const CITY_GRAD=(()=>{const t=new THREE.DataTexture(new Uint8Array([75,135,195,245]),4,1,THREE.LuminanceFormat);t.minFilter=t.magFilter=THREE.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;return t;})();
+  const CITY_GRAD=(()=>{const t=new THREE.DataTexture(new Uint8Array([75,135,195,245]),4,1,THREE.RedFormat);t.minFilter=t.magFilter=THREE.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;return t;})();
   const CITY_CUT={cam:{value:new THREE.Vector3()},pl:{value:new THREE.Vector3()},on:{value:0}};
   const CUT_GLSL=`
     if(uCutOn>.5){
@@ -307,12 +307,16 @@ window.CF_GRAFICOS.crearMotorEscena = function crearMotorEscena(dep = {}) {
   }
 
   const HEMI = scene.children.find(o => o.isHemisphereLight);
-  function skyFollow(apoc = 0, night = 0) {
+  // dinamico: el cielo del clima (js/clima/atmosfera.js: degradé, sol, nubes, estrellas, atardecer) está dibujándose.
+  // Antes este domo fijo de día se pintaba ENCIMA de ese cielo: arriba siempre se veía azul de día, aunque fuera de noche.
+  function skyFollow(apoc = 0, night = 0, dinamico = false) {
+    skyDome.visible = !dinamico;
+    if (dinamico) return;
     const x = camera.position.x, z = camera.position.z;
     skyDome.position.set(x, 0, z);
     // (antes el domo crecia con el cielo rojo de Redbird y pasaba del plano lejano de la camara: se veia un disco rojo cortado. Ahora no cambia de tamano)
     skyDome.scale.setScalar(1);
-    skyMat.color.setHex(night > .5 ? 0xffffff : 0xffffff).lerp(_c.set(0x7a1010), apoc * .78);
+    skyMat.color.setHex(0xffffff).lerp(_c.set(0x1b2450), night * .85).lerp(_c.set(0x7a1010), apoc * .78);   // de noche se oscurece poco a poco
   }
 
   return {

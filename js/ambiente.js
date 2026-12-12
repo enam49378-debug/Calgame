@@ -33,6 +33,7 @@
   };
 
   const CANALES = ['rain', 'cloud', 'fog', 'snow', 'wind'];
+  const VELOCIDAD_HORA = .02;   // horas del juego por segundo real
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const round = v => Math.round(v * 1000) / 1000;
   const mapaValido = m => (Object.prototype.hasOwnProperty.call(CICLOS, m) ? m : 'A');
@@ -107,8 +108,10 @@
     function advance(s, dt, players = [], hazards = true) {
       dt = clamp(Number.isFinite(dt) ? dt : 0, 0, 60);
       s.t += dt; s.elapsed += dt;
-      if (s.cycle) s.hour = (s.hour + dt * .05) % 24;
-      const p = PRESETS[kind(s)], blend = 1 - Math.exp(-dt * .28);
+      // un día completo dura 20 minutos reales (antes 8: el atardecer pasaba en medio minuto)
+      if (s.cycle) s.hour = (s.hour + dt * VELOCIDAD_HORA) % 24;
+      // el clima cambia de a poco (~25 s para llegar casi entero; antes ~10 s: la lluvia aparecía de golpe)
+      const p = PRESETS[kind(s)], blend = 1 - Math.exp(-dt * .11);
       for (const k of CANALES) s[k] += (p[k] - s[k]) * blend;
       s.wet = clamp(s.wet + dt * (s.rain > .1 ? s.rain * .035 : s.snow > .2 ? .003 : -.008), 0, 1);
       if (hazards) {
@@ -176,5 +179,5 @@
     return { presets: PRESETS, buildings, create, hash, kind, command, sheltered, surfaceAt, warn, advance, warm, snapshot, parse };
   }
 
-  return { crear, PRESETS, CICLOS };
+  return { crear, PRESETS, CICLOS, VELOCIDAD_HORA };
 });

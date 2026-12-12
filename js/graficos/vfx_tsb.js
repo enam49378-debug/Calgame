@@ -26,6 +26,8 @@ window.CF_GRAFICOS.crearVfxTsb = function crearVfxTsb(D) {
   // ---------- paletas (bandas de color del cel-shading: borde, medio, núcleo) ----------
   const PAL = {
     tsb:  { rim: '#ff2d6f', mid: '#ff7ad1', core: '#bff7ff', hot: '#ffffff', fire: '#ff5a2a', fire2: '#ffc04a', ink: '#2a0f2e', smoke: '#5b5470', smoke2: '#8a83a3' },
+    redbird: { rim: '#ff1e3c', mid: '#ff6a5a', core: '#ffe2d6', hot: '#ffffff', fire: '#ff5a2a', fire2: '#ffc04a', ink: '#2a0a10', smoke: '#54464b', smoke2: '#857579' },
+    gato: { rim:'#1fd16a', mid:'#3ddc84', core:'#d8ffe8', hot:'#ffffff', fire:'#ffd54f', fire2:'#fff3c4', ink:'#06220f', smoke:'#3f4a44', smoke2:'#6f7c74' },
     javi: { rim: '#1d6dff', mid: '#38c8ff', core: '#c9fbff', hot: '#ffffff', fire: '#ffb21e', fire2: '#fff07a', ink: '#0b1a3a', smoke: '#46546e', smoke2: '#7f8daa' },
   };
 

@@ -1,11 +1,15 @@
-/* Habilidad 2: Rebote Táctico (Disparo Óptico con Rebote + Extensor + Variante Aérea + Triángulo Mortal) · personaje: redbird · movimiento: rbRicochet */
+/* Habilidad 2: Rebote Táctico · personaje: redbird · movimiento: rbRicochet
+   Dispara al piso y el láser rebota abierto en abanico de 3 rayos (el del centro busca al rival); el que recibe el central
+   queda marcado y un segundo rayo lo atrae hacia Redbird. Todo lo que toca deja Quemaduras.
+   En el aire: dispara en picada, el impacto deja un anillo de brasas y los rayos salen hacia arriba.
+   Variante de muerte "Triángulo Mortal": lo encierra en un triángulo de rebotes y el último lo corta en dos por la cintura. */
 CF.mover('rbRicochet', function (f, o) {
   const col = o.color || RB_COL;
   const dmg = o.dmg || 11.5;
   const inAir = !f.onGround && (f.pos.y - groundAt(f.pos.x, f.pos.z)) >= 1.1;
 
   let b1Done = false, b2Done = false, b3Done = false, firedAir = false;
-  let bGroundPt = null, lockTg = null, pullDir = null;
+  let bGroundPt = null, lockTg = null, pullDir = null, lados = null, lados2 = false;
   let finActive = false, finTg = null, finT0 = 0, finCenter = null, finDir = null;
   let finS1 = false, finS2 = false, finS3 = false, finPause = false, finShot = false;
   let finCamPos = null, finCamLook = null;
@@ -77,7 +81,6 @@ CF.mover('rbRicochet', function (f, o) {
     act.postPose = (_a, _t, dt2) => { if (finActive) syncFinVictim(Math.max(0, _t - finT0), dt2); };
     grabVictimStart(f, tg, 'habilidad_2_finisher_victima', 2.4);
     startCam();
-    popText(chestOf(tg), '¡TRIÁNGULO MORTAL!', '#ff5a7a', 24);
   };
 
   if (inAir) {
@@ -105,16 +108,18 @@ CF.mover('rbRicochet', function (f, o) {
             : new V3(f.pos.x + F.x * 6.5, groundAt(f.pos.x + F.x * 6.5, f.pos.z + F.z * 6.5, f.pos.y + .5), f.pos.z + F.z * 6.5);
           rbOpticLaser(orig, bankPt, .24, col, .24);
           rbScorchCrater(bankPt, col, 2.3);
+          for (let i = 0; i < 7; i++) { const an = i / 7 * TAU; rbSurco(f, new V3(bankPt.x + Math.cos(an) * 1.6, bankPt.y, bankPt.z + Math.sin(an) * 1.6), col); }
           rbPlayOpticSfx('snap', bankPt, .95);
           const hitPt = tg && tg.alive ? chestOf(tg) : bankPt.clone().add(new V3(F.x * 5, 2.5, F.z * 5));
           later(.08, () => {
             rbOpticLaser(bankPt.clone().add(new V3(0, .2, 0)), hitPt, .26, '#ff5a7a', .24);
-            animeHitFlare(hitPt, F, col, { heavy: true, size: 2.2 });
+            for (const sd of [-1, 1]) { const R = new V3(-F.z, 0, F.x).multiplyScalar(sd * 3.2); rbOpticLaser(bankPt.clone().add(new V3(0, .2, 0)), hitPt.clone().add(R).add(new V3(0, 1.2, 0)), .16, col, .2); }
+            rbGolpe(hitPt, true);
             if (!f.remote) {
               for (const g of enemiesOf(f)) {
                 if (!g.alive || g.iframes > 0) continue;
                 if (chestOf(g).distanceTo(hitPt) < 2.6 + (g.hitR || 0) || segDist(chestOf(g), bankPt, hitPt) < 1.35) {
-                  applyHit(f, g, { dmg: dmg * .9, kb: 4, up: 8.5, stun: .9, guardBreak: false, dir: F, color: col, hitstop: .06, shake: .28 });
+                  if (applyHit(f, g, { dmg: dmg * .9, kb: 4, up: 8.5, stun: .9, guardBreak: false, dir: F, color: col, hitstop: .06, shake: .28 }) === true) rbQuemar(g, 1);
                 }
               }
             }
@@ -185,16 +190,17 @@ CF.mover('rbRicochet', function (f, o) {
           finShot = true;
           const tgSnap = finTg;
           releaseFin();
-          rbOpticLaser(orig, vc, .56, col, .36);
-          rbOpticLaser(orig, vc, .22, '#ffffff', .36);
+          { const R0 = new V3(-F0.z, 0, F0.x), a = vc.clone().addScaledVector(R0, -2.4), b = vc.clone().addScaledVector(R0, 2.4);   // el último rebote cruza de lado a lado a la altura de la cintura
+            rbOpticLaser(pTop, a, .3, col, .3); rbOpticLaser(a, b, .5, col, .36); rbOpticLaser(a, b, .2, '#ffffff', .36); }
           if (tgSnap && tgSnap.alive) {
             rbScorchCrater(tgSnap.pos, col, 3.8);
             if (typeof VFX3D !== 'undefined') {
               VFX3D.sonicCone3D(orig, F0, col, { scale: 1.75, dur: .42 });
               VFX3D.awakenBurst3D(vc, col, { scale: 1.15, dur: .70 });
             }
-            animeImpactSequence(col);
-            applyHit(f, tgSnap, { dmg: 22, kb: 36, up: 12.5, ragdoll: 2.0, guardBreak: true, noRC: true, otg: true, dir: F0, color: col, hitstop: .10, shake: .58, sound: 'm1_4' });
+            rbImpacto(tgSnap && tgSnap.pos ? chestOf(tgSnap) : f.pos.clone().add(new V3(0, 1, 0)));
+            rbCorteMitad(tgSnap, F0, col);
+            applyHit(f, tgSnap, { dmg: Math.max(22, tgSnap.hp * 3), kb: 0, up: 0, ragdoll: 0, guardBreak: true, noRC: true, otg: true, dir: F0, color: col, hitstop: .12, shake: .58, sound: 'm1_4' });
             rbPlayOpticSfx('cannon', vc, 1.0);
             if (f.isPlayer) { impactFrame(col, .11); screenFlash(.20); camWarp(.80, 1); G.slowT = Math.max(G.slowT || 0, .24); }
           }
@@ -220,14 +226,22 @@ CF.mover('rbRicochet', function (f, o) {
         const start = bGroundPt ? bGroundPt.clone().add(new V3(0, .18, 0)) : front(f, 3.5, .2);
         const hitPt = lockTg && lockTg.alive ? chestOf(lockTg) : start.clone().add(new V3(F.x * 9, 1.3, F.z * 9));
         rbOpticLaser(start, hitPt, .28, '#ff5a7a', .26);
-        animeHitFlare(hitPt, F, col, { heavy: false, size: 2.0 });
+        rbGolpe(hitPt, false);
+        // abanico: dos rayos más, abiertos ±24°, que pegan a los demás que estén en el cono
+        lados = [];
+        for (const sd of [-1, 1]) {
+          const base = hitPt.clone().sub(start), an = sd * .42, c = Math.cos(an), s2 = Math.sin(an);
+          const dir2 = new V3(base.x * c - base.z * s2, base.y, base.x * s2 + base.z * c);
+          const pEnd = start.clone().add(dir2.setLength(Math.max(7, base.length())));
+          rbOpticLaser(start, pEnd, .18, col, .24); lados.push(pEnd);
+        }
         rbPlayOpticSfx('snap', hitPt, .95);
 
         if (!f.remote) {
           for (const g of enemiesOf(f)) {
             if (!g.alive || g.iframes > 0) continue;
             if (chestOf(g).distanceTo(hitPt) < 2.2 + (g.hitR || 0) || segDist(chestOf(g), start, hitPt) < 1.35) {
-              if (!g.isBoss && g.hp <= 16.0 && !g.blocking) {
+              if (!g.isBoss && g.hp <= rbUmbralRemate(g, 16) && !g.blocking) {
                 if (g.ragdoll > 0) g.ragdoll = 0;
                 const res = applyHit(f, g, { dmg: Math.max(.15, Math.min(1.5, g.hp * .3)), stun: 2.2, kb: 0, up: 0, guardBreak: true, otg: true, dir: F, color: col, hitstop: .05, shake: .24 });
                 if (res === true && g.alive) {
@@ -237,7 +251,7 @@ CF.mover('rbRicochet', function (f, o) {
                   return;
                 }
               }
-              applyHit(f, g, { dmg: dmg * .45, stun: .9, kb: 2, up: 2.5, dir: F, color: col, hitstop: .045, shake: .22 });
+              if (applyHit(f, g, { dmg: dmg * .45, stun: .9, kb: 2, up: 2.5, dir: F, color: col, hitstop: .045, shake: .22 }) === true) rbQuemar(g, 1);
               lockTg = g;
               break;
             }
@@ -245,6 +259,15 @@ CF.mover('rbRicochet', function (f, o) {
         }
       }
 
+      if (b2Done && !lados2 && lados) {   // los rayos del costado pegan a los que no recibieron el central
+        lados2 = true;
+        if (!f.remote) for (const pEnd of lados) for (const g of enemiesOf(f)) {
+          if (!g.alive || g.iframes > 0 || g === lockTg) continue;
+          if (segDist(chestOf(g), bGroundPt || f.pos, pEnd) < 1.2 + (g.hitR || 0)) {
+            if (applyHit(f, g, { dmg: dmg * .35, stun: .6, kb: 3, up: 3.5, dir: F, color: col, hitstop: .03, shake: .18 }) === true) rbQuemar(g, 1);
+          }
+        }
+      }
       if (!b3Done && t >= .54) {
         b3Done = true;
         const fromPt = lockTg && lockTg.alive ? chestOf(lockTg) : front(f, 10, 1.3);
@@ -262,8 +285,8 @@ CF.mover('rbRicochet', function (f, o) {
           for (const g of enemiesOf(f)) {
             if (!g.alive || g.iframes > 0) continue;
             if (g === lockTg || chestOf(g).distanceTo(fromPt) < 2.5 + (g.hitR || 0)) {
-              applyHit(f, g, { dmg: dmg * .55, stun: 1.05, kb: 10.5, up: 2.0, dir: pullDir, guardBreak: false, color: col, hitstop: .06, shake: .28 });
-              animeHitFlare(chestOf(g), pullDir, '#ffffff', { heavy: true, size: 2.3 });
+              if (applyHit(f, g, { dmg: dmg * .55, stun: 1.05, kb: 10.5, up: 2.0, dir: pullDir, guardBreak: false, color: col, hitstop: .06, shake: .28 }) === true) rbQuemar(g, 1);
+              rbGolpe(chestOf(g), true);
             }
           }
         }

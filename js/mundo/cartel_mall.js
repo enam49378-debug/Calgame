@@ -51,6 +51,7 @@ const MALL_BB = {
   ],
   current: 0,
   prev: 0,
+  nextIdx: 1,
   timer: 5.5,
   transT: 0,
   transDur: 0.65,
@@ -75,17 +76,19 @@ function pickNextMallSlide() {
 const VIDEO_EXT = /\.(mp4|webm|mov|m4v)(\?|$)/i, GIF_EXT = /\.gif(\?|$)/i;
 function cargarImagen(sl) {
   const im = new Image();
-  im.onload = () => { sl.img = im; sl.loaded = true; MALL_BB.lastDraw = 0; };
-  im.onerror = () => { sl.loaded = false; };
+  im.onload = () => { sl.img = im; sl.loaded = true; sl.loading = false; MALL_BB.lastDraw = 0; };
+  im.onerror = () => { sl.loaded = false; sl.loading = false; };
   im.src = sl.src;
 }
 function cargarMallSlide(sl) {
+  if (!sl || sl.loaded || sl.loading) return;
+  sl.loading = true;
   if (VIDEO_EXT.test(sl.src)) {
     const v = document.createElement('video');
-    v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
+    v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'metadata';
     v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
-    v.addEventListener('loadeddata', () => { sl.vid = v; sl.loaded = true; MALL_BB.lastDraw = 0; });
-    v.addEventListener('error', () => { sl.loaded = false; });
+    v.addEventListener('loadeddata', () => { sl.vid = v; sl.loaded = true; sl.loading = false; MALL_BB.lastDraw = 0; });
+    v.addEventListener('error', () => { sl.loaded = false; sl.loading = false; });
     v.src = sl.src;
     return;
   }
@@ -103,7 +106,7 @@ function cargarMallSlide(sl) {
         frames.push({ bmp: await createImageBitmap(image), t0: total, ms }); total += ms; image.close();
       }
       dec.close();
-      sl.frames = frames; sl.totalMs = total; sl.loaded = true; MALL_BB.lastDraw = 0;
+      sl.frames = frames; sl.totalMs = total; sl.loaded = true; sl.loading = false; MALL_BB.lastDraw = 0;
     }).catch(() => cargarImagen(sl));
     return;
   }
@@ -138,10 +141,11 @@ function mediaMallSlide(sl) {
 
 function initMallBillboard() {
   if (MALL_BB.root) return;
-  const W = 1024, H = 512;
+  const W = 512, H = 256;
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d');
+  ctx.setTransform(0.5, 0, 0, 0.5, 0, 0);
   MALL_BB.canvas = cv;
   MALL_BB.ctx = ctx;
 
@@ -151,8 +155,10 @@ function initMallBillboard() {
   MALL_BB.texture = tex;
   MALL_BB.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
 
-  // Carga previa: imágenes, GIF/WebP animados (cuadros con ImageDecoder) y videos
-  MALL_BB.slides.forEach(cargarMallSlide);
+  // Carga bajo demanda: solo el anuncio actual + precarga del siguiente (evita descargar los 30 memes de golpe)
+  MALL_BB.nextIdx = pickNextMallSlide();
+  cargarMallSlide(MALL_BB.slides[MALL_BB.current]);
+  cargarMallSlide(MALL_BB.slides[MALL_BB.nextIdx]);
   playMallSlide(MALL_BB.current);
 
   // Estructura 3D montada sobre el muro perimetral noroeste de la Plaza Battlegrounds (x: -26, y: 5.2, z: -52)
@@ -244,6 +250,10 @@ function initMallBillboard() {
   screenB.position.set(0, 7.4, 0.32);
   screenB.rotation.y = 0;
   root.add(screenB);
+
+  root.updateMatrixWorld(true);
+  if (window.CF_PERF && window.CF_PERF.fusionarEstaticos) window.CF_PERF.fusionarEstaticos(root);
+  root.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; });
 
   // Colisión para permitir caminar sobre la pasarela o el marco encima del muro noroeste
   COL.push({ x: -26, z: -52, hx: 7.8, hz: 1.6, y0: 5.2, h: 16.9 });
@@ -464,7 +474,7 @@ function renderMallBillboardCanvas() {
   ctx.fillStyle = '#f4f6fa';
   ctx.font = 'bold 16px sans-serif';
   ctx.textAlign = 'left';
-  const tw = ctx.measureText(MALL_BB.tickerText).width;
+  const tw = MALL_BB.tickerW || (MALL_BB.tickerW = ctx.measureText(MALL_BB.tickerText).width || 1200);
   const off = (MALL_BB.tickerX % tw);
   ctx.fillText(MALL_BB.tickerText, 155 + off, 495);
   ctx.fillText(MALL_BB.tickerText, 155 + off + tw, 495);
@@ -489,7 +499,10 @@ function updateMallBillboard(dt) {
     MALL_BB.timer -= dt;
     if (MALL_BB.timer <= 0) {
       MALL_BB.prev = MALL_BB.current;
-      MALL_BB.current = pickNextMallSlide();
+      MALL_BB.current = (MALL_BB.nextIdx != null && MALL_BB.slides[MALL_BB.nextIdx]) ? MALL_BB.nextIdx : pickNextMallSlide();
+      cargarMallSlide(MALL_BB.slides[MALL_BB.current]);
+      MALL_BB.nextIdx = pickNextMallSlide();
+      cargarMallSlide(MALL_BB.slides[MALL_BB.nextIdx]);
       playMallSlide(MALL_BB.current);
       MALL_BB.transitioning = true;
       MALL_BB.transT = 0;
@@ -510,7 +523,8 @@ function updateMallBillboard(dt) {
   if (distSq > 72900) return; // Más de 270 unidades de distancia
 
   const now = performance.now();
-  const minInterval = MALL_BB.transitioning ? 28 : (distSq > 22500 ? 90 : 45);
+  const lowPc = window.CF_PERF && window.CF_PERF.STATE && window.CF_PERF.STATE.nivel >= 3;
+  const minInterval = lowPc ? 420 : (MALL_BB.transitioning ? 65 : (distSq > 10000 ? 180 : 95));
   if (now - MALL_BB.lastDraw >= minInterval) {
     MALL_BB.lastDraw = now;
     renderMallBillboardCanvas();
@@ -521,7 +535,7 @@ function updateMallBillboard(dt) {
   window.CF_CARTEL = {
     MALL_BB,
     agregar(sl) { MALL_BB.slides.push(sl); cargarMallSlide(sl); return MALL_BB.slides.length - 1; },
-    mostrar(i) { MALL_BB.prev = MALL_BB.current; MALL_BB.current = i; MALL_BB.transitioning = false; MALL_BB.timer = duracionMallSlide(MALL_BB.slides[i] || {}); playMallSlide(i); MALL_BB.lastDraw = 0; },
+    mostrar(i) { MALL_BB.prev = MALL_BB.current; MALL_BB.current = i; cargarMallSlide(MALL_BB.slides[i]); MALL_BB.transitioning = false; MALL_BB.timer = duracionMallSlide(MALL_BB.slides[i] || {}); playMallSlide(i); MALL_BB.lastDraw = 0; },
   };
   return { MALL_BB, initMallBillboard, updateMallBillboard };
 };

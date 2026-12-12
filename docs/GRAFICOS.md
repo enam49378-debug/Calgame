@@ -86,3 +86,23 @@ Cada partícula es un objeto liviano fuera de la escena; al final de `update()` 
 ### CalFight.exe (`tools/launcher/CalFight.cs`, C# .NET Framework)
 Abre Chrome/Edge en modo app con flags de rendimiento: sin vsync ni tope de cuadros (el juego se limita solo a 240 si el jugador no eligió límite), GPU dedicada en laptops, sin lista negra de GPU, rasterización por GPU, sin frenado en segundo plano y sin ahorro de energía. Compilar:
 `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /optimize+ /out:CalFight.exe /win32icon:assets\icon.ico /r:System.Windows.Forms.dll /r:Microsoft.CSharp.dll /r:System.Core.dll tools\launcher\CalFight.cs`
+
+## Clima y ciclo día/noche (`js/clima/atmosfera.js` + `js/ambiente.js`)
+
+- **El cielo es dinámico.** `js/ambiente.js` (compartido con el servidor) lleva la hora y el clima de la sala, y `atmosfera.js` los dibuja: cielo con degradé, sol, nubes, estrellas, luna, lluvia, nieve, niebla, viento y rayos.
+  - El domo fijo de `motor_escena.js` (`skyDome`) solo se usa si el cielo del clima está apagado. Antes se dibujaba encima y dejaba el cielo azul de día a toda hora.
+- **Velocidad.** Un día dura 20 minutos reales (`VELOCIDAD_HORA = .02` en `ambiente.js`). El clima llega a su objetivo en ~25 s, y además en pantalla se suaviza un poco más (`ease` en `advanceAtmosphere`).
+- **Cambiar la hora no salta.** `setCityTime(h)` mueve `WX.hour` de inmediato (lo que viaja por la red), pero lo que se ve usa `WX.hourVis`, que avanza siempre hacia adelante como un time-lapse (~8 s) hasta alcanzarla; el reloj del HUD también usa `hourVis`. `setCityTime(h)` ya no apaga el ciclo (solo `setCityTime(h, false)`), y las configuraciones guardadas antes de `v:2` vuelven a tener el ciclo encendido.
+- **El clima en los accesorios.** `js/accesorios.js` (`clima(f)`) toma la dirección del viento de `WX.rainUniforms.uWind` y la fuerza de `WX.wind`: las cadenas se van hacia ese lado con ráfagas, y con lluvia se mojan (`f.accMoj`), así que pesan más y flamean menos. Bajo techo (`WX.roof`) no hay ni viento ni lluvia. La capucha de Javi (`js/capucha.js`) también aletea con el viento.
+  - Si se cambia `ambiente.js`, hay que volver a subir el servidor a Oracle. Si no, en las salas con servidor se sigue usando la velocidad vieja.
+- **Fases del día:**
+  - `day` va de -0,26 a 0,4 de altura del sol.
+  - El atardecer y el amanecer (`sunset`) son rosados y naranjas.
+  - La **hora azul** (`WX.blueHour`) deja el cielo violeta después de la puesta del sol.
+  - La noche es azul y legible: luz de luna, ambiente azul y estrellas de colores con destellos.
+- **Partículas:**
+  - Lluvia según la intensidad: llovizna corta, hilos largos en tormenta, gotas más gruesas cerca de la cámara y brillo con los rayos.
+  - Copos de nieve de 6 puntas que giran y se mecen, desenfocados cerca de la cámara.
+  - Ráfagas de viento estilo anime (`WX.windMesh`), y hojas, o pétalos de sakura en el Valle (`WX.leaves`).
+  - Estrella fugaz en noches despejadas (`WX.shooting`) y destello del rayo sobre las nubes (`uFlash`).
+- **Rendimiento.** Todo baja la cantidad con `wxLite()` (calidad Ligera o preset bajo).

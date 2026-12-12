@@ -1,4 +1,7 @@
-/* Habilidad 3: Furia del Visor (Agarre + Combo Marcial con Cañonazo Carmesí + Ejecución a Quemarropa) · personaje: redbird · movimiento: rbVisorGrab */
+/* Habilidad 3: Furia del Visor · personaje: redbird · movimiento: rbVisorGrab
+   Embestida que agarra al rival, gancho y patada (cada golpe lo quema) y cierra con el "Tajo Visor":
+   el rayo barre en abanico de lado a lado a la altura del pecho y pega a todos los que estén delante.
+   Variante de muerte "Ejecución": lo clava al piso y el rayo lo corta en dos por la cintura. */
 CF.mover('rbVisorGrab', function (f, o) {
   const col = o.color || RB_COL;
   const dmg = o.dmg || 16;
@@ -120,7 +123,6 @@ CF.mover('rbVisorGrab', function (f, o) {
     act.postPose = (_a, _t, dt2) => { if (!finActive && grabTg) alignComboVictim(Math.max(0, _t - comboT0), dt2); };
     grabVictimStart(f, tg, 'habilidad_3_furia_combo_victima', 2.5);
     sfx('an_grab', f.pos);
-    popText(chestOf(tg), '¡FURIA VISOR!', '#ff5a7a', 22);
   };
 
   const enterFinisher = (tg, originPt, dirV) => {
@@ -138,7 +140,6 @@ CF.mover('rbVisorGrab', function (f, o) {
     grabVictimStart(f, tg, 'habilidad_3_finisher_victima', 2.6);
     startCam();
     sfx('an_grab', f.pos);
-    popText(chestOf(tg), '¡EJECUCIÓN!', '#ff2d55', 26);
   };
 
   const act = {
@@ -191,14 +192,15 @@ CF.mover('rbVisorGrab', function (f, o) {
           const vis = rbVisorOrigin(f);
           rbOpticLaser(vis, pImp, .58, col, .42);
           rbOpticLaser(vis, pImp, .24, '#ffffff', .42);
+          { const R0 = new V3(-F0.z, 0, F0.x); rbOpticLaser(pImp.clone().addScaledVector(R0, -1.6).setY(pImp.y + .2), pImp.clone().addScaledVector(R0, 1.6).setY(pImp.y + .2), .4, '#ffffff', .3); }   // tajo que cruza la cintura
           lightColumn(pImp, col, 28, { r: 2.6, dur: .65 });
           rbScorchCrater(pImp, col, 4.6);
           if (typeof VFX3D !== 'undefined') VFX3D.awakenBurst3D(pImp, col, { scale: 1.25, dur: .78 });
-          animeImpactSequence(col);
+          rbImpacto(tgSnap && tgSnap.pos ? chestOf(tgSnap) : f.pos.clone().add(new V3(0, 1, 0)));
           rbPlayOpticSfx('cannon', pImp, 1.0);
           if (tgSnap && tgSnap.alive) {
-            applyHit(f, tgSnap, { dmg: 25, kb: 10, up: 14.5, ragdoll: 2.2, guardBreak: true, noRC: true, otg: true, dir: F0, color: col, hitstop: .11, shake: .65, sound: 'm1_4' });
-            popText(chestOf(tgSnap), '¡QUEMARROPA!', '#ff5a7a', 28);
+            rbCorteMitad(tgSnap, F0, col, { pie: false });
+            applyHit(f, tgSnap, { dmg: Math.max(25, tgSnap.hp * 3), kb: 0, up: 0, ragdoll: 0, guardBreak: true, noRC: true, otg: true, dir: F0, color: col, hitstop: .12, shake: .65, sound: 'm1_4' });
           }
           if (f.isPlayer) { impactFrame(col, .12); screenFlash(.22); camWarp(.88, 1); G.slowT = Math.max(G.slowT || 0, .24); }
         }
@@ -212,10 +214,11 @@ CF.mover('rbVisorGrab', function (f, o) {
           cHook = true;
           sfx('an_hit_mid', f.pos, .95);
           if (grabTg.alive) {
-            animeHitFlare(chestOf(grabTg), F0, col, { size: 1.85 });
+            rbGolpe(chestOf(grabTg));
             if (!f.remote) {
               const safeD = !grabTg.isBoss && grabTg.hp <= 15 ? Math.max(.15, Math.min(2.5, grabTg.hp * .25)) : dmg * .22;
               applyHit(f, grabTg, { dmg: safeD, stun: 2.0, kb: 0, up: 0, otg: true, dir: F0, color: col, hitstop: .045, shake: .24, sound: 'm1_2' });
+              rbQuemar(grabTg, 1);
             }
           }
         }
@@ -223,10 +226,11 @@ CF.mover('rbVisorGrab', function (f, o) {
           cKick = true;
           sfx('an_hit_heavy', f.pos, .95);
           if (grabTg.alive) {
-            animeHitFlare(chestOf(grabTg), F0, '#ff9a3c', { heavy: true, size: 2.2 });
+            rbGolpe(chestOf(grabTg), true);
             if (!f.remote) {
               const safeD = !grabTg.isBoss && grabTg.hp <= 15 ? Math.max(.15, Math.min(2.5, grabTg.hp * .25)) : dmg * .24;
               applyHit(f, grabTg, { dmg: safeD, stun: 2.0, kb: 0, up: 0, otg: true, dir: F0, color: col, hitstop: .05, shake: .28, sound: 'm1_3' });
+              rbQuemar(grabTg, 1);
             }
           }
         }
@@ -248,15 +252,27 @@ CF.mover('rbVisorGrab', function (f, o) {
           releaseTarget();
           const vis = rbVisorOrigin(f);
           const tgtPt = tgSnap && tgSnap.alive ? chestOf(tgSnap) : front(f, 3.6, 1.3);
-          rbOpticLaser(vis, tgtPt, .50, col, .36);
-          rbOpticLaser(vis, tgtPt, .20, '#ffffff', .36);
-          rbScorchCrater(tgtPt, col, 3.4);
+          // Tajo Visor: el rayo barre en abanico (de derecha a izquierda) a la altura del pecho
+          const R0 = new V3(-F0.z, 0, F0.x), alto = vis.y - .25;
+          for (let i = 0; i <= 8; i++) {
+            const an = (-1 + i / 4) * 1.05, dirA = F0.clone().multiplyScalar(Math.cos(an)).addScaledVector(R0, Math.sin(an));
+            const pA = new V3(f.pos.x + dirA.x * 6.5, alto, f.pos.z + dirA.z * 6.5);
+            later(i * .022, () => { rbOpticLaser(rbVisorOrigin(f), pA, i === 4 ? .5 : .3, col, .2); if (i % 2 === 0) emit(pA.x, pA.y, pA.z, rand(-3, 3), rand(1, 4), rand(-3, 3), '#ff6a2a', .2, .3, .4); });
+          }
+          later(.1, () => rbOpticLaser(rbVisorOrigin(f), tgtPt, .22, '#ffffff', .3));
+          ringAt(new V3(f.pos.x, alto, f.pos.z), col, 6.5, .3, 'flat');
           if (typeof VFX3D !== 'undefined') VFX3D.sonicCone3D(vis, F0, col, { scale: 1.65, dur: .40 });
-          rbPlayOpticSfx('cannon', tgtPt, 1.0);
-          if (tgSnap && tgSnap.alive && !f.remote) {
-            const wasAlive = tgSnap.alive;
-            applyHit(f, tgSnap, { dmg: dmg * .54, kb: 26, up: 8.5, ragdoll: 1.65, guardBreak: true, otg: true, dir: F0, color: col, hitstop: .09, shake: .52, sound: 'm1_4' });
-            if (wasAlive && !tgSnap.alive) animeImpactSequence(col);
+          rbPlayOpticSfx('cannon', tgtPt, 1.0); rbPlayOpticSfx('snap', f.pos, .8);
+          if (!f.remote) {
+            const wasAlive = !!(tgSnap && tgSnap.alive);
+            if (tgSnap && tgSnap.alive) { applyHit(f, tgSnap, { dmg: dmg * .54, kb: 22, up: 6.5, ragdoll: 1.65, guardBreak: true, otg: true, dir: F0, color: col, hitstop: .09, shake: .52, sound: 'm1_4' }); rbQuemar(tgSnap, 2); }
+            if (wasAlive && !tgSnap.alive) rbImpacto(tgSnap && tgSnap.pos ? chestOf(tgSnap) : f.pos.clone().add(new V3(0, 1, 0)));
+            for (const g of enemiesOf(f)) {   // los demás que estén delante, dentro del abanico
+              if (g === tgSnap || !g.alive || g.iframes > 0) continue;
+              const dx = g.pos.x - f.pos.x, dz = g.pos.z - f.pos.z, d = Math.hypot(dx, dz);
+              if (d > 6.8 + (g.hitR || 0) || Math.abs(g.pos.y - f.pos.y) > 2.2 || (dx * F0.x + dz * F0.z) / (d || 1) < Math.cos(1.1)) continue;
+              if (applyHit(f, g, { dmg: dmg * .4, kb: 12, up: 4, stun: .6, guardBreak: false, dir: new V3(dx, 0, dz).normalize(), color: col, hitstop: .05, shake: .3 }) === true) rbQuemar(g, 1);
+            }
           }
         }
         return;
@@ -269,7 +285,7 @@ CF.mover('rbVisorGrab', function (f, o) {
           for (const g of enemiesOf(f)) {
             if (!g.alive || g.isBoss || g.iframes > 0 || Math.abs(g.pos.y - f.pos.y) > 2.2) continue;
             if (chestOf(g).distanceTo(front(f, 1.25, 1.1)) < 1.65 + (g.hitR || 0)) {
-              const isLowFin = g.hp <= 16.5;
+              const isLowFin = g.hp <= rbUmbralRemate(g, 16.5);
               if (g.ragdoll > 0) g.ragdoll = 0;
               const touchDmg = isLowFin ? Math.max(.15, Math.min(2.5, g.hp * .3)) : 2.5;
               const r = applyHit(f, g, { dmg: touchDmg, kb: 0, up: 0, stun: 2.2, otg: true, dir: F, color: col, hitstop: .05, shake: .25, sound: 'm1_1' });

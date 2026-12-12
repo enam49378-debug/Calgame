@@ -301,7 +301,7 @@
     let open = false, hot = -1, px = 0, py = 0, tapMode = false, selSlot = -1;
     for (let i = 0; i < NSLOTS; i++) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'sl'; const [x, y] = place(i, 178);
-      b.style.left = 220 + x + 'px'; b.style.top = 220 + y + 'px'; b.dataset.i = i;
+      b.style.left = 220 + x + 'px'; b.style.top = 220 + y + 'px'; b.dataset.i = i; b.style.setProperty('--i', i);
       b.addEventListener('click', ev => { ev.stopPropagation(); if (tapMode) pickSlot(i); });
       b.addEventListener('contextmenu', ev => { ev.preventDefault(); ev.stopPropagation(); openList(i); });
       ring.appendChild(b); slotBtns.push(b);
@@ -341,7 +341,10 @@
         if (clipObj && clipObj.exact) { an.bbR6 = true; sampleExactClip(clipObj, e.loop ? tm % len : t, an.x, an.v); an.apply(); }
         else if (e.clip && tr) { an.bbR6 = true; an.play(tr, e.loop ? tm % len : t, dt, true); }
         else { an.bbR6 = false; an.play(PV.cur['t' + i], t, dt, false); }
-        m.root.visible = true; rr.render(PV.scene, PV.cam);
+        const kk = Math.min(1, Math.max(0, (T - (i * .03 + .06)) / .45)), ez = 1 + 2.2 * Math.pow(kk - 1, 3) + 1.2 * Math.pow(kk - 1, 2);   // entrada con rebote, igual que las casillas
+        if (m._s0 == null) m._s0 = m.root.scale.x || 1;
+        m.root.scale.setScalar(m._s0 * Math.max(.001, ez)); m.root.rotation.y = (m._r0 = m._r0 == null ? m.root.rotation.y : m._r0) + (1 - kk) * -1.4;
+        m.root.visible = kk > 0; if (kk > 0) rr.render(PV.scene, PV.cam);
       }
       PV.raf = requestAnimationFrame(pvFrame);
     }
@@ -371,13 +374,13 @@
     function openWheel(tap) {
       if (open || !canOpen()) return;
       open = true; tapMode = !!tap; hot = -1; selSlot = -1; px = py = 0; window.__emoteWheelOpen = true; closeList();
-      W.classList.add('on'); W.setAttribute('aria-hidden', 'false');
+      W.classList.remove('out'); W.classList.add('on'); W.setAttribute('aria-hidden', 'false');
       loadClips(() => { if (open) { pvInit(); paintWheel(); pvStart(); } });
       pvInit(); hintText(); paintWheel(); pvStart(); sfx('select', null, .5);
     }
     const hintText = () => { hint.textContent = tapMode ? 'Tocá un emote · clic derecho para cambiarlo · Esc cierra' : 'Mové el mouse hacia un emote y soltá ' + bindKeyLabel(emoteKey()) + ' · clic derecho: cambiar emote · Esc cancela'; };
     function closeWheel(run) {
-      if (!open) return; open = false; window.__emoteWheelOpen = false; closeList(); W.classList.remove('on'); W.setAttribute('aria-hidden', 'true');
+      if (!open) return; open = false; window.__emoteWheelOpen = false; closeList(); W.classList.add('out'); setTimeout(() => { if (!open) W.classList.remove('on', 'out'); }, 170); W.setAttribute('aria-hidden', 'true');
       const slot = hot; hot = -1; selSlot = -1;
       if (run && slot >= 0 && slots[slot] != null && G.player) play(G.player, slots[slot]);
     }
@@ -403,44 +406,6 @@
       };
       const clr = document.createElement('button'); clr.type = 'button'; clr.className = 'x'; clr.style.gridColumn = '1/-1'; clr.textContent = 'Dejar vacío';
       clr.addEventListener('click', ev => { ev.stopPropagation(); slots[i] = null; saveSlots(); PV.cur[i] = null; closeList(); paintWheel(); }); gr.appendChild(clr);
-      if (window.CF_ROBLOX_EMOTES) {
-        const applyRbxImport = (txt, fallbackName) => {
-          try {
-            const { name, clip } = window.CF_ROBLOX_EMOTES.importFromText(txt, fallbackName);
-            const rec = window.CF_ROBLOX_EMOTES.saveCustomEmote(name, clip, '🕺');
-            const entry = registerRobloxEmote(rec);
-            if (entry) {
-              const old = slots.indexOf(entry.id); if (old >= 0 && old !== i) slots[old] = slots[i];
-              slots[i] = entry.id; saveSlots(); PV.cur[i] = null; if (old >= 0) PV.cur[old] = null;
-              closeList(); paintWheel();
-              if (G.player) { closeWheel(false); play(G.player, entry.id); }
-            }
-          } catch (err) {
-            alert('Error leyendo animación de Roblox: ' + (err && err.message ? err.message : err));
-          }
-        };
-        const btnFile = document.createElement('button'); btnFile.type = 'button'; btnFile.style.background = '#193554'; btnFile.style.borderColor = '#4fd0c9'; btnFile.textContent = '📁 Roblox .rbxmx/.json';
-        btnFile.title = 'Importar archivo .rbxmx de Roblox Studio o .json de exportar_emote_roblox.lua';
-        btnFile.addEventListener('click', ev => {
-          ev.stopPropagation();
-          const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.rbxmx,.xml,.json,.txt';
-          inp.onchange = () => {
-            const f = inp.files && inp.files[0]; if (!f) return;
-            const rdFile = new FileReader();
-            rdFile.onload = () => applyRbxImport(String(rdFile.result || ''), f.name.replace(/\.[^.]+$/, ''));
-            rdFile.readAsText(f);
-          };
-          inp.click();
-        });
-        const btnPaste = document.createElement('button'); btnPaste.type = 'button'; btnPaste.style.background = '#193554'; btnPaste.style.borderColor = '#4fd0c9'; btnPaste.textContent = '📋 Pegar Studio';
-        btnPaste.title = 'Pegar salida JSON de tools/exportar_emote_roblox.lua';
-        btnPaste.addEventListener('click', ev => {
-          ev.stopPropagation();
-          const txt = prompt('Pega el JSON exportado desde Roblox Studio (exportar_emote_roblox.lua):');
-          if (txt && txt.trim()) applyRbxImport(txt, 'Baile Roblox');
-        });
-        gr.appendChild(btnFile); gr.appendChild(btnPaste);
-      }
       for (const e of sorted) gr.appendChild(mk(e));
       list.classList.add('on'); list.scrollTop = 0; paintWheel();
     }

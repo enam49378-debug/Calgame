@@ -1,0 +1,101 @@
+/* ==========================================================================
+   Rueda de emotes · estilo boceto
+   Casillas cuadradas con borde y sombra dura, aro giratorio de fondo, nombre del emote en una banda grande
+   al centro, entrada con las casillas saliendo del centro una tras otra, y salida rápida.
+   Las posiciones de las casillas NO cambian: el modelo 3D de cada emote se dibuja encima de ellas.
+   ========================================================================== */
+@keyframes emFondo { from { opacity: 0; } to { opacity: 1; } }
+@keyframes emSale { from { opacity: 0; } to { opacity: 1; } }
+@keyframes emCasilla { from { opacity: 0; scale: .15; rotate: -70deg; } 65% { scale: 1.12; rotate: 4deg; } to { opacity: 1; scale: 1; rotate: 0deg; } }
+@keyframes emAro { to { transform: rotate(360deg); } }
+@keyframes emAroInv { to { transform: rotate(-360deg); } }
+@keyframes emCentro { from { opacity: 0; transform: translate(-50%, -50%) scale(.6) skewX(-8deg); } to { opacity: 1; transform: translate(-50%, -50%) scale(1) skewX(-8deg); } }
+@keyframes emBanda { from { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); } to { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); } }
+@keyframes emLate { 0%, 100% { box-shadow: 4px 4px 0 #000, 0 0 0 0 transparent; } 50% { box-shadow: 4px 4px 0 #000, 0 0 18px 2px color-mix(in srgb, var(--bk-acc) 70%, transparent); } }
+
+html body.cf-beta #emw {
+  background:
+    repeating-linear-gradient(115deg, #0000 0 38px, #ffffff06 38px 40px),
+    radial-gradient(circle at 50% 50%, #0b0c1066 0, #0b0c10d0 78%);
+}
+html body.cf-beta #emw.on { animation: emFondo .22s ease both; }
+html body.cf-beta #emw.on.out { animation: emSale .16s ease reverse both; pointer-events: none; }
+
+/* aro decorativo */
+html body.cf-beta #emw .ring::before, html body.cf-beta #emw .ring::after { content: ""; position: absolute; border-radius: 50%; pointer-events: none; }
+html body.cf-beta #emw .ring::before {
+  inset: 22px; border: 3px dashed color-mix(in srgb, var(--bk-acc) 70%, transparent); animation: emAro 40s linear infinite; opacity: .55;
+}
+html body.cf-beta #emw .ring::after {
+  inset: 108px; border: 2px solid #ffffff22; border-top-color: var(--bk-acc); border-bottom-color: var(--bk-acc); animation: emAroInv 14s linear infinite;
+}
+
+/* casillas */
+html body.cf-beta #emw .sl {
+  border: 2px solid #ffffff2e; border-radius: 0; background: transparent; box-shadow: none;
+  transition: transform .14s var(--bk-ease, ease), border-color .14s, box-shadow .14s, background .14s;
+  animation: emCasilla .5s var(--bk-ease, ease) both; animation-delay: calc(var(--i, 0) * 30ms + 60ms); overflow: visible;
+}
+html body.cf-beta #emw .sl::before {
+  content: ""; position: absolute; left: -2px; top: -2px; width: 22px; height: 22px; z-index: 3; pointer-events: none;
+  background: var(--bk-acc); clip-path: polygon(0 0, 100% 0, 0 100%); opacity: .0; transition: opacity .14s;
+}
+html body.cf-beta #emw .sl .lb {
+  left: -2px; right: -2px; bottom: -2px; transform: none; max-width: none; padding: 3px 4px; background: #0b0c10b8; border-top: 0; text-align: center;
+  font: 800 9px var(--body, system-ui); letter-spacing: .1em; text-transform: uppercase; color: #f3f1ec;
+}
+html body.cf-beta #emw .sl.hot {
+  transform: scale(1.16) translate(-2px, -3px); border-color: var(--bk-acc); z-index: 7; background: transparent;
+  box-shadow: 0 0 26px -2px color-mix(in srgb, var(--bk-acc) 75%, transparent), inset 0 0 22px -6px color-mix(in srgb, var(--bk-acc) 60%, transparent);
+}
+html body.cf-beta #emw .sl.hot::before { opacity: 1; }
+html body.cf-beta #emw .sl.hot .lb { background: var(--bk-acc); color: #111; }
+html body.cf-beta #emw .sl.sel { border-color: #fff; animation: emLate 1s ease-in-out infinite; }
+html body.cf-beta #emw .sl.empty { opacity: .55; font: 900 26px var(--body, system-ui); color: #ffffff80; background: repeating-linear-gradient(45deg, #2a2b33 0 8px, #24252c 8px 16px); }
+html body.cf-beta #emw .sl.empty:hover { opacity: .9; }
+
+/* centro: nombre del emote en banda */
+html body.cf-beta #emw .mid { width: 190px; transform: translate(-50%, -50%) skewX(-8deg); animation: emCentro .45s var(--bk-ease, ease) both .1s; }
+html body.cf-beta #emw .mid b {
+  display: block; padding: 7px 10px; background: var(--bk-acc); color: #111; border: 2px solid #000; box-shadow: 4px 4px 0 #000; text-shadow: none; text-transform: uppercase;
+  font: 900 15px var(--body, system-ui); letter-spacing: .14em; min-height: 18px; animation: emBanda .3s var(--bk-ease, ease) both;
+}
+html body.cf-beta #emw .mid b:empty { display: none; }
+html body.cf-beta #emw .mid span { display: block; margin-top: 9px; font: 700 10px var(--body, system-ui); letter-spacing: .22em; text-transform: uppercase; color: #f3f1ec; opacity: .9; }
+
+/* cursor y ayuda */
+html body.cf-beta #emw .dot { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 0; background: var(--bk-acc); border: 2px solid #000; transform: rotate(45deg); box-shadow: 0 0 12px var(--bk-acc); }
+html body.cf-beta #emw .hint {
+  left: 50%; right: auto; bottom: 28px; width: max-content; max-width: 92vw; transform: translateX(-50%) skewX(-8deg); padding: 7px 22px; background: #0b0c10ee; border: 2px solid #000; border-left: 5px solid var(--bk-acc);
+  box-shadow: 4px 4px 0 #000; opacity: 1; font: 700 11px var(--body, system-ui); letter-spacing: .1em; text-shadow: none; color: #f3f1ec;
+}
+
+/* lista para elegir emote */
+html body.cf-beta #emlist {
+  background: linear-gradient(180deg, #24252c, #17181d); border: 2px solid #000; border-radius: 0; box-shadow: 6px 6px 0 #000; padding: 0 10px 10px; scrollbar-width: thin; scrollbar-color: var(--bk-acc) #0005;
+}
+html body.cf-beta #emlist.on { animation: bkDer .3s var(--bk-ease, ease) both; }
+html body.cf-beta #emlist h4 {
+  margin: 0 -10px 10px; padding: 9px 12px; background: var(--bk-acc); color: #111; font: 900 11px var(--body, system-ui); letter-spacing: .16em; text-transform: uppercase; position: sticky; top: 0; z-index: 2;
+}
+html body.cf-beta #emlist button {
+  border: 2px solid #000; border-radius: 0; background: #ffffff0c; box-shadow: 2px 2px 0 #000; font: 700 11px var(--body, system-ui); letter-spacing: .04em; padding: 7px 8px;
+  transition: transform .14s var(--bk-ease, ease), box-shadow .14s, background .14s, color .14s;
+}
+html body.cf-beta #emlist button:hover:not(.lock) { transform: translate(-1px, -2px); box-shadow: 3px 4px 0 var(--bk-acc); background: var(--bk-acc); color: #111; }
+html body.cf-beta #emlist button.cur { outline: 0; border-color: var(--bk-acc); }
+html body.cf-beta #emlist button.x { background: #3a1f28; justify-content: center; }
+body.cf-reducir #emw .ring::before, body.cf-reducir #emw .ring::after, body.cf-reducir #emw .sl { animation: none !important; }
+
+/* pasada 2: casillas sin marco ni fondo; solo el modelo y el nombre del emote */
+html body.cf-beta #emw .sl, html body.cf-beta #emw .sl.hot, html body.cf-beta #emw .sl.sel, html body.cf-beta #emw .sl.empty {
+  border: 0 !important; background: none !important; box-shadow: none !important; outline: 0 !important;
+}
+html body.cf-beta #emw .sl::before { display: none !important; }
+html body.cf-beta #emw .sl .lb {
+  left: 50%; right: auto; bottom: -6px; transform: translateX(-50%); width: max-content; max-width: 110px; padding: 0; background: none !important; border: 0;
+  color: #f3f1ec; text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
+}
+html body.cf-beta #emw .sl.hot { transform: scale(1.2) translateY(-4px); filter: drop-shadow(0 0 14px color-mix(in srgb, var(--bk-acc) 80%, transparent)); }
+html body.cf-beta #emw .sl.hot .lb { background: none !important; color: var(--bk-acc); font-size: 10.5px; }
+html body.cf-beta #emw .sl.empty { color: #ffffffa0; opacity: .6; }

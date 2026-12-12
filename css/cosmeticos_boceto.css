@@ -1,0 +1,122 @@
+/* ==========================================================================
+   Cosméticos · estilo boceto
+   Panel con esquinas cortadas y sombra dura, escenario con foco y plataforma para el modelo, banda de título,
+   pestañas inclinadas y tarjetas cuadradas con la esquina del color de cada espacio.
+   Entrada: el panel sube, las tarjetas aparecen una tras otra y el modelo salta con rebote. Salida rápida.
+   ========================================================================== */
+@keyframes csFondo { from { opacity: 0; } to { opacity: 1; } }
+@keyframes csPanel { from { opacity: 0; transform: translateY(34px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes csCarta { from { opacity: 0; transform: translateY(18px) scale(.92) rotate(-1.5deg); } to { opacity: 1; transform: none; } }
+@keyframes csBanda { from { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); } to { clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%); } }
+@keyframes csDer { from { opacity: 0; translate: 30px 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes csIzq { from { opacity: 0; translate: -30px 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes csPlat { from { opacity: 0; transform: translateX(-50%) scale(.3); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
+@keyframes csGira { to { transform: translateX(-50%) rotate(360deg); } }
+@keyframes csSale { from { opacity: 0; transform: translateY(20px) scale(.97); } to { opacity: 1; transform: none; } }
+
+html body.cf-beta #cosdlg {
+  background:
+    repeating-linear-gradient(115deg, #0000 0 38px, #ffffff06 38px 40px),
+    radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--bk-acc) 16%, #0b0c10) 0, #0b0c10f2 70%);
+}
+html body.cf-beta #cosdlg.on { animation: csFondo .25s ease both; }
+html body.cf-beta #cosdlg.on.out { animation: csFondo .17s ease reverse both; pointer-events: none; }
+html body.cf-beta #cosdlg.on.out .box { animation: csSale .17s ease reverse both; }
+html body.cf-beta #cosdlg .box {
+  position: relative; border: 2px solid #000; border-radius: 0; background: linear-gradient(160deg, #24252c, #17181d); box-shadow: 10px 10px 0 #000;
+  clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 28px 100%, 0 calc(100% - 28px)); animation: csPanel .5s var(--bk-ease, ease) both;
+}
+html body.cf-beta #cosdlg .box::after {
+  content: ""; position: absolute; right: 0; bottom: 0; width: 70px; height: 70px; background: var(--bk-acc); clip-path: polygon(100% 0, 100% 100%, 0 100%); pointer-events: none; z-index: 5;
+}
+
+/* escenario del modelo */
+html body.cf-beta #cosdlg .pv {
+  position: relative; overflow: hidden; border-right: 2px solid #000; gap: 12px; padding: 16px;
+  background: radial-gradient(ellipse at 50% 38%, color-mix(in srgb, var(--bk-acc) 24%, #2a2b33) 0, #1a1b21 62%), #1a1b21; animation: csIzq .5s var(--bk-ease, ease) both .05s;
+}
+html body.cf-beta #cosdlg .pv::after {
+  content: ""; position: absolute; left: 50%; bottom: 168px; width: 250px; height: 250px; border-radius: 50%; pointer-events: none; transform: translateX(-50%);
+  border: 3px dashed color-mix(in srgb, var(--bk-acc) 65%, transparent); border-top-color: var(--bk-acc); opacity: .55; animation: csPlat .6s var(--bk-ease, ease) both .25s, csGira 30s linear infinite .85s; z-index: 0;
+}
+html body.cf-beta #cosdlg canvas { position: relative; z-index: 1; background: none; border-radius: 0; filter: drop-shadow(0 14px 14px #0009); animation: csFondo .5s ease both .2s; }
+html body.cf-beta #cosdlg .an { position: relative; z-index: 2; gap: 6px; }
+html body.cf-beta #cosdlg .an button {
+  border: 2px solid #000; border-radius: 0; background: #ffffff10; color: #f3f1ec; padding: 6px 12px; font: 800 10px var(--body, system-ui); letter-spacing: .14em; text-transform: uppercase; box-shadow: 2px 2px 0 #000; transform: skewX(-8deg);
+  transition: transform .15s var(--bk-ease, ease), background .15s, color .15s, box-shadow .15s;
+}
+html body.cf-beta #cosdlg .an button:hover { transform: skewX(-8deg) translate(-1px, -2px); box-shadow: 3px 4px 0 var(--bk-acc); }
+html body.cf-beta #cosdlg .an button.on { background: var(--bk-acc); color: #111; border-color: #000; }
+html body.cf-beta #cosdlg .info { position: relative; z-index: 2; color: #f3f1ecb0; font-size: 12px; min-height: 104px; }
+html body.cf-beta #cosdlg .info b { font: 900 21px var(--body, system-ui); text-transform: uppercase; letter-spacing: .05em; color: #fff; text-shadow: 2px 2px 0 #000; margin-bottom: 4px; }
+html body.cf-beta #cosdlg .info .tag { border: 2px solid #000; border-radius: 0; padding: 2px 9px; font: 900 10px var(--body, system-ui); letter-spacing: .2em; transform: skewX(-10deg); box-shadow: 2px 2px 0 #000; }
+html body.cf-beta #cosdlg .act { gap: 10px; margin-top: 10px; }
+html body.cf-beta #cosdlg .go {
+  border: 2px solid #000; border-radius: 0; background: var(--bk-acc); color: #111; padding: 12px 16px; font: 900 12px var(--body, system-ui); letter-spacing: .22em; text-transform: uppercase; box-shadow: 4px 4px 0 #000;
+  transition: transform .15s var(--bk-ease, ease), box-shadow .15s;
+}
+html body.cf-beta #cosdlg .go:hover:not(:disabled) { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 #000; }
+html body.cf-beta #cosdlg .go.sec { background: #ffffff14; color: #f3f1ec; }
+
+/* lista */
+html body.cf-beta #cosdlg .lst { padding: 18px 22px 22px; animation: csDer .5s var(--bk-ease, ease) both .1s; }
+html body.cf-beta #cosdlg .hd { gap: 14px; align-items: center; }
+html body.cf-beta #cosdlg h2 {
+  flex: none; margin: 0; padding: 9px 40px 9px 18px; background: var(--bk-acc); color: #111; font: 900 18px var(--body, system-ui); letter-spacing: .34em;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%); animation: csBanda .5s var(--bk-ease, ease) both .15s;
+}
+html body.cf-beta #cosdlg h2::before { content: "✦ "; font-size: .8em; }
+html body.cf-beta #cosdlg .cnt { flex: 1; text-align: right; font: 800 10px var(--body, system-ui); letter-spacing: .18em; text-transform: uppercase; color: #f3f1ec99; }
+html body.cf-beta #cosdlg button.b {
+  border: 2px solid #000; border-radius: 0; background: #ffffff14; color: #f3f1ec; padding: 9px 22px; font: 900 11px var(--body, system-ui); letter-spacing: .22em; text-transform: uppercase; box-shadow: 4px 4px 0 #000;
+  transition: transform .15s var(--bk-ease, ease), background .15s, color .15s, box-shadow .15s;
+}
+html body.cf-beta #cosdlg button.b:hover { transform: translate(-2px, -2px); background: var(--bk-acc); color: #111; box-shadow: 6px 6px 0 #000; }
+html body.cf-beta #cosdlg .tabs { gap: 8px; margin: 16px 0 14px; padding-bottom: 12px; border-bottom: 2px solid #ffffff14; }
+html body.cf-beta #cosdlg .tabs button {
+  border: 2px solid #000; border-radius: 0; background: #ffffff0f; color: #f3f1ecc0; padding: 7px 16px; font: 800 11px var(--body, system-ui); letter-spacing: .16em; text-transform: uppercase; transform: skewX(-10deg); box-shadow: 3px 3px 0 #000;
+  transition: transform .15s var(--bk-ease, ease), background .15s, color .15s, box-shadow .15s;
+}
+html body.cf-beta #cosdlg .tabs button:hover { transform: skewX(-10deg) translate(-1px, -2px); color: #fff; box-shadow: 4px 5px 0 var(--bk-acc); }
+html body.cf-beta #cosdlg .tabs button.on { background: var(--bk-acc); color: #111; }
+
+/* tarjetas */
+html body.cf-beta #cosdlg .gr { gap: 14px; padding: 4px 10px 10px 4px; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); scrollbar-width: thin; scrollbar-color: var(--bk-acc) #0005; }
+html body.cf-beta #cosdlg .it {
+  border: 2px solid #000; border-radius: 0; background: linear-gradient(160deg, #34353d, #212228); padding: 20px 12px 12px 16px; min-height: 76px; box-shadow: 4px 4px 0 #000; overflow: hidden;
+  transition: transform .16s var(--bk-ease, ease), box-shadow .16s, background .16s, border-color .16s;
+}
+html body.cf-beta #cosdlg .it .sw { left: 0; top: 0; bottom: auto; width: 34px; height: 34px; clip-path: polygon(0 0, 100% 0, 0 100%); }
+html body.cf-beta #cosdlg .it b { font: 800 12.5px var(--body, system-ui); letter-spacing: .06em; text-transform: uppercase; color: #fff; }
+html body.cf-beta #cosdlg .it small { margin-top: 5px; font: 600 9.5px var(--body, system-ui); letter-spacing: .08em; color: #f3f1ec8c; text-transform: uppercase; }
+html body.cf-beta #cosdlg .it:hover { transform: translate(-2px, -4px); box-shadow: 6px 8px 0 #000, 0 0 0 2px #ffffff30; background: linear-gradient(160deg, #3f4048, #26272e); }
+html body.cf-beta #cosdlg .it.on { border-color: var(--bk-acc); background: linear-gradient(160deg, color-mix(in srgb, var(--bk-acc) 32%, #34353d), #212228); box-shadow: 4px 4px 0 var(--bk-acc); }
+html body.cf-beta #cosdlg .it.on::after {
+  content: "EQUIPADO"; position: absolute; right: 0; top: 0; padding: 3px 8px 3px 12px; background: var(--bk-acc); color: #111; font: 900 8px var(--body, system-ui); letter-spacing: .16em; clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%);
+}
+html body.cf-beta #cosdlg .it.sel { outline: 0; border-color: #fff; transform: translate(-2px, -4px); box-shadow: 6px 8px 0 #000, 0 0 22px -4px #fff; }
+html body.cf-beta #cosdlg .it.lock { background: repeating-linear-gradient(45deg, #26272d 0 9px, #212228 9px 18px); }
+html body.cf-beta #cosdlg .it.lock b { opacity: .5; }
+html body.cf-beta #cosdlg .it.lock::after { content: "🔒"; position: absolute; right: 8px; top: 7px; font-size: 13px; opacity: .8; }
+
+/* aparición escalonada (solo al abrir o cambiar de pestaña) */
+html body.cf-beta #cosdlg.abre .it { animation: csCarta .42s var(--bk-ease, ease) both; animation-delay: calc(var(--i, 0) * 22ms + 120ms); }
+html body.cf-beta #cosdlg.abre .tabs button { animation: csDer .35s var(--bk-ease, ease) both; }
+body.cf-reducir #cosdlg *, body.cf-reducir #cosdlg::after { animation: none !important; }
+
+/* pasada 2: tarjetas con ícono grande, texto sin cortar y escenario con plataforma */
+html body.cf-beta #cosdlg .pv::after {
+  width: 230px; height: 52px; border-radius: 50%; bottom: 244px; border: 3px solid color-mix(in srgb, var(--bk-acc) 70%, transparent); background: radial-gradient(ellipse, color-mix(in srgb, var(--bk-acc) 35%, transparent), transparent 70%);
+  opacity: .9; animation: csPlat .6s var(--bk-ease, ease) both .25s;
+}
+html body.cf-beta #cosdlg .it { display: block; padding: 14px 64px 12px 18px; min-height: 84px; }
+html body.cf-beta #cosdlg .it small { display: block; white-space: normal; line-height: 1.35; }
+html body.cf-beta #cosdlg .it .ico {
+  position: absolute; right: 8px; top: 50%; width: 46px; height: 46px; transform: translateY(-50%); color: var(--sc, var(--bk-acc)); opacity: .9; pointer-events: none; filter: drop-shadow(2px 2px 0 #000);
+  transition: transform .2s var(--bk-ease, ease);
+}
+html body.cf-beta #cosdlg .it .ico svg { width: 100%; height: 100%; }
+html body.cf-beta #cosdlg .it:hover .ico, html body.cf-beta #cosdlg .it.sel .ico { transform: translateY(-50%) rotate(-8deg) scale(1.15); }
+html body.cf-beta #cosdlg .it.lock .ico { opacity: .3; }
+html body.cf-beta #cosdlg .it.on::after { top: auto; bottom: 0; }
+html body.cf-beta #cosdlg .it.lock::after { top: 6px; right: 6px; }

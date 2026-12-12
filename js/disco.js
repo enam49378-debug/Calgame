@@ -35,12 +35,16 @@
     // La vuelta la hace el compositor del navegador (como una animacion CSS): no tiembla aunque el juego este ocupado.
     const anim = dkEl.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: VUELTA * 1000, iterations: Infinity });
     let vel = 0; anim.playbackRate = 0;
-    setInterval(() => {
+    if (window._cfDiscoT1) clearInterval(window._cfDiscoT1);
+    if (window._cfDiscoT2) clearInterval(window._cfDiscoT2);
+    window._cfDiscoT1 = setInterval(() => {
+      if (document.hidden) return;
       const target = D.classList.contains('on') && D.classList.contains('spin') ? 1 : 0;
       const nv = Math.abs(target - vel) < .02 ? target : vel + (target - vel) * .12;
       if (nv !== vel) { vel = nv; anim.updatePlaybackRate ? anim.updatePlaybackRate(vel) : (anim.playbackRate = vel); }
     }, 100);
-    setInterval(() => {
+    window._cfDiscoT2 = setInterval(() => {
+      if (document.hidden) return;
       const show = G.state === 'title' && !document.getElementById('title').classList.contains('leaving'); D.classList.toggle('on', show && !!cur); L.classList.toggle('on', show);
       const tr = (G.state === 'title' && TITLE.mus) || (MUS && MUS.track), src = tr && tr.el ? decodeURIComponent((tr.el.src || '').split('/').pop()) : '', meta = TRACKS[src];
       if (!show) { D.classList.remove('open'); return; }

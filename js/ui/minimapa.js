@@ -154,7 +154,8 @@ function mmDraw() {
   g.beginPath(); g.moveTo(px + F.x * 13, pz + F.z * 13); g.lineTo(px - F.x * 8 + Rr.x * 9, pz - F.z * 8 + Rr.z * 9); g.lineTo(px - F.x * 3.5, pz - F.z * 3.5); g.lineTo(px - F.x * 8 - Rr.x * 9, pz - F.z * 8 - Rr.z * 9); g.closePath();
   g.fillStyle = p.alive ? '#d7ff2f' : '#888'; g.strokeStyle = '#000'; g.lineWidth = 3; g.stroke(); g.fill();
 }
-setInterval(mmDraw, 66);
+if (window._cfMmTimer) clearInterval(window._cfMmTimer);
+window._cfMmTimer = setInterval(() => { if (!document.hidden && G.state === 'play') mmDraw(); }, 66);
 
   return { CFG_CINE, MM, mmApply, mmBackground, mmDraw, mmX, mmZ };
 };

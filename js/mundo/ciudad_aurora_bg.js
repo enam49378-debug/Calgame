@@ -96,23 +96,6 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     g.stroke();
   }, 9, 9, true);
 
-  const concreteBump = makeCanvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = '#888888';
-    g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 7500; i++) {
-      const v = (105 + rng() * 55) | 0;
-      g.fillStyle = `rgb(${v},${v},${v})`;
-      g.fillRect((rng() * w) | 0, (rng() * h) | 0, 1 + rng() * 2.4, 1 + rng() * 2.4);
-    }
-    g.strokeStyle = '#323232';
-    g.lineWidth = 5;
-    g.strokeRect(0, 0, w, h);
-    g.beginPath();
-    g.moveTo(w / 2, 0); g.lineTo(w / 2, h);
-    g.moveTo(0, h / 2); g.lineTo(w, h / 2);
-    g.stroke();
-  }, 9, 9, false);
-
   const walkColor = makeCanvasTex(512, 512, (g, w, h) => {
     g.fillStyle = '#8b9097';
     g.fillRect(0, 0, w, h);
@@ -145,16 +128,6 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       g.fillRect(rng() * w, rng() * h, 1.4, 2.2 + rng() * 2.8);
     }
   }, 24, 24, true);
-
-  const grassBump = makeCanvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#7e7e7e';
-    g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 9000; i++) {
-      const v = (80 + rng() * 110) | 0;
-      g.fillStyle = `rgb(${v},${v},${v})`;
-      g.fillRect(rng() * w, rng() * h, 1.6, 2.5);
-    }
-  }, 24, 24, false);
 
   const dirtColor = makeCanvasTex(256, 256, (g, w, h) => {
     g.fillStyle = '#8b724f';
@@ -202,16 +175,6 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     }
   }, 3, 3, true);
 
-  const cliffBump = makeCanvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#808080';
-    g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 3000; i++) {
-      const v = (75 + rng() * 115) | 0;
-      g.fillStyle = `rgb(${v},${v},${v})`;
-      g.fillRect(rng() * w, rng() * h, 3 + rng() * 6, 2 + rng() * 5);
-    }
-  }, 3, 3, false);
-
   const winLightTex = makeCanvasTex(256, 512, (g, w, h) => {
     g.fillStyle = '#aeb6bf';
     g.fillRect(0, 0, w, h);
@@ -247,61 +210,27 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
   }, 2, 3, true);
 
   // ===== 2. Materiales PBR estilo Roblox =====
-  const plazaMat = new THREE.MeshStandardMaterial({
-    map: concreteColor, bumpMap: concreteBump, bumpScale: 0.055,
-    roughness: 0.88, metalness: 0.04
-  });
-  const walkMat = new THREE.MeshStandardMaterial({
-    map: walkColor, bumpMap: concreteBump, bumpScale: 0.04,
-    roughness: 0.90, metalness: 0.03
-  });
-  const stepMat = new THREE.MeshStandardMaterial({
-    map: walkColor, color: 0xbac0c8, bumpMap: concreteBump, bumpScale: 0.05,
-    roughness: 0.86, metalness: 0.05
-  });
-  const stepDarkMat = new THREE.MeshStandardMaterial({
-    map: walkColor, color: 0x8e959f, bumpMap: concreteBump, bumpScale: 0.05,
-    roughness: 0.88, metalness: 0.05
-  });
-  const grassMat = new THREE.MeshStandardMaterial({
-    map: grassColor, bumpMap: grassBump, bumpScale: 0.05,
-    roughness: 0.94, metalness: 0.0
-  });
-  const dirtMat = new THREE.MeshStandardMaterial({
-    map: dirtColor, roughness: 0.96, metalness: 0.0
-  });
-  const rockMat = new THREE.MeshStandardMaterial({
-    map: rockColor, bumpMap: cliffBump, bumpScale: 0.09,
-    roughness: 0.92, metalness: 0.04
-  });
-  const barkMat = new THREE.MeshStandardMaterial({
-    map: barkColor, roughness: 0.92, metalness: 0.02
-  });
-  const leafMat = new THREE.MeshStandardMaterial({
-    map: leafColor, bumpMap: grassBump, bumpScale: 0.045,
-    roughness: 0.86, metalness: 0.02
-  });
-  const bushMat = new THREE.MeshStandardMaterial({
-    map: leafColor, color: 0xc2d8b4, bumpMap: grassBump, bumpScale: 0.04,
-    roughness: 0.88, metalness: 0.01
-  });
-  const wallMat = new THREE.MeshStandardMaterial({
-    map: walkColor, color: 0xafb5be, bumpMap: concreteBump, bumpScale: 0.05,
-    roughness: 0.86, metalness: 0.06
-  });
-  const trimMat = new THREE.MeshStandardMaterial({
-    map: rockColor, color: 0x8b929c, roughness: 0.82, metalness: 0.1
-  });
-  const woodMat = new THREE.MeshStandardMaterial({
-    map: woodColor, roughness: 0.85, metalness: 0.02
-  });
+  // Superficies mate (roughness 0.82-0.96): MeshLambertMaterial con las mismas texturas albedo ahorra el shader PBR+bump en 100% de la pantalla
+  const plazaMat = new THREE.MeshLambertMaterial({ map: concreteColor });
+  const walkMat = new THREE.MeshLambertMaterial({ map: walkColor });
+  const stepMat = new THREE.MeshLambertMaterial({ map: walkColor, color: 0xbac0c8 });
+  const stepDarkMat = new THREE.MeshLambertMaterial({ map: walkColor, color: 0x8e959f });
+  const grassMat = new THREE.MeshLambertMaterial({ map: grassColor });
+  const dirtMat = new THREE.MeshLambertMaterial({ map: dirtColor });
+  const rockMat = new THREE.MeshLambertMaterial({ map: rockColor });
+  const barkMat = new THREE.MeshLambertMaterial({ map: barkColor });
+  const leafMat = new THREE.MeshLambertMaterial({ map: leafColor });
+  const bushMat = new THREE.MeshLambertMaterial({ map: leafColor, color: 0xc2d8b4 });
+  const wallMat = new THREE.MeshLambertMaterial({ map: walkColor, color: 0xafb5be });
+  const trimMat = new THREE.MeshLambertMaterial({ map: rockColor, color: 0x8b929c });
+  const woodMat = new THREE.MeshLambertMaterial({ map: woodColor });
   const metalMat = new THREE.MeshStandardMaterial({
     color: 0x363e48, roughness: 0.65, metalness: 0.35
   });
   const bldgMats = [
-    new THREE.MeshStandardMaterial({ map: winLightTex, roughness: 0.56, metalness: 0.14 }),
+    new THREE.MeshLambertMaterial({ map: winLightTex }),
     new THREE.MeshStandardMaterial({ map: winGlassTex, roughness: 0.26, metalness: 0.36 }),
-    new THREE.MeshStandardMaterial({ map: winLightTex, color: 0x8f99a4, roughness: 0.52, metalness: 0.18 })
+    new THREE.MeshLambertMaterial({ map: winLightTex, color: 0x8f99a4 })
   ];
   // Acentos de los muros de la arena: franja azul Aurora con brillo suave
   const wallStripeMat = new THREE.MeshStandardMaterial({
@@ -398,6 +327,11 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     g.fillText('CF', 128, 134);
   });
 
+  const EDIT_MODE = typeof location !== 'undefined' && /[?&]editor=1/.test(location.search);
+  const staticPlazaRoot = new THREE.Group();
+  scene.add(staticPlazaRoot);
+  const pillarGlowMat = new THREE.MeshBasicMaterial({ color: 0xffc660 });
+
   function mkBox(w, h, d, mat, x, y, z, shadow = true) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     m.position.set(x, y, z);
@@ -405,20 +339,21 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     if (shadow) m.castShadow = true;
     m.updateMatrix();
     m.matrixAutoUpdate = false;
-    scene.add(m);
-    addPropCull(m, x, y, z, Math.hypot(w, h, d) * 0.55 + 1, 1.5, shadow);
+    staticPlazaRoot.add(m);
     return m;
   }
 
   function addDecal(tex, x, y, z, w, d, ry = 0) {
-    const mat = new THREE.MeshStandardMaterial({
-      map: tex, transparent: true, depthWrite: false, roughness: 0.9, metalness: 0.02
+    const mat = new THREE.MeshLambertMaterial({
+      map: tex, transparent: true, depthWrite: false
     });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
     m.rotation.x = -Math.PI / 2;
     m.rotation.z = ry;
     m.position.set(x, y, z);
     m.receiveShadow = true;
+    m.updateMatrix();
+    m.matrixAutoUpdate = false;
     scene.add(m);
     addPropCull(m, x, y, z, Math.max(w, d) * 0.65, 1.35);
     return m;
@@ -436,15 +371,16 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     for (const sg of [-1, 1]) {
       const lx = turn ? 0 : sg * (w * 0.36), lz = turn ? sg * (d * 0.36) : 0;
       const leg = new THREE.Mesh(new THREE.BoxGeometry(turn ? w * 0.8 : 0.2, 0.72, turn ? 0.2 : d * 0.8), metalMat);
-      leg.position.set(lx, 0.36, lz); leg.castShadow = true; leg.receiveShadow = true; g.add(leg);
+      leg.position.set(lx, 0.36, lz); leg.castShadow = false; leg.receiveShadow = true; g.add(leg);
     }
     const back = new THREE.Mesh(new THREE.BoxGeometry(turn ? 0.16 : w, 0.85, turn ? d : 0.16), woodMat);
     back.position.set(turn ? 0.5 : 0, 1.3, turn ? 0 : 0.5);
     back.castShadow = true; back.receiveShadow = true; g.add(back);
     g.updateMatrixWorld(true);
-    scene.add(g);
-    if (betaSt.beta > 0 && D.pushBetaObj) { g.visible = false; g.userData.map = betaSt.map; D.pushBetaObj(g); }   // solo en la vista privada de ese mapa
-    else addPropCull(g, x, 0.8, z, 3.2, 1.2, true);
+    if (window.CF_PERF && window.CF_PERF.fusionarEstaticos) window.CF_PERF.fusionarEstaticos(g);
+    g.traverse(o => { o.matrixAutoUpdate = false; });
+    if (betaSt.beta > 0 && D.pushBetaObj) { scene.add(g); g.visible = false; g.userData.map = betaSt.map; D.pushBetaObj(g); }   // solo en la vista privada de ese mapa
+    else { (EDIT_MODE ? scene : auroraRoot).add(g); if (EDIT_MODE) addPropCull(g, x, 0.8, z, 3.2, 1.2, true); }
     solid(x, z, w, d, 1.0);
     regObj('o:banca@' + x.toFixed(1) + ',' + z.toFixed(1), 'Banca', g, x, z, D.colSince ? D.colSince(n0) : []);
   }
@@ -459,6 +395,8 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     lawn.position.set(0, -0.025, -31);
     lawn.receiveShadow = true;
     lawn.frustumCulled = false;
+    lawn.updateMatrix();
+    lawn.matrixAutoUpdate = false;
     scene.add(lawn);
     addPropCull(lawn, 0, 0, -31, 155, 2.0);
     CITY.grassPbrMat = grassMat;
@@ -566,8 +504,10 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       cap.position.y = 5.95; cap.castShadow = true; grp.add(cap);
       const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.4, 0.64), lampGlassMat);
       bulb.position.y = 5.65; grp.add(bulb);
-      scene.add(grp);
-      addPropCull(grp, lx, 3.0, lz, 3.6, 1.2, true);
+      if (EDIT_MODE && window.CF_PERF && window.CF_PERF.fusionarEstaticos) window.CF_PERF.fusionarEstaticos(grp);
+      grp.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; });
+      (EDIT_MODE ? scene : auroraRoot).add(grp);
+      if (EDIT_MODE) addPropCull(grp, lx, 3.0, lz, 3.6, 1.2, true);
       solid(lx, lz, 0.6, 0.6, 6.0);
       regObj('o:farola_plaza@' + lx.toFixed(1) + ',' + lz.toFixed(1), 'Farola de la plaza', grp, lx, lz, D.colSince ? D.colSince(n0) : []);
     });
@@ -690,6 +630,8 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     cur = g; try { fn(); } finally { cur = prev; }
     for (const c of g.children) { c.position.x -= cx; c.position.z -= cz; }
     g.position.set(cx, 0, cz); prev.add(g);
+    if (window.CF_PERF && window.CF_PERF.fusionarEstaticos) window.CF_PERF.fusionarEstaticos(g);
+    g.traverse(o => { if (!(o.userData && o.userData.noMerge)) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
     regObj('o:' + SLUG(name) + '@' + cx.toFixed(1) + ',' + cz.toFixed(1), name, g, cx, cz, D.colSince(n0));
   }
 
@@ -740,23 +682,23 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     solid(0, 0, 3.0, 3.0, 9.5);   // pedestal + cristal: no se atraviesa
 
     // Cristal flotante, caparazon de energia y anillos orbitales
-    const crystal = put(gem(1.6, 3.0, 8), crystalMat, 0, 6.6, 0);
-    const core = put(new THREE.SphereGeometry(0.75, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0, 6.6, 0);
-    const shell = put(new THREE.SphereGeometry(3.0, 32, 20), glowBasic(0x7fe8ff, 0.13), 0, 6.6, 0);
+    const crystal = put(gem(1.6, 3.0, 8), crystalMat, 0, 6.6, 0); crystal.userData.noMerge = true;
+    const core = put(new THREE.SphereGeometry(0.75, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0, 6.6, 0); core.userData.noMerge = true;
+    const shell = put(new THREE.SphereGeometry(3.0, 22, 14), glowBasic(0x7fe8ff, 0.13), 0, 6.6, 0); shell.userData.noMerge = true;
     const rings = [[3.4, 0.1, 0x6ce8ff, 0.0, 0.0, 0.9], [4.2, 0.08, 0xf4c844, 1.05, 0.5, -0.7], [5.0, 0.07, 0x6ce8ff, -1.0, 1.1, 0.5]].map(([r, tb, c, rx, rz, sp]) => {
       const g = new THREE.Group(); g.position.set(0, 6.6, 0);
-      g.add(new THREE.Mesh(new THREE.TorusGeometry(r, tb, 10, 72), new THREE.MeshBasicMaterial({ color: c, fog: false })));
-      const bead = new THREE.Mesh(new THREE.SphereGeometry(tb * 3.2, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }));
+      g.add(new THREE.Mesh(new THREE.TorusGeometry(r, tb, 8, 42), new THREE.MeshBasicMaterial({ color: c, fog: false })));
+      const bead = new THREE.Mesh(new THREE.SphereGeometry(tb * 3.2, 10, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }));
       bead.position.set(r, 0, 0); g.add(bead);
-      const tilt = new THREE.Group(); tilt.rotation.set(Math.PI / 2 + rx, 0, rz); tilt.position.set(0, 6.6, 0); tilt.add(g); g.position.set(0, 0, 0);
+      const tilt = new THREE.Group(); tilt.userData.noMerge = true; tilt.rotation.set(Math.PI / 2 + rx, 0, rz); tilt.position.set(0, 6.6, 0); tilt.add(g); g.position.set(0, 0, 0);
       auroraRoot.add(tilt);
       return { g, sp };
     });
     // Haz de luz y particulas de energia
-    const beam = put(new THREE.CylinderGeometry(1.1, 2.4, 120, 24, 1, true), glowBasic(0x7fe8ff, 0.16), 0, 60, 0); beam.frustumCulled = false;
-    const beam2 = put(new THREE.CylinderGeometry(0.45, 0.8, 120, 14, 1, true), glowBasic(0xffffff, 0.2), 0, 60, 0); beam2.frustumCulled = false;
+    const beam = put(new THREE.CylinderGeometry(1.1, 2.4, 120, 16, 1, true), glowBasic(0x7fe8ff, 0.16), 0, 60, 0); beam.frustumCulled = false;
+    const beam2 = put(new THREE.CylinderGeometry(0.45, 0.8, 120, 12, 1, true), glowBasic(0xffffff, 0.2), 0, 60, 0); beam2.frustumCulled = false;
     // Fragmentos que orbitan
-    const orbit = new THREE.Group(); auroraRoot.add(orbit);
+    const orbit = new THREE.Group(); orbit.userData.noMerge = true; auroraRoot.add(orbit);
     const rr = rngOf(4242), frag = [];
     for (let i = 0; i < 12; i++) {
       const a = i / 12 * TAU, r = 7 + rr() * 2.2;
@@ -798,7 +740,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       put(new THREE.CylinderGeometry(1.2, 1.4, 0.5, 20), plasticLight, x, 0.25, z, true);
       put(new THREE.LatheGeometry([[0.95, 0], [0.62, 1.4], [0.5, 2.6]].map(p => new THREE.Vector2(p[0], p[1])), 20), plastic, x, 0.5, z, true);
       put(new THREE.CylinderGeometry(0.7, 0.7, 0.14, 20), glowGold, x, 3.15, z);
-      const c = put(gem(0.5, 1.0, 6), crystalMat, x, 4.4, z); obs.push(c);
+      const c = put(gem(0.5, 1.0, 6), crystalMat, x, 4.4, z); c.userData.noMerge = true; obs.push(c);
       solid(x, z, 1.9, 1.9, 3.1);
     }));
     tickFns.push(t => { for (const c of obs) { c.rotation.y = t * 1.1; c.position.y = 4.4 + Math.sin(t * 1.5 + c.position.x) * 0.18; } });
@@ -899,7 +841,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       solid(x, z, 5.0, 5.0, 80);   // el pilar sobresale de la muralla: tambien es macizo
       for (const y of [6, 18, 30]) put(new THREE.CylinderGeometry(2.25, 2.25, 0.5, 20), y === 18 ? glowGold : glowBlue, x, y, z);
       put(new THREE.CylinderGeometry(2.7, 2.1, 1.6, 20), plasticLight, x, 40.6, z);
-      const o = put(gem(1.5, 3.2, 8), crystalMat, x, 44.6, z); o.userData.p = i;
+      const o = put(gem(1.5, 3.2, 8), crystalMat, x, 44.6, z); o.userData.p = i; o.userData.noMerge = true;
       tickFns.push(t => { o.rotation.y = t * 0.6 + i; });
     }
 
@@ -963,8 +905,8 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     const flameMatB = new THREE.MeshBasicMaterial({ color: 0xffe08a });
     const flames = [];
     const flame = (x, y, z, s = 1) => {
-      const a = put(new THREE.ConeGeometry(0.32 * s, 0.9 * s, 7), flameMatA, x, y + 0.45 * s, z);
-      const b = put(new THREE.ConeGeometry(0.18 * s, 0.6 * s, 7), flameMatB, x, y + 0.36 * s, z);
+      const a = put(new THREE.ConeGeometry(0.32 * s, 0.9 * s, 7), flameMatA, x, y + 0.45 * s, z); a.userData.noMerge = true;
+      const b = put(new THREE.ConeGeometry(0.18 * s, 0.6 * s, 7), flameMatB, x, y + 0.36 * s, z); b.userData.noMerge = true;
       flames.push({ a, b, s, ph: x * 1.7 + z });
     };
     tickFns.push(t => { for (const f of flames) { const k = 1 + Math.sin(t * 9 + f.ph) * 0.12 + Math.sin(t * 15.3 + f.ph) * 0.06; f.a.scale.set(1, k, 1); f.b.scale.set(1, 2 - k, 1); } });
@@ -1182,6 +1124,12 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       for (const [ox, oz, r, ry] of [[0, 0, 1.6, 0.3], [0.8, 0.5, 1.1, 0.9], [-0.7, -0.5, 1.15, -0.5]]) { const m = put(new THREE.BoxGeometry(r, r * 0.82, r), bushMat, x + ox, 0.9 + r * 0.4, z + oz, true); m.rotation.y = ry; }
       solid(x, z, 3.4, 3.4, 1.0);
     }
+    if (window.CF_PERF && window.CF_PERF.fusionarEstaticos) {
+      window.CF_PERF.fusionarEstaticos(auroraRoot, EDIT_MODE);
+    }
+    auroraRoot.children.forEach(ch => {
+      if (ch.isMesh && !(ch.userData && ch.userData.noMerge)) { ch.updateMatrix(); ch.matrixAutoUpdate = false; }
+    });
   }
 
   function buildChampionMonument(mx, mz) {
@@ -1223,8 +1171,8 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       addPart(new THREE.BoxGeometry(0.06, 1.15, 1.7), flMat, yTop + 2.45, sg * 2.4, 0.85);
     }
 
-    scene.add(grp);
-    addPropCull(grp, mx, 2.6, mz, 6.2, 1.4, true);
+    (EDIT_MODE ? scene : auroraRoot).add(grp);
+    if (EDIT_MODE) addPropCull(grp, mx, 2.6, mz, 6.2, 1.4, true);
 
     const plaqueTex = makeDecalTex(256, 64, g => {
       g.fillStyle = '#242b35';
@@ -1244,6 +1192,8 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     );
     plaque.position.set(0, 1.85, 1.13);
     grp.add(plaque);   // el cartel va dentro del grupo para moverse con el monumento
+    if (window.CF_PERF && window.CF_PERF.fusionarEstaticos) window.CF_PERF.fusionarEstaticos(grp);
+    grp.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; });
     regObj('o:monumento@' + mx.toFixed(1) + ',' + mz.toFixed(1), 'Monumento de campeones', grp, mx, mz, D.colSince ? D.colSince(n0) : []);
   }
 
@@ -1261,7 +1211,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
           mkBox(0.16, 0.92, 0.16, metalMat, x + sx, h + 1.15, z + sz, true);
         }
       }
-      mkBox(0.88, 0.95, 0.88, new THREE.MeshBasicMaterial({ color: 0xffc660 }), x, h + 1.18, z, false);
+      mkBox(0.88, 0.95, 0.88, pillarGlowMat, x, h + 1.18, z, false);
       mkBox(1.58, 0.24, 1.58, trimMat, x, h + 1.68, z, true);
     } else {
       const alongX = w >= d;
@@ -1395,7 +1345,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     const m4 = new THREE.Matrix4();
     const pos = new V3(), sc = new V3(), quat = new THREE.Quaternion(), eul = new THREE.Euler();
 
-    const buildInst = (items, geo, mat, mapTag, pubOwn) => {
+    const buildInst = (items, geo, mat, mapTag, pubOwn, castSh = true) => {
       if (!items.length) return;
       const im = new THREE.InstancedMesh(geo, mat, items.length);
       items.forEach((it, i) => {
@@ -1405,7 +1355,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
         im.setMatrixAt(i, m4);
       });
       im.instanceMatrix.needsUpdate = true;
-      im.castShadow = true;
+      im.castShadow = castSh;
       im.receiveShadow = true;
       im.matrixAutoUpdate = false;
       im.frustumCulled = false;
@@ -1422,16 +1372,16 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
 
     for (const [tag, b] of NATURE_BUCKETS) {
       const pubOwn = tag.startsWith('pub:') ? tag.slice(4) : null;
-      const imT = buildInst(b.trunks, trunkGeo, barkMat, 'A', pubOwn);
-      const imR = buildInst(b.roots, rootGeo, barkMat, 'A', pubOwn);
-      const imL = buildInst(b.leaves, boxGeo, leafMat, 'A', pubOwn);
+      const imT = buildInst(b.trunks, trunkGeo, barkMat, 'A', pubOwn, true);
+      const imR = buildInst(b.roots, rootGeo, barkMat, 'A', pubOwn, false);
+      const imL = buildInst(b.leaves, boxGeo, leafMat, 'A', pubOwn, true);
       if (tag === 'main' && imT && imR && imL) for (const r of b.recs) {
         const parts = [{ im: imT, idx: r.ti, b: b.trunks[r.ti] }, { im: imR, idx: r.ri, b: b.roots[r.ri] }];
         for (let k = 0; k < r.nl; k++) parts.push({ im: imL, idx: r.li + k, b: b.leaves[r.li + k] });
         regTree(r.x, r.z, parts, r.cols);
       }
-      buildInst(b.bushes, boxGeo, bushMat, 'A', pubOwn);
-      buildInst(b.rocks, rockGeo, rockMat, 'A', pubOwn);
+      buildInst(b.bushes, boxGeo, bushMat, 'A', pubOwn, false);
+      buildInst(b.rocks, rockGeo, rockMat, 'A', pubOwn, false);
     }
   }
 
@@ -1476,8 +1426,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       logMesh.rotation.set(Math.PI * 0.5, 0, ry);
       logMesh.castShadow = true; logMesh.receiveShadow = true;
       logMesh.matrixAutoUpdate = false; logMesh.updateMatrix();
-      scene.add(logMesh);
-      addPropCull(logMesh, lx, 0.6, lz, 4.2, 1.2, true);
+      staticPlazaRoot.add(logMesh);
       {
         const lc = Math.abs(Math.sin(ry)), ls = Math.abs(Math.cos(ry));
         solid(lx, lz, 1.5 + 5.6 * lc, 1.5 + 5.6 * ls, 1.25);
@@ -1515,7 +1464,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       }
     }
 
-    const pushRingPub = (items, mat, onAdd = null) => {
+    const pushRingPub = (items, mat, onAdd = null, castSh = true) => {
       if (!items.length) return;
       const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, items.length);
       const m4 = new THREE.Matrix4(), pos = new V3(), sc = new V3(), q = new THREE.Quaternion(), eul = new THREE.Euler();
@@ -1526,15 +1475,15 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
         if (onAdd) onAdd(im, idx, it);
       });
       im.instanceMatrix.needsUpdate = true;
-      im.castShadow = true; im.receiveShadow = true; im.matrixAutoUpdate = false; im.frustumCulled = false;
+      im.castShadow = castSh; im.receiveShadow = true; im.matrixAutoUpdate = false; im.frustumCulled = false;
       im.userData.betaN = items.length;
       im.userData.own = 'A';
       im.userData.map = 'A';
       scene.add(im);
       pushPubMesh(im);
     };
-    pushRingPub(cliffRocks, rockMat);
-    pushRingPub(cliffCaps, grassMat);
+    pushRingPub(cliffRocks, rockMat, null, false);
+    pushRingPub(cliffCaps, grassMat, null, false);
 
     // c) Rascacielos Roblox instanciados de fondo (misma arquitectura que arena_pruebas.js + animación del título)
     const skyline = [
@@ -1552,9 +1501,12 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       roofItems.push({ x: bx, y: bh - 0.1, z: bz, sx: bw + 0.8, sy: 1.4, sz: bd + 0.8, tower });
       roofItems.push({ x: bx + (rng() - 0.5) * 3, y: bh + 1.8, z: bz + (rng() - 0.5) * 3, sx: bw * 0.42, sy: 4.2, sz: bd * 0.42, tower });
     }
-    bldgBuckets.forEach((items, bi) => pushRingPub(items, bldgMats[bi], (im, idx, it) => it.tower.parts.push({ mesh: im, index: idx })));
-    pushRingPub(roofItems, roofTrimMat, (im, idx, it) => it.tower.parts.push({ mesh: im, index: idx }));
+    bldgBuckets.forEach((items, bi) => pushRingPub(items, bldgMats[bi], (im, idx, it) => it.tower.parts.push({ mesh: im, index: idx }), false));
+    pushRingPub(roofItems, roofTrimMat, (im, idx, it) => it.tower.parts.push({ mesh: im, index: idx }), false);
 
+    if (window.CF_PERF && window.CF_PERF.fusionarEstaticos) {
+      window.CF_PERF.fusionarEstaticos(staticPlazaRoot, false);
+    }
     betaEndFn();
   }
 

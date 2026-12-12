@@ -1,0 +1,110 @@
+/* ==========================================================================
+   HUD de pelea · estilo boceto (pasada 2)
+   - Sin casilla del Despertar (G): las 4 habilidades quedan juntas.
+   - La barra de ulti avisa "ACTIVAR ULTI CON G" cuando está llena.
+   - Barra de vida con cara enmarcada, barra inclinada con marcas y número adentro.
+   Solo escritorio (la versión táctil conserva su botón de ulti).
+   ========================================================================== */
+@keyframes hdLatido { 0%, 100% { transform: skewX(-10deg) scale(1); } 50% { transform: skewX(-10deg) scale(1.08); } }
+@keyframes hdLatidoTxt { 0%, 100% { opacity: 1; } 50% { opacity: .78; } }
+@keyframes hdBrillo { from { background-position: -120px 0; } to { background-position: 220px 0; } }
+@keyframes hdPeligro { 0%, 100% { box-shadow: 3px 3px 0 #000, 0 0 0 0 #ff3b3b00; } 50% { box-shadow: 3px 3px 0 #000, 0 0 14px 2px #ff3b3baa; } }
+
+/* --- habilidades juntas, sin la casilla G --- */
+body.cf-beta:not(.touch-play) #skills .slot.ult { display: none !important; }
+body.cf-beta:not(.touch-play) #skills { gap: 12px; }
+body.cf-beta:not(.touch-play) #skills .slot { width: 48px; height: 48px; border-radius: 0; background: rgba(24, 25, 31, .92); box-shadow: 3px 3px 0 #000; border: 2px solid #000; clip-path: none; }
+body.cf-beta:not(.touch-play) #skills .slot .cd { border-radius: 0; }
+body.cf-beta:not(.touch-play) #skills .slot .bk-i { inset: 7px; }
+body.cf-beta:not(.touch-play) #skills .slot .key {
+  left: -6px; bottom: auto; top: -7px; width: 15px; height: 15px; display: grid; place-items: center; background: var(--bk-acc); color: #111; font: 900 9.5px/1 var(--body); text-shadow: none; border: 2px solid #000;
+}
+body.cf-beta:not(.touch-play) #skills .slot.bk-listo { animation: bkPop .34s var(--bk-ease); box-shadow: 3px 3px 0 var(--bk-acc); }
+body.cf-beta:not(.touch-play) #skills.awk .slot:not(.ult) { background: color-mix(in srgb, var(--bk-acc) 38%, rgba(24, 25, 31, .92)); }
+
+/* --- barra de ulti: cuando está llena dice qué hacer --- */
+body.cf-beta:not(.touch-play) #ultwrap.full #ultbar { background: linear-gradient(90deg, var(--bk-acc), #fff9, var(--bk-acc)) 0 0 / 120px 100%; animation: hdBrillo 1.2s linear infinite; box-shadow: none; }
+body.cf-beta:not(.touch-play) #ultwrap.full { height: 22px; border: 2px solid #000; box-sizing: border-box; margin-top: 0; background: var(--bk-acc); box-shadow: 3px 3px 0 #000, 0 0 16px color-mix(in srgb, var(--bk-acc) 60%, transparent); }
+body.cf-beta:not(.touch-play) #ultwrap.full span {
+  position: absolute; inset: 0; top: 0; width: auto; translate: none; transform: none; padding: 0; display: flex; align-items: center; justify-content: center; background: none; border: 0; box-shadow: none;
+  color: #111; text-shadow: none; font: 900 11px var(--body); letter-spacing: .24em; white-space: nowrap; animation: hdLatidoTxt .9s ease-in-out infinite;
+}
+
+/* --- vida --- */
+body.cf-beta:not(.touch-play) #vitals { width: min(290px, 32vw); gap: 12px; align-items: center; bottom: 18px; left: 20px; }
+body.cf-beta:not(.touch-play) #vitals #hface {
+  width: 46px !important; height: 46px !important; flex: none; border: 3px solid #000 !important; border-radius: 0 !important; background: #1b1c22; outline: 3px solid var(--bk-acc); outline-offset: -3px;
+  box-shadow: 4px 4px 0 #000; image-rendering: pixelated; transform: rotate(-4deg);
+}
+body.cf-beta:not(.touch-play) #vitals .vbody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+body.cf-beta:not(.touch-play) #vitals #pname {
+  display: flex; align-items: baseline; gap: 8px; font: 900 13px var(--body) !important; letter-spacing: .16em; color: #fff; text-shadow: 2px 2px 0 #000; white-space: nowrap; overflow: hidden;
+}
+body.cf-beta:not(.touch-play) #vitals #pname small { font: 700 9px var(--body) !important; letter-spacing: .2em; color: var(--bk-acc); opacity: .95; text-transform: uppercase; }
+body.cf-beta:not(.touch-play) #vitals .bar.hp {
+  position: relative; height: 16px !important; margin-top: 4px; border: 2px solid #000 !important; border-radius: 0 !important; overflow: hidden; transform: skewX(-14deg);
+  background: repeating-linear-gradient(90deg, #ffffff10 0 calc(10% - 2px), #00000066 calc(10% - 2px) 10%), #101116 !important; box-shadow: 3px 3px 0 #000;
+}
+body.cf-beta:not(.touch-play) #vitals .bar.hp::after { display: none !important; }
+body.cf-beta:not(.touch-play) #vitals #hpbar { height: 100% !important; transition: width .25s var(--bk-ease), background .2s; box-shadow: inset 0 -5px 0 #0003, inset 0 3px 0 #ffffff40; }
+body.cf-beta:not(.touch-play) #vitals #hptxt {
+  position: absolute !important; inset: 0 !important; top: 0 !important; right: 8px !important; left: auto !important; display: flex; align-items: center; justify-content: flex-end; transform: skewX(14deg) !important;
+  font: 900 10px var(--body) !important; letter-spacing: .08em; color: #fff; text-shadow: 1px 1px 0 #000, 0 0 3px #000;
+}
+body.cf-beta:not(.touch-play) #vitals.low .bar.hp { animation: hdPeligro .8s ease-in-out infinite; }
+body.cf-beta:not(.touch-play) #vitals.low #hface { outline-color: #ff3b3b; }
+body.cf-reducir #vitals.low .bar.hp, body.cf-reducir #ultwrap.full span, body.cf-reducir #ultwrap.full #ultbar { animation: none !important; }
+
+/* ==========================================================================
+   Barra superior y minimapa (pasada 3)
+   ========================================================================== */
+@keyframes hdChip { from { opacity: 0; transform: translateY(-14px) skewX(-10deg); } to { opacity: 1; transform: skewX(-10deg); } }
+@keyframes hdMapa { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: none; } }
+
+body.cf-beta:not(.touch-play) #topl { opacity: 1 !important; top: 12px; left: 16px; gap: 9px; max-width: calc(100vw - 220px); }
+body.cf-beta:not(.touch-play) #topl .chip {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px !important; background: #17181de6 !important; border: 2px solid #000 !important; box-shadow: 3px 3px 0 #000 !important;
+  font: 800 10px var(--body) !important; letter-spacing: .16em !important; color: #f3f1ec !important; text-shadow: none !important; transform: skewX(-10deg); cursor: default;
+  transition: transform .16s var(--bk-ease, ease), box-shadow .16s, background .16s, color .16s;
+}
+body.cf-beta:not(.touch-play) #topl .chip > * { transform: skewX(10deg); }
+body.cf-beta:not(.touch-play) #topl .chip b {
+  display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; background: var(--bk-acc); color: #111 !important; font: 900 10px/1 var(--body); letter-spacing: 0; border: 0;
+}
+body.cf-beta:not(.touch-play) #topl #ailchip b { background: none; color: var(--bk-acc) !important; font-size: 13px; min-width: 0; padding: 0; }
+body.cf-beta:not(.touch-play) #topl #slchip { background: var(--bk-acc) !important; color: #111 !important; }
+body.cf-beta:not(.touch-play) #topl #slchip b { background: #111; color: var(--bk-acc) !important; }
+body.cf-beta:not(.touch-play) #topl #weatherbtn::before { content: ""; width: 8px; height: 8px; background: var(--bk-acc); transform: rotate(45deg) skewX(10deg); flex: none; }
+body.cf-beta:not(.touch-play) #topl button.chip { cursor: pointer; }
+body.cf-beta:not(.touch-play) #topl button.chip:hover { transform: skewX(-10deg) translate(-2px, -3px); box-shadow: 5px 6px 0 var(--bk-acc) !important; background: #22232bf2 !important; color: #fff !important; }
+body.cf-beta:not(.touch-play) #topl button.chip svg { width: 15px; height: 15px; color: var(--bk-acc); }
+body.cf-beta:not(.touch-play) #hud:not(.hidden) #topl .chip { animation: hdChip .45s var(--bk-ease, ease) both; }
+body.cf-beta:not(.touch-play) #hud:not(.hidden) #topl .chip:nth-child(2) { animation-delay: .05s; } body.cf-beta:not(.touch-play) #hud:not(.hidden) #topl .chip:nth-child(3) { animation-delay: .1s; }
+body.cf-beta:not(.touch-play) #hud:not(.hidden) #topl .chip:nth-child(4) { animation-delay: .15s; } body.cf-beta:not(.touch-play) #hud:not(.hidden) #topl .chip:nth-child(5) { animation-delay: .2s; }
+body.cf-beta:not(.touch-play) #hud:not(.hidden) #topl .chip:nth-child(6) { animation-delay: .25s; } body.cf-beta:not(.touch-play) #hud:not(.hidden) #topl .chip:nth-child(7) { animation-delay: .3s; }
+
+/* minimapa: marco con esquinas de color y etiqueta */
+body.cf-beta:not(.touch-play) #minimap {
+  right: 20px; top: 18px; width: 134px; height: 134px; border: 2px solid #000; border-radius: 0; background: #12131a; box-shadow: 4px 4px 0 #000;
+}
+body.cf-beta:not(.touch-play) #hud:not(.hidden) #minimap, body.cf-beta:not(.touch-play) #hud:not(.hidden) #mmframe { animation: hdMapa .5s var(--bk-ease, ease) both .1s; }
+#mmframe { display: none; }
+body.cf-beta:not(.touch-play) #hud.mm #mmframe { display: block; position: absolute; right: 20px; top: 18px; width: 134px; height: 134px; pointer-events: none; }
+body.cf-beta:not(.touch-play) #mmframe::before {
+  content: ""; position: absolute; inset: -7px;
+  background:
+    linear-gradient(var(--bk-acc), var(--bk-acc)) 0 0 / 24px 3px no-repeat, linear-gradient(var(--bk-acc), var(--bk-acc)) 0 0 / 3px 24px no-repeat,
+    linear-gradient(var(--bk-acc), var(--bk-acc)) 100% 0 / 24px 3px no-repeat, linear-gradient(var(--bk-acc), var(--bk-acc)) 100% 0 / 3px 24px no-repeat,
+    linear-gradient(var(--bk-acc), var(--bk-acc)) 0 100% / 24px 3px no-repeat, linear-gradient(var(--bk-acc), var(--bk-acc)) 0 100% / 3px 24px no-repeat,
+    linear-gradient(var(--bk-acc), var(--bk-acc)) 100% 100% / 24px 3px no-repeat, linear-gradient(var(--bk-acc), var(--bk-acc)) 100% 100% / 3px 24px no-repeat;
+}
+body.cf-beta:not(.touch-play) #mmframe i {
+  position: absolute; left: 10px; bottom: -13px; padding: 3px 12px; background: var(--bk-acc); color: #111; font: 900 9px var(--body); font-style: normal; letter-spacing: .26em; border: 2px solid #000; box-shadow: 2px 2px 0 #000; transform: skewX(-10deg);
+}
+body.cf-beta:not(.touch-play) #mmframe em {
+  position: absolute; left: 50%; top: -11px; width: 18px; height: 18px; margin-left: -9px; display: grid; place-items: center; background: #111; color: var(--bk-acc); font: 900 10px/1 var(--body); font-style: normal; border: 2px solid var(--bk-acc);
+  clip-path: none;
+}
+body.cf-beta:not(.touch-play) #mmframe em { text-indent: 0; }
+body.cf-beta:not(.touch-play) #hud.mm #feed { top: 184px; }
+body.hide-hud-mm #mmframe, body.cf-beta:not(.touch-play) #minimap.hidden + #mmframe { display: none !important; }

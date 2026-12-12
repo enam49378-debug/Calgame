@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>Prueba del guante</title>
+<style>body{margin:0;background:#2a2b31;color:#fff;font:12px sans-serif}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../../lib/three/three.module.min.js"}}</script>
+<script src="../../js/graficos/guante_loki.js"></script>
+<script type="module">
+import * as THREE from 'three';
+const W = innerWidth, H = innerHeight, r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(W, H); document.body.appendChild(r.domElement);
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0x2a2b31); sc.add(new THREE.HemisphereLight(0xffffff, 0x667788, 1.6)); const dl = new THREE.DirectionalLight(0xffffff, 1.2); dl.position.set(3, 4, 5); sc.add(dl);
+const g = new THREE.BufferGeometry(), D = window.CF_GUANTE; g.setAttribute('position', new THREE.Float32BufferAttribute(D.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(D.u, 2)); g.setIndex(D.i); g.computeVertexNormals();
+const t = new THREE.TextureLoader().load('../../' + D.tex); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
+const gl = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide, alphaTest: .3 })); gl.scale.setScalar(.6);
+// brazo derecho de prueba (4x12x4, hombro en y=0, cuelga hacia -y; el frente del personaje es +z; el cuerpo queda hacia +x)
+const m = new THREE.Group(); sc.add(m);
+const arm = new THREE.Group(); arm.position.set(-6, 6, 0); m.add(arm);
+const ab = new THREE.Mesh(new THREE.BoxGeometry(4, 12, 4), new THREE.MeshLambertMaterial({ color: 0x2c4c8c })); ab.position.y = -4; arm.add(ab);
+const tor = new THREE.Mesh(new THREE.BoxGeometry(8, 12, 4), new THREE.MeshLambertMaterial({ color: 0x3a8a55 })); tor.position.set(0, 2, 0); m.add(tor);
+const nose = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshLambertMaterial({ color: 0xffcc00 })); nose.position.set(0, 6, 3); m.add(nose);
+const mount = new THREE.Group(); mount.position.set(0, -8.2, 0); mount.rotation.set(Math.PI / 2, -Math.PI / 2, 0); arm.add(mount); mount.add(gl);
+window.__mount = mount; window.__arm = arm;
+const cam = new THREE.PerspectiveCamera(35, W / H, .1, 500); cam.position.set(-30, 8, 34); cam.lookAt(-4, 0, 0);
+let a = 0; (function f() { if (!window.__fix) m.rotation.y = a += .012; r.render(sc, cam); requestAnimationFrame(f); })();
+window.__m = m;
+</script>

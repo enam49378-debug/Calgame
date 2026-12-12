@@ -4803,10 +4803,12 @@ function rbVisorOrigin(f) {
 
 function rbOpticLaser(a, b, w = .26, col = RB_COL, dur = .22) {
   laserLeg(a, b, col, w, dur);
-  if (Math.random() < .85) {
-    const mid = a.clone().lerp(b, .5);
-    animeNeedles(mid, col, { n: 4, dir: b.clone().sub(a), speed: 12, len: .95, spread: .45, dur: dur * .9 });
-  }
+  laserLeg(a, b, '#ffffff', w * .38, dur * .8);   // núcleo blanco: el láser se lee caliente
+  sphereFlash(a, '#ffd6de', w * 3.2, .08);         // destello en el visor
+  sphereFlash(b, col, w * 5, .14);                 // y en la punta
+  // chispas blancas a lo largo del rayo (estilo battlegrounds: luz y chispas, nada dibujado)
+  const d = b.clone().sub(a), L = d.length(); d.normalize();
+  for (let i = 0; i < 5; i++) { const p = a.clone().addScaledVector(d, rand(0, L)); emit(p.x, p.y, p.z, d.x * 9 + rand(-2, 2), d.y * 9 + rand(-1, 3), d.z * 9 + rand(-2, 2), Math.random() < .5 ? '#ffffff' : col, rand(.05, .09), rand(.12, .22), .3, 3); }
 }
 
 function rbScorchCrater(p, col = RB_COL, rad = 2.8) {
@@ -4815,6 +4817,17 @@ function rbScorchCrater(p, col = RB_COL, rad = 2.8) {
   ringAt(new V3(gp.x, gp.y + .06, gp.z), col, rad * 1.15, .36);
   burst(new V3(gp.x, gp.y + .2, gp.z), 12, '#ff6a33', 7, .16, .42, .35);
   return gp;
+}
+
+// golpe y remate al estilo battlegrounds (capas de destello, onda y polvo; sin textos ni viñetas de cómic)
+function rbGolpe(p, fuerte = false) { try { VFXTSB.small(new V3(p.x, p.y - .6, p.z), { scale: fuerte ? .95 : .6, pal: 'redbird' }); } catch (e) { } }
+function rbImpacto(p, s = 1) {
+  try {
+    VFXTSB.impactFrames(RB_COL); VFXTSB.small(new V3(p.x, p.y - .6, p.z), { scale: 1.3 * s, pal: 'redbird' });
+    ringAt(new V3(p.x, groundAt(p.x, p.z, p.y) + .06, p.z), RB_COL, 3.4 * s, .3);
+    // golpe de cámara solo si el jugador está cerca del impacto
+    if (G.player && G.player.pos.distanceTo(p) < 16) camPunch(.5 * s, Math.random() < .5 ? 1 : -1);
+  } catch (e) { }
 }
 
 function rbPlayOpticSfx(kind, pos, vol = .9) {
@@ -4827,54 +4840,231 @@ function rbPlayOpticSfx(kind, pos, vol = .9) {
   } catch (e) { }
 }
 
-/* ===== personajes/redbird/Skills/Code/Bombardeo Orbital/rbSatellite.js ===== */
-/* Habilidad: Bombardeo Orbital  ·  personaje: redbird  ·  movimiento: rbSatellite
-   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
-   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
-// 3 · marcar y confirmar: la marca persigue al rival con retraso y crece; el segundo toque llama al satélite
-CF.mover('rbSatellite', function (f, o) {
-    const COL = '#ff2d55', F = fwd(f.yaw), tg0 = findTarget(f, 28);
-    const pos = clampArena(tg0 ? tg0.pos.clone() : new V3(f.pos.x + F.x * 12, 0, f.pos.z + F.z * 12)); pos.y = groundAt(pos.x, pos.z);
-    startAction(f, { name: 'rbMark', dur: .5, bbClip: 'despertar_marcar', speedMul: .3, aim: true, eyes: true });
-    const grp = new THREE.Group(), rg = new THREE.RingGeometry(.86, 1, 48), ring = new THREE.Mesh(rg, glowMat(COL, .9)), cg = new THREE.CircleGeometry(1, 40), disc = new THREE.Mesh(cg, glowMat(COL, .18)),
-      pg = new THREE.CylinderGeometry(.12, .12, 40, 8), pil = new THREE.Mesh(pg, glowMat('#ffffff', .45));
-    ring.rotation.x = disc.rotation.x = -Math.PI / 2; pil.position.y = 20; grp.add(ring, disc, pil);
-    const mk = { dead: false }; sfx('zap', pos); ringAt(pos, COL, 3, .4);
-    addFx(grp, 8, g => { if (mk.dead) g.visible = false; }, () => { rg.dispose(); ring.material.dispose(); cg.dispose(); disc.material.dispose(); pg.dispose(); pil.material.dispose(); });
-    const at = o.at || rand(1.2, 2.6);
-    seqStart(f, {
-      slot: o.slot, lock: false, tg: tg0, fired: false, autoOnly: true,
-      auto: (s, k) => k === 'tap' && s.t > at,
-      onCancel: () => { mk.dead = true; },
-      step(f, s, i) {
-        if (s.tg && s.tg.alive) { pos.x += (s.tg.pos.x - pos.x) * Math.min(1, 2.2 * i.dt); pos.z += (s.tg.pos.z - pos.z) * Math.min(1, 2.2 * i.dt); pos.y = groundAt(pos.x, pos.z); }
-        const pw = clamp(s.t / 2.5, 0, 1), R = 3 + 2.2 * pw, pul = 1 + Math.sin(s.t * 12) * .05;
-        grp.position.set(pos.x, pos.y + .1, pos.z); ring.scale.set(R * pul, R * pul, 1); disc.scale.set(R, R, 1); pil.scale.set(.5 + pw, 1, .5 + pw);
-        s.hud = { txt: `SATÉLITE ENLAZADO  ·  poder ${Math.round(pw * 100)}%`, pct: pw, col: pw >= 1 ? '#ffffff' : COL };
-        if (s.t > 4.5 || (i.down && s.t > .45)) {
-          const P = pos.clone(), dmg = 7 + 6 * pw;
-          mk.dead = true; seqEnd(f);
-          startAction(f, { name: 'rbCall', dur: .75, bbClip: 'despertar_llamar', speedMul: .2, aim: true, eyes: true });
-          warnCircle(P, R, COL, .8);
-          later(.85, () => {
-            lightColumn(P, '#ffffff', 34); lightColumn(P, COL, 30);
-            explode(f, new V3(P.x, P.y + .8, P.z), R, { dmg, kb: 4, up: 16, ragdoll: 1.2, color: COL, guardBreak: true, hitstop: .1, shake: .5 }); sfx('ult', P);
-            for (let w = 1; w <= 2; w++) later(.28 * w, () => {
-              const rr = R * (.55 + .45 * w);
-              for (let n = 0; n < 6; n++) {
-                const an = n / 6 * TAU + w * .5, q = new V3(P.x + Math.cos(an) * rr, 0, P.z + Math.sin(an) * rr); clampArena(q, 1); q.y = groundAt(q.x, q.z);
-                lightColumn(q, COL, 14);
-                explode(f, new V3(q.x, q.y + .8, q.z), 1.7, { dmg: 3.5, stun: .5, kb: 5, up: 5, color: COL, hitstop: .03, shake: .2 });
-              }
-            });
-          });
-        }
-      },
+/* ---------- Quemadura Carmesí ----------
+   Cada golpe de rayo deja marcas de quemadura en el rival (hasta 3, duran 4,5 s): echa brasas y humo,
+   y con más marcas los remates (variantes de muerte) se activan con más vida. */
+const RB_QUEMA_DUR = 4.5;
+function rbQuemaduras(g) { return g && g.rbQT > G.time ? (g.rbQ || 0) : 0; }
+function rbQuemar(g, n = 1) {
+  if (!g || !g.alive || g.isBoss) return 0;
+  g.rbQ = Math.min(3, rbQuemaduras(g) + n); g.rbQT = G.time + RB_QUEMA_DUR;
+  const c = chestOf(g);
+  burst(c, 5 + g.rbQ * 3, '#ff7a2a', 4.5, .1, .35, -.4);
+  if (g._rbQFx && g._rbQFx.fin >= g.rbQT) return g.rbQ;
+  const yo = g._rbQFx = { fin: G.time + RB_QUEMA_DUR + .5 };   // un solo emisor por peleador
+  let last = G.time;
+  addFx(new THREE.Group(), RB_QUEMA_DUR + .5, () => {
+    if (g._rbQFx !== yo) return;
+    const dt = Math.min(.1, G.time - last); last = G.time;
+    const q = rbQuemaduras(g);
+    if (!q || !g.alive || G.time > g.rbQT - .05) { g._rbQFx = null; return; }
+    if (!g.model || !g.model.root || !g.model.root.visible) return;
+    const p = chestOf(g);
+    if (Math.random() < dt * (5 + q * 7)) emit(p.x + rand(-.35, .35), p.y + rand(-.6, .5), p.z + rand(-.35, .35), rand(-.6, .6), rand(1.2, 2.8), rand(-.6, .6), Math.random() < .6 ? '#ff6a2a' : '#ffd27a', rand(.06, .11), rand(.35, .7), -.3, 1.5);
+    if (Math.random() < dt * q * 3.5) emit(p.x + rand(-.3, .3), p.y + rand(0, .6), p.z + rand(-.3, .3), rand(-.3, .3), rand(.8, 1.6), rand(-.3, .3), '#3a2e2a', rand(.16, .26), rand(.6, 1.1), -.15, 1.2);
+  });
+  return g.rbQ;
+}
+// vida con la que se activa la variante de muerte (sube 4 por cada quemadura)
+function rbUmbralRemate(g, base) { return base + rbQuemaduras(g) * 4; }
+
+/* ---------- Corte Carmesí (variante de muerte) ----------
+   El rayo parte al rival por la cintura: del torso para arriba se carboniza y se deshace en trozos y cenizas,
+   y las piernas se quedan paradas un momento con el corte al rojo vivo antes de caer.
+   Solo visual: se llama en todos los clientes desde el remate (el daño lo aplica applyHit como siempre). */
+const _rbCorteGeo = new THREE.BoxGeometry(1, 1, 1); _rbCorteGeo.userData.shared = true;
+function rbCorteMitad(v, dir, col = RB_COL, opt = {}) {
+  const m = v && v.model;
+  if (!m || !m.torso || !m.inner || v.isBoss || v.rbCorteT > G.time) return false;
+  m.root.updateMatrixWorld(true);
+  const D = (dir ? dir.clone() : new V3(0, 0, 1)).setY(0); if (D.lengthSq() < 1e-4) D.set(0, 0, 1); D.normalize();
+  v.rbPie = opt.pie === false ? 0 : G.time + 1.3; v.rbCorteT = G.time + 3.4;   // pie:false si quedó acostado (las piernas no se levantan)
+  v.vel.x = v.vel.z = 0;
+  const cintura = m.torso.getWorldPosition(new V3());
+  // los lentes y demás accesorios que se caen salen volando
+  try { const AC = window.CF_A && CF_A.ACCESORIOS; if (AC && v.acc) for (const it of v.acc.items) if (it.def.caida) AC.soltar(v, it.def.id); } catch (e) { }
+
+  // trozos carbonizados del torso, la cabeza y los brazos (en px del torso: y 0 cintura .. 12 cuello .. 20 cabeza)
+  const N = 46, im = new THREE.InstancedMesh(_rbCorteGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), N);
+  im.frustumCulled = false;
+  const P = [], V = [], S = [], W = [], heavy = [], c = new THREE.Color(), q = new THREE.Quaternion(), e = new THREE.Euler(), M = new THREE.Matrix4();
+  for (let i = 0; i < N; i++) {
+    const r = Math.random(); let lx, ly, lz;
+    if (r < .45) { lx = rand(-4, 4); ly = rand(0, 12); lz = rand(-2, 2); }             // torso
+    else if (r < .72) { lx = rand(-4, 4); ly = rand(12, 20); lz = rand(-4, 4); }       // cabeza
+    else { lx = (Math.random() < .5 ? -1 : 1) * rand(4.5, 7.5); ly = rand(-1, 11); lz = rand(-2, 2); }   // brazos
+    P.push(m.torso.localToWorld(new V3(lx * PX, ly * PX, lz * PX)));
+    const h = i < N * .45;   // trozos pesados (caen) y cenizas (suben)
+    heavy.push(h);
+    V.push(h ? new V3(D.x * rand(2, 6) + rand(-2.5, 2.5), rand(2.5, 7), D.z * rand(2, 6) + rand(-2.5, 2.5))
+             : new V3(D.x * rand(.5, 2) + rand(-1, 1), rand(1, 3), D.z * rand(.5, 2) + rand(-1, 1)));
+    S.push(h ? rand(.09, .2) : rand(.05, .11));
+    W.push(new V3(rand(-12, 12), rand(-12, 12), rand(-12, 12)));
+  }
+  m.torso.visible = false;
+  // destello del corte
+  sphereFlash(cintura, '#ffffff', 1.1, .16); sphereFlash(cintura, col, 1.8, .3);
+  ringAt(cintura, col, 2.2, .3, 'flat'); ringAt(cintura, '#ffd27a', 1.4, .22, 'flat');
+  burst(cintura, 26, '#ff6a2a', 9, .14, .5, -.2); burst(cintura, 14, '#ffffff', 7, .1, .3, 0);
+  burst(cintura.clone().add(new V3(0, .6, 0)), 18, '#2b211d', 3.5, .25, 1.0, -.25);
+  try { VFXTSB.small(new V3(cintura.x, cintura.y - .6, cintura.z), { scale: 1.1, pal: 'redbird' }); } catch (err) { }
+  try { sfx('an_shing', cintura, 1); sfx('an_explosion', cintura, .7); sfx('zap', cintura, .8); } catch (err) { }
+
+  let last = G.time;
+  addFx(im, 2.2, (o, k) => {
+    const dt = Math.min(.05, G.time - last); last = G.time;
+    for (let i = 0; i < N; i++) {
+      const p = P[i], vv = V[i];
+      vv.y -= (heavy[i] ? 16 : -1.2) * dt; vv.multiplyScalar(heavy[i] ? 1 : Math.pow(.35, dt));
+      p.addScaledVector(vv, dt);
+      const gy = groundAt(p.x, p.z, p.y + .5) + S[i] * .5;
+      if (p.y < gy) { p.y = gy; vv.y *= -.25; vv.x *= .5; vv.z *= .5; W[i].multiplyScalar(.5); }
+      const kk = clamp(k * (heavy[i] ? 1 : 1.4), 0, 1);
+      // al rojo vivo -> brasa -> carbón -> se deshace
+      if (kk < .12) c.set('#fff2c2'); else if (kk < .35) c.set('#ff7a2a').lerp(new THREE.Color('#2a1a14'), (kk - .12) / .23); else c.set('#241612');
+      if (heavy[i] && kk > .35 && (i % 4 === 0)) c.set('#ff5a1f').lerp(new THREE.Color('#241612'), clamp((kk - .35) * 1.6, 0, 1));   // algunas brasas siguen encendidas
+      const sc = S[i] * (kk < .7 ? 1 : 1 - (kk - .7) / .3);
+      e.set(W[i].x * k, W[i].y * k, W[i].z * k); q.setFromEuler(e);
+      M.compose(p, q, new V3(sc, sc, sc)); o.setMatrixAt(i, M); o.setColorAt(i, c);
+      if (heavy[i] && Math.random() < dt * 2.5) emit(p.x, p.y, p.z, rand(-.2, .2), rand(.6, 1.4), rand(-.2, .2), '#3a2e2a', rand(.1, .18), rand(.4, .8), -.1, 1);
+    }
+    o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true;
+  }, () => { im.material.dispose(); im.dispose && im.dispose(); });
+
+  // el corte de la cintura queda al rojo vivo y echa humo (sigue a las piernas cuando caen)
+  const tapa = new THREE.Mesh(_rbCorteGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
+  tapa.scale.set(8.3 * PX, .7 * PX, 4.3 * PX); tapa.position.copy(m.torso.position); tapa.position.y += .35 * PX;
+  const tw = new V3(); let last2 = G.time;
+  addFx(tapa, 3.3, (o, k) => {
+    const dt = Math.min(.05, G.time - last2); last2 = G.time;
+    if (!v.model || v.model !== m) { o.visible = false; return; }
+    o.material.color.set(k < .08 ? '#ffffff' : k < .5 ? '#ff8a3a' : '#ff3a14').lerp(new THREE.Color('#3a0d08'), clamp((k - .5) * 2, 0, 1));
+    o.getWorldPosition(tw);
+    if (Math.random() < dt * 22 * (1 - k)) emit(tw.x + rand(-.2, .2), tw.y + .05, tw.z + rand(-.12, .12), rand(-.4, .4), rand(.8, 2.2), rand(-.4, .4), Math.random() < .55 ? '#ff6a2a' : '#ffd27a', rand(.05, .09), rand(.3, .6), -.4, 1.5);
+    if (Math.random() < dt * 9) emit(tw.x + rand(-.15, .15), tw.y + .1, tw.z + rand(-.1, .1), rand(-.2, .2), rand(.7, 1.3), rand(-.2, .2), '#40342f', rand(.18, .3), rand(.8, 1.4), -.12, 1.1);
+  }, () => { tapa.material.dispose(); if (v.alive && v.model === m) m.torso.visible = true; }, m.inner);   // si sobrevivió (modo dios), vuelve entero
+  return true;
+}
+
+/* ---------- Surco ardiente ----------
+   Por donde el rayo toca el piso queda una línea de brasas (2,6 s): quien la pisa se quema. */
+function rbSurco(f, p, col = RB_COL) {
+  const gy = groundAt(p.x, p.z, p.y + .6);
+  const t = new THREE.Mesh(_rbCorteGeo, new THREE.MeshBasicMaterial({ color: 0xff6a2a, transparent: true, opacity: .95, depthWrite: false, toneMapped: false }));
+  const sz = rand(.55, .8); t.position.set(p.x, gy + .025, p.z); t.rotation.y = rand(0, TAU); t.scale.set(sz, .04, sz);
+  let last = G.time, tick = 0;
+  addFx(t, 2.6, (o, k) => {
+    const dt = Math.min(.05, G.time - last); last = G.time;
+    o.material.color.set(k < .1 ? '#fff0c0' : '#ff6a2a').lerp(new THREE.Color('#3a0d08'), clamp((k - .3) / .7, 0, 1));
+    o.material.opacity = k < .75 ? .95 : .95 * (1 - (k - .75) / .25);
+    if (Math.random() < dt * 4 * (1 - k)) emit(o.position.x + rand(-.25, .25), gy + .1, o.position.z + rand(-.25, .25), rand(-.2, .2), rand(.8, 1.8), rand(-.2, .2), Math.random() < .5 ? '#ff6a2a' : '#ffd27a', rand(.05, .09), rand(.3, .6), -.4, 1.5);
+    tick -= dt;
+    if (f.remote || tick > 0 || k > .85) return;
+    tick = .5;
+    for (const g of enemiesOf(f)) {
+      if (!g.alive || g.iframes > 0 || Math.abs(g.pos.y - gy) > .5) continue;
+      if (Math.hypot(g.pos.x - o.position.x, g.pos.z - o.position.z) < sz * .5 + .45) {
+        applyHit(f, g, { dmg: 1.2, stun: .12, kb: 0, up: 0, dir: fwd(f.yaw), color: '#ff6a2a', hitstop: 0, shake: .05 });
+        rbQuemar(g, 1);
+      }
+    }
+  });
+}
+
+/* ---------- Remate con corte (para las habilidades del despertar) ----------
+   Si el rival tiene poca vida (base + 4 por quemadura) lo parte en dos y lo mata; avisa a los demás jugadores con 'rbcut'.
+   La acción que lo llama debe tener onNet: ev => rbNetCorte(ev). */
+function rbRematar(f, g, dir, base = 18, opt = {}) {
+  if (f.remote || !g || !g.alive || g.isBoss || g.iframes > 0 || g.hp > rbUmbralRemate(g, base)) return false;
+  if (g.blocking && !opt.gb) return false;
+  rbCorteMitad(g, dir, RB_COL, opt);
+  applyHit(f, g, { dmg: Math.max(25, g.hp * 3), kb: 0, up: 0, ragdoll: 0, guardBreak: true, noRC: true, otg: true, dir, color: RB_COL, hitstop: .1, shake: .5, sound: 'm1_4' });
+  sendActionNet(f, { m: 'rbcut', v: netFighterId(g), dx: r2(dir.x), dz: r2(dir.z), p: opt.pie === false ? 0 : 1 });
+  return true;
+}
+function rbNetCorte(ev) {
+  if (!ev || ev.m !== 'rbcut') return;
+  const g = fighterByNetId(ev.v);
+  if (g) rbCorteMitad(g, new V3(+ev.dx || 0, 0, +ev.dz || 1), RB_COL, { pie: ev.p !== 0 });
+}
+
+/* ===== personajes/redbird/Skills/Code/Ejecutor Fantasma/rbFantasma.js ===== */
+/* Habilidad 2 del despertar: Ejecutor Fantasma · personaje: redbird · movimiento: rbFantasma
+   Se teletransporta detrás de hasta 4 rivales cercanos y a cada uno le marca una X ardiente con dos tajos del visor.
+   Al terminar vuelve, se toca el visor y todas las X detonan a la vez.
+   Variante de muerte: los marcados con poca vida (más si están quemados) quedan partidos en dos. */
+CF.mover('rbFantasma', function (f, o) {
+  const COL = RB_COL, MAXR = o.alcance || 22;
+  const tgs = enemiesOf(f).filter(g => g.alive && !g.isBoss && Math.hypot(g.pos.x - f.pos.x, g.pos.z - f.pos.z) < MAXR && Math.abs(g.pos.y - f.pos.y) < 6)
+    .sort((a, b) => Math.hypot(a.pos.x - f.pos.x, a.pos.z - f.pos.z) - Math.hypot(b.pos.x - f.pos.x, b.pos.z - f.pos.z)).slice(0, 4);
+  if (!tgs.length) { return false; }
+  if (f.awak > 0) javiSpeak(f, 'skill');
+  const PASO = .3;
+  const marcas = [], inicio = f.pos.clone();
+  f.iframes = Math.max(f.iframes, tgs.length * PASO + 1.6);
+
+  // la X ardiente sigue al rival hasta que detona
+  const marcar = g => {
+    const grp = new THREE.Group(), geo = new THREE.BoxGeometry(.09, 1.1, .09);
+    for (const s of [-1, 1]) { const b = new THREE.Mesh(geo, glowMat(COL, .95)); b.rotation.z = s * .75; grp.add(b); }
+    const mk = { g, vivo: true };
+    marcas.push(mk);
+    addFx(grp, tgs.length * PASO + 2.2, (o2, k) => {
+      if (!mk.vivo || !g.alive) { o2.visible = false; return; }
+      const c = chestOf(g); o2.position.copy(c).addScaledVector(fwd(g.yaw), .3); o2.rotation.y = g.yaw;
+      const s = 1 + Math.sin(G.time * 18) * .12; o2.scale.set(s, s, s);
+      if (Math.random() < .3) emit(c.x, c.y, c.z, rand(-1, 1), rand(1, 2.5), rand(-1, 1), '#ff6a2a', .08, .4, -.3);
+    }, () => { geo.dispose(); grp.children.forEach(b => b.material.dispose()); });
+  };
+
+  const saltar = (g, i) => {
+    if (!g.alive) return;
+    const desde = chestOf(f).clone();
+    const dir = new V3(g.pos.x - f.pos.x, 0, g.pos.z - f.pos.z); if (dir.lengthSq() < .01) dir.copy(fwd(f.yaw)); dir.normalize();
+    const q = clampArena(new V3(g.pos.x + dir.x * 1.9, 0, g.pos.z + dir.z * 1.9));   // aparece detrás
+    ghost(f, COL, .45, .3);
+    f.pos.set(q.x, Math.max(groundAt(q.x, q.z), g.pos.y), q.z); f.vel.set(0, 0, 0); f.yaw = yawTo(f, g);
+    ghost(f, COL, .3, .25); slashLine(desde, chestOf(f), COL, .25, .14); sfx('tp', f.pos);
+    startAction(f, { name: 'rbFantasma', dur: PASO, bbClip: 'despertar_fantasma_tajo', speedMul: 0, noControl: true, aim: false, eyes: true, armor: true });
+    // dos tajos del visor en X
+    const c = chestOf(g), R0 = rightOf(f.yaw);
+    later(.06, () => { rbOpticLaser(c.clone().addScaledVector(R0, -.7).add(new V3(0, .7, 0)), c.clone().addScaledVector(R0, .7).add(new V3(0, -.7, 0)), .2, COL, .2); rbPlayOpticSfx('snap', c, .8); });
+    later(.15, () => { rbOpticLaser(c.clone().addScaledVector(R0, .7).add(new V3(0, .7, 0)), c.clone().addScaledVector(R0, -.7).add(new V3(0, -.7, 0)), .2, '#ffffff', .2); });
+    if (applyHit(f, g, { dmg: 3, kb: 0, up: 0, stun: 1.4 + (tgs.length - i) * PASO, otg: true, dir: fwd(f.yaw), color: COL, hitstop: .04, shake: .2 }) === true) rbQuemar(g, 1);
+    marcar(g);
+  };
+  tgs.forEach((g, i) => later(i * PASO, () => { if (f.alive) saltar(g, i); }));
+
+  // vuelve, se toca el visor y todo detona
+  later(tgs.length * PASO + .05, () => {
+    if (!f.alive) return;
+    const cen = tgs.reduce((v, g) => v.add(g.pos), new V3()).multiplyScalar(1 / tgs.length);
+    const fuera = new V3(inicio.x - cen.x, 0, inicio.z - cen.z); if (fuera.lengthSq() < .01) fuera.set(0, 0, 1); fuera.normalize();
+    const q = clampArena(new V3(cen.x + fuera.x * 5, 0, cen.z + fuera.z * 5));
+    ghost(f, COL, .45, .3); f.pos.set(q.x, groundAt(q.x, q.z), q.z); f.vel.set(0, 0, 0); f.yaw = Math.atan2(-fuera.x, -fuera.z);
+    ghost(f, COL, .3, .25); sfx('tp', f.pos);
+    startAction(f, { name: 'rbFantasmaFin', dur: 1.3, bbClip: 'despertar_fantasma_final', speedMul: 0, noControl: true, eyes: true, armor: true, onNet: rbNetCorte });
+    later(.35, () => { animeEyeGlint(rbVisorOrigin(f), '#ffffff', .3); rbPlayOpticSfx('charge', f.pos, 1); });
+    later(.62, () => {   // el chasquido de la animación
+      if (f.isPlayer) { impactFrame(COL, .1); screenFlash(.18); G.slowT = Math.max(G.slowT || 0, .2); }
+      for (const mk of marcas) {
+        mk.vivo = false;
+        const g = mk.g; if (!g.alive) continue;
+        const c = chestOf(g), dir = new V3(g.pos.x - f.pos.x, 0, g.pos.z - f.pos.z).normalize();
+        sphereFlash(c, '#ffffff', 1, .14); sphereFlash(c, COL, 2, .3); burst(c, 22, '#ff6a2a', 9, .14, .45, -.1);
+        rbPlayOpticSfx('cannon', c, .8);
+        if (rbRematar(f, g, dir, 20, { gb: true })) continue;
+        if (applyHit(f, g, { dmg: 11, kb: 9, up: 10, ragdoll: 1.1, guardBreak: true, otg: true, dir, color: COL, hitstop: .08, shake: .45 }) === true) rbQuemar(g, 1);
+      }
     });
   });
+});
 
 /* ===== personajes/redbird/Skills/Code/Furia del Visor/rbVisorGrab.js ===== */
-/* Habilidad 3: Furia del Visor (Agarre + Combo Marcial con Cañonazo Carmesí + Ejecución a Quemarropa) · personaje: redbird · movimiento: rbVisorGrab */
+/* Habilidad 3: Furia del Visor · personaje: redbird · movimiento: rbVisorGrab
+   Embestida que agarra al rival, gancho y patada (cada golpe lo quema) y cierra con el "Tajo Visor":
+   el rayo barre en abanico de lado a lado a la altura del pecho y pega a todos los que estén delante.
+   Variante de muerte "Ejecución": lo clava al piso y el rayo lo corta en dos por la cintura. */
 CF.mover('rbVisorGrab', function (f, o) {
   const col = o.color || RB_COL;
   const dmg = o.dmg || 16;
@@ -4996,7 +5186,6 @@ CF.mover('rbVisorGrab', function (f, o) {
     act.postPose = (_a, _t, dt2) => { if (!finActive && grabTg) alignComboVictim(Math.max(0, _t - comboT0), dt2); };
     grabVictimStart(f, tg, 'habilidad_3_furia_combo_victima', 2.5);
     sfx('an_grab', f.pos);
-    popText(chestOf(tg), '¡FURIA VISOR!', '#ff5a7a', 22);
   };
 
   const enterFinisher = (tg, originPt, dirV) => {
@@ -5014,7 +5203,6 @@ CF.mover('rbVisorGrab', function (f, o) {
     grabVictimStart(f, tg, 'habilidad_3_finisher_victima', 2.6);
     startCam();
     sfx('an_grab', f.pos);
-    popText(chestOf(tg), '¡EJECUCIÓN!', '#ff2d55', 26);
   };
 
   const act = {
@@ -5067,14 +5255,15 @@ CF.mover('rbVisorGrab', function (f, o) {
           const vis = rbVisorOrigin(f);
           rbOpticLaser(vis, pImp, .58, col, .42);
           rbOpticLaser(vis, pImp, .24, '#ffffff', .42);
+          { const R0 = new V3(-F0.z, 0, F0.x); rbOpticLaser(pImp.clone().addScaledVector(R0, -1.6).setY(pImp.y + .2), pImp.clone().addScaledVector(R0, 1.6).setY(pImp.y + .2), .4, '#ffffff', .3); }   // tajo que cruza la cintura
           lightColumn(pImp, col, 28, { r: 2.6, dur: .65 });
           rbScorchCrater(pImp, col, 4.6);
           if (typeof VFX3D !== 'undefined') VFX3D.awakenBurst3D(pImp, col, { scale: 1.25, dur: .78 });
-          animeImpactSequence(col);
+          rbImpacto(tgSnap && tgSnap.pos ? chestOf(tgSnap) : f.pos.clone().add(new V3(0, 1, 0)));
           rbPlayOpticSfx('cannon', pImp, 1.0);
           if (tgSnap && tgSnap.alive) {
-            applyHit(f, tgSnap, { dmg: 25, kb: 10, up: 14.5, ragdoll: 2.2, guardBreak: true, noRC: true, otg: true, dir: F0, color: col, hitstop: .11, shake: .65, sound: 'm1_4' });
-            popText(chestOf(tgSnap), '¡QUEMARROPA!', '#ff5a7a', 28);
+            rbCorteMitad(tgSnap, F0, col, { pie: false });
+            applyHit(f, tgSnap, { dmg: Math.max(25, tgSnap.hp * 3), kb: 0, up: 0, ragdoll: 0, guardBreak: true, noRC: true, otg: true, dir: F0, color: col, hitstop: .12, shake: .65, sound: 'm1_4' });
           }
           if (f.isPlayer) { impactFrame(col, .12); screenFlash(.22); camWarp(.88, 1); G.slowT = Math.max(G.slowT || 0, .24); }
         }
@@ -5088,10 +5277,11 @@ CF.mover('rbVisorGrab', function (f, o) {
           cHook = true;
           sfx('an_hit_mid', f.pos, .95);
           if (grabTg.alive) {
-            animeHitFlare(chestOf(grabTg), F0, col, { size: 1.85 });
+            rbGolpe(chestOf(grabTg));
             if (!f.remote) {
               const safeD = !grabTg.isBoss && grabTg.hp <= 15 ? Math.max(.15, Math.min(2.5, grabTg.hp * .25)) : dmg * .22;
               applyHit(f, grabTg, { dmg: safeD, stun: 2.0, kb: 0, up: 0, otg: true, dir: F0, color: col, hitstop: .045, shake: .24, sound: 'm1_2' });
+              rbQuemar(grabTg, 1);
             }
           }
         }
@@ -5099,10 +5289,11 @@ CF.mover('rbVisorGrab', function (f, o) {
           cKick = true;
           sfx('an_hit_heavy', f.pos, .95);
           if (grabTg.alive) {
-            animeHitFlare(chestOf(grabTg), F0, '#ff9a3c', { heavy: true, size: 2.2 });
+            rbGolpe(chestOf(grabTg), true);
             if (!f.remote) {
               const safeD = !grabTg.isBoss && grabTg.hp <= 15 ? Math.max(.15, Math.min(2.5, grabTg.hp * .25)) : dmg * .24;
               applyHit(f, grabTg, { dmg: safeD, stun: 2.0, kb: 0, up: 0, otg: true, dir: F0, color: col, hitstop: .05, shake: .28, sound: 'm1_3' });
+              rbQuemar(grabTg, 1);
             }
           }
         }
@@ -5124,15 +5315,27 @@ CF.mover('rbVisorGrab', function (f, o) {
           releaseTarget();
           const vis = rbVisorOrigin(f);
           const tgtPt = tgSnap && tgSnap.alive ? chestOf(tgSnap) : front(f, 3.6, 1.3);
-          rbOpticLaser(vis, tgtPt, .50, col, .36);
-          rbOpticLaser(vis, tgtPt, .20, '#ffffff', .36);
-          rbScorchCrater(tgtPt, col, 3.4);
+          // Tajo Visor: el rayo barre en abanico (de derecha a izquierda) a la altura del pecho
+          const R0 = new V3(-F0.z, 0, F0.x), alto = vis.y - .25;
+          for (let i = 0; i <= 8; i++) {
+            const an = (-1 + i / 4) * 1.05, dirA = F0.clone().multiplyScalar(Math.cos(an)).addScaledVector(R0, Math.sin(an));
+            const pA = new V3(f.pos.x + dirA.x * 6.5, alto, f.pos.z + dirA.z * 6.5);
+            later(i * .022, () => { rbOpticLaser(rbVisorOrigin(f), pA, i === 4 ? .5 : .3, col, .2); if (i % 2 === 0) emit(pA.x, pA.y, pA.z, rand(-3, 3), rand(1, 4), rand(-3, 3), '#ff6a2a', .2, .3, .4); });
+          }
+          later(.1, () => rbOpticLaser(rbVisorOrigin(f), tgtPt, .22, '#ffffff', .3));
+          ringAt(new V3(f.pos.x, alto, f.pos.z), col, 6.5, .3, 'flat');
           if (typeof VFX3D !== 'undefined') VFX3D.sonicCone3D(vis, F0, col, { scale: 1.65, dur: .40 });
-          rbPlayOpticSfx('cannon', tgtPt, 1.0);
-          if (tgSnap && tgSnap.alive && !f.remote) {
-            const wasAlive = tgSnap.alive;
-            applyHit(f, tgSnap, { dmg: dmg * .54, kb: 26, up: 8.5, ragdoll: 1.65, guardBreak: true, otg: true, dir: F0, color: col, hitstop: .09, shake: .52, sound: 'm1_4' });
-            if (wasAlive && !tgSnap.alive) animeImpactSequence(col);
+          rbPlayOpticSfx('cannon', tgtPt, 1.0); rbPlayOpticSfx('snap', f.pos, .8);
+          if (!f.remote) {
+            const wasAlive = !!(tgSnap && tgSnap.alive);
+            if (tgSnap && tgSnap.alive) { applyHit(f, tgSnap, { dmg: dmg * .54, kb: 22, up: 6.5, ragdoll: 1.65, guardBreak: true, otg: true, dir: F0, color: col, hitstop: .09, shake: .52, sound: 'm1_4' }); rbQuemar(tgSnap, 2); }
+            if (wasAlive && !tgSnap.alive) rbImpacto(tgSnap && tgSnap.pos ? chestOf(tgSnap) : f.pos.clone().add(new V3(0, 1, 0)));
+            for (const g of enemiesOf(f)) {   // los demás que estén delante, dentro del abanico
+              if (g === tgSnap || !g.alive || g.iframes > 0) continue;
+              const dx = g.pos.x - f.pos.x, dz = g.pos.z - f.pos.z, d = Math.hypot(dx, dz);
+              if (d > 6.8 + (g.hitR || 0) || Math.abs(g.pos.y - f.pos.y) > 2.2 || (dx * F0.x + dz * F0.z) / (d || 1) < Math.cos(1.1)) continue;
+              if (applyHit(f, g, { dmg: dmg * .4, kb: 12, up: 4, stun: .6, guardBreak: false, dir: new V3(dx, 0, dz).normalize(), color: col, hitstop: .05, shake: .3 }) === true) rbQuemar(g, 1);
+            }
           }
         }
         return;
@@ -5145,7 +5348,7 @@ CF.mover('rbVisorGrab', function (f, o) {
           for (const g of enemiesOf(f)) {
             if (!g.alive || g.isBoss || g.iframes > 0 || Math.abs(g.pos.y - f.pos.y) > 2.2) continue;
             if (chestOf(g).distanceTo(front(f, 1.25, 1.1)) < 1.65 + (g.hitR || 0)) {
-              const isLowFin = g.hp <= 16.5;
+              const isLowFin = g.hp <= rbUmbralRemate(g, 16.5);
               if (g.ragdoll > 0) g.ragdoll = 0;
               const touchDmg = isLowFin ? Math.max(.15, Math.min(2.5, g.hp * .3)) : 2.5;
               const r = applyHit(f, g, { dmg: touchDmg, kb: 0, up: 0, stun: 2.2, otg: true, dir: F, color: col, hitstop: .05, shake: .25, sound: 'm1_1' });
@@ -5176,6 +5379,88 @@ CF.mover('rbVisorGrab', function (f, o) {
     },
   };
   startAction(f, act);
+});
+
+/* ===== personajes/redbird/Skills/Code/Guadaña Carmesí/rbGuadana.js ===== */
+/* Habilidad 1 del despertar: Guadaña Carmesí · personaje: redbird · movimiento: rbGuadana
+   Carga un instante y gira sobre sí mismo con un láser gigante a la altura del pecho: dos vueltas completas.
+   La primera quema y empuja poco; la segunda es más gruesa, rompe guardias y lanza. Debajo de la punta quedan surcos ardientes.
+   Variante de muerte: a quien tenga poca vida (más si está quemado) lo parte en dos al pasar. */
+CF.mover('rbGuadana', function (f, o) {
+  if (f.awak > 0) javiSpeak(f, 'skill');
+  const COL = RB_COL, R = o.radio || 12, T0 = .42, VUELTA = .5;
+  const golpeados = [new Set(), new Set()];
+  let grp = null, outer = null, core = null, ang0 = f.yaw, prevAng = null, surcoT = 0;
+  const limpiar = () => {
+    if (!grp) return;
+    scene.remove(grp); grp.traverse(n => { if (n.geometry) n.geometry.dispose(); if (n.material) n.material.dispose(); }); grp = null;
+  };
+  startAction(f, {
+    name: 'rbGuadana', bbClip: 'despertar_guadana', bbStart: 0, dur: 1.62,
+    eyes: true, armor: true, noControl: true, lockYaw: true, speedMul: 0,
+    onNet: rbNetCorte,
+    start() {
+      rbPlayOpticSfx('charge', f.pos, 1); animeEyeGlint(rbVisorOrigin(f), COL, .3);
+      warnCircle(new V3(f.pos.x, groundAt(f.pos.x, f.pos.z) + .05, f.pos.z), R, COL, T0 + .1);
+      ang0 = f.yaw;
+    },
+    tick(a, t, dt) {
+      f.vel.x *= .6; f.vel.z *= .6;
+      const org = rbVisorOrigin(f);
+      if (t < T0) {   // carga: chispas que entran al visor
+        const an = rand(0, TAU);
+        emit(org.x + Math.cos(an) * 1.4, org.y + rand(-.5, .5), org.z + Math.sin(an) * 1.4, -Math.cos(an) * 7, rand(-1, 1), -Math.sin(an) * 7, COL, .16, .2, 0, 0);
+        return;
+      }
+      const u = (t - T0) / VUELTA;
+      if (u >= 2) { if (grp) grp.visible = false; return; }
+      const vuelta = u < 1 ? 0 : 1;
+      if (!grp) {
+        grp = new THREE.Group();
+        outer = new THREE.Mesh(new THREE.BoxGeometry(.9, .9, R), glowMat(COL, .62));
+        core = new THREE.Mesh(new THREE.BoxGeometry(.36, .36, R), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        outer.position.z = core.position.z = R / 2; grp.add(outer, core); scene.add(grp);
+        rbPlayOpticSfx('beam', f.pos, 1); sfx('an_shing', f.pos, .9);
+        if (f.isPlayer) { G.fovKick = Math.max(G.fovKick || 0, 8); G.shake = Math.max(G.shake, .3); }
+      }
+      const ang = ang0 - u * TAU;   // gira en sentido horario
+      f.yaw = ang;
+      const y = org.y - .3;
+      grp.visible = true; grp.position.set(f.pos.x, y, f.pos.z); grp.rotation.set(0, ang, 0);
+      const grueso = (vuelta ? 1.55 : 1) * (1 + Math.sin(t * 60) * .12);
+      outer.scale.set(grueso, grueso, 1); core.scale.set(grueso, grueso, 1);
+      if (involvesPlayerNear(f)) G.shake = Math.max(G.shake, vuelta ? .22 : .14);
+      // surcos ardientes debajo del láser
+      surcoT -= dt;
+      if (surcoT <= 0) {
+        surcoT = .03;
+        const d = rand(2.5, R), p = new V3(f.pos.x + Math.sin(ang) * d, f.pos.y, f.pos.z + Math.cos(ang) * d);
+        rbSurco(f, p, COL);
+        emit(p.x, y, p.z, rand(-3, 3), rand(1, 4), rand(-3, 3), '#ff6a2a', .2, .3, .5);
+      }
+      // golpes: los que quedaron dentro del ángulo que barrió este cuadro
+      if (prevAng != null) {
+        const barrido = ang - prevAng;
+        for (const g of enemiesOf(f)) {
+          if (!g.alive || golpeados[vuelta].has(g)) continue;
+          const dx = g.pos.x - f.pos.x, dz = g.pos.z - f.pos.z, dist = Math.hypot(dx, dz);
+          if (dist > R + (g.hitR || 0) + .4 || Math.abs(chestOf(g).y - y) > 1.9) continue;
+          const rel = wrapA(Math.atan2(dx, dz) - prevAng);
+          if (rel > 0 || rel < barrido - .05) continue;
+          golpeados[vuelta].add(g);
+          const dir = new V3(dx, 0, dz).normalize();
+          rbGolpe(chestOf(g), !!vuelta);
+          if (rbRematar(f, g, dir, 20, { gb: true })) continue;
+          const r = applyHit(f, g, vuelta
+            ? { dmg: 9, kb: 15, up: 7, ragdoll: .9, stun: .7, guardBreak: true, dir, color: COL, hitstop: .07, shake: .4 }
+            : { dmg: 6, kb: 2.5, up: 1.5, stun: .75, dir, color: COL, hitstop: .05, shake: .25 });
+          if (r === true) rbQuemar(g, 1);
+        }
+      }
+      prevAng = ang;
+    },
+    onEnd: limpiar,
+  });
 });
 
 /* ===== personajes/redbird/Skills/Code/Ojo del Cosmos/calidad-cosmos.js ===== */
@@ -6320,61 +6605,99 @@ CF.mover('rbCosmos', function (f, o) {
   });
 });
 
-/* ===== personajes/redbird/Skills/Code/Prismas Reflectantes/rbMirrors.js ===== */
-/* Habilidad: Prismas Reflectantes  ·  personaje: redbird  ·  movimiento: rbMirrors
-   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
-   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
-// 2 · tocar hasta 3 veces: prismas alrededor del rival y el rayo rebota por todos
-CF.mover('rbMirrors', function (f, o) {
-    const COL = ['#ff2d55', '#ff7a1a', '#ffe14d', '#ffffff'], mirrors = [];
-    const killMirrors = () => mirrors.forEach(m => { m.dead = true; m.grp.visible = false; });
-    const place = s => {
-      const tg = findTarget(f, 28), n = mirrors.length, c = tg ? tg.pos.clone() : front(f, 9, 0);
-      const th = Math.atan2(c.x - f.pos.x, c.z - f.pos.z) + [2.1, -2.1, 0][n];
-      const pos = clampArena(new V3(c.x + Math.sin(th) * 5.5, 0, c.z + Math.cos(th) * 5.5)); pos.y = groundAt(pos.x, pos.z) + 1.8;
-      const grp = new THREE.Group(), a = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), glowMat(COL[0], .55)), b = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), glowMat('#ffffff', .9));
-      a.scale.set(.7, 1.5, .18); b.scale.set(.4, 1.1, .1); grp.add(a, b); grp.position.copy(pos);
-      const m = { grp, pos, dead: false }; mirrors.push(m);
-      addFx(grp, 9, (g, k) => { if (!m.dead) g.rotation.y += .06; }, () => { a.geometry.dispose(); a.material.dispose(); b.geometry.dispose(); b.material.dispose(); });
-      ringAt(new V3(pos.x, pos.y - 1.7, pos.z), COL[0], 2.4, .5); sphereFlash(pos, COL[0], 1.4, .3); sfx('zap', pos);
-      startAction(f, { name: 'rbMirror', dur: .3, bbClip: 'despertar_espejo', speedMul: .5, aim: true, eyes: true });
-      s.last = s.t;
-    };
-    const shoot = s => {
-      seqEnd(f);
-      const tg = findTarget(f, 34), pts = [front(f, .35, 1.72), ...mirrors.map(m => m.pos.clone())];
-      startAction(f, { name: 'rbMirrorFire', dur: 1, bbClip: 'despertar_rebote', speedMul: 0, aim: true, noControl: true, eyes: true });
-      const legs = pts.length;
-      for (let n = 0; n < legs; n++) later(.12 + n * .14, () => {
-        const a = pts[n], last = n === legs - 1, col = COL[Math.min(n, 3)];
-        let b;
-        if (last) { b = tg && tg.alive ? chestOf(tg).clone() : pts[n].clone().addScaledVector(pts[n].clone().sub(pts[Math.max(0, n - 1)]).normalize(), 14); }
-        else b = pts[n + 1];
-        laserLeg(a, b, col, .22 + n * .05, .28); sphereFlash(b, col, .9 + n * .25, .25); sfx('beam', a, .6);
-        const F = b.clone().sub(a).setY(0).normalize();
-        if (last && tg && tg.alive) explode(f, b, 2.8, { dmg: 8, kb: 12, up: 8, ragdoll: .9, color: col, guardBreak: true, hitstop: .08, shake: .35 });
-        else for (const g of enemiesOf(f)) if (segDist(chestOf(g), a, b) < .9 + n * .15) applyHit(f, g, { dmg: [2.6, 4, 5.5, 8][Math.min(n, 3)], stun: .4, kb: 3, up: 1, dir: F, color: col, hitstop: .03, shake: .2 });
-      });
-      later(.12 + legs * .14 + .35, killMirrors);
-    };
-    const seq = seqStart(f, {
-      slot: o.slot, lock: true, last: 0, autoOnly: true,
-      auto: (s, k) => k === 'tap' && mirrors.length < 3 && s.t - s.last > .4,
-      onCancel: killMirrors,
-      step(f, s, i) {
-        if (s.firing) return;
-        if (i.down && mirrors.length < 3) { place(s); if (mirrors.length >= 3) { s.firing = true; later(.35, () => shoot(s)); } }
-        else if (s.t - s.last > 3) { s.firing = true; shoot(s); return; }
-        s.hud = { txt: `PRISMAS ${mirrors.length}/3`, pct: 1 - (s.t - s.last) / 3, col: COL[Math.min(mirrors.length, 3)] };
-      },
-    });
-    place(seq);
+/* ===== personajes/redbird/Skills/Code/Prisión de Láser/rbPrision.js ===== */
+/* Habilidad 3 del despertar: Prisión de Láser · personaje: redbird · movimiento: rbPrision
+   Dispara 8 rayos que se clavan alrededor del rival como barrotes de una jaula. La jaula gira y se va cerrando:
+   tocar los barrotes quema y empuja hacia adentro. Al final los barrotes se juntan en un anillo a la altura de la cintura
+   que corta a todos los que quedaron adentro.
+   Variante de muerte: los de adentro con poca vida (más si están quemados) quedan partidos en dos. */
+CF.mover('rbPrision', function (f, o) {
+  if (f.awak > 0) javiSpeak(f, 'skill');
+  const COL = RB_COL, N = 8, R0 = 6.2, R1 = .9, T_ARMA = .35, T_CIERRE = 1.9, DUR = 2.5;
+  const tg = findTarget(f, o.alcance || 24), F = fwd(f.yaw);
+  const C = clampArena(tg ? tg.pos.clone() : new V3(f.pos.x + F.x * 9, 0, f.pos.z + F.z * 9)); C.y = groundAt(C.x, C.z);
+  const grp = new THREE.Group(), geo = new THREE.BoxGeometry(.22, 6, .22), coreGeo = new THREE.BoxGeometry(.08, 6, .08), barras = [];
+  for (let i = 0; i < N; i++) {
+    const b = new THREE.Group(), m1 = new THREE.Mesh(geo, glowMat(COL, .7)), m2 = new THREE.Mesh(coreGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    b.add(m1, m2); b.visible = false; grp.add(b); barras.push(b);
+  }
+  scene.add(grp);
+  let giro = 0, tocT = 0, cerrado = false, ultimoR = R0;
+  const radio = t => t < T_ARMA ? R0 : R0 + (R1 - R0) * Math.pow(clamp((t - T_ARMA) / (T_CIERRE - T_ARMA), 0, 1), 1.6);
+  const limpiar = () => { scene.remove(grp); geo.dispose(); coreGeo.dispose(); barras.forEach(b => b.children.forEach(m => m.material.dispose())); };
+  warnCircle(C, R0, COL, T_CIERRE);
+
+  startAction(f, {
+    name: 'rbPrision', bbClip: 'despertar_prision', bbStart: 0, dur: DUR, eyes: true, aim: true, noControl: true, speedMul: 0, armor: true,
+    onNet: rbNetCorte,
+    start() { rbPlayOpticSfx('charge', f.pos, 1); animeEyeGlint(rbVisorOrigin(f), COL, .28); },
+    tick(a, t, dt) {
+      f.vel.x *= .6; f.vel.z *= .6;
+      f.yaw = angLerp(f.yaw, Math.atan2(C.x - f.pos.x, C.z - f.pos.z), Math.min(1, dt * 10));
+      const r = radio(t); giro += dt * (1.2 + (1 - r / R0) * 3.5);
+      // los barrotes caen uno por uno, disparados desde el visor
+      for (let i = 0; i < N; i++) {
+        const an = i / N * TAU + giro, b = barras[i];
+        b.position.set(C.x + Math.sin(an) * r, C.y + 3, C.z + Math.cos(an) * r);
+        const s = 1 + Math.sin(t * 40 + i) * .15; b.scale.set(s, 1, s);
+        if (!b.visible && t >= i / N * T_ARMA) {
+          b.visible = true;
+          const pie = new V3(b.position.x, C.y, b.position.z);
+          rbOpticLaser(rbVisorOrigin(f), pie, .2, COL, .16); crackDecal(new V3(pie.x, C.y + .02, pie.z), 1); burst(pie, 8, '#ff6a2a', 6, .12, .3);
+          if (i % 2 === 0) rbPlayOpticSfx('snap', pie, .7);
+        }
+      }
+      if (!cerrado && t < T_CIERRE) {
+        // los de adentro no pueden salir: tocar un barrote quema y empuja hacia el centro
+        tocT -= dt;
+        for (const g of enemiesOf(f)) {
+          if (!g.alive || g.iframes > 0) continue;
+          const dx = g.pos.x - C.x, dz = g.pos.z - C.z, d = Math.hypot(dx, dz);
+          if (d > ultimoR + .6 || Math.abs(g.pos.y - C.y) > 4) continue;
+          if (d > r - .45) {
+            const adentro = new V3(-dx, 0, -dz).normalize();
+            if (!g.remote) { g.pos.x = C.x + dx / (d || 1) * Math.max(.2, r - .5); g.pos.z = C.z + dz / (d || 1) * Math.max(.2, r - .5); }
+            if (tocT <= 0 && applyHit(f, g, { dmg: 1.5, kb: 3, up: 0, stun: .35, dir: adentro, color: COL, hitstop: .02, shake: .12 }) === true) rbQuemar(g, 1);
+          }
+        }
+        if (tocT <= 0) tocT = .3;
+        if (involvesPlayerNear(f)) G.shake = Math.max(G.shake, .08 + (1 - r / R0) * .15);
+      }
+      ultimoR = r;
+      // cierre: los barrotes se juntan en un anillo a la altura de la cintura y cortan
+      if (!cerrado && t >= T_CIERRE + .02) {   // el tirón del brazo en la animación (1.92)
+        cerrado = true;
+        grp.visible = false;
+        const y = C.y + 1.05;
+        for (let i = 0; i < N; i++) {
+          const a1 = i / N * TAU + giro, a2 = (i + 1) / N * TAU + giro, RR = 2.4;
+          rbOpticLaser(new V3(C.x + Math.sin(a1) * RR, y, C.z + Math.cos(a1) * RR), new V3(C.x + Math.sin(a2) * RR, y, C.z + Math.cos(a2) * RR), .34, i % 2 ? '#ffffff' : COL, .32);
+        }
+        ringAt(new V3(C.x, y, C.z), COL, 4.5, .4); ringAt(new V3(C.x, y, C.z), '#ffffff', 3, .3);
+        lightColumn(C, COL, 24, { r: 2, dur: .55 });
+        rbScorchCrater(C, COL, 3.8);
+        rbPlayOpticSfx('cannon', C, 1); sfx('an_shing', C, 1);
+        if (f.isPlayer) { impactFrame(COL, .1); screenFlash(.18); G.slowT = Math.max(G.slowT || 0, .18); }
+        for (const g of enemiesOf(f)) {
+          if (!g.alive) continue;
+          const dx = g.pos.x - C.x, dz = g.pos.z - C.z;
+          if (Math.hypot(dx, dz) > 2.6 + (g.hitR || 0) || Math.abs(g.pos.y - C.y) > 3) continue;
+          const dir = Math.hypot(dx, dz) > .05 ? new V3(dx, 0, dz).normalize() : fwd(f.yaw);
+          if (rbRematar(f, g, dir, 22, { gb: true })) continue;
+          if (applyHit(f, g, { dmg: 15, kb: 5, up: 12, ragdoll: 1.2, guardBreak: true, otg: true, dir, color: COL, hitstop: .1, shake: .55 }) === true) rbQuemar(g, 2);
+        }
+      }
+    },
+    onEnd: limpiar,
   });
+});
 
 /* ===== personajes/redbird/Skills/Code/Rayo Óptico/rbBeam.js ===== */
 /* Habilidad 1: Rayo Óptico (Cíclope) · personaje: redbird · movimiento: rbBeam
-   Mantiene la esencia clásica de Cíclope tocándose el visor con un rayo carmesí continuo que empuja,
-   con puntería por cámara/yaw, quemaduras de suelo con losas cúbicas y Variante de Muerte "Vaporización Carmesí". */
+   Rayo carmesí continuo que se apunta con la cámara y se va haciendo más grueso y fuerte mientras dura.
+   Cada 3 toques seguidos deja una Quemadura en el rival; por donde roza el piso deja un surco ardiente.
+   Al final se sobrecalienta y detona en la punta.
+   Variante de muerte "Corte Carmesí": a poca vida (más vida si está quemado) lo empuja con el rayo y lo parte en dos por la cintura. */
 CF.mover('rbBeam', function (f, o) {
   const col = o.color || RB_COL;
   const len = o.len || 24;
@@ -6384,7 +6707,9 @@ CF.mover('rbBeam', function (f, o) {
   const fireEnd = 1.08;
   const dur = 1.36;
 
-  let grp = null, outerM = null, coreM = null, acc = 0, shotStarted = false;
+  let grp = null, outerM = null, coreM = null, haloM = null, bocaM = null, puntaM = null, acc = 0, shotStarted = false, surcoT = 0, detono = false, anilloT = 0;
+  let beamEnd = null, beamR = .6;
+  const toques = new Map();   // toques seguidos por rival (cada 3, una quemadura)
   let finActive = false, finTg = null, finT0 = 0, finDir = null, finOrigin = null;
   let finBurstDone = false, finCamPos = null, finCamLook = null;
 
@@ -6392,7 +6717,7 @@ CF.mover('rbBeam', function (f, o) {
     if (!grp) return;
     scene.remove(grp);
     grp.traverse(n => { if (n.geometry) n.geometry.dispose(); if (n.material) n.material.dispose(); });
-    grp = outerM = coreM = null;
+    grp = outerM = coreM = haloM = bocaM = puntaM = null;
   };
   const stopCam = () => { if (G.camScript && G.camScript._rbH1Fin) G.camScript = null; };
   const releaseFin = () => { grabVictimRelease(f, finTg); finTg = null; };
@@ -6461,9 +6786,24 @@ CF.mover('rbBeam', function (f, o) {
     act.postPose = (_a, _t, dt2) => { if (finActive) syncFinVictim(Math.max(0, _t - finT0), dt2); };
     grabVictimStart(f, tg, 'habilidad_1_finisher_victima', 2.2);
     startCam();
-    popText(chestOf(tg), '¡VAPORIZACIÓN!', '#ff5a7a', 24);
   };
 
+  // ¿el rayo toca el cuerpo? Se prueba pies, pecho y cabeza contra el tramo visible del rayo (cortado en el piso)
+  // distancia 3D de un punto al tramo a–b (segDist del juego mide solo en el piso y por eso pegaba al apuntar arriba o abajo)
+  const segDist3 = (q, a, b) => {
+    const ab = b.clone().sub(a), L = ab.lengthSq() || 1;
+    const k = clamp(q.clone().sub(a).dot(ab) / L, 0, 1);
+    return a.clone().addScaledVector(ab, k).distanceTo(q);
+  };
+  const tocaCuerpo = (g, a, b, dir, r) => {
+    const c = chestOf(g), pts = [new V3(g.pos.x, g.pos.y + .35, g.pos.z), c, new V3(c.x, c.y + .55, c.z)];
+    const rr = r + (g.hitR || 0) * .6;
+    for (const q of pts) {
+      if ((q.x - a.x) * dir.x + (q.y - a.y) * dir.y + (q.z - a.z) * dir.z < -.2) continue;
+      if (segDist3(q, a, b) < rr) return true;
+    }
+    return false;
+  };
   const getPitch = () => {
     const raw = f.isPlayer ? cam?.pitch : (typeof f._netPitch === 'number' ? f._netPitch : .08);
     return clamp((raw || .08) - .06, -.55, .65);
@@ -6505,7 +6845,6 @@ CF.mover('rbBeam', function (f, o) {
           grp.scale.set(sc, sc, 1);
           if (finTg && Math.random() < dt * 26) {
             const vc = chestOf(finTg);
-            animeHitFlare(vc, F, col, { size: 1.5, dur: .14 });
             emit(vc.x, vc.y, vc.z, rand(-5, 5), rand(1, 6), rand(-5, 5), col, .22, .32, .4);
           }
         } else grp.visible = false;
@@ -6521,9 +6860,9 @@ CF.mover('rbBeam', function (f, o) {
               VFX3D.sonicCone3D(orig, F, col, { scale: 1.9, dur: .46 });
               VFX3D.awakenBurst3D(gc, col, { scale: 1.15, dur: .75 });
             }
-            animeImpactSequence(col);
-            applyHit(f, tgSnap, { dmg: 22, kb: 42, up: 11.5, ragdoll: 2.2, guardBreak: true, noRC: true, otg: true, dir: F, color: col, hitstop: .10, shake: .62, sound: 'm1_4' });
-            popText(gc, '¡RAYO CARMESÍ FINAL!', '#ff5a7a', 28);
+            rbImpacto(tgSnap && tgSnap.pos ? chestOf(tgSnap) : f.pos.clone().add(new V3(0, 1, 0)));
+            rbCorteMitad(tgSnap, F, col);
+            applyHit(f, tgSnap, { dmg: Math.max(22, tgSnap.hp * 3), kb: 0, up: 0, ragdoll: 0, guardBreak: true, noRC: true, otg: true, dir: F, color: col, hitstop: .12, shake: .62, sound: 'm1_4' });
             rbPlayOpticSfx('cannon', gc, 1.0);
             if (f.isPlayer) { impactFrame(col, .11); screenFlash(.20); camWarp(.82, 1); G.slowT = Math.max(G.slowT || 0, .24); }
           }
@@ -6540,6 +6879,23 @@ CF.mover('rbBeam', function (f, o) {
       }
       if (t > fireEnd) {
         if (grp) grp.visible = false;
+        if (puntaM) puntaM.visible = false;
+        if (!detono && shotStarted) {   // sobrecalentamiento: la punta del rayo detona
+          detono = true;
+          const Fh = fwd(f.yaw), pitch = getPitch(), cp = Math.cos(pitch);
+          const bd = new V3(Fh.x * cp, -Math.sin(pitch), Fh.z * cp).normalize();
+          const pt = beamEnd && beamEnd.distanceTo(origin) < 14 ? beamEnd.clone() : origin.clone().addScaledVector(bd, 14);
+          if (puntaM) puntaM.visible = false;
+          if (f.isPlayer) { camPunch(.55, Math.random() < .5 ? 1 : -1); impactFrame(col, .06); }
+          sphereFlash(pt, '#ffffff', 1.2, .14); sphereFlash(pt, col, 2.6, .32); ringAt(pt, col, 3.2, .34);
+          burst(pt, 26, '#ff6a2a', 10, .14, .45, -.1);
+          rbPlayOpticSfx('cannon', pt, .75);
+          if (!f.remote) for (const g of enemiesOf(f)) {
+            if (!g.alive || g.iframes > 0 || chestOf(g).distanceTo(pt) > 1.4 + (g.hitR || 0) * .5) continue;
+            applyHit(f, g, { dmg: 5, kb: 9, up: 4, stun: .5, dir: Fh, color: col, hitstop: .06, shake: .3 });
+            rbQuemar(g, 1);
+          }
+        }
         f.vel.x *= .8; f.vel.z *= .8;
         return;
       }
@@ -6553,29 +6909,56 @@ CF.mover('rbBeam', function (f, o) {
         grp = new THREE.Group();
         outerM = new THREE.Mesh(new THREE.BoxGeometry(w * 2.1, w * 2.1, len), glowMat(col, .58));
         coreM = new THREE.Mesh(new THREE.BoxGeometry(w * .92, w * .92, len), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-        outerM.position.z = coreM.position.z = len * .5;
-        grp.add(outerM, coreM);
-        scene.add(grp);
+        haloM = new THREE.Mesh(new THREE.BoxGeometry(w * 3.6, w * 3.6, len), glowMat(col, .16));
+        outerM.position.z = coreM.position.z = haloM.position.z = len * .5;
+        bocaM = new THREE.Mesh(new THREE.SphereGeometry(w * 1.5, 12, 8), glowMat('#ffd0d8', .85));
+        puntaM = new THREE.Mesh(new THREE.SphereGeometry(w * 1.7, 12, 8), glowMat(col, .7));
+        grp.add(haloM, outerM, coreM, bocaM);
+        scene.add(grp); scene.add(puntaM);
         ringAt(origin, col, 2.4, .34, 'face', f.yaw);
+        sphereFlash(origin, '#ffffff', .9, .1);
         if (typeof VFX3D !== 'undefined') VFX3D.sonicCone3D(origin, beamDir, col, { scale: 1.15, dur: .32 });
         rbPlayOpticSfx('beam', f.pos, .95);
+        if (f.isPlayer) { camPunch(.42, Math.random() < .5 ? 1 : -1); camWarp(.38, 1); }
       }
 
       grp.visible = true;
       grp.position.copy(origin);
       grp.lookAt(origin.clone().add(beamDir));
-      const pul = 1 + Math.sin(t * 54) * .14;
-      outerM.scale.set(pul, pul, 1);
+      const crece = .65 + clamp((t - chargeT) / (fireEnd - chargeT), 0, 1) * .7;   // se va engrosando
+      const pul = (1 + Math.sin(t * 54) * .14) * crece;
+      outerM.scale.set(pul, pul, 1); coreM.scale.set(crece, crece, 1);
+      const hal = (1.05 + Math.sin(t * 23) * .12) * crece; haloM.scale.set(hal, hal, 1);
+      bocaM.scale.setScalar(.8 + Math.sin(t * 61) * .25 + crece * .35);
 
-      const end = origin.clone().addScaledVector(beamDir, len);
-      // Si toca el piso, quema el suelo con escombros y chispas
+      // el rayo termina donde toca el piso: no atraviesa el suelo ni pega más allá
+      let L = len;
       if (beamDir.y < -.08) {
-        const hitT = clamp((groundAt(origin.x + beamDir.x * 8, origin.z + beamDir.z * 8) - origin.y) / beamDir.y, .8, len);
-        const gp = origin.clone().addScaledVector(beamDir, hitT);
+        // busca el primer punto bajo el suelo a lo largo del rayo
+        for (let d = .6; d <= len; d += .5) { const q = origin.clone().addScaledVector(beamDir, d); if (q.y <= groundAt(q.x, q.z, q.y + 1)) { L = Math.max(.8, d); break; } }
+      }
+      outerM.scale.z = coreM.scale.z = haloM.scale.z = L / len;
+      outerM.position.z = coreM.position.z = haloM.position.z = L * .5;
+      const end = origin.clone().addScaledVector(beamDir, L);
+      beamEnd = end; beamR = .34 + w * .62 * pul;
+      puntaM.visible = true; puntaM.position.copy(end); puntaM.scale.setScalar(.7 + Math.sin(t * 47) * .2 + crece * .4);
+      // anillos que corren por el rayo
+      anilloT -= dt;
+      if (anilloT <= 0) {
+        anilloT = .055;
+        const k = Math.random() * L, q = origin.clone().addScaledVector(beamDir, k), an = Math.random() * TAU;
+        emit(q.x + Math.cos(an) * .35, q.y + Math.sin(an) * .35, q.z, beamDir.x * 14 + rand(-1, 1), beamDir.y * 14 + rand(-1, 1), beamDir.z * 14 + rand(-1, 1), Math.random() < .4 ? '#ffffff' : col, .12, .2, 0, 0);
+      }
+      if (f.isPlayer && CAMFX) { CAMFX.spd = Math.max(CAMFX.spd, .22 + crece * .18); CAMFX.ca = Math.max(CAMFX.ca, .12 * crece); }
+      // Si toca el piso, quema el suelo con escombros y chispas
+      if (L < len - .01) {
+        const gp = end;
         if (Math.random() < dt * 20) {
           emit(gp.x, gp.y + .15, gp.z, rand(-5, 5), rand(2, 7), rand(-5, 5), col, .24, .34, .5);
           if (Math.random() < .18) crackDecal(new V3(gp.x, gp.y + .02, gp.z), 1.8);
         }
+        surcoT -= dt;
+        if (surcoT <= 0) { surcoT = .07; rbSurco(f, gp, col); }
       } else if (Math.random() < dt * 18) {
         emit(end.x, end.y, end.z, rand(-6, 6), rand(0, 5), rand(-6, 6), col, .25, .28, .4);
       }
@@ -6588,8 +6971,8 @@ CF.mover('rbBeam', function (f, o) {
           for (const g of enemiesOf(f)) {
             if (!g.alive || g.iframes > 0) continue;
             const c = chestOf(g);
-            if (segDist(c, origin, end) < w + .75 && (c.x - origin.x) * beamDir.x + (c.y - origin.y) * beamDir.y + (c.z - origin.z) * beamDir.z > -.4) {
-              if (!g.isBoss && g.hp <= 15.0 && !g.blocking) {
+            if (tocaCuerpo(g, origin, end, beamDir, beamR)) {
+              if (!g.isBoss && g.hp <= rbUmbralRemate(g, 15) && !g.blocking) {
                 if (g.ragdoll > 0) g.ragdoll = 0;
                 const res = applyHit(f, g, { dmg: Math.max(.15, Math.min(1.5, g.hp * .3)), stun: 1.8, kb: 0, up: 0, guardBreak: true, otg: true, dir: Fh, color: col, hitstop: .04, shake: .22 });
                 if (res === true && g.alive) {
@@ -6598,7 +6981,9 @@ CF.mover('rbBeam', function (f, o) {
                   return;
                 }
               }
-              applyHit(f, g, { dmg, stun: .38, kb: 4.8, up: 1.1, dir: Fh, guardBreak: !!o.gb, color: col, hitstop: 0, shake: .16 });
+              const crece = clamp((t - chargeT) / (fireEnd - chargeT), 0, 1);
+              const r = applyHit(f, g, { dmg: dmg * (.8 + crece * .55), stun: .38, kb: 4.8, up: 1.1, dir: Fh, guardBreak: !!o.gb, color: col, hitstop: 0, shake: .16 });
+              if (r === true) { const n = (toques.get(g) || 0) + 1; toques.set(g, n); if (n % 3 === 0) rbQuemar(g, 1); }
             }
           }
           if (typeof worldDamage === 'function') worldDamage(origin.clone().addScaledVector(Fh, 5), 2.5, .4, 4, .4);
@@ -6606,6 +6991,7 @@ CF.mover('rbBeam', function (f, o) {
       }
     },
     onEnd: () => {
+      if (puntaM) { scene.remove(puntaM); puntaM.geometry.dispose(); puntaM.material.dispose(); puntaM = null; }
       finActive = false;
       stopCam();
       releaseFin();
@@ -6616,14 +7002,18 @@ CF.mover('rbBeam', function (f, o) {
 });
 
 /* ===== personajes/redbird/Skills/Code/Rebote Táctico/rbRicochet.js ===== */
-/* Habilidad 2: Rebote Táctico (Disparo Óptico con Rebote + Extensor + Variante Aérea + Triángulo Mortal) · personaje: redbird · movimiento: rbRicochet */
+/* Habilidad 2: Rebote Táctico · personaje: redbird · movimiento: rbRicochet
+   Dispara al piso y el láser rebota abierto en abanico de 3 rayos (el del centro busca al rival); el que recibe el central
+   queda marcado y un segundo rayo lo atrae hacia Redbird. Todo lo que toca deja Quemaduras.
+   En el aire: dispara en picada, el impacto deja un anillo de brasas y los rayos salen hacia arriba.
+   Variante de muerte "Triángulo Mortal": lo encierra en un triángulo de rebotes y el último lo corta en dos por la cintura. */
 CF.mover('rbRicochet', function (f, o) {
   const col = o.color || RB_COL;
   const dmg = o.dmg || 11.5;
   const inAir = !f.onGround && (f.pos.y - groundAt(f.pos.x, f.pos.z)) >= 1.1;
 
   let b1Done = false, b2Done = false, b3Done = false, firedAir = false;
-  let bGroundPt = null, lockTg = null, pullDir = null;
+  let bGroundPt = null, lockTg = null, pullDir = null, lados = null, lados2 = false;
   let finActive = false, finTg = null, finT0 = 0, finCenter = null, finDir = null;
   let finS1 = false, finS2 = false, finS3 = false, finPause = false, finShot = false;
   let finCamPos = null, finCamLook = null;
@@ -6695,7 +7085,6 @@ CF.mover('rbRicochet', function (f, o) {
     act.postPose = (_a, _t, dt2) => { if (finActive) syncFinVictim(Math.max(0, _t - finT0), dt2); };
     grabVictimStart(f, tg, 'habilidad_2_finisher_victima', 2.4);
     startCam();
-    popText(chestOf(tg), '¡TRIÁNGULO MORTAL!', '#ff5a7a', 24);
   };
 
   if (inAir) {
@@ -6723,16 +7112,18 @@ CF.mover('rbRicochet', function (f, o) {
             : new V3(f.pos.x + F.x * 6.5, groundAt(f.pos.x + F.x * 6.5, f.pos.z + F.z * 6.5, f.pos.y + .5), f.pos.z + F.z * 6.5);
           rbOpticLaser(orig, bankPt, .24, col, .24);
           rbScorchCrater(bankPt, col, 2.3);
+          for (let i = 0; i < 7; i++) { const an = i / 7 * TAU; rbSurco(f, new V3(bankPt.x + Math.cos(an) * 1.6, bankPt.y, bankPt.z + Math.sin(an) * 1.6), col); }
           rbPlayOpticSfx('snap', bankPt, .95);
           const hitPt = tg && tg.alive ? chestOf(tg) : bankPt.clone().add(new V3(F.x * 5, 2.5, F.z * 5));
           later(.08, () => {
             rbOpticLaser(bankPt.clone().add(new V3(0, .2, 0)), hitPt, .26, '#ff5a7a', .24);
-            animeHitFlare(hitPt, F, col, { heavy: true, size: 2.2 });
+            for (const sd of [-1, 1]) { const R = new V3(-F.z, 0, F.x).multiplyScalar(sd * 3.2); rbOpticLaser(bankPt.clone().add(new V3(0, .2, 0)), hitPt.clone().add(R).add(new V3(0, 1.2, 0)), .16, col, .2); }
+            rbGolpe(hitPt, true);
             if (!f.remote) {
               for (const g of enemiesOf(f)) {
                 if (!g.alive || g.iframes > 0) continue;
                 if (chestOf(g).distanceTo(hitPt) < 2.6 + (g.hitR || 0) || segDist(chestOf(g), bankPt, hitPt) < 1.35) {
-                  applyHit(f, g, { dmg: dmg * .9, kb: 4, up: 8.5, stun: .9, guardBreak: false, dir: F, color: col, hitstop: .06, shake: .28 });
+                  if (applyHit(f, g, { dmg: dmg * .9, kb: 4, up: 8.5, stun: .9, guardBreak: false, dir: F, color: col, hitstop: .06, shake: .28 }) === true) rbQuemar(g, 1);
                 }
               }
             }
@@ -6803,16 +7194,17 @@ CF.mover('rbRicochet', function (f, o) {
           finShot = true;
           const tgSnap = finTg;
           releaseFin();
-          rbOpticLaser(orig, vc, .56, col, .36);
-          rbOpticLaser(orig, vc, .22, '#ffffff', .36);
+          { const R0 = new V3(-F0.z, 0, F0.x), a = vc.clone().addScaledVector(R0, -2.4), b = vc.clone().addScaledVector(R0, 2.4);   // el último rebote cruza de lado a lado a la altura de la cintura
+            rbOpticLaser(pTop, a, .3, col, .3); rbOpticLaser(a, b, .5, col, .36); rbOpticLaser(a, b, .2, '#ffffff', .36); }
           if (tgSnap && tgSnap.alive) {
             rbScorchCrater(tgSnap.pos, col, 3.8);
             if (typeof VFX3D !== 'undefined') {
               VFX3D.sonicCone3D(orig, F0, col, { scale: 1.75, dur: .42 });
               VFX3D.awakenBurst3D(vc, col, { scale: 1.15, dur: .70 });
             }
-            animeImpactSequence(col);
-            applyHit(f, tgSnap, { dmg: 22, kb: 36, up: 12.5, ragdoll: 2.0, guardBreak: true, noRC: true, otg: true, dir: F0, color: col, hitstop: .10, shake: .58, sound: 'm1_4' });
+            rbImpacto(tgSnap && tgSnap.pos ? chestOf(tgSnap) : f.pos.clone().add(new V3(0, 1, 0)));
+            rbCorteMitad(tgSnap, F0, col);
+            applyHit(f, tgSnap, { dmg: Math.max(22, tgSnap.hp * 3), kb: 0, up: 0, ragdoll: 0, guardBreak: true, noRC: true, otg: true, dir: F0, color: col, hitstop: .12, shake: .58, sound: 'm1_4' });
             rbPlayOpticSfx('cannon', vc, 1.0);
             if (f.isPlayer) { impactFrame(col, .11); screenFlash(.20); camWarp(.80, 1); G.slowT = Math.max(G.slowT || 0, .24); }
           }
@@ -6838,14 +7230,22 @@ CF.mover('rbRicochet', function (f, o) {
         const start = bGroundPt ? bGroundPt.clone().add(new V3(0, .18, 0)) : front(f, 3.5, .2);
         const hitPt = lockTg && lockTg.alive ? chestOf(lockTg) : start.clone().add(new V3(F.x * 9, 1.3, F.z * 9));
         rbOpticLaser(start, hitPt, .28, '#ff5a7a', .26);
-        animeHitFlare(hitPt, F, col, { heavy: false, size: 2.0 });
+        rbGolpe(hitPt, false);
+        // abanico: dos rayos más, abiertos ±24°, que pegan a los demás que estén en el cono
+        lados = [];
+        for (const sd of [-1, 1]) {
+          const base = hitPt.clone().sub(start), an = sd * .42, c = Math.cos(an), s2 = Math.sin(an);
+          const dir2 = new V3(base.x * c - base.z * s2, base.y, base.x * s2 + base.z * c);
+          const pEnd = start.clone().add(dir2.setLength(Math.max(7, base.length())));
+          rbOpticLaser(start, pEnd, .18, col, .24); lados.push(pEnd);
+        }
         rbPlayOpticSfx('snap', hitPt, .95);
 
         if (!f.remote) {
           for (const g of enemiesOf(f)) {
             if (!g.alive || g.iframes > 0) continue;
             if (chestOf(g).distanceTo(hitPt) < 2.2 + (g.hitR || 0) || segDist(chestOf(g), start, hitPt) < 1.35) {
-              if (!g.isBoss && g.hp <= 16.0 && !g.blocking) {
+              if (!g.isBoss && g.hp <= rbUmbralRemate(g, 16) && !g.blocking) {
                 if (g.ragdoll > 0) g.ragdoll = 0;
                 const res = applyHit(f, g, { dmg: Math.max(.15, Math.min(1.5, g.hp * .3)), stun: 2.2, kb: 0, up: 0, guardBreak: true, otg: true, dir: F, color: col, hitstop: .05, shake: .24 });
                 if (res === true && g.alive) {
@@ -6855,7 +7255,7 @@ CF.mover('rbRicochet', function (f, o) {
                   return;
                 }
               }
-              applyHit(f, g, { dmg: dmg * .45, stun: .9, kb: 2, up: 2.5, dir: F, color: col, hitstop: .045, shake: .22 });
+              if (applyHit(f, g, { dmg: dmg * .45, stun: .9, kb: 2, up: 2.5, dir: F, color: col, hitstop: .045, shake: .22 }) === true) rbQuemar(g, 1);
               lockTg = g;
               break;
             }
@@ -6863,6 +7263,15 @@ CF.mover('rbRicochet', function (f, o) {
         }
       }
 
+      if (b2Done && !lados2 && lados) {   // los rayos del costado pegan a los que no recibieron el central
+        lados2 = true;
+        if (!f.remote) for (const pEnd of lados) for (const g of enemiesOf(f)) {
+          if (!g.alive || g.iframes > 0 || g === lockTg) continue;
+          if (segDist(chestOf(g), bGroundPt || f.pos, pEnd) < 1.2 + (g.hitR || 0)) {
+            if (applyHit(f, g, { dmg: dmg * .35, stun: .6, kb: 3, up: 3.5, dir: F, color: col, hitstop: .03, shake: .18 }) === true) rbQuemar(g, 1);
+          }
+        }
+      }
       if (!b3Done && t >= .54) {
         b3Done = true;
         const fromPt = lockTg && lockTg.alive ? chestOf(lockTg) : front(f, 10, 1.3);
@@ -6880,8 +7289,8 @@ CF.mover('rbRicochet', function (f, o) {
           for (const g of enemiesOf(f)) {
             if (!g.alive || g.iframes > 0) continue;
             if (g === lockTg || chestOf(g).distanceTo(fromPt) < 2.5 + (g.hitR || 0)) {
-              applyHit(f, g, { dmg: dmg * .55, stun: 1.05, kb: 10.5, up: 2.0, dir: pullDir, guardBreak: false, color: col, hitstop: .06, shake: .28 });
-              animeHitFlare(chestOf(g), pullDir, '#ffffff', { heavy: true, size: 2.3 });
+              if (applyHit(f, g, { dmg: dmg * .55, stun: 1.05, kb: 10.5, up: 2.0, dir: pullDir, guardBreak: false, color: col, hitstop: .06, shake: .28 }) === true) rbQuemar(g, 1);
+              rbGolpe(chestOf(g), true);
             }
           }
         }
@@ -7182,44 +7591,213 @@ CF.mover('rbRecoilDive', function (f, o) {
   });
 });
 
-/* ===== personajes/redbird/Skills/Code/Sobrecarga del Visor/rbOverload.js ===== */
-/* Habilidad: Sobrecarga del Visor  ·  personaje: redbird  ·  movimiento: rbOverload
+/* ===== personajes/redbird/Skills/Ulti/Code/despertar_redbird.js ===== */
+/* Despertar de Redbird (activación de la ulti) · movimiento: redbirdDespertar
+   game.js lo usa solo al activar la ulti (busca MOVES[id + 'Despertar']).
+   Estilo battlegrounds: pasa en el mismo mapa, con cámara propia (solo para quien la activa) y efectos en capas.
+   Tiempos = clip despertar_activacion (tools/autor_redbird_anime.py):
+     0.00 guardia · 0.30 mano al visor y baja la cabeza
+     0.30–1.20 carga: la luz baja, chispas entran al visor, el piso se agrieta y el polvo sube
+     1.20 se hunde (anticipación) · 1.42 ESTALLIDO: rayo al cielo desde el visor, onda en el piso, los de cerca salen volando
+     1.42–2.25 sostiene el rayo (tiembla, suben escombros) · 2.25 corta el rayo · 2.90 empieza el despertar */
+CF.mover('redbirdDespertar', function (f) {
+  javiActivateVoice(f, true);
+  const COL = RB_COL, DUR = 2.9, T_BOOM = 1.42, T_CORTE = 2.25;
+  f.vel.x = f.vel.z = 0; f.blocking = false;
+  f.iframes = Math.max(f.iframes, DUR + .35);
+  const local = !!f.isPlayer;
+  const atm = { hemi: HEMI.intensity, sun: sun.intensity };
+  const flags = {};
+  const once = (k, t, T) => { if (!flags[k] && t >= T) { flags[k] = true; return true; } return false; };
+  let rayo = null, rOut = null, rCore = null;
+  const quitarRayo = () => {
+    if (!rayo) return;
+    scene.remove(rayo); rayo.traverse(n => { if (n.geometry) n.geometry.dispose(); if (n.material) n.material.dispose(); }); rayo = null;
+  };
+  const brillo = v => { if (f.model && f.model.mats) f.model.mats.forEach(m => { if (m.emissive) m.emissive.set(COL).multiplyScalar(v); }); };
+
+  // ---------- cámara ----------
+  const _p = new V3(), _l = new V3();
+  const ez = k => 1 - Math.pow(1 - clamp(k, 0, 1), 3), sm = k => { const u = clamp(k, 0, 1); return u * u * (3 - 2 * u); };
+  const place = (ang, d, h, lookH) => {
+    const F = fwd(f.yaw), R = rightOf(f.yaw), c = Math.cos(ang), s = Math.sin(ang);
+    _p.set(f.pos.x + (F.x * c + R.x * s) * d, f.pos.y + h, f.pos.z + (F.z * c + R.z * s) * d);
+    _l.set(f.pos.x, f.pos.y + lookH, f.pos.z);
+  };
+  const fit = () => {   // sin meterse en el piso ni detrás de paredes
+    const gy = groundAt(_p.x, _p.z, f.pos.y + 1.8);
+    if (gy > f.pos.y + 1.2) _p.lerpVectors(_l, _p, .35);
+    else if (_p.y < gy + .25) _p.y = gy + .25;
+    const wt = citySegment(_l, _p, .25, true);
+    if (wt < 1) _p.lerpVectors(_l, _p, Math.max(.28, wt - .06));
+  };
+  // ang 0 = de frente a Redbird, PI = detrás
+  const shot = t => {
+    if (t < 1.2) {           // carga: se acerca despacio de 3/4, desde abajo
+      const k = sm(t / 1.2);
+      place(.6 - k * .25, 5.6 - k * 1.8, 1.25 + k * .3, 1.45 + k * .2); return 44 - k * 8;
+    }
+    if (t < T_BOOM) {        // tensión: primer plano del visor
+      const k = ez((t - 1.2) / .22);
+      place(.35 - k * .15, 3.4 - k * .9, 1.5 + k * .1, 1.7 + k * .05); return 36 - k * 6;
+    }
+    if (t < T_CORTE) {       // estallido: se aleja de golpe a un contrapicado que mira el rayo subir
+      const k = ez((t - T_BOOM) / .3), k2 = sm((t - T_BOOM) / (T_CORTE - T_BOOM));
+      place(.2 + k * .35 + k2 * .15, 1.8 + k * 4.2, .35, 1.7 + k * 1.6 + k2 * .6); return 30 + k * 30;
+    }
+    // vuelve a la cámara de juego, detrás de Redbird
+    const k = sm((t - T_CORTE) / (DUR - T_CORTE)), pitch = .22, dG = cam.dist * Math.cos(pitch), hG = 1.7 + Math.sin(pitch) * cam.dist;
+    const a0 = .7, a1 = Math.PI;
+    place(a0 + (a1 - a0) * k, 6 + (dG - 6) * k, .35 + (hG - .35) * k, 2.9 + (1.7 - 2.9) * k); return 60 + (cam.fov - 60) * k;
+  };
+  if (local) {
+    document.body.classList.add('cine');
+    G.camScript = {
+      fn(dt) {
+        const a = f.action;
+        if (!f.alive || !a || a.name !== 'rbAwaken') return false;
+        let fov = shot(a.t); fit();
+        if (G.shake > 0) { const s = G.shake * .3; _p.x += rand(-s, s); _p.y += rand(-s, s); _p.z += rand(-s, s); G.shake = Math.max(0, G.shake - dt * 2.2); }
+        fov += G.fovKick; G.fovKick = Math.max(0, G.fovKick - dt * 13);
+        camera.position.copy(_p); camera.up.set(0, 1, 0); camera.lookAt(_l);
+        if (CAMFX.roll) camera.rotateZ(CAMFX.roll);
+        fov = clamp(fov, 18, 100); cam.fov = fov; camera.fov = fov; camera.updateProjectionMatrix();
+        return true;
+      },
+      cleanup() { document.body.classList.remove('cine'); cam.yaw = f.yaw; cam.pitch = .22; },
+    };
+  }
+
+  startAction(f, {
+    name: 'rbAwaken', bbClip: 'despertar_activacion', bbStart: 0, dur: DUR,
+    noControl: true, armor: true, speedMul: 0, eyes: false,
+    tick(a, t, dt) {
+      f.vel.x = f.vel.z = 0;
+      a.eyes = t >= .3;
+      const vis = rbVisorOrigin(f);
+      // ---------------- carga ----------------
+      if (t < T_BOOM) {
+        const k = clamp((t - .3) / (T_BOOM - .3), 0, 1);
+        if (local) { HEMI.intensity = atm.hemi * (1 - .55 * k); sun.intensity = atm.sun * (1 - .65 * k); }
+        brillo(.03 + k * .12);
+        if (once('carga', t, .3)) { rbPlayOpticSfx('charge', f.pos, 1); sfx('an_elec_charge', f.pos, .8); }
+        if (t > .3 && Math.random() < dt * (20 + 60 * k)) {   // chispas que entran al visor
+          const an = rand(0, TAU), r = rand(1.6, 3.2), y = rand(-1, 1.4);
+          const p = new V3(vis.x + Math.cos(an) * r, vis.y + y, vis.z + Math.sin(an) * r), v = vis.clone().sub(p).multiplyScalar(rand(2.5, 4));
+          emit(p.x, p.y, p.z, v.x, v.y, v.z, Math.random() < .35 ? '#ffffff' : COL, rand(.05, .1), rand(.25, .35), 0, 0);
+        }
+        if (t > .5 && Math.random() < dt * 14 * k) {   // polvo y piedritas que se levantan del piso
+          const an = rand(0, TAU), r = rand(.8, 3.5), gy = groundAt(f.pos.x, f.pos.z, f.pos.y + .5);
+          emit(f.pos.x + Math.cos(an) * r, gy + .05, f.pos.z + Math.sin(an) * r, 0, rand(.6, 2.2) * (1 + k), 0, Math.random() < .5 ? '#6d6560' : '#3b3532', rand(.07, .16), rand(.5, .9), -.25, 1.2);
+        }
+        if (once('pulso1', t, .75)) { ringAt(new V3(f.pos.x, groundAt(f.pos.x, f.pos.z, f.pos.y + .5) + .06, f.pos.z), COL, 2.4, .35); sfx('an_hit_heavy', f.pos, .45); if (local) G.shake = Math.max(G.shake, .12); }
+        if (once('pulso2', t, 1.12)) { ringAt(new V3(f.pos.x, groundAt(f.pos.x, f.pos.z, f.pos.y + .5) + .06, f.pos.z), COL, 3.4, .35); if (local) G.shake = Math.max(G.shake, .2); }
+        if (once('brillo', t, 1.24)) { animeEyeGlint(vis, '#ffffff', .3); sfx('tsb_glint', f.pos, 1); }
+        if (local && t > .3) G.shake = Math.max(G.shake, .03 + k * .08);
+        return;
+      }
+      // ---------------- estallido ----------------
+      if (once('boom', t, T_BOOM)) {
+        const gy = groundAt(f.pos.x, f.pos.z, f.pos.y + .5), P0 = new V3(f.pos.x, gy, f.pos.z);
+        try { VFXTSB.explosion(P0, { scale: 1.15, pal: 'redbird', frameCol: COL }); } catch (e) { }
+        rbScorchCrater(f.pos, COL, 5);
+        lightColumn(P0, COL, 40, { r: 1.6, dur: .9 });
+        rbPlayOpticSfx('cannon', f.pos, 1); sfx('ult', f.pos, 1);
+        if (local) { G.shake = Math.max(G.shake, .7); G.fovKick = Math.max(G.fovKick || 0, 10); G.slowT = Math.max(G.slowT || 0, .12); }
+        // el rayo al cielo
+        rayo = new THREE.Group();
+        rOut = new THREE.Mesh(new THREE.BoxGeometry(1.5, 90, 1.5), glowMat(COL, .7));
+        rCore = new THREE.Mesh(new THREE.BoxGeometry(.6, 90, .6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        rOut.position.y = rCore.position.y = 45; rayo.add(rOut, rCore); scene.add(rayo);
+        // título del despertar (como en la cinemática)
+        try {
+          const tt = $('cinetitle'); tt.style.setProperty('--cc', COL);
+          $('ctwho').textContent = `${f.ch.name.toUpperCase()} · ${f.ch.title.toUpperCase()}`; $('ctult').textContent = f.ch.ult.n.toUpperCase();
+          if (local) { tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show'); }
+        } catch (e) { }
+        // los que están pegados salen volando
+        for (const g of enemiesOf(f)) {
+          if (!g.alive || g.isBoss) continue;
+          const dx = g.pos.x - f.pos.x, dz = g.pos.z - f.pos.z, d = Math.hypot(dx, dz);
+          if (d > 7) continue;
+          const dir = d > 1e-3 ? new V3(dx / d, 0, dz / d) : fwd(f.yaw);
+          if (g.remote) applyHit(f, g, { dmg: 1, kb: 15, up: 5, ragdoll: .8, guardBreak: true, color: COL, dir });
+          else { g.vel.x = dir.x * 15; g.vel.z = dir.z * 15; g.vel.y = Math.max(g.vel.y, 5); g.onGround = false; g.blocking = false; startRagdoll(g, .8); }
+        }
+      }
+      if (local) {   // la luz vuelve de a poco después del estallido
+        const k = clamp((t - T_BOOM) / 1.1, 0, 1);
+        HEMI.intensity = atm.hemi * (.45 + .55 * k); sun.intensity = atm.sun * (.35 + .65 * k);
+      }
+      const prevAwak = f.awak; f.awak = Math.max(f.awak, 1); updateAura(f, dt, t); f.awak = prevAwak;
+      if (t < T_CORTE && rayo) {
+        const u = (t - T_BOOM) / (T_CORTE - T_BOOM), grueso = (u < .1 ? 1.4 - u * 4 : 1 - u * .35) * (1 + Math.sin(t * 55) * .12);
+        rayo.position.copy(vis); rayo.scale.set(grueso, 1, grueso);
+        brillo(.35 + .15 * Math.sin(t * 22));
+        if (local) G.shake = Math.max(G.shake, .18);
+        if (Math.random() < dt * 30) {   // escombros que suben con el rayo y chispas que caen
+          const an = rand(0, TAU), r = rand(1, 4), gy = groundAt(f.pos.x, f.pos.z, f.pos.y + .5);
+          emit(f.pos.x + Math.cos(an) * r, gy + .1, f.pos.z + Math.sin(an) * r, 0, rand(4, 9), 0, Math.random() < .6 ? '#3b3532' : '#6d6560', rand(.1, .2), rand(.6, 1), .4, .5);
+          emit(vis.x + rand(-.4, .4), vis.y + rand(2, 8), vis.z + rand(-.4, .4), rand(-3, 3), rand(-2, 1), rand(-3, 3), Math.random() < .5 ? '#ffffff' : COL, rand(.05, .09), rand(.3, .5), 1, 1);
+        }
+      }
+      if (once('corte', t, T_CORTE)) {
+        quitarRayo();
+        ringAt(vis, COL, 2, .3, 'face', f.yaw); sfx('zap', f.pos, .9);
+        burst(vis, 12, '#ffffff', 6, .1, .25, 0);
+      }
+      if (t > T_CORTE) brillo(.12 * (1 - (t - T_CORTE) / (DUR - T_CORTE)));
+    },
+    onEnd() {
+      quitarRayo(); brillo(0);
+      if (local) { HEMI.intensity = atm.hemi; sun.intensity = atm.sun; try { $('cinetitle').classList.remove('show'); } catch (e) { } }
+      if (f.alive) { runUlt(f, true); G.fovKick = Math.max(G.fovKick || 0, 7); }
+    },
+  });
+});
+
+/* ===== personajes/redbird/Skills/_sin_usar/Bombardeo Orbital/Code/rbSatellite.js ===== */
+/* Habilidad: Bombardeo Orbital  ·  personaje: redbird  ·  movimiento: rbSatellite
    Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
    Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
-// 1 · mantener para cargar y soltar para disparar
-CF.mover('rbOverload', function (f, o) {
-    if (f.awak > 0) javiSpeak(f, 'skill');   // voz de la habilidad en la ulti
-
-    const LV = [.55, 1.2, 1.9], MAXC = 2.5, COL = ['#ff2d55', '#ff7a1a', '#ffe14d', '#ffffff'], NAME = ['CARGANDO…', 'NIVEL 1', 'NIVEL 2', '¡NIVEL MÁXIMO!'];
-    const lvl = t => (t >= LV[2] ? 3 : t >= LV[1] ? 2 : t >= LV[0] ? 1 : 0), hold = o.hold || rand(.8, 2.2);
-    startAction(f, { name: 'rbCharge', dur: MAXC + 1, bbClip: 'despertar_carga', anim: [[0, 'visorTouch', 700]], speedMul: .12, aim: true, eyes: true });
-    const fire = L => {
-      seqEnd(f);
-      if (L < 1) { popText(chestOf(f), 'Sin carga', '#aab', 16); endAction(f); f.cd[o.slot] = 1.5; return; }
-      const P = [null, { len: 24, width: .6, dur: .7, dmg: 2.4, push: 5 }, { len: 32, width: 1, dur: 1, dmg: 3.4, push: 9 }, { len: 42, width: 1.7, dur: 1.5, dmg: 4.6, push: 15, gb: true }][L];
-      MOVES.beam(f, Object.assign({ eyes: true, charge: .1, color: COL[L], bbClip: 'despertar_disparo' }, P));
-      const F = fwd(f.yaw); f.vel.x -= F.x * (2 + L * 2); f.vel.z -= F.z * (2 + L * 2);
-      if (f.isPlayer) { G.fovKick = Math.max(G.fovKick, 4 + L * 3); G.shake = Math.max(G.shake, .25 * L); }
-    };
+// 3 · marcar y confirmar: la marca persigue al rival con retraso y crece; el segundo toque llama al satélite
+CF.mover('rbSatellite', function (f, o) {
+    const COL = '#ff2d55', F = fwd(f.yaw), tg0 = findTarget(f, 28);
+    const pos = clampArena(tg0 ? tg0.pos.clone() : new V3(f.pos.x + F.x * 12, 0, f.pos.z + F.z * 12)); pos.y = groundAt(pos.x, pos.z);
+    startAction(f, { name: 'rbMark', dur: .5, bbClip: 'despertar_marcar', speedMul: .3, aim: true, eyes: true });
+    const grp = new THREE.Group(), rg = new THREE.RingGeometry(.86, 1, 48), ring = new THREE.Mesh(rg, glowMat(COL, .9)), cg = new THREE.CircleGeometry(1, 40), disc = new THREE.Mesh(cg, glowMat(COL, .18)),
+      pg = new THREE.CylinderGeometry(.12, .12, 40, 8), pil = new THREE.Mesh(pg, glowMat('#ffffff', .45));
+    ring.rotation.x = disc.rotation.x = -Math.PI / 2; pil.position.y = 20; grp.add(ring, disc, pil);
+    const mk = { dead: false }; sfx('zap', pos); ringAt(pos, COL, 3, .4);
+    addFx(grp, 8, g => { if (mk.dead) g.visible = false; }, () => { rg.dispose(); ring.material.dispose(); cg.dispose(); disc.material.dispose(); pg.dispose(); pil.material.dispose(); });
+    const at = o.at || rand(1.2, 2.6);
     seqStart(f, {
-      slot: o.slot, lock: true, lv: 0, autoOnly: true,
-      auto: (s, k) => k === 'held' && s.t < hold,
-      onCancel: () => { if (f.action && f.action.name === 'rbCharge') endAction(f); },
+      slot: o.slot, lock: false, tg: tg0, fired: false, autoOnly: true,
+      auto: (s, k) => k === 'tap' && s.t > at,
+      onCancel: () => { mk.dead = true; },
       step(f, s, i) {
-        const L = lvl(s.t), org = front(f, .35, 1.72);
-        if (f.hurtT > 0 && s.t > .12) { popText(chestOf(f), '¡Carga interrumpida!', '#ff8899', 18); endAction(f); seqEnd(f); return; }
-        if (L > s.lv) {
-          s.lv = L; ringAt(org, COL[L], 2.2 + L * .5, .35, 'face', f.yaw); burst(org, 8 + L * 6, COL[L], 7, .16, .3, 0); sfx('zap', f.pos);
-          if (f.isPlayer) G.shake = Math.max(G.shake, .1 * L);
+        if (s.tg && s.tg.alive) { pos.x += (s.tg.pos.x - pos.x) * Math.min(1, 2.2 * i.dt); pos.z += (s.tg.pos.z - pos.z) * Math.min(1, 2.2 * i.dt); pos.y = groundAt(pos.x, pos.z); }
+        const pw = clamp(s.t / 2.5, 0, 1), R = 3 + 2.2 * pw, pul = 1 + Math.sin(s.t * 12) * .05;
+        grp.position.set(pos.x, pos.y + .1, pos.z); ring.scale.set(R * pul, R * pul, 1); disc.scale.set(R, R, 1); pil.scale.set(.5 + pw, 1, .5 + pw);
+        s.hud = { txt: `SATÉLITE ENLAZADO  ·  poder ${Math.round(pw * 100)}%`, pct: pw, col: pw >= 1 ? '#ffffff' : COL };
+        if (s.t > 4.5 || (i.down && s.t > .45)) {
+          const P = pos.clone(), dmg = 7 + 6 * pw;
+          mk.dead = true; seqEnd(f);
+          startAction(f, { name: 'rbCall', dur: .75, bbClip: 'despertar_llamar', speedMul: .2, aim: true, eyes: true });
+          warnCircle(P, R, COL, .8);
+          later(.85, () => {
+            lightColumn(P, '#ffffff', 34); lightColumn(P, COL, 30);
+            explode(f, new V3(P.x, P.y + .8, P.z), R, { dmg, kb: 4, up: 16, ragdoll: 1.2, color: COL, guardBreak: true, hitstop: .1, shake: .5 }); sfx('ult', P);
+            for (let w = 1; w <= 2; w++) later(.28 * w, () => {
+              const rr = R * (.55 + .45 * w);
+              for (let n = 0; n < 6; n++) {
+                const an = n / 6 * TAU + w * .5, q = new V3(P.x + Math.cos(an) * rr, 0, P.z + Math.sin(an) * rr); clampArena(q, 1); q.y = groundAt(q.x, q.z);
+                lightColumn(q, COL, 14);
+                explode(f, new V3(q.x, q.y + .8, q.z), 1.7, { dmg: 3.5, stun: .5, kb: 5, up: 5, color: COL, hitstop: .03, shake: .2 });
+              }
+            });
+          });
         }
-        const an = rand(0, TAU), rr = 1.2 + L * .35;
-        emit(org.x + Math.cos(an) * rr, org.y + rand(-.8, .8), org.z + Math.sin(an) * rr, -Math.cos(an) * 8, rand(-1, 1), -Math.sin(an) * 8, COL[L], .12 + L * .03, .18, 0, 0);
-        s.hud = { txt: NAME[L], pct: s.t / MAXC, col: COL[L] };
-        if (s.t >= MAXC) {
-          seqEnd(f); endAction(f);
-          explode(f, chestOf(f), 4.5, { dmg: 6, kb: 10, up: 6, ragdoll: .6, color: COL[0] });
-          f.stun = 1; popText(chestOf(f), '¡SOBRECARGA!', COL[0], 26); f.cd[o.slot] = 6;
-        } else if (!i.held && s.t > .15) fire(L);
       },
     });
   });
@@ -7294,6 +7872,1560 @@ CF.mover('rbChain', function (f, o) {
       },
     });
   });
+
+/* ===== personajes/redbird/Skills/_sin_usar/Prismas Reflectantes/Code/rbMirrors.js ===== */
+/* Habilidad: Prismas Reflectantes  ·  personaje: redbird  ·  movimiento: rbMirrors
+   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
+   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
+// 2 · tocar hasta 3 veces: prismas alrededor del rival y el rayo rebota por todos
+CF.mover('rbMirrors', function (f, o) {
+    const COL = ['#ff2d55', '#ff7a1a', '#ffe14d', '#ffffff'], mirrors = [];
+    const killMirrors = () => mirrors.forEach(m => { m.dead = true; m.grp.visible = false; });
+    const place = s => {
+      const tg = findTarget(f, 28), n = mirrors.length, c = tg ? tg.pos.clone() : front(f, 9, 0);
+      const th = Math.atan2(c.x - f.pos.x, c.z - f.pos.z) + [2.1, -2.1, 0][n];
+      const pos = clampArena(new V3(c.x + Math.sin(th) * 5.5, 0, c.z + Math.cos(th) * 5.5)); pos.y = groundAt(pos.x, pos.z) + 1.8;
+      const grp = new THREE.Group(), a = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), glowMat(COL[0], .55)), b = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), glowMat('#ffffff', .9));
+      a.scale.set(.7, 1.5, .18); b.scale.set(.4, 1.1, .1); grp.add(a, b); grp.position.copy(pos);
+      const m = { grp, pos, dead: false }; mirrors.push(m);
+      addFx(grp, 9, (g, k) => { if (!m.dead) g.rotation.y += .06; }, () => { a.geometry.dispose(); a.material.dispose(); b.geometry.dispose(); b.material.dispose(); });
+      ringAt(new V3(pos.x, pos.y - 1.7, pos.z), COL[0], 2.4, .5); sphereFlash(pos, COL[0], 1.4, .3); sfx('zap', pos);
+      startAction(f, { name: 'rbMirror', dur: .3, bbClip: 'despertar_espejo', speedMul: .5, aim: true, eyes: true });
+      s.last = s.t;
+    };
+    const shoot = s => {
+      seqEnd(f);
+      const tg = findTarget(f, 34), pts = [front(f, .35, 1.72), ...mirrors.map(m => m.pos.clone())];
+      startAction(f, { name: 'rbMirrorFire', dur: 1, bbClip: 'despertar_rebote', speedMul: 0, aim: true, noControl: true, eyes: true });
+      const legs = pts.length;
+      for (let n = 0; n < legs; n++) later(.12 + n * .14, () => {
+        const a = pts[n], last = n === legs - 1, col = COL[Math.min(n, 3)];
+        let b;
+        if (last) { b = tg && tg.alive ? chestOf(tg).clone() : pts[n].clone().addScaledVector(pts[n].clone().sub(pts[Math.max(0, n - 1)]).normalize(), 14); }
+        else b = pts[n + 1];
+        laserLeg(a, b, col, .22 + n * .05, .28); sphereFlash(b, col, .9 + n * .25, .25); sfx('beam', a, .6);
+        const F = b.clone().sub(a).setY(0).normalize();
+        if (last && tg && tg.alive) explode(f, b, 2.8, { dmg: 8, kb: 12, up: 8, ragdoll: .9, color: col, guardBreak: true, hitstop: .08, shake: .35 });
+        else for (const g of enemiesOf(f)) if (segDist(chestOf(g), a, b) < .9 + n * .15) applyHit(f, g, { dmg: [2.6, 4, 5.5, 8][Math.min(n, 3)], stun: .4, kb: 3, up: 1, dir: F, color: col, hitstop: .03, shake: .2 });
+      });
+      later(.12 + legs * .14 + .35, killMirrors);
+    };
+    const seq = seqStart(f, {
+      slot: o.slot, lock: true, last: 0, autoOnly: true,
+      auto: (s, k) => k === 'tap' && mirrors.length < 3 && s.t - s.last > .4,
+      onCancel: killMirrors,
+      step(f, s, i) {
+        if (s.firing) return;
+        if (i.down && mirrors.length < 3) { place(s); if (mirrors.length >= 3) { s.firing = true; later(.35, () => shoot(s)); } }
+        else if (s.t - s.last > 3) { s.firing = true; shoot(s); return; }
+        s.hud = { txt: `PRISMAS ${mirrors.length}/3`, pct: 1 - (s.t - s.last) / 3, col: COL[Math.min(mirrors.length, 3)] };
+      },
+    });
+    place(seq);
+  });
+
+/* ===== personajes/redbird/Skills/_sin_usar/Sobrecarga del Visor/Code/rbOverload.js ===== */
+/* Habilidad: Sobrecarga del Visor  ·  personaje: redbird  ·  movimiento: rbOverload
+   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
+   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
+// 1 · mantener para cargar y soltar para disparar
+CF.mover('rbOverload', function (f, o) {
+    if (f.awak > 0) javiSpeak(f, 'skill');   // voz de la habilidad en la ulti
+
+    const LV = [.55, 1.2, 1.9], MAXC = 2.5, COL = ['#ff2d55', '#ff7a1a', '#ffe14d', '#ffffff'], NAME = ['CARGANDO…', 'NIVEL 1', 'NIVEL 2', '¡NIVEL MÁXIMO!'];
+    const lvl = t => (t >= LV[2] ? 3 : t >= LV[1] ? 2 : t >= LV[0] ? 1 : 0), hold = o.hold || rand(.8, 2.2);
+    startAction(f, { name: 'rbCharge', dur: MAXC + 1, bbClip: 'despertar_carga', anim: [[0, 'visorTouch', 700]], speedMul: .12, aim: true, eyes: true });
+    const fire = L => {
+      seqEnd(f);
+      if (L < 1) { popText(chestOf(f), 'Sin carga', '#aab', 16); endAction(f); f.cd[o.slot] = 1.5; return; }
+      const P = [null, { len: 24, width: .6, dur: .7, dmg: 2.4, push: 5 }, { len: 32, width: 1, dur: 1, dmg: 3.4, push: 9 }, { len: 42, width: 1.7, dur: 1.5, dmg: 4.6, push: 15, gb: true }][L];
+      MOVES.beam(f, Object.assign({ eyes: true, charge: .1, color: COL[L], bbClip: 'despertar_disparo' }, P));
+      const F = fwd(f.yaw); f.vel.x -= F.x * (2 + L * 2); f.vel.z -= F.z * (2 + L * 2);
+      if (f.isPlayer) { G.fovKick = Math.max(G.fovKick, 4 + L * 3); G.shake = Math.max(G.shake, .25 * L); }
+    };
+    seqStart(f, {
+      slot: o.slot, lock: true, lv: 0, autoOnly: true,
+      auto: (s, k) => k === 'held' && s.t < hold,
+      onCancel: () => { if (f.action && f.action.name === 'rbCharge') endAction(f); },
+      step(f, s, i) {
+        const L = lvl(s.t), org = front(f, .35, 1.72);
+        if (f.hurtT > 0 && s.t > .12) { popText(chestOf(f), '¡Carga interrumpida!', '#ff8899', 18); endAction(f); seqEnd(f); return; }
+        if (L > s.lv) {
+          s.lv = L; ringAt(org, COL[L], 2.2 + L * .5, .35, 'face', f.yaw); burst(org, 8 + L * 6, COL[L], 7, .16, .3, 0); sfx('zap', f.pos);
+          if (f.isPlayer) G.shake = Math.max(G.shake, .1 * L);
+        }
+        const an = rand(0, TAU), rr = 1.2 + L * .35;
+        emit(org.x + Math.cos(an) * rr, org.y + rand(-.8, .8), org.z + Math.sin(an) * rr, -Math.cos(an) * 8, rand(-1, 1), -Math.sin(an) * 8, COL[L], .12 + L * .03, .18, 0, 0);
+        s.hud = { txt: NAME[L], pct: s.t / MAXC, col: COL[L] };
+        if (s.t >= MAXC) {
+          seqEnd(f); endAction(f);
+          explode(f, chestOf(f), 4.5, { dmg: 6, kb: 10, up: 6, ragdoll: .6, color: COL[0] });
+          f.stun = 1; popText(chestOf(f), '¡SOBRECARGA!', COL[0], 26); f.cd[o.slot] = 6;
+        } else if (!i.held && s.t > .15) fire(L);
+      },
+    });
+  });
+
+/* ===== personajes/gato/Skills/Code/00_GatoFX/gatoFx.js ===== */
+/* Efectos compartidos de elGatopro300 (Dios del Engaño) · estilo Battlegrounds (sin textos de cómic)
+   - Marca del Engaño: cada golpe de una ilusión deja una marca (máx. 3) que sube el umbral del remate.
+   - Remate "Cristalizado": la víctima queda congelada en cristal esmeralda y estalla en fragmentos.
+   - Ilusiones de cristal, tridente volador, fragmentos y golpes TSB con la paleta verde y dorada. */
+const GT_COL = '#3ddc84';
+const GT_GLOW = '#8fffc0';
+const GT_ORO = '#ffd54f';
+
+function gtGolpe(p, fuerte = false) { try { VFXTSB.small(new V3(p.x, p.y - .6, p.z), { scale: fuerte ? .95 : .6, pal: 'gato' }); } catch (e) { } }
+function gtImpacto(p, s = 1) { try { VFXTSB.impactFrames(GT_COL); VFXTSB.small(new V3(p.x, p.y - .6, p.z), { scale: 1.3 * s, pal: 'gato' }); } catch (e) { } }
+
+// punta del tridente en el mundo (si lo tiene en la mano), si no, delante del pecho
+function gtPunta(f, d = 1.7) {
+  try {
+    if (f.spear && f.spearOut && f.spear.parent) { f.spear.updateMatrixWorld(true); return f.spear.localToWorld(new V3(0, 0, 30 * PX)); }
+  } catch (e) { }
+  return front(f, d, 1.25);
+}
+
+/* ---------- Marca del Engaño ---------- */
+const GT_MARCA_DUR = 5;
+function gtMarcas(g) { return g && g.gtMarcaT > G.time ? (g.gtMarca || 0) : 0; }
+function gtMarcar(g, n = 1) {
+  if (!g || !g.alive || g.isBoss) return;
+  g.gtMarca = Math.min(3, gtMarcas(g) + n); g.gtMarcaT = G.time + GT_MARCA_DUR;
+  if (g._gtMFx && g._gtMFx.fin > G.time) { g._gtMFx.fin = g.gtMarcaT; return; }
+  const tok = { fin: g.gtMarcaT }; g._gtMFx = tok;
+  const o = new THREE.Object3D(); let last = G.time, an = 0;
+  addFx(o, 60, () => {
+    const dt = Math.min(.05, G.time - last); last = G.time;
+    if (g._gtMFx !== tok || tok.fin < G.time || !g.alive) { o.visible = false; return; }
+    an += dt * 4; const n2 = gtMarcas(g), c = chestOf(g);
+    for (let i = 0; i < n2; i++) if (Math.random() < dt * 14) {
+      const a2 = an + i / Math.max(1, n2) * TAU;
+      emit(c.x + Math.cos(a2) * .75, c.y + .35 + Math.sin(an * 1.7 + i) * .25, c.z + Math.sin(a2) * .75, 0, rand(.2, .7), 0, i % 2 ? GT_ORO : GT_COL, rand(.07, .11), rand(.25, .45), -.1, 1.2);
+    }
+  }, null);
+}
+function gtUmbralRemate(g, base) { return base + gtMarcas(g) * 4; }
+
+/* ---------- Fragmentos de cristal ---------- */
+const _gtShardGeo = new THREE.BoxGeometry(1, 1, 1); _gtShardGeo.userData.shared = true;
+const _gtCols = ['#1fd16a', '#3ddc84', '#8fffc0', '#d8ffe8', '#14a04f'];
+function gtFragmentos(p, n = 24, fuerza = 6, opt = {}) {
+  const im = new THREE.InstancedMesh(_gtShardGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .92, toneMapped: false }), n);
+  im.frustumCulled = false;
+  const P = [], V = [], S = [], W = [], C = [], M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
+  const src = opt.puntos;
+  for (let i = 0; i < n; i++) {
+    P.push(src ? src[i % src.length].clone() : p.clone().add(new V3(rand(-.3, .3), rand(-.3, .3), rand(-.3, .3))));
+    const d = new V3(rand(-1, 1), rand(-.2, 1), rand(-1, 1)).normalize();
+    if (opt.dir) d.addScaledVector(opt.dir, .8).normalize();
+    V.push(d.multiplyScalar(fuerza * rand(.5, 1.2)).add(new V3(0, rand(1, 4), 0)));
+    const s = rand(.06, .16) * (opt.escala || 1); S.push(new V3(s * rand(.6, 1.4), s * rand(1.3, 2.6), s * .35));
+    W.push(new V3(rand(-14, 14), rand(-14, 14), rand(-14, 14)));
+    C.push(_gtCols[i % _gtCols.length]);
+  }
+  const dur = opt.dur || 1.6; let last = G.time;
+  addFx(im, dur, (o, k) => {
+    const dt = Math.min(.05, G.time - last); last = G.time;
+    for (let i = 0; i < n; i++) {
+      const pp = P[i], vv = V[i];
+      vv.y -= 15 * dt; pp.addScaledVector(vv, dt);
+      const gy = groundAt(pp.x, pp.z, pp.y + .5) + .03;
+      if (pp.y < gy) { pp.y = gy; vv.y *= -.3; vv.x *= .55; vv.z *= .55; W[i].multiplyScalar(.5); }
+      e.set(W[i].x * k, W[i].y * k, W[i].z * k); q.setFromEuler(e);
+      const sh = k < .75 ? 1 : 1 - (k - .75) / .25;
+      M.compose(pp, q, S[i].clone().multiplyScalar(Math.max(.01, sh))); o.setMatrixAt(i, M);
+      c.set(k < .06 ? '#ffffff' : C[i]); o.setColorAt(i, c);
+    }
+    o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true;
+  }, () => { im.material.dispose(); im.dispose && im.dispose(); });
+}
+
+/* ---------- Ilusión de cristal ----------
+   Una copia verde translúcida en la pose actual de f. Devuelve { obj, pos, romper() }. */
+function gtIlusion(f, pos, yaw, life = 1.2, opt = {}) {
+  const g = f.model.root.clone(true), mat = glowMat(opt.color || GT_COL, .55);
+  g.traverse(m => { if (m.isMesh) { if (m.material === OUTLINE_MAT || m.userData.fx) m.visible = false; else { m.material = mat; m.castShadow = false; } } });
+  g.position.copy(pos); g.rotation.y = yaw;
+  const h = { obj: g, pos: pos.clone(), vivo: true, romper: null };
+  h.romper = (fuerza = 5) => {
+    if (!h.vivo) return; h.vivo = false; g.visible = false;
+    const c = new V3(h.pos.x, h.pos.y + 1.1, h.pos.z);
+    gtFragmentos(c, 18, fuerza, { dur: 1.1 });
+    sphereFlash(c, GT_GLOW, 1.1, .16);
+    try { sfx('an_shing', c, .6); } catch (e) { }
+  };
+  let lastK = 0;
+  addFx(g, life, (obj, k) => {
+    const dt = (k - lastK) * life; lastK = k;
+    if (!h.vivo) { obj.visible = false; return; }
+    obj.position.copy(h.pos);
+    mat.opacity = (opt.op || .55) * (k < .1 ? k / .1 : k > .8 ? (1 - k) / .2 : 1) * (.85 + .15 * Math.sin(k * life * 28));
+    if (Math.random() < dt * 10) emit(h.pos.x + rand(-.3, .3), h.pos.y + rand(.2, 1.8), h.pos.z + rand(-.3, .3), 0, rand(.4, 1.4), 0, Math.random() < .3 ? GT_ORO : GT_COL, .08, .35, -.1, 1);
+    if (opt.tick) opt.tick(h, k, dt);
+  }, () => { mat.dispose(); if (h.vivo && opt.romperAlFinal) h.romper(3); });
+  return h;
+}
+
+/* ---------- Tridente volador ----------
+   Vuela de a hacia b en dur segundos, apuntando con las puntas. alLlegar(p) al final. */
+function gtTridenteVuela(a, b, dur = .22, alLlegar = null, opt = {}) {
+  const m = buildScepter(); m.scale.setScalar(opt.escala || 1.2);
+  m.position.copy(a); m.lookAt(b);
+  let lastK = 0, done = false;
+  const total = dur + Math.max(.06, opt.queda || 0);   // un poquito más para que llegue antes de borrarse
+  addFx(m, total, (o, k) => {
+    const tt = k * total, u = Math.min(1, tt / dur);
+    const p = a.clone().lerp(b, u); o.position.copy(p);
+    if (u < 1) { o.lookAt(b); if (Math.random() < .9) emit(p.x, p.y, p.z, 0, 0, 0, Math.random() < .5 ? GT_COL : GT_ORO, rand(.08, .14), .25, 0, 1); }
+    if (u >= 1 && !done) { done = true; if (alLlegar) alLlegar(b.clone()); }
+    lastK = k;
+  }, () => { m.material.dispose(); });
+  return m;
+}
+
+/* ---------- Remate: Cristalizado ----------
+   La víctima se congela en la pose en la que está, se vuelve cristal esmeralda que se agrieta y a los 0,55 s estalla. */
+function gtCristalizar(v, dir, opt = {}) {
+  const m = v && v.model;
+  if (!m || !m.root || v.isBoss || v.gtCristalT > G.time) return false;
+  const D = (dir ? dir.clone() : new V3(0, 0, 1)).setY(0); if (D.lengthSq() < 1e-4) D.set(0, 0, 1); D.normalize();
+  const T_ROMPE = opt.t || .55;
+  v.gtCristalT = G.time + T_ROMPE; v.vel.set(0, 0, 0); v.ragdoll = 0;
+  try { const AC = window.CF_A && CF_A.ACCESORIOS; if (AC && v.acc) for (const it of v.acc.items) if (it.def.caida) AC.soltar(v, it.def.id); } catch (e) { }
+  // materiales de cristal
+  const cris = new THREE.MeshBasicMaterial({ color: new THREE.Color('#2bd67a'), transparent: true, opacity: .82, toneMapped: false });
+  const orig = [];
+  m.root.traverse(o => { if (o.isMesh && o.visible && o.material !== OUTLINE_MAT && !o.userData.fx) { orig.push([o, o.material]); o.material = cris; } });
+  const restaurar = () => { for (const [o, mt] of orig) o.material = mt; orig.length = 0; v._gtMats = null; };
+  v._gtMats = restaurar;
+  m.root.updateMatrixWorld(true);
+  const c = chestOf(v);
+  sphereFlash(c, '#ffffff', 1.2, .14); ringAt(c, GT_COL, 2.0, .3, 'flat');
+  try { sfx('an_shing', c, 1); sfx('zap', c, .6); } catch (e) { }
+  // grietas que avanzan: chispas blancas sobre el cuerpo
+  const pts = [];
+  m.root.traverse(o => { if (o.isMesh && orig.find(x => x[0] === o)) { const wp = o.getWorldPosition(new V3()); pts.push(wp); } });
+  const pivot = new THREE.Object3D(); let last = G.time;
+  addFx(pivot, T_ROMPE, (o, k) => {
+    const dt = Math.min(.05, G.time - last); last = G.time;
+    cris.color.set('#2bd67a').lerp(new THREE.Color('#d8ffe8'), k * k);
+    if (pts.length && Math.random() < dt * 40) { const p = pts[(Math.random() * pts.length) | 0]; emit(p.x + rand(-.25, .25), p.y + rand(-.3, .3), p.z + rand(-.25, .25), rand(-1, 1), rand(-1, 1), rand(-1, 1), '#ffffff', rand(.05, .09), .2, 0, 1); }
+  }, () => {
+    // estalla
+    if (v.model !== m) { restaurar(); return; }
+    m.root.updateMatrixWorld(true);
+    const puntos = [];
+    m.root.traverse(o => { if (o.isMesh && orig.find(x => x[0] === o)) for (let i = 0; i < 3; i++) puntos.push(o.getWorldPosition(new V3()).add(new V3(rand(-.2, .2), rand(-.3, .3), rand(-.2, .2)))); });
+    const c2 = chestOf(v);
+    gtFragmentos(c2, 64, 7, { puntos: puntos.length ? puntos : null, dir: D, dur: 2.2, escala: 1.3 });
+    gtImpacto(c2, 1.1);
+    sphereFlash(c2, GT_GLOW, 2.2, .25); ringAt(c2, GT_COL, 3.2, .35, 'flat'); ringAt(new V3(v.pos.x, v.pos.y + .1, v.pos.z), GT_ORO, 2.6, .4, 'flat');
+    burst(c2, 30, '#d8ffe8', 8, .12, .4, -.2);
+    try { sfx('an_explosion', c2, .8); sfx('an_shing', c2, 1.1); } catch (e) { }
+    if (v.alive) restaurar();          // sobrevivió (modo dios): vuelve normal
+    else { m.root.visible = false; restaurar(); }
+  });
+  return true;
+}
+
+function gtRematar(f, g, dir, base = 18, opt = {}) {
+  if (f.remote || !g || !g.alive || g.isBoss || g.iframes > 0 || g.hp > gtUmbralRemate(g, base)) return false;
+  if (g.blocking && !opt.gb) return false;
+  if (!g.remote && g.cineLock === f) grabVictimRelease(f, g);   // si lo tenía agarrado, lo suelta (si no, queda bloqueado al reaparecer)
+  gtCristalizar(g, dir, opt);
+  applyHit(f, g, { dmg: Math.max(25, g.hp * 3), kb: 0, up: 0, ragdoll: 0, guardBreak: true, noRC: true, otg: true, dir, color: GT_COL, hitstop: .1, shake: .5, sound: 'm1_4' });
+  g.ragdoll = 0; g.vel.set(0, 0, 0);
+  sendActionNet(f, { m: 'gtcris', v: netFighterId(g), dx: r2(dir.x), dz: r2(dir.z) });
+  return true;
+}
+function gtNetCristal(ev) {
+  if (!ev || ev.m !== 'gtcris') return;
+  const g = fighterByNetId(ev.v);
+  if (g) { gtCristalizar(g, new V3(+ev.dx || 0, 0, +ev.dz || 1)); g.ragdoll = 0; }
+}
+
+// golpe de ilusión: daño + marca
+// remate: si se pasa la base y el rival ya está en rango de remate, este golpe no lo mata (se guarda para el remate)
+function gtHitMarca(f, g, o, marca = 1, remate = 0) {
+  if (remate && g && g.hp <= gtUmbralRemate(g, remate) + 1) o = Object.assign({}, o, { dmg: .01 });
+  const r = applyHit(f, g, o);
+  if (r === true) gtMarcar(g, marca);
+  return r;
+}
+
+// sujeta a una víctima local en un punto (el atacante la mueve); las remotas las mueve su dueño
+function gtSujetar(tg, p, yaw) {
+  if (!tg || !tg.alive || tg.remote) return;
+  tg.pos.copy(p); tg.vel.set(0, 0, 0); tg.onGround = false;
+  if (yaw != null) tg.yaw = yaw;
+  if (tg.model && tg.model.root) { tg.model.root.position.copy(tg.pos); tg.model.root.rotation.y = tg.yaw; }
+}
+// saca el tridente a la mano si estaba guardado
+function gtSacar(f) { try { if (f.spear && !f.spearOut) setSpear(f, true); if (f.spear) f.spear.visible = true; } catch (e) { } }
+// teletransporte con estela de cristal
+function gtTeleport(f, p, yaw) {
+  try { ghost(f, GT_COL, .5, .3); } catch (e) { }
+  const a = chestOf(f);
+  burst(a, 12, GT_COL, 4, .1, .35, -.1);
+  f.pos.copy(p); f.vel.set(0, 0, 0); if (yaw != null) f.yaw = yaw;
+  if (f.model && f.model.root) { f.model.root.position.copy(f.pos); f.model.root.rotation.y = f.yaw; }
+  const b = chestOf(f);
+  burst(b, 16, GT_GLOW, 5, .1, .35, -.1); sphereFlash(b, GT_COL, .9, .14);
+  try { sfx('tp', f.pos, .8); } catch (e) { }
+}
+
+/* ---------- Dos armas: Tridente de las Mentiras y Puñal del Engaño ----------
+   El arma que no usa queda en el cuerpo: el tridente en la espalda y el puñal en su funda de la cadera.
+   Al cambiar, la nueva vuela a la mano y la otra se guarda (con su propio deslizamiento). El M1 cambia según el arma. */
+function gtEquipar(f, arma = 'tridente', dur = .14) {
+  if (!f || !f.model || !f.spear) return;
+  if (!f.arma2) { gtSacar(f); return; }
+  const A = f._gtA || (f._gtA = { tridente: f.spear, punal: f.arma2 });
+  arma = arma === 'punal' ? 'punal' : 'tridente';
+  const actual = f.spear === A.punal ? 'punal' : 'tridente';
+  f.m1set = arma === 'punal' ? (f.ch.m1setDaga || null) : null;
+  f.m1Pre = arma === 'punal' ? 'daga_' : '';
+  f.m1speed = arma === 'punal' ? .82 : null;
+  f.gtArma = arma;
+  if (actual === arma) { gtSacar(f); return; }
+  const viejo = f.spear, nuevo = A[arma], m = f.model;
+  // el arma que se va, a su lugar en el cuerpo
+  f.spearGlide = null; f._spearPending = null;
+  if (viejo.userData.guante) {   // el guante de Gato se queda puesto en el brazo: solo entra el puñal a la mano
+    f.spear = nuevo; f.spearOut = false; nuevo.visible = true;
+    try { glideSpear(f, true, dur); } catch (e) { setSpear(f, true); }
+    const g = m._guante; if (g && viejo.parent !== g) { g.add(viejo); viejo.position.set(0, 0, 0); viejo.quaternion.set(0, 0, 0, 1); } viejo.visible = true;
+    try { sfx('draw', f.pos, .8); } catch (e) { }
+    return;
+  }
+  const funda = viejo.userData.funda || m.backHold;
+  m.root.updateMatrixWorld(true);
+  const wp = viejo.getWorldPosition(new V3()), wq = viejo.getWorldQuaternion(new THREE.Quaternion());
+  funda.add(viejo); funda.updateMatrixWorld(true);
+  const fromPos = funda.worldToLocal(wp.clone()), fromQuat = funda.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(wq);
+  const toPos = new V3(0, 0, viejo.userData.funda ? 0 : -7 * PX), idQ = new THREE.Quaternion();
+  viejo.position.copy(fromPos); viejo.quaternion.copy(fromQuat); viejo.visible = true;
+  let tt = 0, last = G.time;
+  addFx(new THREE.Object3D(), .3, () => {
+    if (viejo.parent !== funda) return;
+    tt += Math.min(.05, G.time - last); last = G.time;
+    const u = clamp(tt / .22, 0, 1), w = 1 - Math.pow(1 - u, 3);
+    viejo.position.lerpVectors(fromPos, toPos, w); viejo.quaternion.slerpQuaternions(fromQuat, idQ, w);
+  }, () => { if (viejo.parent === funda) { viejo.position.copy(toPos); viejo.quaternion.set(0, 0, 0, 1); } });
+  // la nueva, a la mano
+  f.spear = nuevo; f.spearOut = false; nuevo.visible = true;
+  try { glideSpear(f, true, dur); } catch (e) { setSpear(f, true); }
+  const c = chestOf(f);
+  burst(c, 8, arma === 'punal' ? '#dfe8f2' : GT_ORO, 4, .08, .25, -.1);
+  try { sfx('draw', f.pos, .8); } catch (e) { }
+}
+
+// Animación de víctima: los clips *_victima se escribieron en el tiempo de la habilidad, así que basta con avanzar choreTime.
+function gtVicT(g, t) { if (g && g.choreTrack && !g.remote) g.choreTime = t; }
+
+/* ===== personajes/gato/Skills/Code/Cadena del Embustero/gtCadena.js ===== */
+/* Despertar 3: Cadena del Embustero · personaje: gato · movimiento: gtCadena
+   Lanza una cadena mágica dorada, atrapa al rival y lo arrastra hasta él. Le da un golpecito en la frente,
+   hace una reverencia burlona... y el rival estalla en energía verde. La cadena no se puede bloquear.
+   Remate (vida baja): en vez de estallar, se cristaliza y se rompe en pedazos. */
+const _gtEslabon = new THREE.BoxGeometry(1, 1, 1); _gtEslabon.userData.shared = true;
+CF.mover('gtCadena', function (f, o) {
+  const col = o.color || GT_COL, NL = 22;
+  gtSacar(f);
+  let tg = null, desde = null, fallo = false, rem = false, punta = null, cad = null;
+  const mano = () => front(f, .7, 1.35);
+  const soltar = () => { if (tg && !tg.remote && tg.cineLock === f) grabVictimRelease(f, tg); };
+  const crearCadena = () => {
+    cad = new THREE.InstancedMesh(_gtEslabon, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), NL);
+    cad.frustumCulled = false;
+    const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
+    addFx(cad, 1.3, (m, k) => {
+      const a = mano(), b = punta || a;
+      const len = a.distanceTo(b), d = b.clone().sub(a);
+      const yaw = Math.atan2(d.x, d.z), pitch = -Math.atan2(d.y, Math.hypot(d.x, d.z));
+      for (let i = 0; i < NL; i++) {
+        const u = (i + .5) / NL, p = a.clone().lerp(b, u);
+        p.y += Math.sin(u * Math.PI) * Math.sin(G.time * 30 + i) * .05;
+        e.set(pitch, yaw, i % 2 ? Math.PI / 2 : 0, 'YXZ'); q.setFromEuler(e);
+        const s = Math.max(.01, len / NL);
+        M.compose(p, q, new V3(.12, .2, s * .95)); m.setMatrixAt(i, M);
+        c.set(i % 2 ? GT_ORO : '#d4a017'); m.setColorAt(i, c);
+      }
+      m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      if (Math.random() < .5) emit(b.x, b.y, b.z, 0, rand(0, .8), 0, Math.random() < .5 ? col : GT_ORO, .08, .3, 0, 1);
+    }, () => { const m = cad; m.material.dispose(); m.dispose && m.dispose(); });
+  };
+
+  startAction(f, {
+    name: 'gtCadena', bbClip: 'a3_cadena', bbStart: 0, dur: 1.7, aim: true, noControl: true, speedMul: 0, armor: true,
+    onNet: gtNetCristal,
+    steps: [
+      { at: .16, fn: () => {
+        const F = fwd(f.yaw);
+        tg = findTarget(f, o.alcance || 20);
+        if (tg) { const d = new V3(tg.pos.x - f.pos.x, 0, tg.pos.z - f.pos.z); if (d.length() > (o.alcance || 20) || d.normalize().dot(F) < .5 || tg.cineLock || tg.isBoss) tg = null; }
+        crearCadena();
+        try { sfx('zap', f.pos, .8); sfx('swing', f.pos, .6); } catch (e) { }
+        if (!tg) {
+          fallo = true; const a = mano(), b = a.clone().addScaledVector(F, 14);
+          addFx(new THREE.Object3D(), .45, (x, k) => { punta = a.clone().lerp(b, k < .5 ? k * 2 : 2 - k * 2); }, null);
+          f.action && (f.action.dur = .62); return;
+        }
+        desde = tg.pos.clone();
+        punta = chestOf(tg);
+        gtHitMarca(f, tg, { dmg: o.dmgCadena || 3, kb: 0, up: 0, stun: 1.6, guardBreak: true, color: col, hitstop: .06, shake: .2, noRC: true, dir: F.clone().negate() }, 1, o.remate || 22);
+        if (!tg.remote) grabVictimStart(f, tg, 'a3_cadena_victima', 2);
+        gtGolpe(punta, false); ringAt(punta, GT_ORO, 1.2, .3, 'face', f.yaw);
+      } },
+      { at: 1.00, fn: () => {
+        if (fallo || !tg || !tg.alive) return;
+        // golpecito en la frente
+        const hp = chestOf(tg).add(new V3(0, .55, 0));
+        sphereFlash(hp, '#ffffff', .5, .1); sphereFlash(hp, col, .9, .25); ringAt(hp, col, .9, .25, 'face', f.yaw);
+        try { sfx('tsb_glint', hp, .9); } catch (e) { }
+        punta = null;
+      } },
+      { at: 1.34, fn: () => {
+        if (fallo || !tg || !tg.alive) return;
+        soltar();
+        const F = fwd(f.yaw), c = chestOf(tg);
+        if (gtRematar(f, tg, F, o.remate || 22, { gb: true })) { rem = true; return; }
+        applyHit(f, tg, { dmg: o.dmg || 12, kb: 16, up: 9, ragdoll: 1.4, guardBreak: true, dir: F, color: col, hitstop: .14, shake: .7, sound: 'boom' });
+        gtImpacto(c, 1.1); gtFragmentos(c, 22, 6, { dur: 1.2 });
+        sphereFlash(c, col, 2.4, .3); ringAt(c, GT_ORO, 2.6, .35, 'face', f.yaw);
+        try { sfx('an_explosion', c, .9); } catch (e) { }
+      } },
+    ],
+    tick: (a, t) => {
+      if (fallo || !tg || !tg.alive || t < .16) return;
+      // el rival brilla cada vez más antes de estallar
+      if (t > 1.0 && t < 1.34 && Math.random() < .6) { const c = chestOf(tg); emit(c.x + rand(-.4, .4), c.y + rand(-.6, .6), c.z + rand(-.4, .4), 0, rand(.5, 1.5), 0, Math.random() < .5 ? col : '#ffffff', rand(.07, .12), .3, 0, 1); }
+      if (t < 1.0 && punta) punta = chestOf(tg);
+    },
+    postPose: (a, t) => {
+      if (fallo || !tg || !tg.alive || t < .16 || t >= 1.34 || rem) return;
+      gtVicT(tg, t);
+      // tira de la cadena: lo arrastra hasta quedar delante
+      const k = t < .42 ? 0 : Math.min(1, (t - .42) / .44), e = 1 - Math.pow(1 - k, 3);
+      const fin = front(f, 1.35, 0); fin.y = groundAt(fin.x, fin.z, f.pos.y + 1);
+      const p = desde.clone().lerp(fin, e); p.y += Math.sin(e * Math.PI) * .8;
+      gtSujetar(tg, p, Math.atan2(f.pos.x - tg.pos.x, f.pos.z - tg.pos.z));
+    },
+    onEnd: soltar,
+  });
+});
+
+/* ===== personajes/gato/Skills/Code/Caída del Dios/gtCaida.js ===== */
+/* Habilidad 4: Caída del Dios · personaje: gato · movimiento: gtCaida
+   Gancho al cielo con el tridente, salta tras él, tres tajos girando en el aire y lo clava contra el piso:
+   onda de choque verde y cristales que salen del suelo. Remate (vida baja): el golpe al piso lo cristaliza. */
+CF.mover('gtCaida', function (f, o) {
+  const col = o.color || GT_COL;
+  gtEquipar(f, 'tridente');
+  let tg = null, F = null, rem = false, y0 = 0, base = null;
+  const ALTO = 5.2;
+  const altura = (t) => {
+    if (t < .22) return 0;
+    if (t < .46) { const k = (t - .22) / .24; return ALTO * (1 - (1 - k) * (1 - k)); }
+    if (t < 1.08) return ALTO + Math.sin((t - .46) * 5) * .15;
+    if (t < 1.20) { const k = (t - 1.08) / .12; return ALTO * (1 - k * k); }
+    return 0;
+  };
+  const soltar = () => { if (tg && !tg.remote && tg.cineLock === f) grabVictimRelease(f, tg); };
+  const tajo = (n) => {
+    if (!tg || !tg.alive) return;
+    const p = chestOf(tg);
+    gtHitMarca(f, tg, { dmg: 2.6, kb: 0, up: 0, stun: 1.2, guardBreak: true, dir: F, color: col, hitstop: .05, shake: .2, noRC: true }, n === 3 ? 1 : 0, o.remate || 18);
+    gtGolpe(p, false);
+    try { arcSlash(f, col, { tilt: n % 2 ? .6 : -.6, r: 2, w: .5, len: 2.4, dur: .18 }); } catch (e) { }
+  };
+
+  startAction(f, {
+    name: 'gtCaida', bbClip: 'h4_caida', bbStart: 0, dur: 1.6, aim: true, noControl: true, speedMul: 0, armor: true,
+    onNet: gtNetCristal,
+    start: () => { y0 = groundAt(f.pos.x, f.pos.z, f.pos.y + 1); base = f.pos.clone(); },
+    steps: [
+      { at: .22, fn: () => {
+        F = fwd(f.yaw); const c = front(f, 1.4, 1.1);
+        for (const g of enemiesOf(f)) {
+          if (!g.alive || g.isBoss || g.iframes > 0 || g.cineLock) continue;
+          if (chestOf(g).distanceTo(c) < 2.1 + (g.hitR || 0)) { tg = g; break; }
+        }
+        try { sfx('swing', f.pos, 1); } catch (e) { }
+        if (!tg) { f.action && (f.action.dur = .62); return; }
+        if (tg.blocking) { applyHit(f, tg, { dmg: 3, kb: 4, up: 0, color: col, dir: F }); tg = null; f.action && (f.action.dur = .62); return; }
+        if (!tg.remote) grabVictimStart(f, tg, 'h4_caida_victima', 2);
+        gtHitMarca(f, tg, { dmg: o.dmgGancho || 4, kb: 0, up: tg.remote ? 14 : 0, stun: 1.6, guardBreak: true, dir: F, color: col, hitstop: .08, shake: .35, noRC: true }, 0, o.remate || 18);
+        gtImpacto(chestOf(tg), .7);
+      } },
+      { at: .52, fn: () => tajo(1) },
+      { at: .76, fn: () => tajo(2) },
+      { at: .96, fn: () => tajo(3) },
+      { at: 1.20, fn: () => {
+        if (!tg) return;
+        const p = new V3(f.pos.x + F.x * 1.3, y0, f.pos.z + F.z * 1.3);
+        gtImpacto(new V3(p.x, p.y + 1, p.z), 1.1);
+        ringAt(new V3(p.x, p.y + .1, p.z), col, 4.2, .45, 'flat'); ringAt(new V3(p.x, p.y + .1, p.z), GT_ORO, 2.6, .35, 'flat');
+        gtFragmentos(new V3(p.x, p.y + .1, p.z), 26, 7, { dur: 1.3 });
+        try { crackDecal(p, 3.2); } catch (e) { }
+        try { sfx('heavy', p, 1); sfx('an_explosion', p, .6); } catch (e) { }
+        if (involvesPlayerNear(f)) G.shake = Math.max(G.shake || 0, .55);
+        if (tg && tg.alive) {
+          soltar();
+          gtSujetar(tg, new V3(p.x, y0, p.z), null);   // lo clava contra el piso
+          if (!gtRematar(f, tg, F, o.remate || 18, { gb: true, pie: false }))
+            applyHit(f, tg, { dmg: o.dmg || 8, kb: 6, up: 3, ragdoll: 1.4, guardBreak: true, dir: F, color: col, hitstop: .12, shake: .7, sound: 'heavy' });
+        }
+        // los que estén cerca del impacto
+        for (const g of enemiesOf(f)) if (g !== tg && g.alive && Math.hypot(g.pos.x - p.x, g.pos.z - p.z) < 3.6)
+          gtHitMarca(f, g, { dmg: 5, kb: 10, up: 6, ragdoll: .8, color: col, dir: new V3(g.pos.x - p.x, 0, g.pos.z - p.z).normalize() });
+      } },
+    ],
+    tick: (a, t, dt) => {
+      if (!tg || f.remote) return;
+      if (t >= .22 && t < 1.24) {
+        f.pos.y = y0 + altura(t); f.vel.set(0, 32 * G.rules.grav * dt, 0); f.onGround = false;
+      }
+    },
+    postPose: (a, t) => {
+      if (!tg || !tg.alive || t < .22 || t >= 1.2 || rem) return;
+      gtVicT(tg, t);
+      const h = altura(t) + (t < 1.08 ? .45 : 0);
+      gtSujetar(tg, new V3(f.pos.x + F.x * 1.35, y0 + h, f.pos.z + F.z * 1.35), Math.atan2(-F.x, -F.z));
+    },
+    onEnd: soltar,
+  });
+});
+
+/* ===== personajes/gato/Skills/Code/Ejército de Ilusiones/gtEjercito.js ===== */
+/* Despertar 2: Ejército de Ilusiones · personaje: gato · movimiento: gtEjercito
+   Abre los brazos y salen seis copias de cristal con tridente. Cada una persigue a un rival distinto, lo apuñala
+   y se rompe en cristales (deja Marca del Engaño). Remate (vida baja): la estocada de la copia lo cristaliza. */
+CF.mover('gtEjercito', function (f, o) {
+  const col = o.color || GT_COL, N = o.n || 6;
+  gtSacar(f);
+  startAction(f, {
+    name: 'gtEjercito', bbClip: 'a2_ejercito', bbStart: 0, dur: 1.05, aim: true, noControl: true, speedMul: 0, armor: true,
+    onNet: gtNetCristal,
+    steps: [{ at: .32, fn: () => {
+      const rivales = enemiesOf(f).filter(g => g.alive && dist2d(f, g) < (o.alcance || 26)).sort((a, b) => dist2d(f, a) - dist2d(f, b));
+      ringAt(new V3(f.pos.x, f.pos.y + .1, f.pos.z), col, 3.2, .45, 'flat');
+      burst(chestOf(f), 30, GT_GLOW, 8, .12, .4, -.1);
+      try { sfx('tp', f.pos, 1); sfx('an_shing', f.pos, .6); } catch (e) { }
+      if (involvesPlayerNear(f)) G.shake = Math.max(G.shake || 0, .3);
+      for (let i = 0; i < N; i++) {
+        const an = f.yaw + (i - (N - 1) / 2) * .55, p = new V3(f.pos.x + Math.sin(an) * 2.4, f.pos.y, f.pos.z + Math.cos(an) * 2.4);
+        p.y = groundAt(p.x, p.z, f.pos.y + 1);
+        const obj = rivales.length ? rivales[i % rivales.length] : null;
+        let dir = fwd(an), viva = 0;
+        gtIlusion(f, p, an, o.vida || 2.6, {
+          op: .62, romperAlFinal: true,
+          tick: (h, k, dt) => {
+            if (!h.vivo) return;
+            viva += dt;
+            if (viva < .12) return;
+            const tgt = obj && obj.alive ? obj : null;
+            if (tgt) { const dx = tgt.pos.x - h.pos.x, dz = tgt.pos.z - h.pos.z, d = Math.hypot(dx, dz) || 1; dir.set(dx / d, 0, dz / d);
+              if (d < 1.4) {
+                if (!f.remote) {
+                  if (!gtRematar(f, tgt, dir, o.remate || 16, { gb: true }))
+                    gtHitMarca(f, tgt, { dmg: o.dmg || 5.5, kb: 8, up: 6, ragdoll: .7, guardBreak: true, dir: dir.clone(), color: col, hitstop: .06, shake: .3 });
+                }
+                gtGolpe(chestOf(tgt), true); h.romper(6); return;
+              } }
+            const sp = o.velocidad || 15;
+            h.pos.x += dir.x * sp * dt; h.pos.z += dir.z * sp * dt; h.pos.y = groundAt(h.pos.x, h.pos.z, h.pos.y + 1);
+            h.obj.rotation.y = Math.atan2(dir.x, dir.z);
+          },
+        });
+      }
+    } }],
+  });
+});
+
+/* ===== personajes/gato/Skills/Code/Expansión de Dominio/gtDominio.js ===== */
+/* Despertar 4: Expansión de Dominio · Estudio del Animador · personaje: gato · movimiento: gtDominio
+   Junta las manos en un sello, alza el Guante del Baneo y una cúpula negra se cierra alrededor de todos los cercanos.
+   Por dentro ya no se ve la ciudad: es el estudio de un animador (hoja cuadriculada, línea de tiempo, fotogramas
+   flotando). Ataques que siempre buscan a un rival: el cabezal de la línea de tiempo barre la cúpula y congela al que
+   toca, un cursor gigante lo cliquea y lo arrastra, y un lápiz traza líneas que explotan. Nadie sale ni entra.
+   Pasado un rato la cúpula se agrieta y estalla en cristales. Los que están afuera ven la cúpula desde la ciudad,
+   del mismo tamaño que el mundo de adentro. Tiempos de la animación a4_dominio: T_SELLO, T_ALZA, T_CIERRA, DUR. */
+const GTD = { R: 17, T_SELLO: .3, T_ALZA: .95, T_IRIS: 1.28, T_CIERRA: 1.6, DUR: 2.2, DENTRO: 7.2, GRIETA: .75 };
+let _gtdTx = null;
+function gtdTexturas() {
+  if (_gtdTx) return _gtdTx;
+  const lienzo = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const monito = (g, x, y, s, col, pose = 0) => {   // muñeco de palitos (la animación de prueba de todo animador)
+    g.strokeStyle = col; g.lineWidth = Math.max(2, s * .09); g.lineCap = 'round';
+    g.beginPath(); g.arc(x, y - s * .75, s * .16, 0, Math.PI * 2); g.stroke();
+    const a = pose * .6;
+    g.beginPath(); g.moveTo(x, y - s * .58); g.lineTo(x, y - s * .15);
+    g.moveTo(x, y - s * .5); g.lineTo(x - s * .3, y - s * (.3 + a * .4)); g.moveTo(x, y - s * .5); g.lineTo(x + s * .3, y - s * (.45 - a * .3));
+    g.moveTo(x, y - s * .15); g.lineTo(x - s * .22, y + s * .15 * (1 - a * .3)); g.moveTo(x, y - s * .15); g.lineTo(x + s * .25, y + s * .15); g.stroke();
+  };
+  // piso: hoja de animación cuadriculada con margen rojo, cruz de registro y bocetos a lápiz
+  // píxeles duros: nada de suavizado, como una textura de Minecraft
+  const pix = (w, h, fn) => { const t = lienzo(w, h, fn); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return t; };
+  // rostro de Steve de 8x8 (se dibuja en el cielo y en los fotogramas)
+  const steve = (g, x, y, k) => {
+    const M = ['00000000', '11111111', '11111111', '12211221', '12341432', '11555511', '11566511', '11111111'];
+    const C = { 1: '#4a2e1a', 2: '#ffffff', 3: '#5b4aa8', 4: '#e0a878', 5: '#b8805a', 6: '#8a4a3a' };
+    M.forEach((r, j) => [...r].forEach((c, i) => { if (c !== '0') { g.fillStyle = C[c]; g.fillRect(x + i * k, y + j * k, k, k); } }));
+  };
+  // piso: baldosas de piedra y pasto de 16x16 con ejes de Blockbench, tal como se ve el visor 3D
+  const piso = pix(256, 256, (g, w, h) => {
+    const B = 16;
+    for (let by = 0; by < h / B; by++) for (let bx = 0; bx < w / B; bx++) {
+      const base = (bx + by) % 2 ? ['#7a7f87', '#8a9098', '#6a6f77'] : ['#5f9a4a', '#6fb057', '#4f8a3b'];
+      for (let y = 0; y < B; y += 2) for (let x = 0; x < B; x += 2) { g.fillStyle = base[(x * 7 + y * 13 + bx * 5 + by * 3) % 3]; g.fillRect(bx * B + x, by * B + y, 2, 2); }
+      g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(bx * B, by * B, B, 1); g.fillRect(bx * B, by * B, 1, B);
+    }
+    g.fillStyle = '#e03c3c'; g.fillRect(0, h / 2 - 2, w, 4); g.fillStyle = '#3c6be0'; g.fillRect(w / 2 - 2, 0, 4, h);
+  });
+  // cielo: degradado por bandas (sin suavizar), nubes de bloques, tira de película con Steve y línea de tiempo
+  const dentro = pix(512, 256, (g, w, h) => {
+    const bandas = ['#0a0f26', '#0f1838', '#142048', '#1d2a66', '#2a3c8a', '#3a4fb0', '#2a3c8a', '#142048', '#0a0f26'];
+    bandas.forEach((c, i) => { g.fillStyle = c; g.fillRect(0, i * h / bandas.length, w, h / bandas.length + 1); });
+    for (let i = 0; i < 70; i++) { g.fillStyle = i % 3 ? '#ffffff' : '#ffd54f'; g.fillRect((i * 97) % w, (i * 41) % (h * .3), 2, 2); }   // estrellas cuadradas
+    g.fillStyle = 'rgba(255,255,255,.18)';
+    for (let i = 0; i < 9; i++) { const x = (i * 71) % w, y = h * (.62 + (i % 3) * .08); g.fillRect(x, y, 34, 6); g.fillRect(x + 6, y - 6, 22, 6); g.fillRect(x + 10, y + 6, 18, 4); }
+    const y0 = h * .3, y1 = h * .46;   // tira de película
+    g.fillStyle = '#05060c'; g.fillRect(0, y0, w, y1 - y0);
+    g.fillStyle = '#e8e4d8'; for (let x = 4; x < w; x += 10) { g.fillRect(x, y0 + 2, 5, 4); g.fillRect(x, y1 - 6, 5, 4); }
+    for (let i = 0; i < 16; i++) {
+      const x = i * w / 16 + 2, fw = w / 16 - 4;
+      g.fillStyle = ['#6fb0ff', '#9ad06a', '#ffcf70', '#c89aff'][i % 4]; g.fillRect(x, y0 + 8, fw, y1 - y0 - 16);
+      steve(g, x + fw / 2 - 8, y0 + 12 + (i % 4) * 1, 2);
+      g.fillStyle = '#e03c3c'; g.font = '700 8px monospace'; g.fillText(String(i + 1).padStart(2, '0'), x + 2, y0 + 15);
+    }
+    const yt = h * .56; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, yt - 6, w, 12);   // línea de tiempo con fotogramas clave
+    g.fillStyle = 'rgba(255,255,255,.7)'; for (let x = 0; x < w; x += 4) g.fillRect(x, yt + (x % 32 ? 2 : -4), 1, x % 32 ? 3 : 8);
+    g.fillStyle = '#ffd54f'; for (let x = 10; x < w; x += 44) g.fillRect(x, yt - 2, 5, 5);
+  });
+
+  // afuera: cúpula negra con red verde y ecuador dorado
+  const fuera = lienzo(1024, 512, (g, w, h) => {
+    g.fillStyle = '#05070d'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(61,220,132,.55)'; g.lineWidth = 2;
+    for (let x = 0; x <= w; x += 48) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+    for (let y = 0; y <= h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+    g.fillStyle = 'rgba(143,255,192,.85)'; for (let i = 0; i < 90; i++) g.fillRect((i * 97) % w, (i * 53) % (h / 2), 4, 4);
+    g.fillStyle = '#ffd54f'; g.fillRect(0, h / 2 - 6, w, 12);
+    g.font = '900 30px monospace'; g.fillStyle = 'rgba(255,213,79,.8)'; for (let x = 20; x < w; x += 256) g.fillText('◆ REC ◆', x, h / 2 - 16);
+  });
+  // grietas blancas (se encienden antes de romperse)
+  const grietas = lienzo(2048, 1024, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.lineCap = 'round';
+    let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const rama = (x, y, an, len, gros) => {
+      if (len < 12 || gros < .6) return;
+      const x2 = x + Math.cos(an) * len, y2 = y + Math.sin(an) * len;
+      g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = gros; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
+      rama(x2, y2, an + (rnd() - .5) * .9, len * (.7 + rnd() * .2), gros * .82);
+      if (rnd() < .45) rama(x2, y2, an + (rnd() < .5 ? 1 : -1) * (.6 + rnd() * .6), len * .55, gros * .6);
+    };
+    for (let i = 0; i < 26; i++) { const x = rnd() * w, y = h * (.05 + rnd() * .5); for (let k = 0; k < 5; k++) rama(x, y, k / 5 * Math.PI * 2 + rnd(), 60 + rnd() * 70, 7); }
+  });
+  // cara de cubo con rostro de Steve (cubo de fotograma clave que flota adentro)
+  const cuadro = pix(16, 16, (g) => { steve(g, 4, 4, 1); g.fillStyle = '#ffd54f'; g.fillRect(0, 0, 16, 1); g.fillRect(0, 15, 16, 1); g.fillRect(0, 0, 1, 16); g.fillRect(15, 0, 1, 16); });
+  // tira de la línea de tiempo que rodea la pared
+  const tira = lienzo(2048, 64, (g, w, h) => {
+    g.fillStyle = 'rgba(8,10,20,.85)'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 2; for (let x = 0; x < w; x += 16) { g.beginPath(); g.moveTo(x, h); g.lineTo(x, h - (x % 128 ? 14 : 34)); g.stroke(); }
+    g.fillStyle = '#ffd54f'; for (let x = 64; x < w; x += 256) { g.save(); g.translate(x, h / 2 - 4); g.rotate(Math.PI / 4); g.fillRect(-10, -10, 20, 20); g.restore(); }
+  });
+  tira.wrapS = THREE.RepeatWrapping; tira.repeat.set(3, 1);
+  piso.wrapS = piso.wrapT = THREE.RepeatWrapping; piso.repeat.set(2, 2);
+  return (_gtdTx = { piso, dentro, fuera, grietas, cuadro, tira });
+}
+const _gtdEsfera = new THREE.SphereGeometry(1, 72, 36); _gtdEsfera.userData.shared = true;
+const _gtdDisco = new THREE.CircleGeometry(1, 72); _gtdDisco.userData.shared = true;
+const _gtdCaja = new THREE.BoxGeometry(1, 1, 1); _gtdCaja.userData.shared = true;
+const _gtdCursor = (() => {
+  const s = new THREE.Shape(); [[0, 0], [0, 1.6], [.42, 1.22], [.7, 1.85], [.92, 1.75], [.64, 1.13], [1.15, 1.13]].forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: .16, bevelEnabled: false }); g.translate(0, 0, -.08); g.userData.shared = true; return g;
+})();
+
+// pantalla: títulos y transiciones (solo en la pantalla de quien lo vive)
+function gtdCss() {
+  if (document.getElementById('gtd-css')) return;
+  const st = document.createElement('style'); st.id = 'gtd-css';
+  st.textContent = `
+.gtd-tit{position:fixed;left:0;right:0;top:28%;z-index:60;pointer-events:none;text-align:center;font-family:var(--body,system-ui);color:#fff;animation:gtdTit 1.6s cubic-bezier(.2,.8,.2,1) both}
+.gtd-tit small{display:inline-block;padding:4px 18px;background:#3ddc84;color:#06140c;font:900 14px var(--body,system-ui);letter-spacing:.5em;transform:skewX(-12deg);box-shadow:3px 3px 0 #000}
+.gtd-tit b{display:block;margin-top:10px;font:900 italic clamp(38px,7vw,92px)/1 var(--display,var(--body,system-ui));letter-spacing:.04em;text-shadow:4px 4px 0 #000,0 0 30px #3ddc84}
+.gtd-tit i{display:block;width:min(560px,70vw);height:6px;margin:12px auto 0;background:linear-gradient(90deg,transparent,#ffd54f,transparent);font-style:normal;animation:gtdRaya .9s .2s both}
+@keyframes gtdTit{0%{opacity:0;transform:translateX(-60px) skewX(-8deg)}14%{opacity:1;transform:none}82%{opacity:1;transform:translateX(10px)}100%{opacity:0;transform:translateX(70px);filter:blur(6px)}}
+@keyframes gtdRaya{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.gtd-iris{position:fixed;left:50%;top:50%;z-index:59;pointer-events:none;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 220vmax #000,inset 0 0 40px 10px #3ddc84;animation:gtdCierra .34s cubic-bezier(.7,0,.9,.4) both}
+.gtd-iris.abre{animation:gtdAbre .7s cubic-bezier(.15,.8,.25,1) both}
+@keyframes gtdCierra{from{width:260vmax;height:260vmax}to{width:0;height:0}}
+@keyframes gtdAbre{from{width:0;height:0}70%{opacity:1}to{width:260vmax;height:260vmax;opacity:0}}
+.gtd-marco{position:fixed;inset:0;z-index:30;pointer-events:none;animation:gtdIn .5s both;box-shadow:inset 0 0 120px rgba(10,15,40,.7)}
+.gtd-marco::before,.gtd-marco::after{content:"";position:absolute;top:0;bottom:0;width:24px;background:#000 repeating-linear-gradient(transparent 0 12px,#e8e4d8 12px 24px,transparent 24px 36px) center/10px 36px repeat-y;opacity:.8}
+.gtd-marco::before{left:0}.gtd-marco::after{right:0}
+.gtd-marco span{position:absolute;left:50%;top:14px;transform:translateX(-50%);padding:3px 12px;background:rgba(0,0,0,.6);font:800 13px monospace;color:#ff5a5a;letter-spacing:.12em}
+.gtd-marco span::before{content:"● ";animation:gtdRec 1s steps(2) infinite}
+@keyframes gtdRec{50%{opacity:0}}@keyframes gtdIn{from{opacity:0}}
+.gtd-flash{position:fixed;inset:0;z-index:61;pointer-events:none;background:#fff;animation:gtdFlash .7s ease-out both}
+@keyframes gtdFlash{from{opacity:.95}to{opacity:0}}`;
+  document.head.appendChild(st);
+}
+function gtdPantalla(cls, html, ms) {
+  gtdCss(); const d = document.createElement('div'); d.className = cls; if (html) d.innerHTML = html; document.body.appendChild(d);
+  if (ms) setTimeout(() => d.remove(), ms); return d;
+}
+
+CF.mover('gtDominio', function (f, o) {
+  if (window.CF_BETA && !CF_BETA.on && MOVES.gtYggdrasil) return MOVES.gtYggdrasil(f, o);   // novedad de la vista privada
+  const col = o.color || GT_COL, R = o.radio || GTD.R, DENTRO = o.dura || GTD.DENTRO;
+  const { T_SELLO, T_ALZA, T_IRIS, T_CIERRA, DUR, GRIETA } = GTD;
+  gtSacar(f);
+  const local = !!f.isPlayer, yo = () => G.player;
+  const C = new V3(f.pos.x, groundAt(f.pos.x, f.pos.z, f.pos.y + 1), f.pos.z);
+  const TX = gtdTexturas();
+  const dentroDe = q => q && q.alive && Math.hypot(q.pos.x - C.x, q.pos.z - C.z) < R - .4;
+  const cercaMio = (r) => { const me = yo(); return !!(me && Math.hypot(me.pos.x - C.x, me.pos.z - C.z) < r); };
+
+  // ---------- la cúpula (afuera negra con red, adentro el estudio) ----------
+  const dom = new THREE.Group(); dom.position.copy(C);
+  const mFuera = new THREE.MeshBasicMaterial({ map: TX.fuera, side: THREE.FrontSide, fog: false });
+  const mDentro = new THREE.MeshBasicMaterial({ map: TX.dentro, side: THREE.BackSide, fog: false });
+  const mGrieta = new THREE.MeshBasicMaterial({ map: TX.grietas, side: THREE.DoubleSide, fog: false, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending });
+  const mBorde = new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, fog: false, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending });
+  const casco = new THREE.Group(); dom.add(casco);
+  const sFuera = new THREE.Mesh(_gtdEsfera, mFuera), sDentro = new THREE.Mesh(_gtdEsfera, mDentro), sGrieta = new THREE.Mesh(_gtdEsfera, mGrieta), sBorde = new THREE.Mesh(_gtdEsfera, mBorde);
+  sGrieta.scale.setScalar(1.004); sBorde.scale.setScalar(1.015);
+  casco.add(sFuera, sDentro, sGrieta, sBorde);
+  // el mundo de adentro (solo se ve desde dentro: la cúpula lo tapa)
+  const mundo = new THREE.Group(); mundo.visible = false; dom.add(mundo);
+  const mPiso = new THREE.MeshBasicMaterial({ map: TX.piso, fog: false });
+  const piso = new THREE.Mesh(_gtdDisco, mPiso); piso.rotation.x = -Math.PI / 2; piso.position.y = .045; piso.scale.setScalar(R - .05); mundo.add(piso);
+  const mTira = new THREE.MeshBasicMaterial({ map: TX.tira, side: THREE.BackSide, fog: false, transparent: true, toneMapped: false });
+  const tira = new THREE.Mesh(new THREE.CylinderGeometry(R * .93, R * .93, 1.1, 96, 1, true), mTira); tira.position.y = 5.2; mundo.add(tira);
+  const mCuadro = new THREE.MeshBasicMaterial({ map: TX.cuadro, fog: false });
+  const geoCuadro = new THREE.BoxGeometry(2.4, 2.4, 2.4), cuadros = [];
+  for (let i = 0; i < 9; i++) { const q = new THREE.Mesh(geoCuadro, mCuadro); q.userData.a = i / 9 * TAU; q.userData.r = R * (.55 + (i % 3) * .1); q.userData.y = 4 + (i % 4) * 1.6; q.add(new THREE.LineSegments(new THREE.EdgesGeometry(geoCuadro), new THREE.LineBasicMaterial({ color: '#ffd54f', fog: false }))); mundo.add(q); cuadros.push(q); }
+  // muñecos de bloques (cuerpo de Minecraft: cabeza, torso, 2 brazos, 2 piernas) que bailan un ciclo, con su copia fantasma (papel cebolla)
+  const matM = { piel: new THREE.MeshBasicMaterial({ color: '#e0a878', fog: false }), pelo: new THREE.MeshBasicMaterial({ color: '#4a2e1a', fog: false }), ropa: new THREE.MeshBasicMaterial({ color: '#2fb0b0', fog: false }), pant: new THREE.MeshBasicMaterial({ color: '#3a4fb0', fog: false }), ojo: new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false }) };
+  const matFan = new THREE.MeshBasicMaterial({ color: '#ff5a5a', transparent: true, opacity: .28, fog: false, depthWrite: false });
+  const muñecos = [];
+  const hacerMuñeco = (fantasma) => {
+    const g = new THREE.Group(), pieza = (w, h, d, m, x, y, z, piv) => { const p = new THREE.Group(); p.position.set(x, y, z); const me = new THREE.Mesh(_gtdCaja, fantasma ? matFan : m); me.scale.set(w, h, d); me.position.y = piv ? -h / 2 : 0; p.add(me); g.add(p); return p; };
+    const torso = pieza(.8, 1.2, .4, matM.ropa, 0, 1.8, 0), cabeza = pieza(.8, .8, .8, matM.piel, 0, 2.8, 0);
+    const pelo = new THREE.Mesh(_gtdCaja, fantasma ? matFan : matM.pelo); pelo.scale.set(.86, .3, .86); pelo.position.set(0, .3, 0); cabeza.add(pelo);
+    const ojoI = new THREE.Mesh(_gtdCaja, fantasma ? matFan : matM.ojo), ojoD = ojoI.clone(); ojoI.scale.set(.18, .12, .05); ojoI.position.set(-.2, .05, .41); ojoD.scale.copy(ojoI.scale); ojoD.position.set(.2, .05, .41); cabeza.add(ojoI, ojoD);
+    const bi = pieza(.4, 1.2, .4, matM.piel, -.6, 2.4, 0, true), bd = pieza(.4, 1.2, .4, matM.piel, .6, 2.4, 0, true), pi = pieza(.4, 1.2, .4, matM.pant, -.2, 1.2, 0, true), pd = pieza(.4, 1.2, .4, matM.pant, .2, 1.2, 0, true);
+    g.userData = { bi, bd, pi, pd, cabeza, torso };
+    return g;
+  };
+  for (let i = 0; i < 8; i++) {
+    const m = hacerMuñeco(false), f2 = hacerMuñeco(true), grp = new THREE.Group(); grp.add(m, f2);
+    const an = i / 8 * TAU + .2, r = R * .78; grp.position.set(Math.cos(an) * r, 0, Math.sin(an) * r); grp.rotation.y = -an - Math.PI / 2; grp.scale.setScalar(2.2);
+    grp.userData = { m, f2, fase: i * .8 }; mundo.add(grp); muñecos.push(grp);
+  }
+  const posar = (g, t) => {   // un ciclo de baile: brazos arriba y abajo, piernas alternas, cabeza que asiente
+    const u = g.userData, s = Math.sin(t * 3), c = Math.cos(t * 3);
+    u.bi.rotation.x = s * 1.1; u.bd.rotation.x = -s * 1.1; u.bi.rotation.z = .2 + Math.max(0, c) * .9; u.bd.rotation.z = -.2 - Math.max(0, -c) * .9;
+    u.pi.rotation.x = -s * .7; u.pd.rotation.x = s * .7; u.cabeza.rotation.x = c * .15; g.position.y = Math.abs(s) * .06;
+  };
+  // gizmo de ejes de Blockbench en el centro: rojo X, verde Y, azul Z con puntas de cubo
+  const gizmo = new THREE.Group(); gizmo.position.y = .2; mundo.add(gizmo);
+  [['#ff4040', [1, 0, 0]], ['#40e060', [0, 1, 0]], ['#4080ff', [0, 0, 1]]].forEach(([c, d]) => {
+    const mt = new THREE.MeshBasicMaterial({ color: c, fog: false, toneMapped: false });
+    const eje = new THREE.Mesh(_gtdCaja, mt), tip = new THREE.Mesh(_gtdCaja, mt);
+    eje.scale.set(d[0] ? 3 : .18, d[1] ? 3 : .18, d[2] ? 3 : .18); eje.position.set(d[0] * 1.5, d[1] * 1.5, d[2] * 1.5);
+    tip.scale.setScalar(.55); tip.position.set(d[0] * 3.1, d[1] * 3.1, d[2] * 3.1); gizmo.add(eje, tip);
+  });
+  // cabezal de la línea de tiempo: barre la cúpula como un radar
+  const mCab = new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: .32, side: THREE.DoubleSide, fog: false, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending });
+  const mCabL = new THREE.MeshBasicMaterial({ color: '#ff5a5a', fog: false, toneMapped: false });
+  const cabezal = new THREE.Group(); mundo.add(cabezal);
+  const hoja = new THREE.Mesh(new THREE.PlaneGeometry(R - .6, 7), mCab); hoja.position.set((R - .6) / 2, 3.5, 0); cabezal.add(hoja);
+  const barra = new THREE.Mesh(_gtdCaja, mCabL); barra.scale.set(.18, 8.5, .18); barra.position.set(R - .9, 4.25, 0); cabezal.add(barra);
+  const linea = new THREE.Mesh(_gtdCaja, mCabL); linea.scale.set(R - .6, .05, .14); linea.position.set((R - .6) / 2, .08, 0); cabezal.add(linea);
+  const punta = new THREE.Mesh(new THREE.ConeGeometry(.55, .9, 4), mCabL); punta.rotation.z = Math.PI; punta.position.set(R - .9, 8.9, 0); cabezal.add(punta);
+  scene.add(dom); casco.scale.setScalar(.01); casco.visible = false;
+
+  // ---------- ataques de adentro ----------
+  const golpes = [];
+  const victimas = () => enemiesOf(f).filter(g => dentroDe(g) && !g.isBoss);
+  const elegir = () => { const v = victimas(); return v.length ? v[(Math.random() * v.length) | 0] : null; };
+  const pegar = (g, h) => { if (!f.remote && g && g.alive) return gtHitMarca(f, g, Object.assign({ color: col, noRC: true }, h), 1, o.remate || 24); return false; };
+  const enDomCoord = (x, z) => { const dx = x - C.x, dz = z - C.z, d = Math.hypot(dx, dz), m = R - 1.6; return d > m ? new V3(C.x + dx / d * m, C.y, C.z + dz / d * m) : new V3(x, C.y, z); };
+
+  // cursor gigante: baja, hace clic y arrastra al rival hacia el centro
+  const cursor = () => {
+    const g = elegir(); if (!g) return;
+    const grp = new THREE.Group(), mB = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false, side: THREE.DoubleSide }), mN = new THREE.MeshBasicMaterial({ color: '#0b0b10', fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 6, polygonOffsetUnits: 6 });
+    const a = new THREE.Mesh(_gtdCursor, mB), b = new THREE.Mesh(_gtdCursor, mN); b.scale.set(1.16, 1.12, .7); b.position.set(-.08, -.11, 0); a.renderOrder = 2; grp.add(b, a);
+    grp.rotation.set(0, Math.atan2(C.x - g.pos.x, C.z - g.pos.z) + Math.PI, -.42);
+    const destino = new V3(C.x, C.y, C.z).lerp(g.pos, .2);
+    let t = 0, last = G.time, pegado = false;
+    golpes.push(grp);
+    addFx(grp, 1.6, () => {
+      const dt = Math.min(.05, G.time - last); last = G.time; t += dt;
+      const p = g.pos;
+      if (t < .45) { const k = 1 - Math.pow(1 - t / .45, 3); grp.position.set(p.x, p.y + 2.4 + (1 - k) * 9, p.z); grp.scale.setScalar(2.4 * Math.max(.05, k)); }
+      else if (t < .6) { grp.position.set(p.x, p.y + 2.4, p.z); grp.scale.setScalar(2.4 * (1 - Math.sin((t - .45) / .15 * Math.PI) * .18)); }
+      else if (t < 1.2) {
+        if (!pegado) {
+          pegado = true; const c = chestOf(g);
+          ringAt(new V3(p.x, p.y + .1, p.z), '#ffffff', 2.6, .35); ringAt(new V3(p.x, p.y + .1, p.z), col, 1.6, .3);
+          try { sfx('select', p, 1); sfx('an_hit_mid', p, .8); popText(c, 'CLIC', '#ffffff', 22); } catch (e) { }
+          pegar(g, { dmg: o.dmgCursor || 5, stun: .9, kb: 0, up: 0, hitstop: .06, shake: .25, guardBreak: true, dir: new V3(C.x - p.x, 0, C.z - p.z).normalize() });
+        }
+        const k = (t - .6) / .6, sm = k * k * (3 - 2 * k);
+        if (!g.remote && g.alive && g.stun > 0) { const q = g.pos.clone().lerp(new V3(destino.x, g.pos.y, destino.z), Math.min(1, dt * 5)); gtSujetar(g, q, null); g.onGround = true; }
+        grp.position.set(g.pos.x, g.pos.y + 2.4, g.pos.z); grp.rotation.z = -.42 - Math.sin(sm * Math.PI) * .2;
+      } else { const k = (t - 1.2) / .4; grp.scale.setScalar(2.4 * Math.max(.01, 1 - k)); grp.position.y += dt * 6; }
+    }, () => { mB.dispose(); mN.dispose(); });
+    try { sfx('whoosh', g.pos, .6); } catch (e) { }
+  };
+
+  // lápiz: traza una línea que cruza al rival; la línea parpadea y explota (se puede esquivar)
+  const lapiz = () => {
+    const g = elegir(); if (!g) return;
+    const an = rand(0, TAU), L = Math.min(R * .75, 10), dir = new V3(Math.cos(an), 0, Math.sin(an));
+    const A = enDomCoord(g.pos.x - dir.x * L / 2, g.pos.z - dir.z * L / 2), B = enDomCoord(g.pos.x + dir.x * L / 2, g.pos.z + dir.z * L / 2);
+    A.y = B.y = C.y + .09;
+    const seg = B.clone().sub(A), largo = seg.length(); if (largo < 1) return;
+    const yaw = Math.atan2(seg.x, seg.z);
+    const lp = new THREE.Group();
+    const mAm = new THREE.MeshBasicMaterial({ color: '#ffcc33', fog: false }), mMa = new THREE.MeshBasicMaterial({ color: '#e8c39a', fog: false }), mGr = new THREE.MeshBasicMaterial({ color: '#222', fog: false }), mRo = new THREE.MeshBasicMaterial({ color: '#ff7aa8', fog: false });
+    const cuerpo = new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, 4.4, 6), mAm); cuerpo.position.y = 3.1;
+    const madera = new THREE.Mesh(new THREE.ConeGeometry(.42, .7, 6), mMa); madera.rotation.x = Math.PI; madera.position.y = .55;
+    const mina = new THREE.Mesh(new THREE.ConeGeometry(.15, .25, 6), mGr); mina.rotation.x = Math.PI; mina.position.y = .12;
+    const goma = new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, .6, 6), mRo); goma.position.y = 5.6;
+    const lpI = new THREE.Group(); lpI.add(cuerpo, madera, mina, goma); lpI.rotation.x = -.5; lp.add(lpI); lp.rotation.y = yaw;
+    const mTrazo = new THREE.MeshBasicMaterial({ color: '#16161c', fog: false, toneMapped: false });
+    const trazo = new THREE.Mesh(_gtdCaja, mTrazo); trazo.rotation.y = yaw; trazo.scale.set(.01, .01, .01);
+    const raiz = new THREE.Group(); raiz.add(lp, trazo); golpes.push(raiz);
+    let t = 0, last = G.time, boom = false;
+    const T_TRAZA = .6, T_AVISO = .45;
+    addFx(raiz, T_TRAZA + T_AVISO + .5, () => {
+      const dt = Math.min(.05, G.time - last); last = G.time; t += dt;
+      if (t < T_TRAZA) {
+        const k = t / T_TRAZA, p = A.clone().lerp(B, k);
+        lp.position.copy(p);
+        trazo.scale.set(.26, .05, Math.max(.01, largo * k)); trazo.position.copy(A.clone().lerp(p, .5));
+        if (Math.random() < dt * 40) emit(p.x, p.y + .1, p.z, rand(-.6, .6), rand(.4, 1.4), rand(-.6, .6), '#2a2a2a', rand(.05, .09), rand(.2, .4), -.2, 1);
+      } else if (t < T_TRAZA + T_AVISO) {
+        const k = (t - T_TRAZA) / T_AVISO;
+        lp.position.y += dt * 9; lpI.rotation.z += dt * 6; if (k > .6) lp.visible = false;
+        mTrazo.color.set(Math.sin(t * 40) > 0 ? col : '#ffffff'); trazo.scale.x = .26 + k * .5; trazo.scale.y = .05 + k * .2;
+      } else if (!boom) {
+        boom = true; trazo.visible = false; lp.visible = false;
+        for (let i = 0; i <= largo; i += 1.4) { const p = A.clone().addScaledVector(seg, i / largo); p.y += .4; burst(p, 6, (i / 1.4) % 2 < 1 ? col : '#ffffff', 7, .14, .45, .6); sphereFlash(p, col, 1.2, .2); }
+        try { sfx('an_explosion', A.clone().lerp(B, .5), .8); } catch (e) { }
+        if (cercaMio(R)) G.shake = Math.max(G.shake || 0, .35);
+        if (!f.remote) for (const q of victimas()) {
+          const P = new V3(q.pos.x, A.y, q.pos.z), u = clamp(P.clone().sub(A).dot(seg) / (largo * largo), 0, 1), cerca = A.clone().addScaledVector(seg, u);
+          if (cerca.distanceTo(P) < 1.4 + (q.hitR || 0)) pegar(q, { dmg: o.dmgLapiz || 8, kb: 4, up: 10, ragdoll: 1, guardBreak: true, hitstop: .08, shake: .4, sound: 'heavy', dir: new V3(-seg.z, 0, seg.x).normalize() });
+        }
+      }
+    }, () => { [cuerpo, madera, mina, goma].forEach(m => m.geometry.dispose()); [mAm, mMa, mGr, mRo, mTrazo].forEach(m => m.dispose()); });
+    try { sfx('slide', A, .7); } catch (e) { }
+  };
+
+  // cabezal: congela por un fotograma al que toca (papel cebolla)
+  let angCab = 0;
+  const tocados = new Map();
+  const barrido = (dt, u) => {
+    const prev = angCab; angCab += dt * TAU / 2.3; cabezal.rotation.y = -angCab;
+    if (u < .3 || u > DENTRO - .6) return;
+    for (const g of victimas()) {
+      const a = Math.atan2(g.pos.z - C.z, g.pos.x - C.x);
+      const rel = ((a - prev) % TAU + TAU) % TAU;
+      if (rel <= angCab - prev && (tocados.get(g) || -9) < G.time - 1) {
+        tocados.set(g, G.time);
+        try { ghost(g, '#ff5a5a', .45, .5); ghost(g, '#ffffff', .25, .8); popText(chestOf(g), 'FOTOGRAMA', '#ff8080', 15); sfx('an_zap', g.pos, .6); } catch (e) { }
+        pegar(g, { dmg: o.dmgCabezal || 3, stun: .55, kb: 0, up: 0, hitstop: .05, shake: .15, guardBreak: true });
+      }
+    }
+  };
+
+  // ---------- nadie sale ni entra ----------
+  let atrapados = new Set();
+  const encerrar = () => {
+    for (const q of G.fighters) {
+      if (!q.alive || q.remote || q.isBoss) continue;
+      const dx = q.pos.x - C.x, dz = q.pos.z - C.z, d = Math.hypot(dx, dz) || 1e-3;
+      if (atrapados.has(q)) { if (d > R - .9) { q.pos.x = C.x + dx / d * (R - .9); q.pos.z = C.z + dz / d * (R - .9); q.vel.x *= -.2; q.vel.z *= -.2; } }
+      else if (d < R + .7) { q.pos.x = C.x + dx / d * (R + .7); q.pos.z = C.z + dz / d * (R + .7); q.vel.x = dx / d * 4; q.vel.z = dz / d * 4; }
+    }
+  };
+
+  // ---------- línea de tiempo del dominio ----------
+  let tt = 0, last = G.time, marco = null, iris = null, cerrada = false, rota = false;
+  const plan = [[.6, cursor], [1.3, lapiz], [2.2, cursor], [3.0, lapiz], [3.4, cursor], [4.3, lapiz], [4.6, cursor], [5.6, lapiz], [5.9, cursor], [6.5, lapiz]];
+  let ip = 0;
+  const yoDentro = () => { const me = yo(); return !!(me && atrapados.has(me)); };
+  const cerrar = () => {
+    cerrada = true; casco.scale.setScalar(R); mundo.visible = true;
+    atrapados = new Set(G.fighters.filter(q => dentroDe(q) && !q.isBoss));
+    if (!f.remote) for (const g of victimas()) pegar(g, { dmg: .01, stun: .5, kb: 0, up: 0, guardBreak: true });
+    ringAt(new V3(C.x, C.y + .15, C.z), col, R * 1.15, .6); ringAt(new V3(C.x, C.y + .15, C.z), '#ffffff', R * 1.05, .45);
+    try { sfx('tsb_boom_epic', C, 1); sfx('boom', C, .8); } catch (e) { }
+    if (iris) { iris.remove(); iris = null; }
+    if (local || yoDentro()) { G.shake = Math.max(G.shake || 0, .7); gtdPantalla('gtd-iris abre', '', 750); marco = gtdPantalla('gtd-marco', '<span>REC 00:00:00:00</span>'); }
+    else if (cercaMio(R + 40)) G.shake = Math.max(G.shake || 0, .3);
+  };
+  const romper = () => {
+    rota = true;
+    try { sfx('break', C, 1); sfx('an_explosion', C, .9); sfx('ice', C, .8); } catch (e) { }
+    const yoAdentro = yoDentro();
+    casco.visible = false; mundo.visible = false;
+    if (marco) { marco.remove(); marco = null; }
+    if (yoAdentro || local) { gtdPantalla('gtd-flash', '', 800); try { VFXTSB.impactFrames('#ffffff'); } catch (e) { } }
+    if (cercaMio(R + 30)) G.shake = Math.max(G.shake || 0, yoAdentro ? .9 : .5);
+    // la cúpula estalla en cristales (cara de afuera negra y verde, cara de adentro azul y papel)
+    const N = 190, im = new THREE.InstancedMesh(_gtdCaja, new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, transparent: true, toneMapped: false }), N);
+    im.frustumCulled = false;
+    const P = [], V = [], W = [], S = [], M4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), eu = new THREE.Euler(), cc = new THREE.Color(), sc = new V3();
+    const pal = ['#05070d', '#0b1220', '#3ddc84', '#8fffc0', '#1d2a66', '#3a4fb0', '#f3efe4', '#ffd54f', '#ffffff'];
+    for (let i = 0; i < N; i++) {
+      const th = rand(0, TAU), ph = Math.acos(rand(0, 1)), n = new V3(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th));
+      P.push(new V3(C.x + n.x * R, C.y + n.y * R, C.z + n.z * R));
+      V.push(n.clone().multiplyScalar(rand(3, 11)).add(new V3(0, rand(1, 5), 0)));
+      W.push(new V3(rand(-6, 6), rand(-6, 6), rand(-6, 6)));
+      const s = rand(.5, 1.6); S.push(new V3(s, s * rand(.6, 1.5), .08));
+      im.setColorAt(i, cc.set(pal[i % pal.length]));
+    }
+    let t2 = 0, l2 = G.time;
+    addFx(im, 2.6, (o2, k) => {
+      const dt = Math.min(.05, G.time - l2); l2 = G.time; t2 += dt;
+      const enc = Math.max(.01, 1 - Math.max(0, k - .6) / .4);
+      for (let i = 0; i < N; i++) {
+        V[i].y -= 14 * dt; P[i].addScaledVector(V[i], dt);
+        if (P[i].y < C.y + .1) { P[i].y = C.y + .1; V[i].multiplyScalar(.4); V[i].y = Math.abs(V[i].y) * .3; }
+        eu.set(W[i].x * t2, W[i].y * t2, W[i].z * t2); q4.setFromEuler(eu);
+        M4.compose(P[i], q4, sc.copy(S[i]).multiplyScalar(enc)); im.setMatrixAt(i, M4);
+      }
+      im.instanceMatrix.needsUpdate = true; im.material.opacity = k < .7 ? 1 : 1 - (k - .7) / .3;
+    }, () => { im.material.dispose(); im.dispose(); });
+    for (let i = 0; i < 8; i++) { const an = i / 8 * TAU; gtFragmentos(new V3(C.x + Math.cos(an) * R * .7, C.y + 4 + (i % 3) * 3, C.z + Math.sin(an) * R * .7), 14, 7, { dur: 1.4, escala: 1.6 }); }
+    sphereFlash(new V3(C.x, C.y + 4, C.z), '#ffffff', R * .5, .3);
+    // el último golpe: los que quedaron adentro reciben el estallido (con remate)
+    if (!f.remote) for (const g of victimas()) {
+      const D = new V3(g.pos.x - C.x, 0, g.pos.z - C.z); if (D.lengthSq() < 1e-4) D.copy(fwd(f.yaw)); D.normalize();
+      if (gtRematar(f, g, D, o.remate || 24, { gb: true })) continue;
+      applyHit(f, g, { dmg: o.dmg || 10, kb: 9, up: 9, ragdoll: 1.3, guardBreak: true, dir: D, color: col, hitstop: .1, shake: .5, sound: 'heavy' });
+    }
+    atrapados.clear();
+  };
+
+  const TOTAL = T_CIERRA + DENTRO + GRIETA + .2;
+  addFx(new THREE.Object3D(), TOTAL + .1, () => {
+    const dt = Math.min(.05, G.time - last); last = G.time; tt += dt;
+    if (rota) return;
+    if (!f.alive && tt > T_CIERRA && tt < T_CIERRA + DENTRO) tt = T_CIERRA + DENTRO;   // si cae el dueño, la cúpula se rompe ya
+    if (tt >= T_IRIS && !iris && !cerrada && (local || cercaMio(R))) iris = gtdPantalla('gtd-iris', '', 1500);
+    // crecer: una gota de tinta que se infla desde el guante y se cierra sobre todos
+    if (tt >= T_ALZA && !cerrada) {
+      casco.visible = true;
+      const k = clamp((tt - T_ALZA) / (T_CIERRA - T_ALZA), 0, 1), e = 1 - Math.pow(1 - k, 3), r = R * (e + Math.sin(k * Math.PI) * .06);
+      casco.scale.setScalar(Math.max(.01, r));
+      mBorde.opacity = .55 * (1 - k * .6);
+      if (Math.random() < dt * 60) { const an = rand(0, TAU); emit(C.x + Math.cos(an) * r, C.y + .3, C.z + Math.sin(an) * r, Math.cos(an) * 2, rand(1, 4), Math.sin(an) * 2, Math.random() < .3 ? GT_ORO : col, rand(.1, .2), rand(.3, .6), -.2, 1); }
+      if (k >= 1) cerrar();
+      return;
+    }
+    if (!cerrada) return;
+    const u = tt - T_CIERRA;
+    mBorde.opacity = Math.max(0, mBorde.opacity - dt * .8);
+    encerrar();
+    barrido(dt, u);
+    tira.rotation.y += dt * .25;
+    for (const q of cuadros) { q.userData.a += dt * .18; const a = q.userData.a; q.position.set(Math.cos(a) * q.userData.r, q.userData.y + Math.sin(tt * 1.3 + a * 3) * .4, Math.sin(a) * q.userData.r); q.rotation.y += dt * .9; q.rotation.x += dt * .5; }
+    muñecos.forEach((g, i) => { posar(g.userData.m, tt + g.userData.fase); posar(g.userData.f2, tt + g.userData.fase - .22); g.userData.f2.position.x = Math.sin(tt * 3 + g.userData.fase) * -.5; });
+    gizmo.rotation.y += dt * .6;
+    if (Math.random() < dt * 14) { const an = rand(0, TAU), r = rand(2, R - 2); emit(C.x + Math.cos(an) * r, C.y + .2, C.z + Math.sin(an) * r, 0, rand(1, 2.5), 0, Math.random() < .5 ? GT_ORO : '#ffffff', rand(.08, .14), rand(.8, 1.4), -.05, 1); }
+    if (marco) { const fr = Math.floor(u * 24); marco.firstChild.textContent = 'REC 00:00:' + String(Math.floor(u)).padStart(2, '0') + ':' + String(fr % 24).padStart(2, '0'); }
+    while (ip < plan.length && plan[ip][0] <= u && u < DENTRO) { try { plan[ip][1](); } catch (e) { console.warn(e); } ip++; }
+    // se agrieta: las grietas se encienden y la cúpula tiembla
+    if (u >= DENTRO) {
+      const k = clamp((u - DENTRO) / GRIETA, 0, 1);
+      if (mGrieta.opacity === 0) { try { sfx('ice', C, 1); sfx('an_debris', C, .8); } catch (e) { } if (yoDentro() || local) G.shake = Math.max(G.shake || 0, .3); }
+      mGrieta.opacity = Math.min(1, .15 + k * 1.1);
+      casco.scale.setScalar(R * (1 + Math.sin(tt * 70) * .004 * k));
+      if (k >= 1) romper();
+    }
+  }, () => {
+    if (marco) { marco.remove(); marco = null; }
+    if (iris) { iris.remove(); iris = null; }
+    scene.remove(dom);
+    dom.traverse(n => { if (n.geometry && !n.geometry.userData.shared) n.geometry.dispose(); });
+    [mFuera, mDentro, mGrieta, mBorde, mPiso, mTira, mCuadro, mCab, mCabL, matFan, ...Object.values(matM)].forEach(m => m.dispose());
+    for (const g of golpes) if (g.parent) g.parent.remove(g);
+  });
+
+  // ---------- cámara de la cinemática (solo quien la lanza) ----------
+  if (local && !(typeof CFG_CINE !== 'undefined' && CFG_CINE.off)) {
+    const _p = new V3(), _l = new V3(), t0 = G.time;
+    const lugar = (ang, d, h, lh) => { const F = fwd(f.yaw), Rr = rightOf(f.yaw), c = Math.cos(ang), s = Math.sin(ang); _p.set(f.pos.x + (F.x * c + Rr.x * s) * d, f.pos.y + h, f.pos.z + (F.z * c + Rr.z * s) * d); _l.set(f.pos.x, f.pos.y + lh, f.pos.z); };
+    const sm = k => { const x = clamp(k, 0, 1); return x * x * (3 - 2 * x); };
+    document.body.classList.add('cine');
+    G.camScript = {
+      fn(dt) {
+        const t = G.time - t0;
+        if (!f.alive || !f.action || f.action.name !== 'gtDominio' || t >= DUR) return false;
+        let fov = 40;
+        if (t < T_ALZA) { const k = sm(t / T_ALZA); lugar(.35 - k * .2, 3.4 - k * .6, 1.1 + k * .15, 1.45); fov = 42 - k * 6; }   // de cerca, de frente: el sello
+        else if (t < T_CIERRA + .1) { const k = sm((t - T_ALZA) / (T_CIERRA + .1 - T_ALZA)); lugar(.15 + k * .9, 2.8 + k * 11, 1.25 + k * 6, 1.5 + k * 1.5); fov = 36 + k * 30; }   // se aleja y sube: la cúpula crece
+        else { const k = sm((t - T_CIERRA - .1) / (DUR - T_CIERRA - .1)); const dG = cam.dist * Math.cos(.22), hG = 1.7 + Math.sin(.22) * cam.dist; lugar(1.05 + k * (Math.PI - 1.05), 13.8 + k * (dG - 13.8), 7.25 + k * (hG - 7.25), 3 + k * (1.7 - 3)); fov = 66 + k * (cam.fov - 66); }   // adentro: vuelve detrás
+        const gy = groundAt(_p.x, _p.z, f.pos.y + 1.8); if (_p.y < gy + .3) _p.y = gy + .3;
+        if (G.shake > 0) { const s = G.shake * .3; _p.x += rand(-s, s); _p.y += rand(-s, s); _p.z += rand(-s, s); G.shake = Math.max(0, G.shake - dt * 2.2); }
+        camera.position.copy(_p); camera.up.set(0, 1, 0); camera.lookAt(_l);
+        camera.fov = fov; camera.updateProjectionMatrix();
+        return true;
+      },
+      cleanup() { document.body.classList.remove('cine'); cam.yaw = f.yaw; cam.pitch = .22; },
+    };
+  }
+
+  startAction(f, {
+    name: 'gtDominio', bbClip: 'a4_dominio', bbStart: 0, dur: DUR, aim: true, noControl: true, speedMul: 0, armor: true,
+    onNet: gtNetCristal,
+    start: () => { f.iframes = Math.max(f.iframes, DUR); },
+    steps: [
+      { at: .05, fn: () => { try { sfx('an_elec_charge', f.pos, .9); } catch (e) { } } },
+      { at: T_SELLO, fn: () => {
+        sphereFlash(chestOf(f), col, 1.1, .3); ringAt(new V3(f.pos.x, C.y + .1, f.pos.z), col, 3, .5);
+        try { sfx('tsb_charge', f.pos, .9); } catch (e) { }
+        if (local || cercaMio(R)) gtdPantalla('gtd-tit', '<small>EXPANSIÓN DE DOMINIO</small><b>ESTUDIO DEL ANIMADOR</b><i></i>', 1650);
+      } },
+      { at: T_ALZA, fn: () => {
+        const p = gtPunta(f, 1.2); sphereFlash(p, '#ffffff', 1.6, .25); burst(p, 24, col, 9, .16, .5, .3);
+        try { sfx('tsb_whoosh', f.pos, 1); } catch (e) { }
+      } },
+    ],
+    onEnd: () => { if (f.spear) f.spear.visible = true; },
+  });
+});
+
+/* ===== personajes/gato/Skills/Code/Lluvia de Tridentes/gtLluvia.js ===== */
+/* Despertar 1: Lluvia de Tridentes · personaje: gato · movimiento: gtLluvia
+   Seis ilusiones de cristal aparecen en círculo alrededor del rival y le lanzan sus tridentes una tras otra
+   (cada uno deja una Marca del Engaño). Cierra el verdadero con un lanzamiento que revienta el piso.
+   Remate (vida baja): el último tridente lo cristaliza. */
+CF.mover('gtLluvia', function (f, o) {
+  const col = o.color || GT_COL, N = o.n || 6, R = o.radio || 5;
+  gtEquipar(f, 'tridente');
+  let centro = null, tg = null; const ilus = [];
+  const objetivo = () => tg && tg.alive ? chestOf(tg) : centro.clone().add(new V3(0, 1.1, 0));
+  const steps = [{ at: .22, fn: () => {
+    tg = findTarget(f, o.alcance || 24);
+    if (tg && dist2d(f, tg) > (o.alcance || 24)) tg = null;
+    centro = tg ? tg.pos.clone() : front(f, 9, 0); centro.y = groundAt(centro.x, centro.z, centro.y + 1);
+    for (let i = 0; i < N; i++) {
+      const an = i / N * TAU + rand(-.1, .1), p = new V3(centro.x + Math.cos(an) * R, 0, centro.z + Math.sin(an) * R);
+      p.y = groundAt(p.x, p.z, centro.y + 2);
+      ilus.push(gtIlusion(f, p, Math.atan2(centro.x - p.x, centro.z - p.z), 1.3, { op: .6 }));
+      burst(new V3(p.x, p.y + 1, p.z), 8, GT_GLOW, 4, .1, .3, -.1);
+    }
+    ringAt(new V3(centro.x, centro.y + .08, centro.z), GT_ORO, R, .5, 'flat');
+    try { sfx('tp', centro, 1); } catch (e) { }
+  } }];
+  for (let i = 0; i < N; i++) steps.push({ at: .34 + i * .08, fn: () => {
+    const h = ilus[i]; if (!h || !h.vivo) return;
+    const a = new V3(h.pos.x, h.pos.y + 1.6, h.pos.z), b = objetivo();
+    try { sfx('swing', a, .5); } catch (e) { }
+    gtTridenteVuela(a, b, .13, (p) => {
+      gtGolpe(p, false);
+      if (!f.remote) for (const g of enemiesOf(f)) if (g.alive && chestOf(g).distanceTo(p) < 1.9 + (g.hitR || 0))
+        gtHitMarca(f, g, { dmg: o.dmgIlusion || 3, kb: 0, up: 0, stun: .7, guardBreak: i >= N - 2, color: col, hitstop: .04, shake: .15, noRC: true, dir: new V3(g.pos.x - h.pos.x, 0, g.pos.z - h.pos.z).normalize() }, 1, o.remate || 20);
+    }, { escala: 1.1 });
+    later(.12, () => h.romper(3));
+  } });
+  steps.push({ at: 1.08, fn: () => {
+    if (!centro) return;
+    const a = front(f, .6, 1.7), b = objetivo(), D = new V3(b.x - a.x, 0, b.z - a.z).normalize();
+    if (f.spear) f.spear.visible = false;
+    try { sfx('swing', f.pos, 1); sfx('zap', f.pos, .6); } catch (e) { }
+    gtTridenteVuela(a, b, Math.max(.08, a.distanceTo(b) / 65), (p) => {
+      const gp = new V3(p.x, groundAt(p.x, p.z, p.y), p.z);
+      gtImpacto(p, 1.2);
+      ringAt(new V3(gp.x, gp.y + .1, gp.z), col, 4, .45, 'flat'); ringAt(new V3(gp.x, gp.y + .1, gp.z), GT_ORO, 2.5, .35, 'flat');
+      gtFragmentos(new V3(gp.x, gp.y + .3, gp.z), 30, 7, { dur: 1.4 });
+      try { crackDecal(gp, 3); sfx('an_explosion', gp, .8); } catch (e) { }
+      if (!f.remote) for (const g of enemiesOf(f)) {
+        if (!g.alive || chestOf(g).distanceTo(p) > 3.2 + (g.hitR || 0)) continue;
+        if (gtRematar(f, g, D, o.remate || 20, { gb: true })) continue;
+        applyHit(f, g, { dmg: o.dmg || 9, kb: 12, up: 8, ragdoll: 1.2, guardBreak: true, dir: D, color: col, hitstop: .12, shake: .6, sound: 'heavy' });
+      }
+      later(.15, () => { if (f.spear) { f.spear.visible = true; sphereFlash(chestOf(f), col, .6, .12); } });
+    }, { escala: 1.4 });
+  } });
+  startAction(f, {
+    name: 'gtLluvia', bbClip: 'a1_lluvia', bbStart: 0, dur: 1.5, aim: true, noControl: true, speedMul: 0, armor: true,
+    onNet: gtNetCristal, steps,
+    onEnd: () => { if (f.spear) f.spear.visible = true; },
+  });
+});
+
+/* ===== personajes/gato/Skills/Code/Paso Fantasma/gtPaso.js ===== */
+/* Habilidad 2: Paso Fantasma · personaje: gato · movimiento: gtPaso
+   Deja una ilusión de cristal donde estaba (estalla si un rival la toca), se vuelve invisible, avanza a toda velocidad
+   y reaparece a la espalda del rival más cercano para clavarle el tridente. Desde atrás no se puede bloquear.
+   Remate (vida baja): la estocada lo cristaliza. */
+CF.mover('gtPaso', function (f, o) {
+  const col = o.color || GT_COL;
+  gtEquipar(f, 'punal');
+  const F0 = fwd(aimYawFor(f));
+  let tg = null, ilu = null, oculto = false;
+  const mostrar = () => { if (oculto) { f.cineHide = false; oculto = false; } };
+
+  startAction(f, {
+    name: 'gtPaso', bbClip: 'h2_paso', bbStart: 0, dur: .78, aim: true, noControl: true, speedMul: 0, armor: true,
+    onNet: gtNetCristal,
+    steps: [
+      { at: .10, fn: () => {
+        // la ilusión trampa
+        const p0 = f.pos.clone();
+        ilu = gtIlusion(f, p0, f.yaw, o.vidaIlusion || 3.2, {
+          op: .6,
+          tick: (h) => {
+            if (!h.vivo || f.remote) return;
+            for (const g of enemiesOf(f)) if (g.alive && Math.hypot(g.pos.x - h.pos.x, g.pos.z - h.pos.z) < 1.7) { boom(h); return; }
+          },
+        });
+        function boom(h) {
+          const c = new V3(h.pos.x, h.pos.y + 1, h.pos.z); h.romper(7);
+          gtImpacto(c, .8);
+          for (const g of enemiesOf(f)) if (g.alive && chestOf(g).distanceTo(c) < 3 + (g.hitR || 0))
+            gtHitMarca(f, g, { dmg: o.dmgIlusion || 7, kb: 10, up: 7, ragdoll: .8, guardBreak: true, color: col, hitstop: .08, shake: .4, dir: new V3(g.pos.x - c.x, 0, g.pos.z - c.z).normalize() });
+        }
+        // se esfuma
+        f.cineHide = true; oculto = true;
+        f.iframes = Math.max(f.iframes, .45);
+        burst(chestOf(f), 18, GT_GLOW, 6, .1, .3, -.1);
+        try { sfx('tp', f.pos, .9); } catch (e) { }
+      } },
+      { at: .38, fn: () => {
+        // reaparece a la espalda del más cercano (desde donde terminó el avance)
+        let best = null, bd = o.alcance || 8;
+        for (const g of enemiesOf(f)) { if (!g.alive || g.isBoss) continue; const d = dist2d(f, g); if (d < bd) { bd = d; best = g; } }
+        tg = best;
+        if (tg) {
+          const back = fwd(tg.yaw);   // detrás = contrario a donde mira
+          const p = new V3(tg.pos.x - back.x * 1.3, tg.pos.y, tg.pos.z - back.z * 1.3);
+          p.y = groundAt(p.x, p.z, p.y + 1);
+          f.pos.copy(p); f.yaw = yawTo(f, tg);
+        }
+        mostrar();
+        const c = chestOf(f); burst(c, 18, GT_GLOW, 6, .1, .35, -.1); sphereFlash(c, col, .9, .14);
+        try { sfx('tp', f.pos, .9); } catch (e) { }
+      } },
+      { at: .50, fn: () => {
+        const F = fwd(f.yaw), p = front(f, 1.5, 1.2);
+        try { sfx('swing', f.pos, .9); } catch (e) { }
+        if (tg && tg.alive && dist2d(f, tg) < 3.2) {
+          if (gtRematar(f, tg, F, o.remate || 15, { gb: true })) return;
+          gtHitMarca(f, tg, { dmg: o.dmg || 9, kb: 9, up: 5, ragdoll: .7, stun: .5, guardBreak: true, dir: F, color: col, hitstop: .1, shake: .45 });
+          gtImpacto(chestOf(tg), .8);
+        } else hitArea(f, p, 1.6, { dmg: o.dmg || 9, kb: 8, up: 4, stun: .4, color: col, set: new Set() });
+      } },
+    ],
+    tick: (a, t, dt) => {
+      if (t >= .10 && t < .38 && !f.remote) {
+        // avance invisible
+        f.vel.x = F0.x * 34; f.vel.z = F0.z * 34;
+        if (Math.random() < .8) emit(f.pos.x + rand(-.3, .3), f.pos.y + rand(.3, 1.6), f.pos.z + rand(-.3, .3), 0, rand(0, .6), 0, Math.random() < .3 ? GT_ORO : GT_COL, rand(.06, .1), .3, 0, 1);
+      } else if (t >= .38 && !f.remote) { f.vel.x *= .5; f.vel.z *= .5; }
+    },
+    onEnd: () => mostrar(),
+  });
+});
+
+/* ===== personajes/gato/Skills/Code/Puñal en la Espalda/gtPunal.js ===== */
+/* Habilidad 3: Puñal en la Espalda · personaje: gato · movimiento: gtPunal
+   Se lanza a agarrarlo... pero el que lo agarra es una ilusión que se rompe en cristales. El verdadero ya está detrás:
+   lo sujeta del hombro, lo apuñala tres veces con el tridente y lo despide de una patada. No se puede bloquear.
+   Remate (vida baja): la tercera puñalada lo cristaliza. */
+CF.mover('gtPunal', function (f, o) {
+  const col = o.color || GT_COL;
+  gtEquipar(f, 'punal');
+  let tg = null, D = null, rem = false, fallo = false;
+  const soltar = () => { if (tg && !tg.remote && tg.cineLock === f) grabVictimRelease(f, tg); };
+  const punalada = (n) => {
+    if (!tg || !tg.alive || rem) return;
+    const p = chestOf(tg);
+    if (n === 3 && gtRematar(f, tg, D.clone().negate(), o.remate || 18, { gb: true })) { rem = true; soltar(); return; }
+    gtHitMarca(f, tg, { dmg: o.dmgPunal || 3.2, kb: 0, up: 0, stun: 1.2, guardBreak: true, dir: D.clone().negate(), color: col, hitstop: .06, shake: .25, noRC: true }, 1, o.remate || 18);
+    gtGolpe(p, n === 3); burst(p, 10, GT_ORO, 5, .08, .25, -.1);
+    try { sfx('an_shing', p, .6 + n * .1); } catch (e) { }
+  };
+
+  startAction(f, {
+    name: 'gtPunal', bbClip: 'h3_punal', bbStart: 0, dur: 1.45, aim: true, noControl: true, speedMul: 0, armor: true,
+    onNet: gtNetCristal,
+    steps: [
+      { at: .20, fn: () => {
+        const F = fwd(f.yaw), c = front(f, 1.2, 1.1);
+        for (const g of enemiesOf(f)) {
+          if (!g.alive || g.isBoss || g.iframes > 0 || g.cineLock) continue;
+          if (chestOf(g).distanceTo(c) < 1.9 + (g.hitR || 0)) { tg = g; break; }
+        }
+        if (!tg) { fallo = true; f.action && (f.action.dur = .5); return; }
+        D = new V3(tg.pos.x - f.pos.x, 0, tg.pos.z - f.pos.z); if (D.lengthSq() < 1e-4) D.copy(F); D.normalize();
+        // la ilusión que lo agarró se rompe
+        const h = gtIlusion(f, f.pos.clone(), f.yaw, .3, { op: .7 }); h.romper(4);
+        // el verdadero, por la espalda
+        const back = new V3(tg.pos.x + D.x * 1.05, tg.pos.y, tg.pos.z + D.z * 1.05);
+        back.y = groundAt(back.x, back.z, back.y + 1);
+        gtTeleport(f, back, Math.atan2(-D.x, -D.z));
+        if (!tg.remote) { grabVictimStart(f, tg, 'h3_punal_victima', 1.6); tg.yaw = Math.atan2(-D.x, -D.z); }
+        f.iframes = Math.max(f.iframes, 1.1);
+      } },
+      { at: .50, fn: () => punalada(1) },
+      { at: .70, fn: () => punalada(2) },
+      { at: .90, fn: () => punalada(3) },
+      { at: 1.14, fn: () => {
+        if (fallo || rem || !tg || !tg.alive) return;
+        soltar();
+        const F = D.clone().negate();
+        applyHit(f, tg, { dmg: o.dmg || 6, kb: 16, up: 6, ragdoll: 1.2, guardBreak: true, dir: F, color: col, hitstop: .1, shake: .5, sound: 'heavy' });
+        gtImpacto(chestOf(tg), .8);
+      } },
+    ],
+    postPose: (a, t) => {
+      if (!tg || rem || fallo || t < .2 || t >= 1.14 || !tg.alive) return;
+      gtVicT(tg, t);
+      const F = D.clone().negate();   // hacia donde mira Gato (la espalda del rival)
+      gtSujetar(tg, new V3(f.pos.x + F.x * 1.0, groundAt(f.pos.x, f.pos.z, f.pos.y + 1), f.pos.z + F.z * 1.0), Math.atan2(F.x, F.z) + Math.PI);
+      if (tg.model && tg.model.root) tg.model.root.rotation.y = Math.atan2(F.x, F.z);
+    },
+    onEnd: soltar,
+  });
+});
+
+/* ===== personajes/gato/Skills/Code/Tridente Traicionero/gtTridente.js ===== */
+/* Habilidad 1: Tridente Traicionero · personaje: gato · movimiento: gtTridente
+   Lanza el tridente como jabalina. Si pega, aparece junto al rival, lo empala, lo levanta clavado en las puntas
+   y lo estrella contra el piso. Si falla, se teletransporta igual hasta donde se clavó (sirve para escapar).
+   Remate (vida baja): al empalarlo lo cristaliza y estalla. */
+CF.mover('gtTridente', function (f, o) {
+  const col = o.color || GT_COL, dmg = o.dmg || 6;
+  gtEquipar(f, 'tridente');
+  let vic = null, D = null, lanzado = false;
+
+  const empalar = (tg, dir) => {
+    const F = dir.clone(); let rem = false, alto = false;
+    const yawG = Math.atan2(F.x, F.z);
+    gtTeleport(f, new V3(tg.pos.x - F.x * 1.35, tg.pos.y, tg.pos.z - F.z * 1.35), yawG);
+    if (f.spear) f.spear.visible = true;
+    if (!tg.remote) grabVictimStart(f, tg, 'h1_empalar_victima', 1.4);
+    const base = tg.pos.clone();
+    startAction(f, {
+      name: 'gtTridenteEmpalar', bbClip: 'h1_empalar', bbStart: 0, dur: .8, noControl: true, lockYaw: true, armor: true, speedMul: 0,
+      onNet: gtNetCristal,
+      steps: [
+        { at: .12, fn: () => {
+          const p = chestOf(tg);
+          if (gtRematar(f, tg, F, o.remate || 16, { gb: true })) { rem = true; return; }
+          gtHitMarca(f, tg, { dmg: 4, kb: 0, up: 0, stun: 1.2, guardBreak: true, dir: F, color: col, hitstop: .08, shake: .3 });
+          gtGolpe(p, true); burst(p, 14, GT_ORO, 6, .1, .3, -.1);
+          try { sfx('an_shing', p, .8); } catch (e) { }
+        } },
+        { at: .58, fn: () => {
+          if (rem || !tg.alive) return;
+          if (!tg.remote) grabVictimRelease(f, tg);
+          const p = new V3(tg.pos.x, groundAt(tg.pos.x, tg.pos.z, tg.pos.y + 1), tg.pos.z);
+          applyHit(f, tg, { dmg: 6, kb: 9, up: 2, ragdoll: 1.3, guardBreak: true, dir: F, color: col, hitstop: .1, shake: .5, sound: 'heavy' });
+          gtImpacto(p.clone().add(new V3(0, .8, 0)), .9);
+          gtFragmentos(p.clone().add(new V3(0, .2, 0)), 16, 5, { dur: 1 });
+          ringAt(new V3(p.x, p.y + .1, p.z), col, 2.8, .35, 'flat');
+        } },
+      ],
+      postPose: (a, t) => {
+        if (rem || !tg.alive || t >= .58) return;
+        gtVicT(tg, t);
+        // clavado en las puntas: sube con el tridente
+        const k = t < .12 ? 0 : Math.min(1, (t - .12) / .24);
+        const y = groundAt(base.x, base.z, base.y + 1) + k * k * 1.7;
+        gtSujetar(tg, new V3(f.pos.x + F.x * (1.35 - k * .2), y, f.pos.z + F.z * (1.35 - k * .2)), Math.atan2(-F.x, -F.z));
+        alto = true;
+      },
+      onEnd: () => { if (tg && !tg.remote && tg.cineLock === f) grabVictimRelease(f, tg); },
+    });
+  };
+
+  startAction(f, {
+    name: 'gtTridente', bbClip: 'h1_lanzar', bbStart: 0, dur: .55, aim: true, speedMul: .2, onNet: gtNetCristal,
+    steps: [{ at: .26, fn: () => {
+      lanzado = true;
+      f.yaw = aimYawFor(f); const F = fwd(f.yaw);
+      const from = front(f, .6, 1.6);
+      const tg = findTarget(f, o.alcance || 24);
+      let to;
+      if (tg && tg.alive) { const c = chestOf(tg); const d = new V3(c.x - from.x, 0, c.z - from.z).normalize(); if (d.dot(F) > .55) { to = c; D = d; vic = tg; } }
+      if (!to) { to = from.clone().addScaledVector(F, o.alcance || 22); to.y = groundAt(to.x, to.z, to.y) + .4; D = F.clone(); }
+      // los que estén en el camino
+      if (!vic) for (const g of enemiesOf(f)) { if (g.alive && g.iframes <= 0 && segDist(chestOf(g), from, to) < 1.1 + (g.hitR || 0)) { vic = g; to = chestOf(g); break; } }
+      if (f.spear) f.spear.visible = false;
+      const dur = Math.max(.08, from.distanceTo(to) / 60);
+      try { sfx('swing', f.pos, .9); sfx('zap', f.pos, .5); } catch (e) { }
+      gtTridenteVuela(from, to, dur, (p) => {
+        if (!f.alive || f.action && f.action.name !== 'gtTridente' && f.action.name !== 'gtTridenteEspera') { if (f.spear) f.spear.visible = true; return; }
+        if (vic && vic.alive && chestOf(vic).distanceTo(p) < 2.6 + (vic.hitR || 0)) {
+          gtHitMarca(f, vic, { dmg, kb: 0, up: 0, stun: 1.0, guardBreak: false, dir: D, color: col, hitstop: .06, shake: .25 }, 1, o.remate || 16);
+          gtGolpe(p, true);
+          if (vic.blocking) { if (f.spear) f.spear.visible = true; return; }
+          empalar(vic, D);
+        } else {
+          // falló: se clava y él aparece ahí
+          sphereFlash(p, col, .8, .2); gtFragmentos(p, 10, 3, { dur: .8 });
+          later(.08, () => { if (!f.alive) return; gtTeleport(f, new V3(p.x - D.x * .8, groundAt(p.x, p.z, p.y + 1), p.z - D.z * .8), Math.atan2(D.x, D.z)); if (f.spear) f.spear.visible = true; });
+        }
+      }, { escala: 1.25 });
+      // si la habilidad termina antes de que llegue, espera un instante
+      if (dur > .2) a_esperar(dur);
+    } }],
+    onEnd: () => { if (!lanzado && f.spear) f.spear.visible = true; },
+  });
+  function a_esperar(dur) {
+    const a = f.action; if (a && a.name === 'gtTridente') a.dur = Math.max(a.dur, a.t + dur + .05);
+  }
+});
+
+/* ===== personajes/gato/Skills/Code/Yggdrasil/gtYggdrasil.js ===== */
+/* Despertar 4: Yggdrasil · personaje: gato · movimiento: gtYggdrasil
+   Alza el tridente y lo clava en el suelo: detrás de él crece el árbol del mundo hecho de luz y, bajo cada rival
+   cercano, brotan raíces que lo atrapan y lo levantan. Al abrir los brazos las raíces aprietan y estallan.
+   Remate (vida baja): los atrapados se cristalizan y se rompen. */
+const _gtRaizGeo = new THREE.BoxGeometry(1, 1, 1); _gtRaizGeo.userData.shared = true;
+CF.mover('gtYggdrasil', function (f, o) {
+  const col = o.color || GT_COL, RADIO = o.radio || 15, T_CLAVA = .94, T_APRIETA = 1.84, DUR = 2.6;
+  gtEquipar(f, 'tridente');
+  const local = !!f.isPlayer;
+  let presos = [], arbol = null, raices = [];
+  const matR = new THREE.MeshBasicMaterial({ color: '#2a3b1c' }), matV = glowMat(col, .9);
+  const soltarTodos = () => { for (const g of presos) if (!g.remote && g.cineLock === f) grabVictimRelease(f, g); };
+  const raizEn = (g) => {
+    const base = g.pos.clone(); base.y = groundAt(base.x, base.z, base.y + 1);
+    const grp = new THREE.Group(); grp.position.copy(base);
+    const tiras = [];
+    for (let i = 0; i < 6; i++) {
+      const an = i / 6 * TAU, piv = new THREE.Group();
+      piv.position.set(Math.cos(an) * .95, 0, Math.sin(an) * .95); piv.rotation.y = -an + Math.PI / 2;
+      const r = new THREE.Mesh(_gtRaizGeo, matR); r.scale.set(.32, 2.6, .32); r.position.y = 1.3; piv.add(r);
+      const v = new THREE.Mesh(_gtRaizGeo, matV); v.scale.set(.1, 2.5, .36); v.position.y = 1.3; piv.add(v);
+      grp.add(piv); tiras.push(piv);
+    }
+    const h = { grp, tiras, g, base };
+    addFx(grp, T_APRIETA - T_CLAVA + .5, (obj, k) => {
+      const tt = k * (T_APRIETA - T_CLAVA + .5), crece = Math.min(1, tt / .3), aprieta = Math.min(1, Math.max(0, (tt - .3) / .5));
+      for (const p of tiras) { p.scale.y = Math.max(.01, crece); p.rotation.x = -.15 - aprieta * .45 + Math.sin(G.time * 9 + p.id) * .04; }
+      if (tt > T_APRIETA - T_CLAVA) obj.visible = false;
+    }, null);
+    raices.push(h);
+    burst(new V3(base.x, base.y + .2, base.z), 14, '#3a2a1a', 5, .15, .5, -.3);
+    gtFragmentos(new V3(base.x, base.y + .1, base.z), 8, 3, { dur: .7 });
+  };
+  const crearArbol = () => {
+    const B = fwd(f.yaw).negate(), p = new V3(f.pos.x + B.x * 3.2, groundAt(f.pos.x, f.pos.z, f.pos.y + 1), f.pos.z + B.z * 3.2);
+    arbol = new THREE.Group(); arbol.position.copy(p);
+    const tronco = new THREE.Mesh(_gtRaizGeo, glowMat(col, .55)); tronco.scale.set(1.3, 16, 1.3); tronco.position.y = 8; arbol.add(tronco);
+    const nucleo = new THREE.Mesh(_gtRaizGeo, new THREE.MeshBasicMaterial({ color: '#d8ffe8', toneMapped: false })); nucleo.scale.set(.45, 16, .45); nucleo.position.y = 8; arbol.add(nucleo);
+    const ramas = [];
+    for (let i = 0; i < 9; i++) {
+      const piv = new THREE.Group(), an = i / 9 * TAU + rand(-.2, .2);
+      piv.position.y = 9 + (i % 3) * 2.2; piv.rotation.y = an;
+      const r = new THREE.Mesh(_gtRaizGeo, glowMat(i % 2 ? GT_ORO : col, .5)); r.scale.set(.45, .45, 6 - (i % 3)); r.position.z = r.scale.z / 2; piv.add(r);
+      piv.rotation.x = -.35 - (i % 3) * .15; arbol.add(piv); ramas.push(piv);
+    }
+    arbol.userData.ramas = ramas;
+    scene.add(arbol);
+    let last = G.time;
+    addFx(new THREE.Object3D(), DUR - T_CLAVA + .5, (x, k) => {
+      const dt = Math.min(.05, G.time - last); last = G.time;
+      const tt = k * (DUR - T_CLAVA + .5), crece = 1 - Math.pow(1 - Math.min(1, tt / .7), 3), fade = tt > DUR - T_CLAVA ? 1 - (tt - (DUR - T_CLAVA)) / .5 : 1;
+      arbol.scale.set(Math.max(.01, fade), Math.max(.01, crece), Math.max(.01, fade));
+      for (const r of ramas) r.scale.z = Math.max(.01, crece);
+      arbol.traverse(n => { if (n.material && n.material.opacity != null && n.material.transparent) n.material.opacity = .55 * fade; });
+      if (Math.random() < dt * 40 * fade) { const an = rand(0, TAU), rr = rand(1, 6), y = rand(9, 15); emit(p.x + Math.cos(an) * rr, p.y + y, p.z + Math.sin(an) * rr, rand(-.5, .5), rand(-1.5, -.4), rand(-.5, .5), Math.random() < .4 ? GT_ORO : col, rand(.08, .14), rand(.6, 1.1), .2, 1); }
+    }, () => { if (arbol) { scene.remove(arbol); arbol.traverse(n => { if (n.material && n.material !== matR) n.material.dispose(); }); arbol = null; } });
+  };
+
+  startAction(f, {
+    name: 'gtYggdrasil', bbClip: 'a4_yggdrasil', bbStart: 0, dur: DUR, aim: true, noControl: true, speedMul: 0, armor: true,
+    onNet: gtNetCristal,
+    start: () => { f.iframes = Math.max(f.iframes, DUR); },
+    steps: [
+      { at: .4, fn: () => { try { sfx('an_elec_charge', f.pos, .8); } catch (e) { } } },
+      { at: T_CLAVA, fn: () => {
+        const p = front(f, 1.2, 0); p.y = groundAt(p.x, p.z, f.pos.y + 1);
+        gtImpacto(new V3(p.x, p.y + .8, p.z), 1);
+        ringAt(new V3(p.x, p.y + .1, p.z), col, RADIO * .6, .7, 'flat'); ringAt(new V3(p.x, p.y + .1, p.z), GT_ORO, RADIO * .35, .5, 'flat');
+        try { crackDecal(p, 4); sfx('heavy', p, 1); sfx('an_explosion', p, .7); } catch (e) { }
+        if (local) { G.shake = Math.max(G.shake || 0, .6); G.fovKick = Math.max(G.fovKick || 0, 6); }
+        crearArbol();
+        presos = enemiesOf(f).filter(g => g.alive && !g.isBoss && dist2d(f, g) < RADIO).sort((a, b) => dist2d(f, a) - dist2d(f, b)).slice(0, o.max || 6);
+        for (const g of presos) {
+          raizEn(g);
+          gtHitMarca(f, g, { dmg: o.dmgRaiz || 4, kb: 0, up: 0, stun: 1.6, guardBreak: true, color: col, hitstop: .04, shake: .2, noRC: true, dir: new V3(g.pos.x - f.pos.x, 0, g.pos.z - f.pos.z).normalize() }, 1, o.remate || 24);
+          if (!g.remote) grabVictimStart(f, g, 'a4_raices_victima', 1.8);
+        }
+      } },
+      { at: T_APRIETA, fn: () => {
+        if (local) { G.shake = Math.max(G.shake || 0, .8); G.slowT = Math.max(G.slowT || 0, .1); }
+        try { VFXTSB.impactFrames(col); sfx('boom', f.pos, 1); } catch (e) { }
+        soltarTodos();
+        for (const h of raices) {
+          const g = h.g, c = new V3(h.base.x, h.base.y + 1.4, h.base.z);
+          gtFragmentos(c, 22, 6, { dur: 1.3 }); sphereFlash(c, col, 1.8, .25);
+          if (!g.alive) continue;
+          const D = new V3(g.pos.x - f.pos.x, 0, g.pos.z - f.pos.z); if (D.lengthSq() < 1e-4) D.copy(fwd(f.yaw)); D.normalize();
+          if (gtRematar(f, g, D, o.remate || 24, { gb: true })) continue;
+          applyHit(f, g, { dmg: o.dmg || 16, kb: 6, up: 11, ragdoll: 1.6, guardBreak: true, dir: D, color: col, hitstop: .12, shake: .6, sound: 'heavy' });
+          gtGolpe(c, true);
+        }
+      } },
+    ],
+    postPose: (a, t) => {
+      if (t < T_CLAVA || t >= T_APRIETA) return;
+      const k = Math.min(1, (t - T_CLAVA) / .35);
+      for (const h of raices) if (h.g.alive) gtVicT(h.g, t), gtSujetar(h.g, new V3(h.base.x + Math.sin(G.time * 23) * .04, h.base.y + k * 1.3, h.base.z), null);
+    },
+    onEnd: () => { soltarTodos(); if (f.spear) f.spear.visible = true; later(.8, () => { matR.dispose(); matV.dispose(); }); },
+  });
+});
+
+/* ===== personajes/gato/Skills/Ulti/Code/despertar_gato.js ===== */
+/* Despertar de elGatopro300 (activación de la ulti) · movimiento: gatoDespertar
+   game.js lo usa solo al activar la ulti (busca MOVES[id + 'Despertar']).
+   Estilo battlegrounds: en el mismo mapa, con cámara propia (solo para quien la activa) y efectos en capas.
+   Tiempos = clip despertar_activacion (tools/autor_gato_anime.py):
+     0.00 guardia · 0.32 tridente vertical delante, cabeza baja
+     0.32–1.24 carga: baja la luz, llamas verdes suben en espiral, runas doradas en el piso, la corona brilla
+     1.24 se encoge · 1.36 ESTALLIDO: tridente al cielo, columna de luz, aparecen seis ilusiones en círculo
+     1.36–2.10 las ilusiones lo rodean · 2.10 se rompen en cristales · 2.80 empieza el despertar */
+CF.mover('gatoDespertar', function (f) {
+  try { javiActivateVoice(f, true); } catch (e) { }
+  const COL = GT_COL, DUR = 2.8, T_BOOM = 1.36, T_ROMPE = 2.1;
+  gtEquipar(f, 'tridente');
+  f.vel.x = f.vel.z = 0; f.blocking = false;
+  f.iframes = Math.max(f.iframes, DUR + .35);
+  const local = !!f.isPlayer;
+  const atm = { hemi: HEMI.intensity, sun: sun.intensity };
+  const flags = {}, ilus = [];
+  const once = (k, t, T) => { if (!flags[k] && t >= T) { flags[k] = true; return true; } return false; };
+  const brillo = v => { if (f.model && f.model.mats) f.model.mats.forEach(m => { if (m.emissive) m.emissive.set(COL).multiplyScalar(v); }); };
+  const corona = () => { const p = chestOf(f); p.y += .95; return p; };
+
+  // ---------- cámara (igual que la de Redbird, con otros planos) ----------
+  const _p = new V3(), _l = new V3();
+  const ez = k => 1 - Math.pow(1 - clamp(k, 0, 1), 3), sm = k => { const u = clamp(k, 0, 1); return u * u * (3 - 2 * u); };
+  const place = (ang, d, h, lookH) => {
+    const F = fwd(f.yaw), R = rightOf(f.yaw), c = Math.cos(ang), s = Math.sin(ang);
+    _p.set(f.pos.x + (F.x * c + R.x * s) * d, f.pos.y + h, f.pos.z + (F.z * c + R.z * s) * d);
+    _l.set(f.pos.x, f.pos.y + lookH, f.pos.z);
+  };
+  const fit = () => {
+    const gy = groundAt(_p.x, _p.z, f.pos.y + 1.8);
+    if (gy > f.pos.y + 1.2) _p.lerpVectors(_l, _p, .35);
+    else if (_p.y < gy + .25) _p.y = gy + .25;
+    const wt = citySegment(_l, _p, .25, true);
+    if (wt < 1) _p.lerpVectors(_l, _p, Math.max(.28, wt - .06));
+  };
+  const shot = t => {
+    if (t < 1.24) { const k = sm(t / 1.24); place(-.5 + k * .3, 6 - k * 2, 1.0 + k * .5, 1.4 + k * .3); return 44 - k * 8; }   // gira despacio desde abajo
+    if (t < T_BOOM) { const k = ez((t - 1.24) / .12); place(-.2, 4 - k * .6, 1.7, 1.85); return 34 - k * 4; }                // la corona
+    if (t < T_ROMPE) { const k = ez((t - T_BOOM) / .3), k2 = sm((t - T_BOOM) / (T_ROMPE - T_BOOM)); place(-.2 + k2 * .5, 2.5 + k * 6, .4 + k * .6, 1.8 + k * 1.2); return 32 + k * 30; }   // contrapicado amplio con las ilusiones
+    const k = sm((t - T_ROMPE) / (DUR - T_ROMPE)), pitch = .22, dG = cam.dist * Math.cos(pitch), hG = 1.7 + Math.sin(pitch) * cam.dist;
+    const a0 = .3, a1 = Math.PI;
+    place(a0 + (a1 - a0) * k, 8.5 + (dG - 8.5) * k, 1 + (hG - 1) * k, 3 + (1.7 - 3) * k); return 62 + (cam.fov - 62) * k;
+  };
+  if (local) {
+    document.body.classList.add('cine');
+    G.camScript = {
+      fn(dt) {
+        const a = f.action;
+        if (!f.alive || !a || a.name !== 'gtAwaken') return false;
+        let fov = shot(a.t); fit();
+        if (G.shake > 0) { const s = G.shake * .3; _p.x += rand(-s, s); _p.y += rand(-s, s); _p.z += rand(-s, s); G.shake = Math.max(0, G.shake - dt * 2.2); }
+        fov += G.fovKick; G.fovKick = Math.max(0, G.fovKick - dt * 13);
+        camera.position.copy(_p); camera.up.set(0, 1, 0); camera.lookAt(_l);
+        if (CAMFX.roll) camera.rotateZ(CAMFX.roll);
+        fov = clamp(fov, 18, 100); cam.fov = fov; camera.fov = fov; camera.updateProjectionMatrix();
+        return true;
+      },
+      cleanup() { document.body.classList.remove('cine'); cam.yaw = f.yaw; cam.pitch = .22; },
+    };
+  }
+
+  startAction(f, {
+    name: 'gtAwaken', bbClip: 'despertar_activacion', bbStart: 0, dur: DUR,
+    noControl: true, armor: true, speedMul: 0, eyes: false,
+    tick(a, t, dt) {
+      f.vel.x = f.vel.z = 0;
+      a.eyes = t >= .32;
+      const gy = groundAt(f.pos.x, f.pos.z, f.pos.y + .5);
+      if (t < T_BOOM) {
+        const k = clamp((t - .32) / (T_BOOM - .32), 0, 1);
+        if (local) { HEMI.intensity = atm.hemi * (1 - .55 * k); sun.intensity = atm.sun * (1 - .65 * k); G.shake = Math.max(G.shake, t > .32 ? .03 + k * .07 : 0); }
+        brillo(.03 + k * .14);
+        if (once('carga', t, .32)) { try { sfx('an_elec_charge', f.pos, .8); sfx('tp', f.pos, .6); } catch (e) { } ringAt(new V3(f.pos.x, gy + .06, f.pos.z), GT_ORO, 2.6, .5, 'flat'); }
+        // llamas verdes que suben en espiral
+        if (t > .32) for (let i = 0; i < 2; i++) if (Math.random() < dt * (30 + 70 * k)) {
+          const an = t * 7 + i * Math.PI + rand(-.3, .3), r = 1.3 - k * .4;
+          emit(f.pos.x + Math.cos(an) * r, gy + rand(0, .4), f.pos.z + Math.sin(an) * r, -Math.sin(an) * 1.5, rand(2.5, 4.5) * (1 + k), Math.cos(an) * 1.5, Math.random() < .25 ? GT_ORO : Math.random() < .5 ? COL : GT_GLOW, rand(.1, .18), rand(.45, .7), -.2, 1.4);
+        }
+        // la corona junta la energía
+        if (t > .6 && Math.random() < dt * 30 * k) { const c = corona(), an = rand(0, TAU), r = rand(1.2, 2.4), p = new V3(c.x + Math.cos(an) * r, c.y + rand(-.6, 1), c.z + Math.sin(an) * r), v = c.clone().sub(p).multiplyScalar(3.4); emit(p.x, p.y, p.z, v.x, v.y, v.z, Math.random() < .4 ? '#ffffff' : GT_ORO, rand(.05, .09), .3, 0, 0); }
+        if (once('pulso', t, .9)) { ringAt(new V3(f.pos.x, gy + .06, f.pos.z), COL, 3.4, .4, 'flat'); if (local) G.shake = Math.max(G.shake, .15); }
+        if (once('brillo', t, 1.2)) { try { animeEyeGlint(corona(), '#ffffff', .3); sfx('tsb_glint', f.pos, 1); } catch (e) { } }
+        return;
+      }
+      if (once('boom', t, T_BOOM)) {
+        const P0 = new V3(f.pos.x, gy, f.pos.z);
+        try { VFXTSB.explosion(P0, { scale: 1.1, pal: 'gato', frameCol: COL }); } catch (e) { }
+        lightColumn(P0, COL, 40, { r: 1.5, dur: .9 });
+        gtFragmentos(new V3(P0.x, P0.y + 1.2, P0.z), 40, 9, { dur: 1.6 });
+        ringAt(new V3(P0.x, P0.y + .08, P0.z), GT_ORO, 5, .5, 'flat');
+        try { sfx('ult', f.pos, 1); sfx('an_shing', f.pos, 1); } catch (e) { }
+        if (local) { G.shake = Math.max(G.shake, .7); G.fovKick = Math.max(G.fovKick || 0, 10); G.slowT = Math.max(G.slowT || 0, .12); }
+        // seis ilusiones aparecen alrededor
+        for (let i = 0; i < 6; i++) {
+          const an = f.yaw + i / 6 * TAU + Math.PI / 6, p = new V3(f.pos.x + Math.sin(an) * 3.2, 0, f.pos.z + Math.cos(an) * 3.2);
+          p.y = groundAt(p.x, p.z, f.pos.y + 1);
+          ilus.push(gtIlusion(f, p, an + Math.PI, T_ROMPE - T_BOOM + .3, { op: .5 }));
+        }
+        try {
+          const tt = $('cinetitle'); tt.style.setProperty('--cc', COL);
+          $('ctwho').textContent = `${f.ch.name.toUpperCase()} · ${f.ch.title.toUpperCase()}`; $('ctult').textContent = f.ch.ult.n.toUpperCase();
+          if (local) { tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show'); }
+        } catch (e) { }
+        for (const g of enemiesOf(f)) {
+          if (!g.alive || g.isBoss) continue;
+          const dx = g.pos.x - f.pos.x, dz = g.pos.z - f.pos.z, d = Math.hypot(dx, dz);
+          if (d > 7) continue;
+          const dir = d > 1e-3 ? new V3(dx / d, 0, dz / d) : fwd(f.yaw);
+          if (g.remote) applyHit(f, g, { dmg: 1, kb: 15, up: 5, ragdoll: .8, guardBreak: true, color: COL, dir });
+          else { g.vel.x = dir.x * 15; g.vel.z = dir.z * 15; g.vel.y = Math.max(g.vel.y, 5); g.onGround = false; g.blocking = false; startRagdoll(g, .8); }
+        }
+      }
+      if (local) { const k = clamp((t - T_BOOM) / 1.1, 0, 1); HEMI.intensity = atm.hemi * (.45 + .55 * k); sun.intensity = atm.sun * (.35 + .65 * k); }
+      const prevAwak = f.awak; f.awak = Math.max(f.awak, 1); updateAura(f, dt, t); f.awak = prevAwak;
+      if (t < T_ROMPE) {
+        brillo(.3 + .12 * Math.sin(t * 22));
+        if (local) G.shake = Math.max(G.shake, .12);
+        if (Math.random() < dt * 30) { const an = rand(0, TAU), r = rand(.6, 3); emit(f.pos.x + Math.cos(an) * r, gy + .1, f.pos.z + Math.sin(an) * r, 0, rand(3, 7), 0, Math.random() < .5 ? COL : GT_ORO, rand(.08, .15), rand(.5, .9), .3, 1); }
+      }
+      if (once('rompe', t, T_ROMPE)) { for (const h of ilus) h.romper(6); try { sfx('an_shing', f.pos, 1); } catch (e) { } if (local) G.shake = Math.max(G.shake, .35); }
+      if (t > T_ROMPE) brillo(.12 * (1 - (t - T_ROMPE) / (DUR - T_ROMPE)));
+    },
+    onEnd() {
+      brillo(0);
+      for (const h of ilus) if (h.vivo) h.romper(3);
+      if (local) { HEMI.intensity = atm.hemi; sun.intensity = atm.sun; try { $('cinetitle').classList.remove('show'); } catch (e) { } }
+      if (f.alive) { runUlt(f, true); G.fovKick = Math.max(G.fovKick || 0, 7); }
+    },
+  });
+});
 
 /* ===== personajes/sekza/Skills/Code/Corriente Ascendente/sekUpdraft.js ===== */
 /* Habilidad: Corriente Ascendente  ·  personaje: sekza  ·  movimiento: sekUpdraft
@@ -8057,6 +10189,419 @@ CF.mover('sonSpin', function (f, o) {
       onEnd: () => { f.vel.x *= .2; f.vel.z *= .2; },
     });
   });
+
+/* ===== personajes/sebolla/Skills/Code/sebollaMoves.js ===== */
+/* Habilidades de Seb0lla y Verity · personaje: sebolla
+   Extraídas de js/game.js para mantener el motor desacoplado de personajes individuales. */
+(function () {
+  const sebClip = n => (bbSet('sebolla') && bbSet('sebolla')[n]) ? n : null;
+
+  // Paquete Sorpresa: caja que cae, tiembla y explota
+  CF.mover('sebPackage', function (f, o) {
+    const tg = findTarget(f, 22), F = fwd(f.yaw);
+    startAction(f, {
+      name: 'sebPackage', bbClip: sebClip('habilidad_1_paquete'), dur: .6, speedMul: .25, aim: true,
+      anim: [[0, 'throwW', 500], [.25, 'throw', 700]],
+      steps: [{ at: .25, fn: () => {
+        const dest = clampArena(tg ? tg.pos.clone() : new V3(f.pos.x + F.x * 11, 0, f.pos.z + F.z * 11), 1.5); dest.y = groundAt(dest.x, dest.z);
+        const start = front(f, .8, 2.0), T = .8, grp = new THREE.Group(), bg = new THREE.BoxGeometry(.8, .8, .8), bm = new THREE.MeshBasicMaterial({ color: '#b08040' }), rg = new THREE.BoxGeometry(.84, .16, .84), rm = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+        const r1 = new THREE.Mesh(rg, rm), r2 = new THREE.Mesh(rg, rm); r2.rotation.y = Math.PI / 2; grp.add(new THREE.Mesh(bg, bm), r1, r2); grp.position.copy(start); scene.add(grp);
+        sfx('swing', f.pos); warnCircle(dest, 3.6, o.color, T + .8); let t = 0, landed = false, wait = 0, closed = false, untrack = () => {};
+        const done = () => { if (closed) return; closed = true; untrack(); scene.remove(grp); bg.dispose(); bm.dispose(); rg.dispose(); rm.dispose(); };
+        untrack = trackSkillObj(f, 3.0, done);
+        const nd = ndt(); const tick = () => { if (closed) return; const dt = nd();
+          t += dt;
+          if (!landed) {
+            const u = Math.min(1, t / T); grp.position.set(start.x + (dest.x - start.x) * u, start.y + (dest.y + .4 - start.y) * u + 4.5 * Math.sin(Math.PI * u), start.z + (dest.z - start.z) * u); grp.rotation.x += .25; grp.rotation.z += .17;
+            if (u >= 1) { landed = true; grp.rotation.set(0, 0, 0); sfx('hit', dest, .6); burst(new V3(dest.x, dest.y + .3, dest.z), 8, '#d8d0c0', 3, .2, .4, .5); }
+          } else {
+            wait += dt; grp.position.y = dest.y + .4 + Math.abs(Math.sin(wait * 30)) * .08 * wait; grp.rotation.y = Math.sin(wait * 40) * .25;
+            if (wait >= .8) {
+              const c = new V3(dest.x, dest.y + .6, dest.z); explode(f, c, 3.6, { dmg: o.dmg || 8, stun: 1.0, kb: 8, up: 9, ragdoll: .5, color: o.color, hitstop: .08, shake: .4 });
+              popText(c, '¡SORPRESA!', '#ffd91a', 24); burst(c, 30, '#ffd91a', 9, .22, .6, .5); done(); return;
+            }
+          }
+          if (G.state === 'play') later(0, tick); else done();
+        };
+        tick();
+      } }],
+    });
+  });
+
+  // Perla de Ender: se teletransporta a donde cae
+  CF.mover('sebPearl', function (f, o) {
+    const tg = findTarget(f, 24), F = fwd(f.yaw);
+    startAction(f, {
+      name: 'sebPearl', bbClip: sebClip('habilidad_2_perla'), dur: .45, speedMul: .3, aim: true,
+      anim: [[0, 'throwW', 500], [.18, 'throw', 700]],
+      steps: [{ at: .18, fn: () => {
+        const dest = tg ? tg.pos.clone() : new V3(f.pos.x + F.x * 12, 0, f.pos.z + F.z * 12);
+        if (tg) { const back = new V3(f.pos.x - dest.x, 0, f.pos.z - dest.z).normalize(); dest.addScaledVector(back, 2); }
+        clampArena(dest, 1.5); dest.y = groundAt(dest.x, dest.z);
+        const start = front(f, .8, 1.6), T = .55, bg = new THREE.SphereGeometry(.24, 10, 8), bm = glowMat('#2fe0b0', .95), ball = new THREE.Mesh(bg, bm); ball.position.copy(start); scene.add(ball); sfx('tp', f.pos); let t = 0, closed = false, untrack = () => {};
+        const done = () => { if (closed) return; closed = true; untrack(); scene.remove(ball); bg.dispose(); bm.dispose(); };
+        untrack = trackSkillObj(f, 2.0, done);
+        const nd = ndt(); const tick = () => { if (closed) return; const dt = nd();
+          t += dt; const u = Math.min(1, t / T);
+          ball.position.set(start.x + (dest.x - start.x) * u, start.y + (dest.y + .5 - start.y) * u + 3 * Math.sin(Math.PI * u), start.z + (dest.z - start.z) * u);
+          emit(ball.position.x, ball.position.y, ball.position.z, rand(-1, 1), rand(-1, 1), rand(-1, 1), '#b57aff', .14, .3, 0, 0);
+          if (u < 1 && G.state === 'play') { later(0, tick); return; }
+          done();
+          if (G.state !== 'play') return;
+          ghost(f, '#b57aff', .6, .4); burst(chestOf(f), 22, '#b57aff', 6, .2, .5, -.2);
+          if (!f.remote) { f.pos.set(dest.x, dest.y, dest.z); f.vel.set(0, 0, 0); }
+          ringAt(new V3(dest.x, dest.y + .1, dest.z), '#b57aff', 3, .4); sfx('tp', dest);
+          explode(f, new V3(dest.x, dest.y + .8, dest.z), 2.4, { dmg: o.dmg || 5, stun: .6, kb: 5, up: 4, color: '#b57aff', hitstop: .06, shake: .25 });
+        };
+        tick();
+      } }],
+    });
+  });
+
+  // Creeper: "ssssss" mientras carga (no lo pueden interrumpir) y explota
+  CF.mover('sebCreeper', function (f, o) {
+    const R = o.r || 5.5;
+    startAction(f, {
+      name: 'sebCreeper', bbClip: sebClip('habilidad_3_creeper'), dur: 1.0, speedMul: .1, armor: true, aim: true,
+      anim: [[0, 'charge', 500], [.85, 'castUp', 900]],
+      start: () => { popText(chestOf(f), 'Ssssss…', '#7dff6a', 22); sfx('zap', f.pos); warnCircle(new V3(f.pos.x, groundAt(f.pos.x, f.pos.z), f.pos.z), R, '#7dff6a', .95); },
+      tick: (a, t) => { f.flashT = Math.floor(t * 10) % 2 === 0 ? .08 : 0; if (Math.random() < .5) emit(f.pos.x + rand(-.4, .4), f.pos.y + rand(.5, 1.8), f.pos.z + rand(-.4, .4), 0, rand(1, 3), 0, '#7dff6a', .16, .4, 0, 1); },
+      steps: [{ at: .9, fn: () => {
+        const c = new V3(f.pos.x, f.pos.y + 1, f.pos.z); popText(chestOf(f), '¡BOOM!', '#ffb03a', 28);
+        explode(f, c, R, { dmg: o.dmg || 12, kb: 12, up: 9, ragdoll: 1, color: '#ffb03a', guardBreak: true, hitstop: .12, shake: .6 }); burst(c, 40, '#7dff6a', 10, .25, .7, .3);
+      } }],
+    });
+  });
+
+  // Yunque: la marca sigue al rival un momento y cae un yunque
+  CF.mover('sebAnvil', function (f, o) {
+    const tg = findTarget(f, 22), F = fwd(f.yaw), P = clampArena(tg ? tg.pos.clone() : new V3(f.pos.x + F.x * 8, 0, f.pos.z + F.z * 8), 1.5);
+    startAction(f, {
+      name: 'sebAnvil', bbClip: sebClip('habilidad_4_yunque'), dur: .7, speedMul: .2, aim: true,
+      anim: [[0, 'point', 500]],
+      steps: [{ at: .3, fn: () => {
+        const bg = new THREE.BoxGeometry(1.3, .5, .9), tg2 = new THREE.BoxGeometry(.8, .45, .6), bm = new THREE.MeshBasicMaterial({ color: '#4a505c' }), an = new THREE.Group(), b = new THREE.Mesh(bg, bm), t2 = new THREE.Mesh(tg2, bm); t2.position.y = .45; an.add(b, t2); scene.add(an);
+        sfx('whoosh', P); let t = 0, warned = false, closed = false, untrack = () => {}; const R = 2.6;
+        const done = () => { if (closed) return; closed = true; untrack(); scene.remove(an); bg.dispose(); tg2.dispose(); bm.dispose(); };
+        untrack = trackSkillObj(f, 2.5, done);
+        const nd = ndt(); const tick = () => { if (closed) return; const dt = nd();
+          t += dt;
+          if (t < .6 && tg && tg.alive) { P.x += (tg.pos.x - P.x) * .08; P.z += (tg.pos.z - P.z) * .08; }
+          P.y = groundAt(P.x, P.z);
+          if (!warned) { warned = true; warnCircle(P, R, '#cfd3da', .9); }
+          const u = clamp((t - .6) / .35, 0, 1); an.position.set(P.x, P.y + .3 + 16 * (1 - u * u), P.z);
+          if (t >= .95) {
+            const c = new V3(P.x, P.y + .8, P.z); explode(f, c, R, { dmg: o.dmg || 11, kb: 2, up: 3, ragdoll: 1.2, color: '#cfd3da', guardBreak: true, hitstop: .12, shake: .6 }); crackDecal(new V3(P.x, P.y, P.z), 3); sfx('heavy', c); popText(c, '¡CLONC!', '#ffffff', 24);
+            later(.6, done); return;
+          }
+          if (G.state === 'play') later(0, tick); else done();
+        };
+        tick();
+      } }],
+    });
+  });
+
+  // Rayo de Verity (despierta): Verity se pone delante, se enfada y dispara
+  CF.mover('sebBeam', function (f, o) {
+    verityGo(f, () => front(f, 3.4, 2.4), 2.1, 1.5, 'angry');
+    MOVES.beam(f, { eyes: false, len: 30, width: 1.1, dur: 1.2, dmg: o.dmg || 3, charge: .7, push: 8, gb: true, color: '#ffd91a', fromFn: () => (f.verity ? f.verity.pos.clone() : front(f, 3.4, 2.4)), bbClip: sebClip('despertar_rayo') });
+  });
+
+  // Variantes (despierta): Lovity lo cura y Antiverity dispara sombras
+  CF.mover('sebVariants', function (f, o) {
+    startAction(f, {
+      name: 'sebVariants', bbClip: sebClip('despertar_variantes'), dur: .9, speedMul: .15, aim: true,
+      anim: [[0, 'castUp', 500]],
+      steps: [{ at: .38, fn: () => {
+        const dur = o.dur || 9, ents = ['love', 'anti'].map((k, i) => { const v = makeVerity(k); v.g.scale.setScalar(.01); v.pos = new V3(f.pos.x, f.pos.y + 2, f.pos.z); scene.add(v.g); return { v, kind: k, ang: i * Math.PI, cd: .8 + i * .4 }; });
+        sfx('tp', f.pos); burst(chestOf(f), 20, '#ff7ab8', 6, .2, .5, .3); popText(chestOf(f), '¡Mis amigas!', '#ff7ab8', 20); let t = 0, closed = false, untrack = () => {};
+        const stop = () => { if (closed) return; closed = true; untrack(); ents.forEach(e => disposeVerity(e.v)); };
+        untrack = trackSkillObj(f, dur + 1.0, stop);
+        const nd = ndt(); const loop = () => { if (closed) return; const dt = nd();
+          t += dt;
+          for (const e of ents) {
+            e.ang += dt * 2.2; const tx = f.pos.x + Math.cos(e.ang) * 2.3, tz = f.pos.z + Math.sin(e.ang) * 2.3, ty = f.pos.y + 2 + .4 * Math.sin(t * 3 + e.ang);
+            e.v.pos.lerp(new V3(tx, ty, tz), Math.min(1, dt * 8)); e.v.g.position.copy(e.v.pos); e.v.g.scale.setScalar(Math.max(.01, Math.min(1, t * 3) * .55 * (t > dur - 1 ? Math.max(0, dur - t) : 1))); verityBillboard(e.v);
+            e.cd -= dt;
+            if (e.cd <= 0 && f.alive) {
+              if (e.kind === 'love') { e.cd = 1; if (f.hp < f.maxHp) { f.hp = Math.min(f.maxHp, f.hp + 1.5); burst(chestOf(f), 5, '#ff7ab8', 3, .14, .4, 1); } }
+              else {
+                let best = null, bd = 20; for (const g of enemiesOf(f)) { const d = chestOf(g).distanceTo(e.v.pos); if (d < bd) { bd = d; best = g; } }
+                if (best) { e.cd = 1.1; const c = chestOf(best); spawnProj(f, Math.atan2(c.x - e.v.pos.x, c.z - e.v.pos.z), { from: e.v.pos.clone(), color: '#7a5cff', speed: 34, size: .28, long: 1.4, homing: 3.5, range: 24, dmg: 3, stun: .35, kb: 2 }); sfx('zap', e.v.pos, .4); } else e.cd = .3;
+              }
+            }
+          }
+          if (t < dur && f.alive && G.state === 'play') later(0, loop); else stop();
+        };
+        loop();
+      } }],
+    });
+  });
+
+  // Eclipse (despierta): Verity se hace enorme sobre el rival y cae de golpe
+  CF.mover('sebEclipse', function (f, o) {
+    const tg = findTarget(f, 22), F = fwd(f.yaw), C = clampArena(tg ? tg.pos.clone() : new V3(f.pos.x + F.x * 8, 0, f.pos.z + F.z * 8), 2), R = o.r || 6.5; C.y = groundAt(C.x, C.z);
+    startAction(f, {
+      name: 'sebEclipse', bbClip: sebClip('despertar_eclipse'), dur: 2.2, speedMul: .15, aim: true, armor: true,
+      anim: [[0, 'castUp', 500], [1.75, 'slamDown', 900]],
+      steps: [
+        { at: .4, fn: () => { verityGo(f, () => new V3(C.x, C.y + 9, C.z), 1.4, 3.4, 'open'); warnCircle(C, R, '#ffd91a', 1.45); sfx('whoosh', C); popText(chestOf(f), '¡Eclipse!', '#ffd91a', 24); screenFlash(.2); } },
+        { at: 1.75, fn: () => verityGo(f, () => new V3(C.x, C.y + 1.4, C.z), .35, 3.4, 'angry') },
+        { at: 1.9, fn: () => { explode(f, new V3(C.x, C.y + 1, C.z), R, { dmg: o.dmg || 14, kb: 10, up: 12, ragdoll: 1.2, color: '#ffd91a', guardBreak: true, hitstop: .12, shake: .6 }); lightColumn(C, '#ffd91a', 24); screenFlash(.5); sfx('boom', C); } },
+      ],
+    });
+  });
+
+  // Control Remoto: manejas a Verity con el teclado mientras Seb0lla se queda quieto
+  CF.mover('sebRemote', function (f, o) {
+    const dur = o.dur || 3.4;
+    startAction(f, {
+      name: 'sebRemote', dur: dur + .5, noControl: true, speedMul: 0, anim: [[0, 'point', 500]],
+      start: () => {
+        popText(chestOf(f), '¡Control remoto!', '#ffd91a', 20); sfx('tp', f.pos);
+        const P = front(f, 1.5, 2.2); f.sebRem = { pos: P.clone(), t: 0, dur, hit: new Map(), dmg: o.dmg || 3.5 };
+        verityGo(f, () => (f.sebRem ? f.sebRem.pos : front(f, .4, 2.6)), dur + .3, 1.1, 'open');
+      },
+      onEnd: () => { f.sebRem = null; if (f.verity) f.verity.ov = null; },
+    });
+  });
+
+  // Ruleta de Verity: apuesta con resultado al azar
+  CF.mover('sebRoulette', function (f, o) {
+    const tg = findTarget(f, 22), F = fwd(f.yaw), C = tg ? tg.pos.clone() : new V3(f.pos.x + F.x * 6, f.pos.y, f.pos.z + F.z * 6);
+    startAction(f, {
+      name: 'sebRoulette', dur: 1.5, noControl: true, speedMul: 0, aim: true, anim: [[0, 'castUp', 500]],
+      start: () => {
+        popText(chestOf(f), '¡Gira, Verity!', '#ffd91a', 20); sfx('whoosh', f.pos);
+        const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g2 = cv.getContext('2d'), cols = ['#ff4d4d', '#4dd2ff', '#ffd91a', '#7dff6a', '#b06bff'];
+        for (let i = 0; i < 5; i++) { g2.fillStyle = cols[i]; g2.beginPath(); g2.moveTo(64, 64); g2.arc(64, 64, 62, i / 5 * TAU, (i + 1) / 5 * TAU); g2.fill(); }
+        g2.strokeStyle = '#fff'; g2.lineWidth = 5; g2.beginPath(); g2.arc(64, 64, 61, 0, TAU); g2.stroke(); g2.fillStyle = '#1b1306'; g2.beginPath(); g2.arc(64, 64, 9, 0, TAU); g2.fill();
+        const tex = new THREE.CanvasTexture(cv), ge = new THREE.CircleGeometry(1.2, 20), ma = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide }), wh = new THREE.Mesh(ge, ma);
+        addFx(wh, 1.2, (ob, k) => { ob.position.set(f.pos.x, f.pos.y + 3.6, f.pos.z); ob.quaternion.copy(camera.quaternion); ob.rotateZ(-(1 - Math.pow(1 - k, 3)) * 22); const sc = k < .15 ? k / .15 : k > .85 ? 1 + (k - .85) * 2 : 1; ob.scale.setScalar(Math.max(.01, sc)); ma.opacity = k > .9 ? (1 - k) / .1 : 1; }, () => { ge.dispose(); ma.dispose(); tex.dispose(); });
+      },
+      steps: [{ at: 1.2, fn: () => {
+        const r = Math.random() * 100;
+        if (r < 28) { popText(chestOf(f), '¡BOOM!', '#ff4d4d', 28); explode(f, new V3(C.x, groundAt(C.x, C.z) + 1, C.z), 4.2, { dmg: o.dmg || 11, kb: 10, up: 11, ragdoll: 1, color: '#ff4d4d', guardBreak: true, hitstop: .1, shake: .5 }); }
+        else if (r < 50) { popText(chestOf(f), '¡CURA!', '#4dd2ff', 28); f.hp = Math.min(f.maxHp, f.hp + 26); burst(chestOf(f), 24, '#4dd2ff', 6, .2, .6, .4); ringAt(new V3(f.pos.x, f.pos.y + .1, f.pos.z), '#4dd2ff', 3, .5); }
+        else if (r < 72) { popText(chestOf(f), '¡TURBO!', '#ffd91a', 28); f.turbo = 6; burst(chestOf(f), 24, '#ffd91a', 8, .2, .6, .4); }
+        else if (r < 92) { popText(chestOf(f), '¡ESCUDO!', '#7dff6a', 28); f.sebShield = 20; f.sebShieldT = 5; f.sebAbs = 0; burst(chestOf(f), 24, '#7dff6a', 6, .2, .6, .4); }
+        else { popText(chestOf(f), 'Nada…', '#b06bff', 24); burst(chestOf(f), 8, '#b06bff', 4, .15, .5, .3); }
+        sfx('tp', f.pos);
+      } }],
+    });
+  });
+
+  // Cuenta Regresiva: calcomanía-bomba que se contagia
+  CF.mover('sebBomb', function (f, o) {
+    const tg = findTarget(f, 22); if (!tg) return false;
+    startAction(f, {
+      name: 'sebBomb', dur: .8, speedMul: .2, aim: true, anim: [[0, 'throw', 500]],
+      start: () => popText(chestOf(f), '¡Pégate, Verity!', '#ffd91a', 20),
+      steps: [
+        { at: .2, fn: () => { verityGo(f, () => chestOf(tg).add(new V3(0, .8, 0)), .55, .9, 'angry'); slashLine(chestOf(f), chestOf(tg), '#ffd91a', .3, .12); sfx('whoosh', f.pos); } },
+        { at: .55, fn: () => { if (tg.alive) { tg.sebBomb = { t: 3.4, by: f, dmg: o.dmg || 12 }; popText(chestOf(tg), '¡3!', '#ffd91a', 30); burst(chestOf(tg), 14, '#ffd91a', 6, .18, .4, .2); sfx('hit', tg.pos); } } },
+      ],
+    });
+  });
+
+  // Buffering: círculo de carga sobre todos los rivales
+  CF.mover('sebBuffer', function (f, o) {
+    startAction(f, {
+      name: 'sebBuffer', dur: 1.0, noControl: true, speedMul: 0, armor: true, anim: [[0, 'castUp', 500]],
+      start: () => popText(chestOf(f), 'Cargando…', '#ffd91a', 22),
+      steps: [{ at: .4, fn: () => {
+        const dur = o.dur || 3.5; verityGo(f, () => new V3(f.pos.x, f.pos.y + 6, f.pos.z), 1.2, 2.2, 'open'); screenFlash(.2); sfx('ult', f.pos);
+        for (const g of enemiesOf(f)) { if (Math.hypot(g.pos.x - f.pos.x, g.pos.z - f.pos.z) > 32) continue; g.buf = dur; popText(chestOf(g), '⌛', '#ffd91a', 24); ringAt(new V3(g.pos.x, g.pos.y + .1, g.pos.z), '#ffd91a', 2.5, .6); }
+      } }],
+    });
+  });
+
+  // Verity Rebotona: pelota que rebota por el piso y las paredes y vuelve
+  CF.mover('sebBounce', function (f, o) {
+    startAction(f, {
+      name: 'sebBounce', dur: .6, speedMul: .25, aim: true, anim: [[0, 'throw', 500]],
+      start: () => popText(chestOf(f), '¡Verity, rebota!', '#ffd91a', 20),
+      steps: [{ at: .2, fn: () => {
+        const F = fwd(f.yaw), pos = front(f, .8, 1.6), vel = new V3(F.x * 21, 5, F.z * 21), hit = new Map(), nd = ndt(); let bounces = 0, life = 0, back = false, done = false;
+        verityGo(f, () => pos, 7, .9, 'open'); sfx('whoosh', pos);
+        const end = () => { if (done) return; done = true; if (f.verity) f.verity.ov = null; };
+        const tick = () => {
+          const dt = nd(); life += dt;
+          if (!back) {
+            vel.y -= 24 * dt; pos.addScaledVector(vel, dt);
+            const gy = groundAt(pos.x, pos.z) + .5;
+            if (pos.y < gy) {
+              pos.y = gy; vel.y = Math.abs(vel.y) * .88 + 3; bounces++;
+              ringAt(new V3(pos.x, gy - .4, pos.z), '#ffd91a', 2.4, .3); burst(pos, 8, '#ffd91a', 5, .14, .3, .2); sfx('hit', pos, .5);
+              hitArea(f, pos, 2.1, { dmg: o.dmg || 4, kb: 5, up: 7, stun: .3, color: '#ffd91a', hitstop: .03 });
+            }
+            if (groundAt(pos.x + vel.x * dt * 3, pos.z + vel.z * dt * 3) > pos.y + .1) { vel.x *= -.9; vel.z *= -.9; }
+            for (const t of enemiesOf(f)) if (chestOf(t).distanceTo(pos) < 1.4 && G.time - (hit.get(t) || -9) > .45) { hit.set(t, G.time); if (applyHit(f, t, { dmg: o.dmg || 4, kb: 7, up: 6, stun: .3, color: '#ffd91a', hitstop: .04 }) && f.verity) f.verity.angryT = .4; }
+            if (bounces >= 5 || life > 2.8) back = true;
+          } else {
+            const d = chestOf(f).sub(pos); if (d.length() < 1.3) { end(); return; } pos.addScaledVector(d.normalize(), 28 * dt);
+          }
+          emit(pos.x, pos.y, pos.z, rand(-1, 1), rand(0, 1), rand(-1, 1), '#ffd91a', .12, .3, 0, 1);
+          if (f.alive && G.state === 'play' && life < 6) later(0, tick); else end();
+        };
+        tick();
+      } }],
+    });
+  });
+
+  // Sonrisa Eterna: pozo de gravedad con Verity gigante que sonríe y luego parpadea
+  CF.mover('sebStare', function (f, o) {
+    const tg = findTarget(f, 22), F = fwd(f.yaw), C = clampArena(tg ? tg.pos.clone() : new V3(f.pos.x + F.x * 8, 0, f.pos.z + F.z * 8), 2), R = o.r || 5; C.y = groundAt(C.x, C.z);
+    startAction(f, {
+      name: 'sebStare', dur: .9, speedMul: .2, aim: true, anim: [[0, 'point', 500]],
+      start: () => popText(chestOf(f), '¡Sonríe!', '#ffd91a', 22),
+      steps: [{ at: .35, fn: () => {
+        verityGo(f, () => new V3(C.x, C.y + 3.4, C.z), 2.9, 2.6, 'happy'); warnCircle(C, R, '#ffd91a', 2.6); sfx('whoosh', C);
+        const nd = ndt(); let t = 0, blinked = false;
+        const tick = () => {
+          const dt = nd(); t += dt;
+          for (const g of enemiesOf(f)) {
+            if (g.remote || g.ragdoll > 0 || g.cineLock) continue;
+            const dx = C.x - g.pos.x, dz = C.z - g.pos.z, d = Math.hypot(dx, dz);
+            if (d < R && d > .7) { const st = Math.min(d - .6, 6 * dt); g.pos.x += dx / d * st; g.pos.z += dz / d * st; }
+          }
+          if (Math.random() < .5) { const a = rand(0, TAU), r = rand(R * .5, R); emit(C.x + Math.cos(a) * r, C.y + .3, C.z + Math.sin(a) * r, -Math.cos(a) * 5, rand(0, 2), -Math.sin(a) * 5, '#ffd91a', .14, .4, 0, 1); }
+          if (t > 2.1 && !blinked) { blinked = true; verityGo(f, () => new V3(C.x, C.y + 1.8, C.z), .7, 3, 'angry'); popText(new V3(C.x, C.y + 3, C.z), '*parpadea*', '#ffd91a', 20); }
+          if (t >= 2.5) { explode(f, new V3(C.x, C.y + 1, C.z), R, { dmg: o.dmg || 10, kb: 9, up: 12, ragdoll: 1.2, color: '#ffd91a', guardBreak: true, hitstop: .1, shake: .5 }); lightColumn(C, '#ffd91a', 18); return; }
+          if (f.alive && G.state === 'play') later(0, tick);
+        };
+        tick();
+      } }],
+    });
+  });
+
+  // ¡Cámbiame, Verity!: Verity vuela y Seb0lla se cambia de lugar con ella (o con el rival que esté ahí)
+  CF.mover('sebSwap', function (f, o) {
+    const tg = findTarget(f, 26), F = fwd(f.yaw), dest = clampArena(tg ? tg.pos.clone() : new V3(f.pos.x + F.x * 12, 0, f.pos.z + F.z * 12), 1.5); dest.y = groundAt(dest.x, dest.z);
+    const from = f.pos.clone();
+    startAction(f, {
+      name: 'sebSwap', dur: .75, speedMul: .2, aim: true, anim: [[0, 'point', 500]],
+      start: () => popText(chestOf(f), '¡Cámbiame, Verity!', '#ffd91a', 20),
+      steps: [
+        { at: .15, fn: () => { verityGo(f, () => new V3(dest.x, dest.y + 1.6, dest.z), .55, 1.1, 'angry'); ringAt(new V3(dest.x, dest.y + .1, dest.z), '#ffd91a', 3, .4); slashLine(chestOf(f), new V3(dest.x, dest.y + 1.6, dest.z), '#ffd91a', .3, .15); sfx('whoosh', dest); } },
+        { at: .45, fn: () => {
+          const sw = enemiesOf(f).find(g => !g.remote && g.alive && Math.hypot(g.pos.x - dest.x, g.pos.z - dest.z) < 2.7);
+          burst(chestOf(f), 22, '#ffd91a', 7, .2, .5, .2); ringAt(new V3(from.x, from.y + .1, from.z), '#ffd91a', 2.5, .4);
+          f.pos.set(dest.x, dest.y, dest.z); f.vel.set(0, 0, 0); burst(chestOf(f), 22, '#ffffff', 7, .2, .5, .2); sfx('tp', f.pos);
+          if (sw) { sw.pos.set(from.x, from.y, from.z); sw.vel.set(0, 0, 0); applyHit(f, sw, { dmg: o.dmg || 6, stun: .9, kb: 0, up: 4, color: '#ffd91a', guardBreak: true, hitstop: .08 }); popText(chestOf(sw), '¡CAMBIADO!', '#ffd91a', 22); }
+          else explode(f, new V3(dest.x, dest.y + 1, dest.z), 3.2, { dmg: o.dmg || 6, stun: .8, kb: 6, up: 6, color: '#ffd91a' });
+          verityGo(f, () => front(f, .4, 2.6), .6, 1, 'happy');
+        } },
+      ],
+    });
+  });
+
+  // Muro de Risa: escudo que absorbe y devuelve en una onda
+  CF.mover('sebWall', function (f, o) {
+    startAction(f, {
+      name: 'sebWall', dur: .75, speedMul: .3, anim: [[0, 'castUp', 500]],
+      start: () => popText(chestOf(f), '¡Muro de risa!', '#ffd91a', 20),
+      steps: [{ at: .3, fn: () => {
+        const dur = o.dur || 4; f.sebShield = o.hp || 28; f.sebShieldT = dur; f.sebAbs = 0; sfx('tp', f.pos);
+        verityGo(f, () => { const a = G.time * 5; return new V3(f.pos.x + Math.cos(a) * 1.7, f.pos.y + 1.4 + Math.sin(a * 1.3) * .3, f.pos.z + Math.sin(a) * 1.7); }, dur, 1.1, 'happy');
+        const g = new THREE.SphereGeometry(1.7, 18, 12), mt = glowMat('#ffd91a', .22), sh = new THREE.Mesh(g, mt);
+        addFx(sh, dur + .1, (o2, k) => { o2.position.set(f.pos.x, f.pos.y + 1.1, f.pos.z); mt.opacity = f.sebShield > 0 ? .12 + .14 * Math.sin(k * 60) * .5 + .1 * (f.sebShield / (o.hp || 28)) : 0; }, () => { g.dispose(); mt.dispose(); });
+      } }],
+    });
+  });
+
+  // Mirada Fija (despierta): paraliza al rival con la mirada y lo fulmina
+  CF.mover('sebGaze', function (f, o) {
+    const tg = findTarget(f, 24); if (!tg) return false;
+    startAction(f, {
+      name: 'sebGaze', dur: 2.4, speedMul: .1, aim: true, armor: true, anim: [[0, 'point', 500]],
+      start: () => popText(chestOf(f), '¡Mírame!', '#ffd91a', 22),
+      steps: [
+        { at: .3, fn: () => {
+          const dir = new V3(f.pos.x - tg.pos.x, 0, f.pos.z - tg.pos.z).normalize();
+          verityGo(f, () => new V3(tg.pos.x + dir.x * 2.8, tg.pos.y + 2.2, tg.pos.z + dir.z * 2.8), 1.9, 1.8, 'open');
+          if (!tg.remote) { tg.stun = Math.max(tg.stun, 1.55); tg.vel.set(0, 0, 0); }
+          popText(chestOf(tg), '¡TE VEO!', '#ffd91a', 24); warnCircle(tg.pos, 2.2, '#ffd91a', 1.4); sfx('whoosh', tg.pos);
+        } },
+        { at: 1.7, fn: () => {
+          const vp = f.verity ? f.verity.pos.clone() : front(f, 3, 2.4), c = chestOf(tg);
+          if (f.verity) f.verity.angryT = .6; slashLine(vp, c, '#ffd91a', .5, 1.1); slashLine(vp, c, '#ffffff', .4, .45); sfx('beam', c); screenFlash(.35);
+          applyHit(f, tg, { dmg: o.dmg || 14, kb: 10, up: 10, ragdoll: 1.2, guardBreak: true, color: '#ffd91a', hitstop: .12, shake: .6 });
+          lightColumn(new V3(tg.pos.x, tg.pos.y, tg.pos.z), '#ffd91a', 16);
+        } },
+      ],
+    });
+  });
+
+  // Coro de Veritys (despierta): seis mini Veritys que disparan
+  CF.mover('sebChoir', function (f, o) {
+    startAction(f, {
+      name: 'sebChoir', dur: 1.0, speedMul: .15, aim: true, anim: [[0, 'castUp', 500]],
+      steps: [{ at: .4, fn: () => {
+        const dur = o.dur || 8, ents = [];
+        for (let i = 0; i < 6; i++) { const v = makeVerity('verity'); v.g.scale.setScalar(.01); v.pos = new V3(f.pos.x, f.pos.y + 2, f.pos.z); scene.add(v.g); ents.push({ v, ang: i / 6 * TAU, cd: .5 + i * .18 }); }
+        sfx('tp', f.pos); burst(chestOf(f), 24, '#ffd91a', 7, .2, .5, .3); popText(chestOf(f), '¡Coro!', '#ffd91a', 22); let t = 0, done = false, untrack = () => {};
+        const nd = ndt(), stop = () => { if (done) return; done = true; untrack(); ents.forEach(e => disposeVerity(e.v)); };
+        untrack = trackSkillObj(f, dur + 2, stop);
+        const tick = () => {
+          if (done) return;
+          const dt = nd(); t += dt;
+          for (const e of ents) {
+            e.ang += dt * 1.9; const R = 2.9, tx = f.pos.x + Math.cos(e.ang) * R, tz = f.pos.z + Math.sin(e.ang) * R, ty = f.pos.y + 1.9 + .5 * Math.sin(t * 3 + e.ang * 2);
+            e.v.pos.lerp(new V3(tx, ty, tz), Math.min(1, dt * 8)); e.v.g.position.copy(e.v.pos); e.v.g.scale.setScalar(Math.max(.01, Math.min(1, t * 3) * .4 * (t > dur - 1 ? Math.max(0, dur - t) : 1))); verityBillboard(e.v);
+            e.cd -= dt;
+            if (e.cd <= 0 && f.alive) {
+              let best = null, bd = 22; for (const g of enemiesOf(f)) { const d = chestOf(g).distanceTo(e.v.pos); if (d < bd) { bd = d; best = g; } }
+              if (best) { e.cd = 1.4; const c = chestOf(best); verityFace(e.v, 'angry'); spawnProj(f, Math.atan2(c.x - e.v.pos.x, c.z - e.v.pos.z), { from: e.v.pos.clone(), color: '#ffd91a', speed: 36, size: .26, long: 1.3, homing: 3.2, range: 26, dmg: 1.8, stun: .25, kb: 2 }); sfx('zap', e.v.pos, .35); } else e.cd = .3;
+            } else if (e.cd < .9) verityFace(e.v, 'happy');
+          }
+          if (t < dur && f.alive && !f._disposed && G.state === 'play') later(0, tick); else stop();
+        };
+        tick();
+      } }],
+    });
+  });
+
+  // Error Analógico (despierta): zona de VHS dañado que teletransporta a saltos
+  CF.mover('sebGlitch', function (f, o) {
+    const tg = findTarget(f, 22), F = fwd(f.yaw), C = clampArena(tg ? tg.pos.clone() : new V3(f.pos.x + F.x * 9, 0, f.pos.z + F.z * 9), 2), R = o.r || 5.5; C.y = groundAt(C.x, C.z);
+    startAction(f, {
+      name: 'sebGlitch', dur: 1.0, speedMul: .15, aim: true, armor: true, anim: [[0, 'castUp', 500]],
+      start: () => popText(chestOf(f), '¡Error!', '#7af7ff', 22),
+      steps: [{ at: .35, fn: () => {
+        verityGo(f, () => new V3(C.x, C.y + 4, C.z), 4.6, 1.6, 'angry'); warnCircle(C, R, '#7af7ff', 1); sfx('zap', C);
+        const nd = ndt(); let t = 0, acc = 0, ring = 0;
+        const tick = () => {
+          const dt = nd(); t += dt; acc += dt; ring += dt;
+          for (let i = 0; i < 4; i++) { const a = rand(0, TAU), r = rand(0, R); emit(C.x + Math.cos(a) * r, C.y + rand(.2, 3), C.z + Math.sin(a) * r, 0, rand(0, 2), 0, ['#7af7ff', '#ff3df0', '#ffffff'][Math.random() * 3 | 0], rand(.2, .5), .25, 0, 1); }
+          if (ring > .9) { ring = 0; warnCircle(C, R, '#7af7ff', .9); }
+          if (acc >= .5) {
+            acc = 0;
+            for (const g of enemiesOf(f)) {
+              if (Math.hypot(g.pos.x - C.x, g.pos.z - C.z) > R || !g.alive) continue;
+              applyHit(f, g, { dmg: o.dmg || 1.8, stun: .25, kb: 0, up: 0, color: '#7af7ff', hitstop: .02, noPico: true });
+              if (!g.remote && g.ragdoll <= 0) { const a = rand(0, TAU), d = rand(1.5, 3), nx = g.pos.x + Math.cos(a) * d, nz = g.pos.z + Math.sin(a) * d; if (Math.hypot(nx - C.x, nz - C.z) < R + 1 && groundAt(nx, nz) <= g.pos.y + .2) { burst(chestOf(g), 8, '#ff3df0', 6, .2, .3, 0); g.pos.x = nx; g.pos.z = nz; burst(chestOf(g), 8, '#7af7ff', 6, .2, .3, 0); } }
+            }
+          }
+          if (t < 4.5 && f.alive && G.state === 'play') later(0, tick);
+        };
+        tick();
+      } }],
+    });
+  });
+
+  // Todo lo Ve (despierta): marca a todos los rivales
+  CF.mover('sebSee', function (f, o) {
+    startAction(f, {
+      name: 'sebSee', dur: 1.1, speedMul: .15, armor: true, anim: [[0, 'castUp', 500]],
+      start: () => popText(chestOf(f), '¡Todo lo ve!', '#ffd91a', 24),
+      steps: [{ at: .4, fn: () => {
+        const dur = o.dur || 7; verityGo(f, () => new V3(f.pos.x, f.pos.y + 8, f.pos.z), dur * .6, 3.2, 'open'); screenFlash(.3); sfx('ult', f.pos);
+        for (const g of enemiesOf(f)) { g.seen = dur; g.seenBy = f; popText(chestOf(g), 'OBSERVADO', '#ffd91a', 16); burst(chestOf(g), 10, '#ffd91a', 5, .16, .4, 0); }
+      } }],
+    });
+  });
+})();
 
 /* ===== personajes/sebolla/Skills/Code/Paliza de Verity/sebBrawlA.js ===== */
 /* Habilidad: Paliza de Verity  ·  personaje: sebolla  ·  movimiento: sebBrawlA
@@ -9476,69 +12021,6 @@ CF.coreografia('redKick', function () {
   };
 });
 
-/* ===== personajes/gato/Skills/Animation/Cadena Mágica/gatoChain.coreografia.js ===== */
-/* Coreografía (cinemática) · personaje: gato · habilidad: Cadena Mágica · id: gatoChain
-   Línea de tiempo de la escena: att = pose del atacante, vic = pose de la víctima, ev = eventos (golpes, efectos), shots = cámara.
-   Puedes usar cualquier función del juego (applyHit, sfx, ...) dentro de los eventos. */
-// hechizo que lo atrae, lo frena a un palmo, le da un golpecito en la frente y lo hace estallar
-CF.coreografia('gatoChain', function () {
-  return {
-    dur: 2.8, pull: 1, attClip: 'cine_cadena', vicClip: 'cine_vic_cadena',
-    att: [[.1, 'magicPalm'], [.55, 'magicPalm'], [.8, 'bow'], [1.2, 'bow'], [1.4, 'point'], [1.6, 'point'], [1.75, 'elegant'], [2.6, 'gatoHero']],
-    vic: [[.1, 'vFloat'], [.6, 'vFrozenStand'], [1.4, 'vFrozenStand'], [1.6, 'vStagger'], [1.95, 'vShock1'], [2.1, 'vLaunch']],
-    apos: [[0, 0, 0, 0, 0], [1.75, 0, 0, 0, 0], [2.0, 0, 0, -.4, 3.14]],
-    vpos: [[.55, 0, .6, 1.0, 0], [1.4, 0, .5, 1.0, 0], [1.6, 0, .1, 1.2, 0], [1.95, 0, 0, 1.4, 0]],
-    ev: [
-      { t: .05, fx: 'magic', hit: 2 },
-      { t: .6, text: 'Shh...', who: 'att' },
-      { t: 1.4, fx: 'ring', at: 'vic', r: 1.2, face: 1 },
-      { t: 1.6, hit: 1, sfx: 'block' },
-      { t: 1.75, eyes: 1 },
-      { t: 1.95, fx: 'charge' },
-      { t: 2.1, rel: { dmg: 9, kb: 20, up: 6, rag: 2.2 }, fx: 'boom', r: 2.2, slow: .3 },
-      { t: .3, fx: 'ring', at: 'vic', r: 1.6 },
-      { t: 1.2, text: 'Quietito...', who: 'att' },
-      { t: 1.58, fx: 'impact', imp: 1 },
-      { t: 2.0, fx: 'charge', at: 'vic' },
-      { t: 2.6, text: 'Qué desastre.', who: 'att' },
-    ],
-    shots: [[0, 'follow'], [.6, 'two', { fov: 50 }], [1.25, 'faceV', { fov: 36 }], [1.55, 'faceA', { s: -1, fov: 34 }], [1.95, 'otsV', { fov: 44 }], [2.15, 'wide'], [2.55, 'hero', { s: -1 }]],
-  };
-});
-
-/* ===== personajes/gato/Skills/Animation/Truco Final/gatoTrick.coreografia.js ===== */
-/* Coreografía (cinemática) · personaje: gato · habilidad: Truco Final · id: gatoTrick
-   Línea de tiempo de la escena: att = pose del atacante, vic = pose de la víctima, ev = eventos (golpes, efectos), shots = cámara.
-   Puedes usar cualquier función del juego (applyHit, sfx, ...) dentro de los eventos. */
-// reverencia burlona, lo levanta con el cetro, lo da vuelta en el aire y una copia lo remata desde abajo
-CF.coreografia('gatoTrick', function () {
-  return {
-    dur: 3.4, attClip: 'cine_truco', vicClip: 'cine_vic_truco',
-    att: [[.15, 'bow'], [.6, 'bow'], [.9, 'magicPalm'], [1.3, 'castUp'], [1.75, 'scepterW'], [2.05, 'point'], [2.4, 'scepterSmash'], [2.8, 'aTaunt'], [3.3, 'gatoHero']],
-    vic: [[.2, 'vConfused'], [.9, 'vFloat'], [1.3, 'vUpside'], [1.75, 'vUpside'], [2.4, 'vLaunch'], [2.8, 'vBack']],
-    apos: [[0, 0, 0, 0, 0], [.6, 0, 0, -.3, 0], [.9, 0, 0, 0, 0]],
-    vpos: [[0, 0, 0, 1.3, 0], [.6, 0, 0, 1.5, 0], [1.3, 0, 2.2, 1.8, 3.14], [1.75, 0, 2.6, 1.9, 6.28], [2.05, 0, 2.4, 1.9, 6.6], [2.45, 0, 4.2, 2.5, 6.6], [2.8, 0, 5.5, 3.2, 7]],
-    ev: [
-      { t: .2, text: '¿Una reverencia?', who: 'att' },
-      { t: .9, fx: 'magic', hit: 2 },
-      { t: 1.35, fx: 'ring', r: 2.5, hit: 2 },
-      { t: 1.75, fx: 'magic' },
-      { t: 2.05, fx: 'clone', a: 1.57 },
-      { t: 2.3, fx: 'copies' },
-      { t: 2.45, rel: { dmg: 10, kb: 6, up: 14, rag: 2.4 }, fx: 'xcut', slow: .35 },
-      { t: 2.5, fx: 'flash', op: .4 },
-      { t: 2.8, text: 'Todo era un truco.', who: 'att' },
-      { t: .15, fx: 'ring', at: 'att', r: 2, face: 1 },
-      { t: 1.15, fx: 'charge', at: 'vic', sfx: 'tp' },
-      { t: 1.5, twirl: [1, .6] },
-      { t: 1.7, fx: 'line', at: 'vic' },
-      { t: 2.25, fx: 'charge', at: 'att' },
-      { t: 2.6, fx: 'ring', at: 'ground', r: 3, big: 1 },
-    ],
-    shots: [[0, 'hero', { s: -1, fov: 50 }], [.55, 'faceA', { fov: 38 }], [.95, 'lowV', { fov: 54 }], [1.45, 'orbit', { r: 4.2, h: 1.5, spd: -2.2, fov: 50 }], [2.0, 'faceV', { fov: 38 }], [2.28, 'up', { fov: 56 }], [2.5, 'wide'], [2.8, 'faceA', { s: -1, fov: 36 }], [3.2, 'hero']],
-  };
-});
-
 /* ===== personajes/gato/Skills/Animation/_sin_habilidad/gatoCopies.coreografia.js ===== */
 /* Coreografía (cinemática) · personaje: gato · habilidad: (sin habilidad asignada) · id: gatoCopies
    Línea de tiempo de la escena: att = pose del atacante, vic = pose de la víctima, ev = eventos (golpes, efectos), shots = cámara.
@@ -9570,6 +12052,69 @@ CF.coreografia('gatoCopies', function () {
       { t: 2.6, text: '¡Era yo!', who: 'att' },
     ],
     shots: [[0, 'two', { fov: 52 }], [.3, 'top'], [.8, 'orbit', { r: 5, spd: 3.4 }], [1.35, 'lowV', { s: -1, fov: 54 }], [1.8, 'ots', { fov: 42 }], [2.15, 'faceA', { fov: 40 }], [2.6, 'hero', { s: -1 }]],
+  };
+});
+
+/* ===== personajes/gato/Skills/_sin_usar/Cadena Mágica/Animation/gatoChain.coreografia.js ===== */
+/* Coreografía (cinemática) · personaje: gato · habilidad: Cadena Mágica · id: gatoChain
+   Línea de tiempo de la escena: att = pose del atacante, vic = pose de la víctima, ev = eventos (golpes, efectos), shots = cámara.
+   Puedes usar cualquier función del juego (applyHit, sfx, ...) dentro de los eventos. */
+// hechizo que lo atrae, lo frena a un palmo, le da un golpecito en la frente y lo hace estallar
+CF.coreografia('gatoChain', function () {
+  return {
+    dur: 2.8, pull: 1, attClip: 'cine_cadena', vicClip: 'cine_vic_cadena',
+    att: [[.1, 'magicPalm'], [.55, 'magicPalm'], [.8, 'bow'], [1.2, 'bow'], [1.4, 'point'], [1.6, 'point'], [1.75, 'elegant'], [2.6, 'gatoHero']],
+    vic: [[.1, 'vFloat'], [.6, 'vFrozenStand'], [1.4, 'vFrozenStand'], [1.6, 'vStagger'], [1.95, 'vShock1'], [2.1, 'vLaunch']],
+    apos: [[0, 0, 0, 0, 0], [1.75, 0, 0, 0, 0], [2.0, 0, 0, -.4, 3.14]],
+    vpos: [[.55, 0, .6, 1.0, 0], [1.4, 0, .5, 1.0, 0], [1.6, 0, .1, 1.2, 0], [1.95, 0, 0, 1.4, 0]],
+    ev: [
+      { t: .05, fx: 'magic', hit: 2 },
+      { t: .6, text: 'Shh...', who: 'att' },
+      { t: 1.4, fx: 'ring', at: 'vic', r: 1.2, face: 1 },
+      { t: 1.6, hit: 1, sfx: 'block' },
+      { t: 1.75, eyes: 1 },
+      { t: 1.95, fx: 'charge' },
+      { t: 2.1, rel: { dmg: 9, kb: 20, up: 6, rag: 2.2 }, fx: 'boom', r: 2.2, slow: .3 },
+      { t: .3, fx: 'ring', at: 'vic', r: 1.6 },
+      { t: 1.2, text: 'Quietito...', who: 'att' },
+      { t: 1.58, fx: 'impact', imp: 1 },
+      { t: 2.0, fx: 'charge', at: 'vic' },
+      { t: 2.6, text: 'Qué desastre.', who: 'att' },
+    ],
+    shots: [[0, 'follow'], [.6, 'two', { fov: 50 }], [1.25, 'faceV', { fov: 36 }], [1.55, 'faceA', { s: -1, fov: 34 }], [1.95, 'otsV', { fov: 44 }], [2.15, 'wide'], [2.55, 'hero', { s: -1 }]],
+  };
+});
+
+/* ===== personajes/gato/Skills/_sin_usar/Truco Final/Animation/gatoTrick.coreografia.js ===== */
+/* Coreografía (cinemática) · personaje: gato · habilidad: Truco Final · id: gatoTrick
+   Línea de tiempo de la escena: att = pose del atacante, vic = pose de la víctima, ev = eventos (golpes, efectos), shots = cámara.
+   Puedes usar cualquier función del juego (applyHit, sfx, ...) dentro de los eventos. */
+// reverencia burlona, lo levanta con el cetro, lo da vuelta en el aire y una copia lo remata desde abajo
+CF.coreografia('gatoTrick', function () {
+  return {
+    dur: 3.4, attClip: 'cine_truco', vicClip: 'cine_vic_truco',
+    att: [[.15, 'bow'], [.6, 'bow'], [.9, 'magicPalm'], [1.3, 'castUp'], [1.75, 'scepterW'], [2.05, 'point'], [2.4, 'scepterSmash'], [2.8, 'aTaunt'], [3.3, 'gatoHero']],
+    vic: [[.2, 'vConfused'], [.9, 'vFloat'], [1.3, 'vUpside'], [1.75, 'vUpside'], [2.4, 'vLaunch'], [2.8, 'vBack']],
+    apos: [[0, 0, 0, 0, 0], [.6, 0, 0, -.3, 0], [.9, 0, 0, 0, 0]],
+    vpos: [[0, 0, 0, 1.3, 0], [.6, 0, 0, 1.5, 0], [1.3, 0, 2.2, 1.8, 3.14], [1.75, 0, 2.6, 1.9, 6.28], [2.05, 0, 2.4, 1.9, 6.6], [2.45, 0, 4.2, 2.5, 6.6], [2.8, 0, 5.5, 3.2, 7]],
+    ev: [
+      { t: .2, text: '¿Una reverencia?', who: 'att' },
+      { t: .9, fx: 'magic', hit: 2 },
+      { t: 1.35, fx: 'ring', r: 2.5, hit: 2 },
+      { t: 1.75, fx: 'magic' },
+      { t: 2.05, fx: 'clone', a: 1.57 },
+      { t: 2.3, fx: 'copies' },
+      { t: 2.45, rel: { dmg: 10, kb: 6, up: 14, rag: 2.4 }, fx: 'xcut', slow: .35 },
+      { t: 2.5, fx: 'flash', op: .4 },
+      { t: 2.8, text: 'Todo era un truco.', who: 'att' },
+      { t: .15, fx: 'ring', at: 'att', r: 2, face: 1 },
+      { t: 1.15, fx: 'charge', at: 'vic', sfx: 'tp' },
+      { t: 1.5, twirl: [1, .6] },
+      { t: 1.7, fx: 'line', at: 'vic' },
+      { t: 2.25, fx: 'charge', at: 'att' },
+      { t: 2.6, fx: 'ring', at: 'ground', r: 3, big: 1 },
+    ],
+    shots: [[0, 'hero', { s: -1, fov: 50 }], [.55, 'faceA', { fov: 38 }], [.95, 'lowV', { fov: 54 }], [1.45, 'orbit', { r: 4.2, h: 1.5, spd: -2.2, fov: 50 }], [2.0, 'faceV', { fov: 38 }], [2.28, 'up', { fov: 56 }], [2.5, 'wide'], [2.8, 'faceA', { s: -1, fov: 36 }], [3.2, 'hero']],
   };
 });
 

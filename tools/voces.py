@@ -40,6 +40,7 @@ def sound_dir_for(cid, ev):
 CHARS = {'javi': 'javi', 'javicubito': 'javi', 'redbird': 'redbird', 'sobrecargador': 'redbird', 'gato': 'gato', 'elgatopro300': 'gato', 'elgatopro': 'gato', 'gatopro': 'gato',
          'sekza': 'sekza', 'rocket': 'rocket', 'ukyo': 'ukyo', 'itzukyo': 'ukyo', 'itsukio': 'ukyo', 'itsukyo': 'ukyo', 'sebolla': 'sebolla', 'seb0lla': 'sebolla',
          'randi': 'randi', 'elrandi': 'randi', 'capitan': 'capitan', 'capitanperu': 'capitan', 'jesuluto': 'jesuluto', 'mattux': 'mattux', 'kaiza': 'kaiza', 'nyx': 'nyx',
+         'frann': 'frann', 'soyfrann': 'frann', 'berpol': 'berpol', 'soru': 'soru', 'sorusan': 'soru', 'sunn': 'sunn',
          'volt': 'volt', 'brasa': 'brasa', 'yuki': 'yuki', 'titan': 'titan'}
 # texto del evento (sin tildes ni números) -> nombre del archivo
 EVENTS = {'activar la ulti': 'activar_ulti', 'activar ulti': 'activar_ulti', 'activar la ult': 'activar_ulti', 'activar ult': 'activar_ulti', 'consegir ult': 'ulti_lista', 'conseguir ult': 'ulti_lista', 'consegir ulti': 'ulti_lista', 'conseguir ulti': 'ulti_lista', 'ulti lista': 'ulti_lista',

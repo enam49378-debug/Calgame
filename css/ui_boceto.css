@@ -1,0 +1,1346 @@
+/* ==========================================================================
+   CalFight · Tema "Boceto" (estilo dibujo)
+   Inspirado en la referencia del usuario: fondos carbón con stickers tenues, UN color fuerte (el del personaje),
+   bandas de color con texto fino y espaciado, íconos dibujados a mano, triángulo de color en la esquina,
+   barridos diagonales y un HUD chiquito abajo que no estorba.
+   Todo va detrás de CF_BETA (body.cf-beta). La versión táctil (body.touch-play) conserva su HUD propio.
+   Los íconos dibujados, los stickers y las transiciones los arma js/ui/transiciones.js.
+   ========================================================================== */
+body.cf-beta {
+  --bk-acc: #ffd21e;            /* color del personaje elegido (lo pone transiciones.js) */
+  --bk-ink: #f3f1ec;            /* blanco papel */
+  --bk-coal: #1f2025;           /* carbón */
+  --bk-coal2: #2a2b31;
+  --bk-line: rgba(243, 241, 236, .14);
+  --bk-thin: 300 13px/1.2 var(--body, 'Chakra Petch', sans-serif);
+  --bk-ease: cubic-bezier(.2, .9, .2, 1);
+  --bk-stickers: none;          /* patrón de stickers (SVG generado en JS) */
+}
+
+/* ---------- piezas comunes ---------- */
+@keyframes bkEntra { from { opacity: 0; translate: 0 16px; } to { opacity: 1; translate: 0 0; } }
+@keyframes bkIzq { from { opacity: 0; translate: -28px 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes bkDer { from { opacity: 0; translate: 28px 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes bkBanda { from { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); } to { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); } }
+@keyframes bkLetras { from { letter-spacing: .05em; opacity: 0; } to { letter-spacing: .34em; opacity: 1; } }
+@keyframes bkEsquina { from { transform: translate(100%, 100%); } to { transform: none; } }
+@keyframes bkPop { 0% { transform: scale(1); } 45% { transform: scale(1.18) rotate(-3deg); } 100% { transform: scale(1); } }
+@keyframes bkLate { 0%, 100% { filter: drop-shadow(0 0 0 transparent); } 50% { filter: drop-shadow(0 0 9px var(--bk-acc)); } }
+@keyframes bkTiembla { 0%, 100% { transform: rotate(-1deg); } 50% { transform: rotate(1deg); } }
+
+/* ícono dibujado (SVG en línea blanca con trazo tembloroso) */
+.bk-ico { width: 100%; height: 100%; display: block; overflow: visible; }
+.bk-ico * { fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+.bk-ico .rel { fill: currentColor; stroke: none; }
+.bk-ico .acc { stroke: var(--bk-acc); }
+.bk-ico .accf { fill: var(--bk-acc); stroke: none; }
+
+/* =====================================================================
+   HUD DE PELEA: chiquito, abajo y ordenado
+   ===================================================================== */
+body.cf-beta #hud { --bk-acc: var(--c, #ffd21e); }
+
+/* arriba a la izquierda: solo texto chico, sin cajas */
+body.cf-beta:not(.touch-play) #topl { gap: 2px 12px; top: 10px; left: 14px; opacity: .78; transition: opacity .2s; }
+body.cf-beta:not(.touch-play) #topl:hover { opacity: 1; }
+body.cf-beta:not(.touch-play) #topl .chip {
+  background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important;
+  padding: 3px 0 !important; font: 400 10.5px var(--body) !important; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--bk-ink) !important; text-shadow: 0 1px 3px rgba(0, 0, 0, .8);
+}
+body.cf-beta:not(.touch-play) #topl .chip b { color: var(--bk-acc) !important; font-weight: 800; }
+body.cf-beta:not(.touch-play) #topl .chip svg { width: 13px; height: 13px; }
+body.cf-beta:not(.touch-play) #topl button.chip:hover { color: var(--bk-acc) !important; }
+
+/* dock: habilidades + barra del despertar, centrados y bajos */
+body.cf-beta:not(.touch-play) #bg-dock { bottom: 10px; gap: 3px; }
+body.cf-beta:not(.touch-play) #hud:not(.hidden) #bg-dock { animation: bkEntra .5s var(--bk-ease) both .1s; }
+body.cf-beta:not(.touch-play) #skills { gap: 9px; align-items: flex-end; margin-bottom: 30px; }
+body.cf-beta:not(.touch-play) #skills .slot {
+  width: 44px; height: 44px; border: 0; border-radius: 6px; overflow: visible; justify-content: center;
+  background: rgba(48, 49, 56, .88); box-shadow: inset 0 0 0 1px rgba(243, 241, 236, .12), 0 4px 10px rgba(0, 0, 0, .35);
+  transition: transform .22s var(--bk-ease), background .22s;
+}
+body.cf-beta:not(.touch-play) #skills .slot .cd { border-radius: 6px; background: rgba(0, 0, 0, .6); z-index: 1; }
+body.cf-beta:not(.touch-play) #skills .slot .bk-i { position: absolute; inset: 8px; color: var(--bk-ink); pointer-events: none; z-index: 0; }
+body.cf-beta:not(.touch-play) #skills .slot .key {
+  position: absolute; left: -2px; bottom: -3px; top: auto; z-index: 3; font: 800 10px var(--body);
+  color: var(--bk-ink); text-shadow: 0 1px 2px #000;
+}
+body.cf-beta:not(.touch-play) #skills .slot .sn {
+  position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%); width: 60px; white-space: normal;
+  font: 600 7.5px/1.05 var(--body); letter-spacing: .02em; color: var(--bk-ink); text-shadow: 0 1px 2px #000; opacity: .85;
+}
+body.cf-beta:not(.touch-play) #skills .slot .ct { z-index: 2; font: 800 15px var(--body); }
+body.cf-beta:not(.touch-play) #skills .slot:has(.ct:not(:empty)) .bk-i { opacity: .25; }
+body.cf-beta:not(.touch-play) #skills .slot.bk-listo { animation: bkPop .34s var(--bk-ease); }
+/* el despertar al centro, un poco más grande y "pentágono" como sello */
+body.cf-beta:not(.touch-play) #skills .slot.ult { order: 3; width: 52px; height: 52px; margin: 0 5px 3px; border: 0; background: rgba(31, 32, 37, .9); }
+body.cf-beta:not(.touch-play) #skills .slot.ult .bk-i { inset: 9px; }
+body.cf-beta:not(.touch-play) #skills .slot.ult .key { color: var(--bk-acc); }
+body.cf-beta:not(.touch-play) #skills .slot.ult .sn { font-size: 8.5px; font-weight: 800; }
+body.cf-beta:not(.touch-play) #skills .slot.ult.ready { background: var(--bk-acc); box-shadow: 0 0 18px color-mix(in srgb, var(--bk-acc) 60%, transparent); }
+body.cf-beta:not(.touch-play) #skills .slot.ult.ready .bk-i { color: #111; animation: bkTiembla .5s ease-in-out infinite; }
+body.cf-beta:not(.touch-play) #skills .slot:nth-child(1) { order: 1; }
+body.cf-beta:not(.touch-play) #skills .slot:nth-child(2) { order: 2; }
+body.cf-beta:not(.touch-play) #skills .slot:nth-child(3) { order: 4; }
+body.cf-beta:not(.touch-play) #skills .slot:nth-child(4) { order: 5; }
+body.cf-beta:not(.touch-play) #skills.awk .slot:not(.ult) { background: color-mix(in srgb, var(--bk-acc) 30%, rgba(31, 32, 37, .9)); }
+body.cf-beta:not(.touch-play) #skills::before, body.cf-beta:not(.touch-play) #skills::after { display: none; }
+
+/* barra fina con corchetes en las puntas y el número encima, el nombre debajo (como "94 / FLOW") */
+body.cf-beta:not(.touch-play) #ultwrap {
+  order: 10; position: relative; width: min(300px, 46vw); height: 6px; border: 0; border-radius: 0; overflow: visible;
+  background: rgba(243, 241, 236, .14); box-shadow: none; margin-top: 2px;
+}
+body.cf-beta:not(.touch-play) #ultwrap::before, body.cf-beta:not(.touch-play) #ultwrap::after {
+  content: ""; position: absolute; top: -4px; bottom: -4px; width: 7px; border: 2px solid var(--bk-acc);
+}
+body.cf-beta:not(.touch-play) #ultwrap::before { left: -10px; border-right: 0; }
+body.cf-beta:not(.touch-play) #ultwrap::after { right: -10px; border-left: 0; }
+body.cf-beta:not(.touch-play) #ultwrap #ultbar { background: var(--bk-acc); box-shadow: 0 0 10px var(--bk-acc); transition: width .25s var(--bk-ease); height: 100%; }
+body.cf-beta:not(.touch-play) #ultwrap span {
+  position: absolute; left: 0; right: 0; top: -15px; text-align: center; font: 800 10px var(--body); color: var(--bk-ink); text-shadow: 0 1px 3px #000; opacity: 1;
+}
+body.cf-beta:not(.touch-play) #bg-ult-head { order: 11; margin-top: 3px; }
+body.cf-beta:not(.touch-play) #ulttitle { font: 300 9px var(--body) !important; letter-spacing: .38em !important; text-transform: uppercase; color: var(--bk-ink) !important; font-style: normal !important; opacity: .9; }
+
+/* vida: nombre fino y barra con corchete */
+body.cf-beta:not(.touch-play) #vitals {
+  background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; bottom: 16px; left: 18px; width: min(230px, 30vw);
+}
+body.cf-beta:not(.touch-play) #hud:not(.hidden) #vitals { animation: bkIzq .5s var(--bk-ease) both .15s; }
+body.cf-beta:not(.touch-play) #vitals #hface { width: 30px !important; height: 30px !important; border: 2px solid var(--bk-ink) !important; border-radius: 4px; }
+body.cf-beta:not(.touch-play) #vitals #pname { font: 700 11px var(--body) !important; letter-spacing: .14em; text-transform: uppercase; text-shadow: 0 1px 3px #000; }
+body.cf-beta:not(.touch-play) #vitals #pname small { font-weight: 300; letter-spacing: .05em; opacity: .75; text-transform: none; }
+body.cf-beta:not(.touch-play) #vitals .bar.hp {
+  height: 6px !important; border: 0 !important; border-radius: 0 !important; background: rgba(243, 241, 236, .14) !important; overflow: visible; position: relative; margin-top: 4px;
+}
+body.cf-beta:not(.touch-play) #vitals .bar.hp::after { content: ""; position: absolute; right: -7px; top: -4px; bottom: -4px; width: 5px; border: 2px solid var(--bk-ink); border-left: 0; }
+body.cf-beta:not(.touch-play) #vitals #hptxt { font: 800 9px var(--body) !important; position: absolute !important; top: -15px !important; right: 12px !important; left: auto !important; bottom: auto !important; transform: none !important; text-shadow: 0 1px 2px #000; }
+
+/* controles a la derecha: lista fina como en la referencia, sin cajas */
+body.cf-beta:not(.touch-play) #bg-cd-hud { right: 16px !important; bottom: 14px !important; gap: 2px !important; opacity: .9; }
+body.cf-beta:not(.touch-play) #hud:not(.hidden) #bg-cd-hud { animation: bkDer .5s var(--bk-ease) both .2s; }
+body.cf-beta:not(.touch-play) #bg-cd-hud > div { gap: 2px !important; }
+body.cf-beta:not(.touch-play) #bg-cd-hud > div:last-child { flex-direction: column !important; align-items: flex-end !important; }
+body.cf-beta:not(.touch-play) #bg-cd-hud > div:first-child [data-k] {
+  background: none !important; border: 0 !important; padding: 0 !important; font: 300 8.5px var(--body) !important; letter-spacing: .2em !important; color: var(--bk-ink) !important;
+}
+body.cf-beta:not(.touch-play) #bg-cd-hud > div:first-child [data-k="combat"] { color: var(--bk-acc) !important; }
+body.cf-beta:not(.touch-play) #bg-cd-hud > div:last-child [data-k] {
+  display: flex !important; flex-direction: row-reverse; align-items: center; gap: 6px; min-width: 0 !important;
+  padding: 0 !important; background: none !important; border: 0 !important; backdrop-filter: none !important; box-shadow: none !important;
+}
+body.cf-beta:not(.touch-play) #bg-cd-hud [data-k] .bgk { font: 400 10px var(--body) !important; letter-spacing: .1em !important; color: var(--bk-ink) !important; text-shadow: 0 1px 3px #000 !important; text-transform: uppercase; }
+body.cf-beta:not(.touch-play) #bg-cd-hud [data-k] .bgt {
+  font: 800 7px var(--body) !important; letter-spacing: .08em !important; padding: 1px 4px !important; border-radius: 2px; min-width: 26px; text-align: center;
+  background: var(--bk-acc) !important; color: #111 !important;
+}
+body.cf-beta:not(.touch-play) #bg-cd-hud [data-k] .bgf { display: none !important; }
+
+/* contador de golpes más limpio */
+body.cf-beta:not(.touch-play) #combo #combon { font-style: italic; text-shadow: 3px 3px 0 var(--bk-acc), 0 2px 8px #000; }
+body.cf-beta:not(.touch-play) #combo #combolbl { font: 300 10px var(--body); letter-spacing: .38em; }
+
+/* avisos del HUD como banda de color con texto fino */
+body.cf-beta:not(.touch-play) #banner:not(:empty) {
+  background: var(--bk-acc); color: #111; padding: 6px 34px; font: 300 22px var(--body) !important; letter-spacing: .34em; text-transform: uppercase;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); animation: bkBanda .4s var(--bk-ease) both; text-shadow: none;
+}
+
+/* =====================================================================
+   MENÚ DE PERSONAJES
+   ===================================================================== */
+body.cf-beta #menu { grid-template-columns: minmax(320px, 1fr) minmax(380px, 600px) 18px; }
+/* fondo: carbón con stickers tenues y una franja diagonal de color detrás del personaje */
+body.cf-beta #menu::before {
+  background:
+    linear-gradient(90deg, rgba(31, 32, 37, .92) 0%, rgba(31, 32, 37, .35) 38%, rgba(31, 32, 37, .55) 62%, rgba(31, 32, 37, .96) 100%),
+    var(--bk-stickers) !important;
+  background-size: auto, 520px 520px !important;
+}
+body.cf-beta #menu::after {
+  inset: auto !important; left: -16vw; top: -10vh; width: 24vw; height: 130vh; animation: bkFranja .8s var(--bk-ease) both !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bk-acc) 85%, transparent), color-mix(in srgb, var(--bk-acc) 35%, transparent)) !important;
+  transform: skewX(-18deg); opacity: .5;
+}
+@keyframes bkFranja { from { transform: skewX(-18deg) translateX(-60%); opacity: 0; } to { transform: skewX(-18deg); opacity: .5; } }
+body.cf-beta #zzz-film { display: none !important; }
+
+/* barra de arriba: texto fino, sin cajas */
+body.cf-beta #menu .mtop { animation: bkEntra .45s var(--bk-ease) both; }
+body.cf-beta #menu .mtop button, body.cf-beta #menu .mtop .tabs button {
+  background: none !important; border: 0 !important; box-shadow: none !important; clip-path: none !important; transform: none !important;
+  font: 400 11px var(--body) !important; letter-spacing: .22em !important; text-transform: uppercase; color: var(--bk-ink) !important; padding: 8px 10px !important; position: relative;
+}
+body.cf-beta #menu .mtop button:hover { color: var(--bk-acc) !important; }
+body.cf-beta #menu .mtop .tabs button.on { font-weight: 800 !important; color: var(--bk-ink) !important; }
+body.cf-beta #menu .mtop .tabs button.on::after {
+  content: ""; position: absolute; left: 8px; right: 8px; bottom: 1px; height: 4px; background: var(--bk-acc);
+  clip-path: polygon(0 40%, 30% 0, 60% 50%, 100% 10%, 100% 70%, 62% 100%, 28% 55%, 0 100%); animation: bkBanda .3s var(--bk-ease) both;
+}
+body.cf-beta #menu .mtop .logo img { filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .5)); }
+
+/* tarjetas: ladrillos grises inclinados sobre una plataforma de alambre */
+body.cf-beta #zzz-right { position: relative; padding-bottom: 150px; }
+body.cf-beta #zzz-right::before {
+  content: ""; position: absolute; left: -4%; right: 0; top: 40px; height: 300px; pointer-events: none; opacity: .32; z-index: -1;
+  background: var(--bk-alambre, none) center / contain no-repeat;
+}
+body.cf-beta #roster .rc {
+  border: 0 !important; border-radius: 2px !important; background: linear-gradient(160deg, #46474e, #2c2d33) !important;
+  filter: grayscale(.35) brightness(.86) !important; box-shadow: 0 6px 0 rgba(0, 0, 0, .35) !important;
+}
+body.cf-beta #roster .rc::after { background: linear-gradient(0deg, rgba(20, 21, 25, .92), transparent 60%) !important; }
+body.cf-beta #roster .rc .rn { font: 800 11px var(--body) !important; letter-spacing: .12em !important; text-shadow: none !important; }
+body.cf-beta #roster .rc .rl { background: none !important; font: 300 9px var(--body) !important; letter-spacing: .1em; }
+body.cf-beta #roster .rc .rk { background: var(--bk-ink) !important; color: #111 !important; clip-path: polygon(50% 0, 100% 38%, 82% 100%, 18% 100%, 0 38%) !important; }
+body.cf-beta #roster .rc:hover { filter: none !important; }
+body.cf-beta #roster .rc.sel {
+  filter: none !important; background: linear-gradient(160deg, color-mix(in srgb, var(--rcc) 45%, #3a3b42), #24252b) !important;
+  box-shadow: 0 0 0 3px var(--bk-acc), 0 0 0 6px #111, 0 10px 0 rgba(0, 0, 0, .35) !important;
+}
+body.cf-beta #roster .rc.sel::before { background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .3), transparent) !important; }
+body.cf-beta #zzz-roster-head button, body.cf-beta .zzz-filters button {
+  background: none !important; border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0 !important; transform: none !important;
+  font: 400 10px var(--body) !important; letter-spacing: .2em !important; color: var(--bk-ink) !important; clip-path: none !important; box-shadow: none !important;
+}
+body.cf-beta .zzz-filters button.on, body.cf-beta .zzz-filters button[aria-pressed="true"] { border-bottom-color: var(--bk-acc) !important; font-weight: 800 !important; }
+body.cf-beta #zzz-rcount { font: 300 10px var(--body) !important; letter-spacing: .3em; }
+
+/* nombre gigante abajo a la izquierda con sello pentágono */
+body.cf-beta #cname {
+  font: italic 900 clamp(44px, 6.4vw, 92px)/.9 var(--display) !important; letter-spacing: -.01em !important; color: var(--bk-ink) !important;
+  text-shadow: 4px 4px 0 rgba(0, 0, 0, .55) !important; -webkit-text-stroke: 0 !important; animation: bkIzq .5s var(--bk-ease) both;
+}
+body.cf-beta #ctitle { font: 300 12px var(--body) !important; letter-spacing: .42em !important; text-transform: uppercase; color: var(--bk-ink) !important; opacity: .85; }
+body.cf-beta #crole { background: var(--bk-acc) !important; color: #111 !important; font: 800 9px var(--body) !important; letter-spacing: .16em !important; border-radius: 1px !important; clip-path: none !important; }
+body.cf-beta #crank { clip-path: polygon(50% 0, 100% 38%, 82% 100%, 18% 100%, 0 38%) !important; background: var(--bk-acc) !important; color: #111 !important; border-radius: 0 !important; }
+body.cf-beta #zzz-roster-pills button, body.cf-beta #zzz-bottom-tabs button, body.cf-beta .zzz-stage-tools > * {
+  background: rgba(31, 32, 37, .6) !important; border: 0 !important; border-left: 3px solid var(--bk-acc) !important; border-radius: 0 !important;
+  font: 400 10px var(--body) !important; letter-spacing: .18em !important; color: var(--bk-ink) !important; transform: none !important; clip-path: none !important; box-shadow: none !important;
+}
+body.cf-beta #zzz-roster-pills button.on, body.cf-beta #zzz-bottom-tabs button.on { background: var(--bk-acc) !important; color: #111 !important; font-weight: 800 !important; }
+
+/* tarjetas de los paneles (Base, Habilidades, Skin): carbón con banda de color de título */
+body.cf-beta #menu .zzz-panel-card {
+  background: rgba(31, 32, 37, .9) !important; border: 0 !important; border-radius: 0 !important; box-shadow: 0 8px 0 rgba(0, 0, 0, .3) !important;
+  position: relative; animation: bkEntra .45s var(--bk-ease) both;
+}
+body.cf-beta #menu .zzz-panel-card h3, body.cf-beta #menu .zzz-panel-card .zzz-card-h, body.cf-beta #menu .zzz-panel-card > header {
+  font: 300 13px var(--body) !important; letter-spacing: .32em !important; text-transform: uppercase; color: #111 !important;
+  background: var(--bk-acc) !important; margin: -2px -2px 12px !important; padding: 6px 12px !important; clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  animation: bkBanda .4s var(--bk-ease) both .1s; border: 0 !important; text-shadow: none !important;
+}
+body.cf-beta #menu .zzz-panel-card:nth-child(2) { animation-delay: .06s; }
+body.cf-beta #menu .zzz-panel-card:nth-child(3) { animation-delay: .12s; }
+body.cf-beta #menu .zzz-panel-card:nth-child(4) { animation-delay: .18s; }
+body.cf-beta #menu .btn, body.cf-beta #menu .seg3 button, body.cf-beta #menu .seg2 button {
+  border-radius: 0 !important; border: 1px solid var(--bk-line) !important; background: rgba(243, 241, 236, .06) !important; color: var(--bk-ink) !important;
+  font: 700 10px var(--body) !important; letter-spacing: .14em !important; text-transform: uppercase; transition: background .18s, color .18s, transform .18s var(--bk-ease);
+}
+body.cf-beta #menu .btn:hover, body.cf-beta #menu .seg3 button:hover { background: rgba(243, 241, 236, .14) !important; }
+body.cf-beta #menu .seg3 button.on, body.cf-beta #menu .seg2 button.on { background: var(--bk-acc) !important; color: #111 !important; border-color: var(--bk-acc) !important; }
+body.cf-beta #menu.bk-tab .mpanel:not(.hidden) { animation: bkDer .38s var(--bk-ease) both; }
+
+/* PELEAR: triángulo de color en la esquina, como el "OK" de la referencia */
+html body.cf-beta #menu #play {
+  position: fixed !important; right: 0 !important; bottom: 0 !important; left: auto !important; top: auto !important;
+  width: clamp(190px, 19vw, 300px) !important; height: clamp(140px, 24vh, 230px) !important; margin: 0 !important; padding: 0 22px 18px 0 !important;
+  writing-mode: horizontal-tb !important; display: flex !important; align-items: flex-end !important; justify-content: flex-end !important;
+  clip-path: polygon(100% 0, 100% 100%, 0 100%) !important; background: var(--bk-acc) !important; color: #111 !important; border: 0 !important;
+  font: italic 900 clamp(30px, 3.3vw, 50px)/.9 var(--display) !important; letter-spacing: -.01em !important; box-shadow: none !important;
+  animation: bkEsquina .55s var(--bk-ease) both .15s !important; z-index: 6; grid-column: auto !important;
+}
+html body.cf-beta #menu #play::after { content: ""; position: absolute; right: 12px; bottom: 10px; width: 14px; height: 14px; border-right: 3px solid #111; border-bottom: 3px solid #111; opacity: .5; }
+html body.cf-beta #menu #play:hover { filter: brightness(1.12); transform: none !important; padding-bottom: 24px !important; }
+html body.cf-beta #menu #play:active { filter: brightness(.95); }
+
+/* =====================================================================
+   PORTADA
+   ===================================================================== */
+body.cf-beta #title::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(90deg, rgba(31, 32, 37, .78), rgba(31, 32, 37, .15) 45%, transparent 70%), var(--bk-stickers);
+  background-size: auto, 520px 520px; opacity: .9;
+}
+body.cf-beta #title::after {
+  content: ""; position: absolute; right: 0; bottom: 0; width: clamp(160px, 16vw, 260px); height: clamp(110px, 20vh, 200px); z-index: 2; pointer-events: none;
+  background: var(--bk-acc); clip-path: polygon(100% 0, 100% 100%, 0 100%); animation: bkEsquina .6s var(--bk-ease) both .2s;
+}
+body.cf-beta #title:not(.hidden) .tlogo { animation: bkIzq .6s var(--bk-ease) both; }
+body.cf-beta #title #tplay {
+  background: var(--bk-acc) !important; color: #111 !important; border: 0 !important; border-radius: 0 !important; box-shadow: 6px 6px 0 rgba(0, 0, 0, .45) !important;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%) !important;
+  font: 300 clamp(20px, 2.2vw, 30px) var(--body) !important; letter-spacing: .42em !important; text-transform: uppercase; animation: bkBanda .55s var(--bk-ease) both .25s;
+}
+body.cf-beta #title #tplay:hover { letter-spacing: .5em !important; }
+body.cf-beta #title #tscene, body.cf-beta #title #tset, body.cf-beta #title #tamigos, body.cf-beta #title [id^="tm"]:not(#tmodal):not(.tm-box *), body.cf-beta #title .tbtn {
+  background: none !important; border: 0 !important; box-shadow: none !important; clip-path: none !important; border-radius: 0 !important;
+  font: 400 11px var(--body) !important; letter-spacing: .26em !important; color: var(--bk-ink) !important; text-transform: uppercase;
+  border-bottom: 2px solid transparent !important; transition: border-color .2s, color .2s;
+}
+body.cf-beta #title #tscene:hover, body.cf-beta #title #tset:hover { border-bottom-color: var(--bk-acc) !important; }
+
+/* =====================================================================
+   VENTANAS (pausa, opciones, jugar, guía, panel, resultados, abandonar)
+   ===================================================================== */
+body.cf-beta .overlay .obox, body.cf-beta .tm-box, body.cf-beta #book .bk-box {
+  background: var(--bk-coal) !important; background-image: var(--bk-stickers) !important; background-size: 520px 520px !important;
+  border: 0 !important; border-radius: 0 !important; box-shadow: 0 0 0 1px var(--bk-line), 14px 14px 0 rgba(0, 0, 0, .45) !important; position: relative; overflow: hidden;
+}
+body.cf-beta .overlay .obox::after, body.cf-beta .tm-box::after, body.cf-beta #book .bk-box::after {
+  content: ""; position: absolute; right: 0; bottom: 0; width: 90px; height: 70px; background: var(--bk-acc); clip-path: polygon(100% 0, 100% 100%, 0 100%); pointer-events: none;
+}
+body.cf-beta .overlay:not(.hidden) .obox, body.cf-beta #tmodal:not(.hidden) .tm-box, body.cf-beta #leavedlg:not(.hidden) .tm-box, body.cf-beta #book:not(.hidden) .bk-box { animation: bkAbre .45s var(--bk-ease) both; }
+@keyframes bkAbre { from { opacity: 0; transform: translateY(24px) scale(.97); clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); } 40% { opacity: 1; } to { opacity: 1; transform: none; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); } }
+/* títulos: banda de color con texto fino que se abre */
+body.cf-beta .overlay .obox > h2, body.cf-beta .overlay .pause-view > h2, body.cf-beta .tm-box > h2, body.cf-beta #book .bk-head h2 {
+  display: block; background: var(--bk-acc) !important; color: #111 !important; text-shadow: none !important; -webkit-text-stroke: 0 !important;
+  font: 300 clamp(17px, 2vw, 26px) var(--body) !important; letter-spacing: .26em !important; text-transform: uppercase; font-style: normal !important; line-height: 1.2 !important;
+  margin: 0 -40px 14px -40px !important; padding: 8px 40px !important; clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
+  animation: bkBanda .5s var(--bk-ease) both .12s;
+}
+body.cf-beta .overlay .obox > h2::before, body.cf-beta .overlay .pause-view > h2::before, body.cf-beta .tm-box > h2::before { content: "✦ "; font-size: .7em; vertical-align: .15em; }
+/* botones: grandes, inclinados, texto espaciado */
+body.cf-beta .overlay button.big, body.cf-beta .tm-box .tm-go, body.cf-beta .tm-box .tm-sec, body.cf-beta .tm-box .tm-big {
+  border-radius: 0 !important; border: 0 !important; box-shadow: 4px 4px 0 rgba(0, 0, 0, .4) !important; text-shadow: none !important;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); transition: transform .18s var(--bk-ease), background .18s, color .18s !important;
+}
+body.cf-beta .overlay button.big, body.cf-beta .tm-box .tm-go { background: var(--bk-acc) !important; color: #111 !important; font: 800 14px var(--body) !important; letter-spacing: .24em !important; text-transform: uppercase; }
+body.cf-beta .overlay button.big.alt, body.cf-beta .tm-box .tm-sec, body.cf-beta .tm-box .tm-big { background: rgba(243, 241, 236, .08) !important; color: var(--bk-ink) !important; }
+body.cf-beta .tm-box .tm-big b { font: 800 14px var(--body) !important; letter-spacing: .2em !important; }
+body.cf-beta .tm-box .tm-big small { font: 300 11px var(--body) !important; letter-spacing: .04em; opacity: .8; }
+body.cf-beta .overlay button.big:hover, body.cf-beta .tm-box .tm-go:hover, body.cf-beta .tm-box .tm-sec:hover, body.cf-beta .tm-box .tm-big:hover { transform: translateX(6px); }
+body.cf-beta .overlay button.big.alt:hover, body.cf-beta .tm-box .tm-big:hover { background: var(--bk-acc) !important; color: #111 !important; }
+.tm-mode-grid { display: grid !important; grid-template-columns: 1fr 1fr; gap: 14px; }
+.tm-mode-grid.hidden { display: none !important; }
+.tm-art-card { position: relative; min-height: 270px; display: flex; flex-direction: column; justify-content: flex-end; text-align: left; padding: 0; border: 2px solid rgba(255,255,255,.14); background: #141824; color: #fff; cursor: pointer; overflow: hidden; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease; }
+.tm-art-card:hover, .tm-art-card:focus-visible { transform: translateY(-4px); border-color: var(--bk-acc, #38bdf8); box-shadow: 0 12px 28px rgba(0,0,0,.5); outline: none; }
+.tm-art-bg { position: absolute; inset: 0; overflow: hidden; }
+.tm-art-solo { background: radial-gradient(circle at 50% 35%, rgba(56,189,248,.28), rgba(14,18,28,.95) 75%); }
+.tm-art-multi { background: radial-gradient(circle at 50% 35%, rgba(250,204,21,.24), rgba(14,18,28,.95) 75%); }
+.tm-art-bg img { width: 100%; height: 100%; object-fit: cover; transition: transform .28s ease; display: block; }
+.tm-art-card:hover .tm-art-bg img { transform: scale(1.06); }
+.tm-art-info { position: relative; z-index: 2; padding: 38px 16px 14px; background: linear-gradient(to top, rgba(8,10,16,.95) 38%, rgba(8,10,16,.65) 75%, transparent); display: flex; flex-direction: column; gap: 3px; }
+.tm-art-info b { font: italic 900 clamp(18px, 2.2vw, 23px)/1.05 var(--display, 'Chakra Petch', sans-serif); letter-spacing: .08em; color: #fff; }
+.tm-art-card:hover .tm-art-info b { color: var(--bk-acc, #38bdf8); }
+.tm-art-info small { font: 400 12px var(--body, sans-serif); color: rgba(243,241,236,.78); }
+@media (max-width: 520px) { .tm-mode-grid { grid-template-columns: 1fr; } .tm-art-card { min-height: 170px; } }
+body.cf-beta .overlay .pause-menu > *, body.cf-beta .tm-box .tm-view > * { animation: bkIzq .4s var(--bk-ease) both; }
+body.cf-beta .overlay .pause-menu > *:nth-child(2), body.cf-beta .tm-box .tm-view > *:nth-child(2) { animation-delay: .05s; }
+body.cf-beta .overlay .pause-menu > *:nth-child(3), body.cf-beta .tm-box .tm-view > *:nth-child(3) { animation-delay: .1s; }
+body.cf-beta .overlay .pause-menu > *:nth-child(4), body.cf-beta .tm-box .tm-view > *:nth-child(4) { animation-delay: .15s; }
+body.cf-beta .overlay .pause-menu > *:nth-child(n+5), body.cf-beta .tm-box .tm-view > *:nth-child(n+5) { animation-delay: .2s; }
+/* pestañas de opciones y de la guía */
+body.cf-beta .set-tabs button, body.cf-beta #book .bk-tabs button {
+  background: none !important; border: 0 !important; border-bottom: 3px solid transparent !important; border-radius: 0 !important; color: var(--bk-ink) !important;
+  font: 400 11px var(--body) !important; letter-spacing: .22em !important; text-transform: uppercase; transform: none !important; box-shadow: none !important;
+}
+body.cf-beta .set-tabs button.on, body.cf-beta #book .bk-tabs button.on { border-bottom-color: var(--bk-acc) !important; font-weight: 800 !important; }
+body.cf-beta .overlay h3 { font: 300 12px var(--body) !important; letter-spacing: .32em !important; color: var(--bk-acc) !important; text-transform: uppercase; }
+body.cf-beta .overlay input[type=range] { accent-color: var(--bk-acc); }
+body.cf-beta .tm-x, body.cf-beta .bk-x { background: none !important; border: 0 !important; color: var(--bk-ink) !important; font-size: 20px !important; }
+body.cf-beta .tm-x:hover, body.cf-beta .bk-x:hover { color: var(--bk-acc) !important; transform: rotate(90deg); transition: transform .2s; }
+
+/* K.O.: banda gigante */
+body.cf-beta #death h2 { background: var(--bk-acc); color: #111 !important; padding: 4px 60px; letter-spacing: .3em; font-weight: 300 !important; text-shadow: none !important; clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); animation: bkBanda .45s var(--bk-ease) both; }
+
+/* =====================================================================
+   TRANSICIÓN ENTRE PANTALLAS: triángulo de color que barre en diagonal
+   ===================================================================== */
+#bk-wipe { position: fixed; inset: 0; z-index: 9000; pointer-events: none; overflow: hidden; display: none; }
+#bk-wipe.on { display: block; }
+#bk-wipe .p { position: absolute; width: 300vmax; height: 300vmax; left: 50%; top: 50%; margin: -150vmax 0 0 -150vmax; transform: rotate(-35deg) translateX(-100%); }
+#bk-wipe .p.a { background: var(--bk-acc, #ffd21e); }
+#bk-wipe .p.b { background: #1f2025; background-image: var(--bk-stickers); background-size: 520px 520px; }
+#bk-wipe.on .p.a { animation: bkBarre .9s var(--bk-ease) both; }
+#bk-wipe.on .p.b { animation: bkBarre .9s var(--bk-ease) both .06s; }
+@keyframes bkBarre { 0% { transform: rotate(-35deg) translateX(-100%); } 42%, 56% { transform: rotate(-35deg) translateX(0); } 100% { transform: rotate(-35deg) translateX(100%); } }
+#bk-wipe .t { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; z-index: 2; opacity: 0; }
+#bk-wipe .t span { display: inline-block; font: 300 clamp(26px, 4vw, 54px) var(--body); letter-spacing: .4em; text-transform: uppercase; color: #111; padding: 8px 60px 8px 50px; background: var(--bk-acc); vertical-align: middle; clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); }
+#bk-wipe .t svg { display: inline-block; width: clamp(34px, 4vw, 54px); height: clamp(34px, 4vw, 54px); color: var(--bk-ink); vertical-align: middle; margin-right: 14px; }
+#bk-wipe.on .t { animation: bkWipeTxt .9s var(--bk-ease) both; }
+@keyframes bkWipeTxt { 0%, 22% { opacity: 0; } 35% { opacity: 1; } 60% { opacity: 1; } 78%, 100% { opacity: 0; } }
+#bk-wipe.on .t span { animation: bkLetras .5s var(--bk-ease) both .25s; }
+
+/* "reducir animaciones" es una opción del juego (clase body.cf-reducir), no se toma del ajuste de Windows:
+   con "Mostrar animaciones" apagado en Windows, Chrome avisa "reducir movimiento" y el juego quedaba sin ninguna transición */
+body.cf-reducir.cf-beta *, body.cf-reducir.cf-beta *::before, body.cf-reducir.cf-beta *::after { animation-duration: .01s !important; animation-delay: 0s !important; }
+
+/* ajustes finos de las ventanas */
+body.cf-beta .overlay .obox, body.cf-beta .tm-box, body.cf-beta #book .bk-box { overflow-x: hidden !important; }
+body.cf-beta .overlay h2::before, body.cf-beta .tm-box h2::before { color: rgba(17, 17, 17, .62) !important; text-shadow: none !important; -webkit-text-stroke: 0 !important; font-weight: 400 !important; }
+body.cf-beta .field input[type=range], body.cf-beta #pause-settings input[type=range], body.cf-beta .tm-field input[type=range] { accent-color: var(--bk-acc) !important; }
+body.cf-beta .overlay .field label, body.cf-beta .tm-field label { font: 600 11px var(--body) !important; font-style: normal !important; letter-spacing: .16em !important; color: var(--bk-ink) !important; }
+body.cf-beta .overlay .field label output, body.cf-beta .tm-field label output { color: var(--bk-acc) !important; font-style: normal !important; }
+body.cf-beta .overlay section, body.cf-beta .overlay .audio-settings { border-color: var(--bk-acc) !important; background: rgba(243, 241, 236, .04) !important; border-radius: 0 !important; }
+
+/* ---------- portada: piezas sueltas ---------- */
+body.cf-beta #title::before {
+  background: linear-gradient(90deg, rgba(31, 32, 37, .7), rgba(31, 32, 37, .1) 45%, transparent 70%), var(--bk-stickers) !important;
+  background-size: auto, 520px 520px !important; opacity: .9 !important; z-index: 1 !important;
+}
+body.cf-beta #title::after { background: var(--bk-acc) !important; z-index: 2 !important; }
+body.cf-beta #title #tnews {
+  background: rgba(31, 32, 37, .9) !important; border: 0 !important; border-radius: 0 !important; box-shadow: 10px 10px 0 rgba(0, 0, 0, .4) !important;
+  clip-path: none !important; animation: bkDer .55s var(--bk-ease) both .2s;
+}
+body.cf-beta #title #tnews h3 {
+  background: var(--bk-acc) !important; color: #111 !important; margin: 0 0 10px !important; padding: 7px 14px !important; text-shadow: none !important;
+  font: 300 13px var(--body) !important; letter-spacing: .34em !important; clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); border: 0 !important;
+  animation: bkBanda .5s var(--bk-ease) both .45s;
+}
+body.cf-beta #title #tnews h3 i { background: #111 !important; color: var(--bk-acc) !important; font-style: normal !important; letter-spacing: .05em; border: 0 !important; }
+body.cf-beta #title #tnews li { font: 300 12px/1.35 var(--body) !important; color: var(--bk-ink) !important; }
+body.cf-beta #title #tnews li::before { color: var(--bk-acc) !important; }
+body.cf-beta #title #tnews li b { font: 800 12px var(--body) !important; letter-spacing: .08em; color: var(--bk-ink) !important; }
+body.cf-beta #title #tad, body.cf-beta #title #acctbtn {
+  background: rgba(31, 32, 37, .9) !important; border: 0 !important; border-left: 4px solid var(--bk-acc) !important; border-radius: 0 !important;
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, .4) !important; clip-path: none !important;
+}
+body.cf-beta #title #tad b, body.cf-beta #title #acctbtn b { font: 800 12px var(--body) !important; letter-spacing: .2em !important; color: var(--bk-ink) !important; font-style: normal !important; }
+body.cf-beta #title #tad small, body.cf-beta #title #acctbtn small { font: 300 10px var(--body) !important; letter-spacing: .06em !important; color: var(--bk-acc) !important; font-style: normal !important; }
+body.cf-beta #title #acctbtn .ab-bg { display: none !important; }
+body.cf-beta #title:not(.hidden) #acctbtn { animation: bkDer .5s var(--bk-ease) both .1s; }
+body.cf-beta #title:not(.hidden) #tad { animation: bkIzq .5s var(--bk-ease) both .3s; }
+body.cf-beta #disco { border-radius: 0 !important; border: 0 !important; border-left: 4px solid var(--bk-acc) !important; background: rgba(31, 32, 37, .92) !important; box-shadow: 6px 6px 0 rgba(0, 0, 0, .4) !important; }
+body.cf-beta #disco b, body.cf-beta #disco strong { font: 800 11px var(--body) !important; letter-spacing: .08em; color: var(--bk-ink) !important; }
+body.cf-beta #title::after { top: auto !important; left: auto !important; right: 0 !important; bottom: 0 !important; width: clamp(150px, 15vw, 250px) !important; height: clamp(100px, 18vh, 190px) !important; transform: none; clip-path: polygon(100% 0, 100% 100%, 0 100%) !important; }
+
+/* =====================================================================
+   MENÚ DE PERSONAJES v2: columna con título, tarjetas y ficha fija
+   ===================================================================== */
+body.cf-beta #menu::after { display: none !important; }   /* la losa de color ahora está en el escenario 3D */
+body.cf-beta #menu::before {
+  background: linear-gradient(90deg, rgba(28, 29, 34, .55) 0%, transparent 30%, transparent 55%, rgba(28, 29, 34, .88) 66%, rgba(28, 29, 34, .97) 100%), var(--bk-stickers) !important;
+  background-size: auto, 520px 520px !important;
+}
+body.cf-beta #zzz-right::before { display: none !important; }
+body.cf-beta #menu[data-view='roster'] #zzz-right { padding-bottom: clamp(120px, 20vh, 200px); gap: 12px; overflow-y: auto; overflow-x: hidden; }
+body.cf-beta #menu[data-view='roster'] #zzz-roster-head { position: relative; padding-top: 40px !important; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+body.cf-beta #menu[data-view='roster'] #zzz-roster-head::before {
+  content: "ELIGE TU PELEADOR"; position: absolute; left: 0; top: 0; background: var(--bk-acc); color: #111;
+  font: 300 14px var(--body); letter-spacing: .42em; padding: 7px 34px 7px 14px; clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+  animation: bkBanda .5s var(--bk-ease) both .1s; white-space: nowrap;
+}
+body.cf-beta #menu[data-view='roster'] #zzz-inspect-btn { display: none !important; }
+body.cf-beta #zzz-rcount { margin-left: auto; }
+body.cf-beta #menu[data-view='roster'] #roster { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)) !important; gap: 12px 12px !important; overflow: visible !important; padding: 4px 6px 4px 6px !important; flex: none !important; }
+body.cf-beta #roster .rc, body.cf-beta #roster .rc:nth-child(3n+2) { transform: skewX(-6deg) !important; height: clamp(96px, 13vh, 124px) !important; }
+body.cf-beta #roster .rc { animation: bkDer .45s var(--bk-ease) both; }
+body.cf-beta #roster .rc:nth-child(2) { animation-delay: .05s; } body.cf-beta #roster .rc:nth-child(3) { animation-delay: .1s; }
+body.cf-beta #roster .rc:nth-child(4) { animation-delay: .15s; } body.cf-beta #roster .rc:nth-child(5) { animation-delay: .2s; } body.cf-beta #roster .rc:nth-child(n+6) { animation-delay: .25s; }
+body.cf-beta #roster .rc:hover { transform: skewX(-6deg) translateY(-3px) !important; }
+body.cf-beta #roster .rc.sel { transform: skewX(-6deg) translateY(-4px) !important; }
+
+/* ficha fija */
+#bk-ficha { display: none; }
+body.cf-beta #menu[data-view='roster'] #bk-ficha { display: block; }
+#bk-ficha {
+  position: relative; background: rgba(31, 32, 37, .92); box-shadow: 0 0 0 1px var(--bk-line), 10px 10px 0 rgba(0, 0, 0, .35); padding: 0 16px 14px; margin: 4px 6px 0;
+}
+#bk-ficha.bk-nueva { animation: bkEntra .4s var(--bk-ease) both; }
+#bk-ficha .bk-fh { display: flex; align-items: center; justify-content: space-between; margin: 0 -16px 10px; }
+#bk-ficha .bk-fh span {
+  background: var(--bk-acc); color: #111; font: 300 12px var(--body); letter-spacing: .38em; text-transform: uppercase; padding: 6px 30px 6px 16px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); animation: bkBanda .45s var(--bk-ease) both .08s;
+}
+#bk-ficha .bk-fh b { font: 800 10px var(--body); letter-spacing: .28em; text-transform: uppercase; color: var(--bk-acc); padding-right: 14px; }
+#bk-ficha .bk-desc { margin: 0 0 10px; font: 400 12px/1.45 var(--body); color: rgba(243, 241, 236, .82); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#bk-ficha .bk-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 18px; margin-bottom: 12px; }
+#bk-ficha .bk-st { display: grid; grid-template-columns: 74px 1fr 18px; align-items: center; gap: 8px; font: 600 9px var(--body); letter-spacing: .14em; text-transform: uppercase; color: rgba(243, 241, 236, .7); }
+#bk-ficha .bk-st i { position: relative; height: 5px; background: rgba(243, 241, 236, .12); }
+#bk-ficha .bk-st i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--v) * 100%); background: var(--bk-acc); animation: bkBanda .6s var(--bk-ease) both .2s; }
+#bk-ficha .bk-st b { font: 300 11px var(--body); color: var(--bk-ink); text-align: right; letter-spacing: 0; }
+#bk-ficha .bk-habs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+#bk-ficha .bk-h {
+  all: unset; cursor: pointer; display: grid; justify-items: center; gap: 4px; position: relative; text-align: center;
+  animation: bkEntra .4s var(--bk-ease) both calc(.15s + var(--i) * .05s);
+}
+#bk-ficha .bk-hi { width: 46px; height: 46px; display: grid; place-items: center; background: rgba(243, 241, 236, .07); box-shadow: inset 0 0 0 1px rgba(243, 241, 236, .14); transition: transform .2s var(--bk-ease), background .2s; }
+#bk-ficha .bk-h.u .bk-hi { background: var(--bk-acc); color: #111; }
+#bk-ficha .bk-h:hover .bk-hi { transform: translateY(-3px) rotate(-3deg); background: rgba(243, 241, 236, .14); }
+#bk-ficha .bk-h.u:hover .bk-hi { background: var(--bk-acc); }
+#bk-ficha .bk-hi .bk-ico { width: 30px; height: 30px; }
+#bk-ficha .bk-h small { position: absolute; left: 4px; top: 30px; font: 800 9px var(--body); color: var(--bk-ink); text-shadow: 0 1px 0 #000; }
+#bk-ficha .bk-h em { font: 600 9px/1.2 var(--body); font-style: normal; letter-spacing: .04em; color: rgba(243, 241, 236, .85); max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+#bk-ficha .bk-fbtns { display: flex; gap: 6px; }
+#bk-ficha .bk-fbtns button {
+  all: unset; cursor: pointer; flex: 1; text-align: center; padding: 8px 6px; font: 700 10px var(--body); letter-spacing: .2em; text-transform: uppercase; color: var(--bk-ink);
+  background: rgba(243, 241, 236, .06); box-shadow: inset 0 0 0 1px var(--bk-line); transition: background .18s, color .18s;
+}
+#bk-ficha .bk-fbtns button:first-child { background: var(--bk-acc); color: #111; box-shadow: none; }
+#bk-ficha .bk-fbtns button:hover { background: rgba(243, 241, 236, .16); }
+#bk-ficha .bk-fbtns button:first-child:hover { filter: brightness(1.1); background: var(--bk-acc); }
+
+/* lado izquierdo: sin botones repetidos, herramientas chiquitas */
+body.cf-beta #menu[data-view='roster'] #zzz-roster-pills { display: none !important; }
+body.cf-beta .zzz-stage-tools > * { font-size: 9px !important; padding: 5px 9px !important; opacity: .8; }
+body.cf-beta #zzz-hero.swap #cname { animation: bkIzq .45s var(--bk-ease) both; }
+body.cf-beta #zzz-hero.swap #ctitle { animation: bkLetras .6s var(--bk-ease) both .1s; }
+
+/* =====================================================================
+   PANTALLAS DE CARGA (la primera y la de "preparando la pelea")
+   ===================================================================== */
+html body #loading-screen, html body #ld2 {
+  background: #1f2025 !important; background-image: var(--bk-stickers, none) !important; background-size: 520px 520px !important; color: var(--bk-ink, #f3f1ec);
+}
+html body #loading-screen #ld-sky, html body #loading-screen .ld-sun, html body #loading-screen .ld-cubes, html body #loading-flash { display: none !important; }
+html body #loading-screen::before, html body #ld2::before {
+  content: ""; position: absolute; left: -12vw; top: -10vh; width: 38vw; height: 130vh; background: var(--bk-acc, #ffd21e); transform: skewX(-16deg);
+  animation: ldLosa .7s cubic-bezier(.2, .9, .25, 1) both; z-index: 0;
+}
+html body #loading-screen::after, html body #ld2::after {
+  content: ""; position: absolute; right: 0; bottom: 0; width: clamp(150px, 15vw, 250px); height: clamp(100px, 18vh, 190px); background: var(--bk-acc, #ffd21e);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%); animation: bkEsquina .6s cubic-bezier(.2, .9, .25, 1) both .2s; z-index: 0;
+}
+@keyframes ldLosa { from { transform: skewX(-16deg) translateX(-110%); } to { transform: skewX(-16deg); } }
+html body #loading-screen .ld-shell, html body #ld2 .ld-shell {
+  width: min(620px, 88vw); align-items: stretch; text-align: left; gap: 14px; margin-left: clamp(0px, 14vw, 260px);
+}
+html body #loading-screen .ld-logo, html body #ld2 .ld-logo { justify-content: flex-start; }
+html body #loading-screen .ld-logo img, html body #ld2 .ld-logo img { width: min(210px, 50vw) !important; animation: none; filter: drop-shadow(6px 6px 0 rgba(0, 0, 0, .45)); }
+html body #loading-screen .ld-tag, html body #ld2 .ld-tag { font: 300 11px 'Chakra Petch', sans-serif; letter-spacing: .46em; color: rgba(243, 241, 236, .8); text-shadow: none; }
+html body #loading-screen .ld-title {
+  align-self: flex-start; background: var(--bk-acc, #ffd21e); color: #111; font: 300 clamp(20px, 2.6vw, 34px) 'Chakra Petch', sans-serif; letter-spacing: .5em;
+  padding: 8px 46px 8px 18px; clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 100%, 0 100%); text-shadow: none; animation: bkBanda .6s cubic-bezier(.2, .9, .25, 1) both .25s;
+}
+html body #ld2 .ld-tag {
+  align-self: flex-start; background: var(--bk-acc, #ffd21e); color: #111; font-size: clamp(16px, 2vw, 26px); letter-spacing: .46em; opacity: 1;
+  padding: 8px 46px 8px 18px; clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 100%, 0 100%);
+}
+html body #ld2.on .ld-tag { animation: bkBanda .55s cubic-bezier(.2, .9, .25, 1) both .2s; }
+html body #loading-screen .ld-bar, html body #ld2 .ld-bar {
+  height: 8px !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; background: rgba(243, 241, 236, .14) !important; overflow: visible !important; position: relative;
+}
+html body #loading-screen .ld-bar::before, html body #ld2 .ld-bar::before,
+html body #loading-screen .ld-bar::after, html body #ld2 .ld-bar::after {
+  content: "" !important; display: block !important; position: absolute; top: -6px; bottom: -6px; left: -9px; right: auto; width: 6px; height: auto; transform: none;
+  background: none !important; border: 3px solid var(--bk-acc, #ffd21e); border-right: 0; animation: none !important; inset: -6px auto -6px -9px;
+}
+html body #loading-screen .ld-bar::after, html body #ld2 .ld-bar::after { left: auto; right: -9px; inset: -6px -9px -6px auto; border-right: 3px solid var(--bk-acc, #ffd21e); border-left: 0; }
+html body #loading-screen #loading-bar-fill, html body #ld2 #ld2-fill { background: var(--bk-ink, #f3f1ec) !important; box-shadow: none !important; }
+html body #loading-screen #loading-bar-fill::after { display: none; }
+html body #loading-screen .ld-meta, html body #ld2 .ld-meta { align-items: baseline; font: 400 12px 'Chakra Petch', sans-serif; letter-spacing: .12em; color: rgba(243, 241, 236, .8); text-shadow: none; }
+html body #loading-screen #loading-pct, html body #ld2 #ld2-pct { font: 300 30px 'Chakra Petch', sans-serif; letter-spacing: .04em; color: var(--bk-ink, #f3f1ec); }
+html body #loading-screen .ld-tip, html body #ld2 .ld-tip {
+  background: rgba(31, 32, 37, .92); border: 0; box-shadow: 0 0 0 1px rgba(243, 241, 236, .14), 8px 8px 0 rgba(0, 0, 0, .35); backdrop-filter: none; padding: 0 16px 12px;
+}
+html body #loading-screen .ld-tip small, html body #ld2 .ld-tip small {
+  display: inline-block; background: var(--bk-acc, #ffd21e); color: #111; letter-spacing: .36em; padding: 4px 20px 4px 10px; margin: 0 0 8px -16px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+html body #loading-screen .ld-tip p, html body #ld2 .ld-tip p { color: var(--bk-ink, #f3f1ec); }
+html body #loading-screen .ld-tip b, html body #ld2 .ld-tip b { color: var(--bk-acc, #ffd21e); }
+html body #loading-screen .ld-shell > *, html body #ld2.on .ld-shell > * { animation-name: bkEntra; animation-duration: .5s; animation-timing-function: cubic-bezier(.2, .9, .25, 1); animation-fill-mode: both; }
+html body #loading-screen .ld-shell > :nth-child(2), html body #ld2.on .ld-shell > :nth-child(2) { animation-delay: .08s; }
+html body #loading-screen .ld-shell > :nth-child(4), html body #ld2.on .ld-shell > :nth-child(3) { animation-delay: .16s; }
+html body #loading-screen .ld-shell > :nth-child(5), html body #ld2.on .ld-shell > :nth-child(4) { animation-delay: .22s; }
+html body #loading-screen .ld-shell > :nth-child(6), html body #ld2.on .ld-shell > :nth-child(5) { animation-delay: .28s; }
+html body #loading-screen .ld-title { animation-name: bkBanda; }
+
+/* transición de entrada y salida: corte diagonal en vez de fundido */
+html body #loading-screen { clip-path: polygon(-30% 0, 130% 0, 130% 100%, -30% 100%); transition: clip-path .8s cubic-bezier(.7, 0, .2, 1) !important; }
+html body #loading-screen.loader-done { opacity: 1 !important; transform: none !important; filter: none !important; clip-path: polygon(130% 0, 130% 0, 130% 100%, 100% 100%); }
+html body #ld2 { opacity: 1 !important; clip-path: polygon(-30% 0, -30% 0, -30% 100%, -60% 100%); transition: clip-path .55s cubic-bezier(.7, 0, .2, 1) !important; }
+html body #ld2.on { clip-path: polygon(-30% 0, 130% 0, 130% 100%, -30% 100%); }
+html body #ld2.out { clip-path: polygon(160% 0, 160% 0, 130% 100%, 130% 100%); transition-duration: .7s !important; }
+html body.cf-reducir #loading-screen, html body.cf-reducir #ld2 { transition-duration: .01s !important; }
+
+/* =====================================================================
+   PORTADA v2: menú vertical a la izquierda sobre un panel carbón inclinado
+   ===================================================================== */
+html body.cf-beta #title::before {
+  background: linear-gradient(90deg, rgba(28, 29, 34, .94) 0%, rgba(28, 29, 34, .86) 28%, rgba(28, 29, 34, 0) 28.1%), var(--bk-stickers) !important;
+  background-size: auto, 520px 520px !important; -webkit-mask: linear-gradient(90deg, #000 0 45%, rgba(0, 0, 0, .35) 70%, rgba(0, 0, 0, .2)); mask: linear-gradient(90deg, #000 0 45%, rgba(0, 0, 0, .35) 70%, rgba(0, 0, 0, .2));
+  animation: bkIzq .6s var(--bk-ease) both;
+}
+html body.cf-beta #title .bk-raya {
+  position: absolute; z-index: 2; left: calc(28% - 3px); top: 0; bottom: 0; width: 6px; background: var(--bk-acc);
+  pointer-events: none; animation: bkRaya .7s var(--bk-ease) both .1s;
+}
+@keyframes bkRaya { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+html body.cf-beta #title #tplay, html body.cf-beta #title #tset, html body.cf-beta #title #tscene, html body.cf-beta #title #tamigos {
+  position: absolute !important; left: clamp(28px, 3vw, 56px) !important; right: auto !important; bottom: auto !important; transform: none !important;
+  text-align: left !important; justify-content: flex-start !important; margin: 0 !important;
+}
+html body.cf-beta #title #tplay { top: 42vh !important; width: min(380px, calc(28vw - 90px)) !important; min-width: 240px; height: auto !important; padding: 20px 26px !important; }
+html body.cf-beta #title #tplay:hover { transform: translateX(6px) !important; box-shadow: 10px 10px 0 rgba(0, 0, 0, .45) !important; }
+html body.cf-beta #title #tset, html body.cf-beta #title #tscene, html body.cf-beta #title #tamigos {
+  width: min(340px, 19vw) !important; min-width: 240px; padding: 12px 4px 12px 46px !important; font: 400 13px var(--body) !important; letter-spacing: .3em !important;
+  border-bottom: 1px solid rgba(243, 241, 236, .14) !important; transition: padding .2s var(--bk-ease), color .2s, border-color .2s !important;
+}
+html body.cf-beta #title #tset { top: calc(42vh + 96px) !important; animation: bkIzq .5s var(--bk-ease) both .35s; }
+html body.cf-beta #title #tscene { top: calc(42vh + 142px) !important; animation: bkIzq .5s var(--bk-ease) both .42s; }
+html body.cf-beta #title #tset::before, html body.cf-beta #title #tscene::before, html body.cf-beta #title #tamigos::before {
+  position: absolute; left: 4px; top: 50%; translate: 0 -50%; font: 300 11px var(--body); letter-spacing: .08em; color: var(--bk-acc);
+}
+html body.cf-beta #title #tset::before { content: "01"; }
+html body.cf-beta #title #tscene::before { content: "02"; }
+html body.cf-beta #title #tset:hover, html body.cf-beta #title #tscene:hover, html body.cf-beta #title #tamigos:hover { padding-left: 58px !important; color: var(--bk-acc) !important; border-bottom-color: var(--bk-acc) !important; }
+html body.cf-beta #title .tlogo { left: clamp(28px, 3vw, 56px) !important; }
+html body.cf-beta #title .bk-lema {
+  position: absolute; z-index: 3; left: clamp(28px, 3vw, 56px); top: calc(42vh - 46px); font: 300 11px var(--body); letter-spacing: .42em; color: rgba(243, 241, 236, .75);
+  text-transform: uppercase; pointer-events: none; animation: bkLetras .7s var(--bk-ease) both .3s;
+}
+html body.cf-beta #title .bk-lema b { color: var(--bk-acc); font-weight: 800; }
+html body.cf-beta #title #tad { left: clamp(28px, 3vw, 56px) !important; }
+@media (max-width: 900px) {
+  html body.cf-beta #title #tplay, html body.cf-beta #title #tset, html body.cf-beta #title #tscene { min-width: 0; width: 70vw !important; }
+  html body.cf-beta #title::before { background: linear-gradient(180deg, rgba(28, 29, 34, .2), rgba(28, 29, 34, .9)), var(--bk-stickers) !important; -webkit-mask: none; mask: none; }
+  html body.cf-beta #title .bk-raya { display: none; }
+}
+html body.cf-beta #title.leaving .bk-lema, html body.cf-beta #title.leaving .bk-raya { opacity: 0; transition: opacity .25s; }
+
+/* ---------- salida de la carga inicial: sus piezas se vuelven la portada (ver CF_BOCETO.salirCarga) ---------- */
+html body #loading-screen.loader-done.bk-morph { clip-path: polygon(-30% 0, 130% 0, 130% 100%, -30% 100%); transition: none !important; }
+html body #loading-screen.bk-morph .ld-bar, html body #loading-screen.bk-morph .ld-meta, html body #loading-screen.bk-morph .ld-tip {
+  animation: bkSeVa .32s cubic-bezier(.6, 0, .4, 1) both !important;
+}
+html body #loading-screen.bk-morph .ld-meta { animation-delay: .04s !important; }
+html body #loading-screen.bk-morph .ld-tip { animation-delay: .08s !important; }
+@keyframes bkSeVa { to { opacity: 0; translate: 0 18px; } }
+html body #loading-screen.bk-morph #loading-bar-fill { width: 100% !important; transition: width .2s !important; }
+/* la losa de color se afina hasta ser la raya del panel de la portada */
+html body #loading-screen.bk-morph::before {
+  animation: none !important; transition: left .75s cubic-bezier(.65, 0, .2, 1) .2s, width .75s cubic-bezier(.65, 0, .2, 1) .2s, transform .75s cubic-bezier(.65, 0, .2, 1) .2s, top .75s cubic-bezier(.65, 0, .2, 1) .2s, height .75s cubic-bezier(.65, 0, .2, 1) .2s;
+  left: calc(28% - 3px); width: 6px; top: 0; height: 100vh; transform: skewX(0deg);
+}
+/* el fondo se recoge en el panel izquierdo */
+html body #loading-screen.bk-morph2 { clip-path: polygon(-30% 0, calc(28% + 3px) 0, calc(28% + 3px) 100%, -30% 100%) !important; transition: clip-path .7s cubic-bezier(.65, 0, .2, 1) !important; }
+/* El fondo de la carga es opaco y el panel de la portada es semitransparente (deja ver la ciudad 3D):
+   el carbón y los stickers de la carga se van desvaneciendo mientras se recoge, y debajo queda el panel real con su transparencia.
+   Los stickers van en una capa aparte para poder desvanecerlos (una imagen de fondo no se puede fundir). */
+html body #loading-screen.bk-morph { background: transparent !important; }
+html body #loading-screen .bk-ld-fondo { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: #1f2025 var(--bk-stickers, none); background-size: 520px 520px; }
+html body #loading-screen.bk-morph2 .bk-ld-fondo { opacity: 0; transition: opacity .9s ease .15s; }
+/* la portada aparece ya armada debajo (sin repetir sus animaciones de entrada) */
+body.bk-desde-carga #title::before, body.bk-desde-carga #title::after, body.bk-desde-carga #title .bk-raya { animation: none !important; }
+/* piezas que llegan volando: esperan invisibles y se funden cuando la copia aterriza encima */
+body.bk-desde-carga #title .tlogo, body.bk-desde-carga #title .bk-lema, body.bk-desde-carga #title #tplay { animation: none !important; opacity: 0 !important; transition: opacity .42s ease !important; }
+body.bk-desde-carga #title .tlogo.bk-llego, body.bk-desde-carga #title .bk-lema.bk-llego, body.bk-desde-carga #title #tplay.bk-llego { opacity: 1 !important; }
+/* el resto de la portada aparece de a poco, escalonado, mientras el fondo de la carga se recoge */
+body.bk-desde-carga :is(#tnews, #acctbtn, #tad, #tset, #tscene, #tamigos, #friendsbtn, #disco, #dclink, #gamever, #devbadge) {
+  opacity: 0 !important; translate: 0 16px !important;
+  transition: opacity .6s ease, translate .75s cubic-bezier(.2, .9, .25, 1), padding .2s, color .2s, border-color .2s !important;
+}
+body.bk-desde-carga.bk-revela :is(#tnews, #acctbtn, #tad, #tset, #tscene, #tamigos, #friendsbtn, #disco, #dclink, #gamever, #devbadge) { opacity: 1 !important; translate: 0 0 !important; }
+body.bk-desde-carga #acctbtn { transition-delay: 0s, 0s, 0s, 0s, 0s !important; }
+body.bk-desde-carga #tset { transition-delay: .08s, .08s, 0s, 0s, 0s !important; }
+body.bk-desde-carga #tnews { transition-delay: .14s, .14s, 0s, 0s, 0s !important; }
+body.bk-desde-carga #tscene { transition-delay: .18s, .18s, 0s, 0s, 0s !important; }
+body.bk-desde-carga #tad { transition-delay: .28s, .28s, 0s, 0s, 0s !important; }
+body.bk-desde-carga #tamigos { transition-delay: .34s, .34s, 0s, 0s, 0s !important; }
+body.bk-desde-carga #disco, body.bk-desde-carga #dclink { transition-delay: .42s, .42s, 0s, 0s, 0s !important; }
+body.bk-desde-carga #gamever, body.bk-desde-carga #devbadge { transition-delay: .5s, .5s, 0s, 0s, 0s !important; }
+
+/* ---------- puerta de inicio: logo + COMENZAR (el clic activa el sonido; recién ahí se ve la carga) ---------- */
+#ld-comenzar, .ld-aviso { display: none; }
+html body #loading-screen.ld-puerta :is(.ld-title, .ld-bar, .ld-meta, .ld-tip) { display: none !important; }
+html body #loading-screen.ld-puerta #ld-comenzar {
+  display: inline-flex; align-items: center; gap: 18px; align-self: flex-start; cursor: pointer; border: 0; margin: 4px 0 0;
+  background: var(--bk-acc, #ffd21e); color: #111; font: 300 clamp(20px, 2.6vw, 34px) 'Chakra Petch', sans-serif; letter-spacing: .5em;
+  padding: 12px 64px 12px 20px; clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); box-shadow: none;
+  animation: bkBanda .6s cubic-bezier(.2, .9, .25, 1) both .35s, ldLatido 2.2s ease-in-out infinite 1.2s;
+  transition: translate .25s cubic-bezier(.2, .9, .25, 1), filter .2s;
+}
+html body #loading-screen.ld-puerta #ld-comenzar b { font-weight: 800; letter-spacing: 0; transition: translate .25s cubic-bezier(.2, .9, .25, 1); }
+html body #loading-screen.ld-puerta #ld-comenzar:hover, html body #loading-screen.ld-puerta #ld-comenzar:focus-visible { translate: 8px 0; filter: brightness(1.08); outline: none; }
+html body #loading-screen.ld-puerta #ld-comenzar:hover b { translate: 6px 0; }
+html body #loading-screen.ld-puerta #ld-comenzar:active { translate: 4px 2px; filter: brightness(.95); }
+@keyframes ldLatido { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { filter: brightness(1.12); } }
+html body #loading-screen.ld-puerta .ld-aviso {
+  display: block; font: 400 11px 'Chakra Petch', sans-serif; letter-spacing: .28em; text-transform: uppercase; color: rgba(243, 241, 236, .6);
+  animation: bkEntra .5s cubic-bezier(.2, .9, .25, 1) both .7s;
+}
+html body #loading-screen.ld-puerta .ld-logo img { width: min(260px, 60vw) !important; }
+/* al tocar COMENZAR: aparecen la banda CARGANDO (en el mismo lugar del botón), la barra, el texto y el consejo, escalonados */
+html body #loading-screen.ld-arranca .ld-title { animation: bkBanda .55s cubic-bezier(.2, .9, .25, 1) both 0s !important; }
+html body #loading-screen.ld-arranca .ld-bar { animation: bkEntra .5s cubic-bezier(.2, .9, .25, 1) both .12s !important; }
+html body #loading-screen.ld-arranca .ld-meta { animation: bkEntra .5s cubic-bezier(.2, .9, .25, 1) both .2s !important; }
+html body #loading-screen.ld-arranca .ld-tip { animation: bkEntra .5s cubic-bezier(.2, .9, .25, 1) both .3s !important; }
+html body #loading-screen.ld-arranca.bk-morph :is(.ld-bar, .ld-meta, .ld-tip) { animation: bkSeVa .32s cubic-bezier(.6, 0, .4, 1) both !important; }
+
+/* mientras está la puerta de inicio no se ve nada del menú de atrás (Amigos, etc.) */
+body:has(#loading-screen.ld-puerta) :is(#friendsbtn, #disco, #dclink) { visibility: hidden !important; }
+
+/* ---------- portada: Discord, anuncio y disco con el estilo Boceto ---------- */
+/* anuncio: tarjeta plana con borde de color, la misma letra que el resto */
+html body.cf-beta #title #tad {
+  font: 800 12px var(--body) !important; letter-spacing: .2em !important; font-style: normal !important; text-transform: uppercase; color: var(--bk-ink) !important;
+  text-align: left !important; padding: 10px 16px 10px 14px !important; background: rgba(31, 32, 37, .92) !important; border: 0 !important;
+  border-left: 4px solid var(--bk-acc) !important; border-radius: 0 !important; box-shadow: 6px 6px 0 rgba(0, 0, 0, .4) !important; clip-path: none !important;
+  transition: translate .2s var(--bk-ease), box-shadow .2s !important;
+}
+html body.cf-beta #title #tad small { display: block; margin-top: 3px; text-transform: none; }
+html body.cf-beta #title #tad:hover { translate: 4px 0; box-shadow: 9px 9px 0 rgba(0, 0, 0, .45) !important; }
+
+/* Discord: mismo bloque plano (sin pastilla redondeada) */
+html body.cf-beta:has(#title:not(.hidden)) #dclink {
+  border-radius: 0 !important; background: rgba(31, 32, 37, .92) !important; border: 0 !important; border-left: 4px solid #5865f2 !important;
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, .4) !important; color: var(--bk-ink, #f3f1ec) !important;
+  font: 800 11px var(--body) !important; letter-spacing: .2em !important; font-style: normal !important; text-transform: uppercase;
+  padding: 8px 14px 8px 12px !important; transition: translate .2s var(--bk-ease), border-color .2s !important;
+}
+html body.cf-beta:has(#title:not(.hidden)) #dclink svg { fill: #fff !important; }
+html body.cf-beta:has(#title:not(.hidden)) #dclink:hover { translate: 4px 0; border-left-color: var(--bk-acc) !important; }
+
+/* disco: la tarjeta del tema que suena, oscura y recta (antes era beige redondeada) */
+body.cf-beta #disco { background: none !important; border: 0 !important; box-shadow: none !important; }
+body.cf-beta #disco .pp {
+  background: rgba(31, 32, 37, .94) !important; color: var(--bk-ink, #f3f1ec) !important; border-radius: 0 !important;
+  border-bottom: 3px solid var(--bk-acc) !important; box-shadow: 6px 6px 0 rgba(0, 0, 0, .4) !important;
+}
+body.cf-beta #disco .pp b { font: 800 12px var(--body) !important; letter-spacing: .12em !important; text-transform: uppercase; color: var(--bk-ink, #f3f1ec) !important; }
+body.cf-beta #disco .pp small { font: 300 11px var(--body) !important; letter-spacing: .06em; color: var(--bk-acc) !important; opacity: 1 !important; }
+body.cf-beta #disco .dk { box-shadow: 4px 4px 0 rgba(0, 0, 0, .45), 0 0 0 3px #1f2025 !important; }
+html body.cf-beta #title #tad { white-space: nowrap; width: auto !important; max-width: none !important; }
+html body.cf-beta #title #tchar { font: 400 11px var(--body) !important; letter-spacing: .32em !important; font-style: normal !important; color: rgba(243, 241, 236, .75) !important; text-shadow: none !important; -webkit-text-stroke: 0 !important; }
+
+/* AMIGOS de la portada vive dentro de #title (03 de la lista); el botón suelto de amigos no se ve mientras está la portada */
+#tamigos { display: none; }
+html body.cf-beta #title #tamigos { display: block; top: calc(42vh + 188px) !important; animation: bkIzq .5s var(--bk-ease) both .49s; }
+html body.cf-beta #title #tamigos::before { content: "03"; }
+html body.cf-beta:has(#title:not(.hidden)) #friendsbtn { display: none !important; }
+html body.cf-beta #title #tamigos { position: absolute !important; z-index: 3; cursor: pointer; }
+html body.cf-beta #title.leaving #tamigos { opacity: 0; transition: opacity .3s; }
+
+/* ---------- ventana de CUENTA (iniciar sesión / crear cuenta / perfil) con el estilo Boceto ---------- */
+body.cf-beta #acctdlg { background: rgba(14, 15, 18, .72) !important; backdrop-filter: blur(6px) grayscale(.3); }
+body.cf-beta #acctdlg .box {
+  background: #1f2025 !important; border: 0 !important; border-radius: 0 !important; border-left: 6px solid var(--bk-acc) !important;
+  box-shadow: 12px 12px 0 rgba(0, 0, 0, .45) !important; clip-path: none !important; color: var(--bk-ink, #f3f1ec) !important;
+  animation: bkVentana .45s var(--bk-ease) both;
+}
+body.cf-beta #acctdlg .box::before { display: none !important; }
+@keyframes bkVentana { from { opacity: 0; translate: -18px 0; } to { opacity: 1; translate: 0 0; } }
+body.cf-beta #acctdlg h3 {
+  font: 300 clamp(20px, 2vw, 26px) var(--body) !important; letter-spacing: .4em !important; font-style: normal !important; text-transform: uppercase;
+  color: var(--bk-ink, #f3f1ec) !important; text-shadow: none !important; -webkit-text-stroke: 0 !important; transform: none !important;
+}
+body.cf-beta #acctdlg .tabs { border-bottom: 1px solid rgba(243, 241, 236, .14) !important; }
+body.cf-beta #acctdlg .tabs button {
+  background: none !important; border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0 !important; box-shadow: none !important;
+  font: 400 12px var(--body) !important; letter-spacing: .3em !important; font-style: normal !important; text-transform: uppercase; color: rgba(243, 241, 236, .55) !important;
+  transition: color .2s, border-color .2s !important;
+}
+body.cf-beta #acctdlg .tabs button:hover { color: var(--bk-ink, #f3f1ec) !important; }
+body.cf-beta #acctdlg .tabs button.on { color: var(--bk-acc) !important; border-bottom-color: var(--bk-acc) !important; }
+body.cf-beta #acctdlg .tabs button::after, body.cf-beta #acctdlg .tabs::after { display: none !important; }
+body.cf-beta #acctdlg label { font: 400 10px var(--body) !important; letter-spacing: .3em !important; text-transform: uppercase; color: rgba(243, 241, 236, .6) !important; }
+body.cf-beta #acctdlg label small { letter-spacing: .06em !important; text-transform: none; color: rgba(243, 241, 236, .4) !important; }
+body.cf-beta #acctdlg input:not([type="checkbox"]), body.cf-beta #acctdlg select, body.cf-beta #acctdlg textarea {
+  background: #16171b !important; border: 0 !important; border-bottom: 2px solid rgba(243, 241, 236, .18) !important; border-radius: 0 !important; box-shadow: none !important;
+  color: var(--bk-ink, #f3f1ec) !important; font: 400 15px var(--body) !important; letter-spacing: .04em; outline: none !important; transition: border-color .2s, background .2s !important;
+}
+body.cf-beta #acctdlg input:not([type="checkbox"]):focus, body.cf-beta #acctdlg textarea:focus { border-bottom-color: var(--bk-acc) !important; background: #1a1b20 !important; }
+body.cf-beta #acctdlg input[type="checkbox"] { accent-color: var(--bk-acc); }
+body.cf-beta #acctdlg .go, body.cf-beta #acctdlg button.go {
+  background: var(--bk-acc) !important; color: #111 !important; border: 0 !important; border-radius: 0 !important; box-shadow: 6px 6px 0 rgba(0, 0, 0, .45) !important;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%) !important; transform: none !important;
+  font: 300 18px var(--body) !important; letter-spacing: .5em !important; font-style: normal !important; text-transform: uppercase; text-shadow: none !important;
+  transition: translate .2s var(--bk-ease), filter .2s !important;
+}
+body.cf-beta #acctdlg .go:hover { translate: 6px 0; filter: brightness(1.08); }
+body.cf-beta #acctdlg .go:active { translate: 3px 2px; }
+body.cf-beta #acctdlg .gg {
+  background: #f3f1ec !important; color: #111 !important; border: 0 !important; border-radius: 0 !important; box-shadow: 6px 6px 0 rgba(0, 0, 0, .45) !important;
+  font: 600 14px var(--body) !important; letter-spacing: .06em !important; transition: translate .2s var(--bk-ease) !important;
+}
+body.cf-beta #acctdlg .gg:hover { translate: 4px 0; }
+body.cf-beta #acctdlg .lnk { color: rgba(243, 241, 236, .6) !important; font: 400 11px var(--body) !important; letter-spacing: .14em !important; text-decoration: none !important; border-bottom: 1px solid rgba(243, 241, 236, .3) !important; background: none !important; }
+body.cf-beta #acctdlg .lnk:hover { color: var(--bk-acc) !important; border-bottom-color: var(--bk-acc) !important; }
+body.cf-beta #acctdlg .x {
+  background: none !important; border: 1px solid rgba(243, 241, 236, .25) !important; border-radius: 0 !important; color: var(--bk-ink, #f3f1ec) !important; box-shadow: none !important;
+  transition: background .2s, color .2s, rotate .25s var(--bk-ease) !important;
+}
+body.cf-beta #acctdlg .x:hover { background: var(--bk-acc) !important; color: #111 !important; rotate: 90deg; }
+body.cf-beta #acctdlg .msg { font: 400 12px var(--body) !important; letter-spacing: .04em; }
+body.cf-beta #acctdlg :is(button:not(.x):not(.go):not(.gg):not(.lnk):not(.tabs button)) { border-radius: 0 !important; font-family: var(--body) !important; font-style: normal !important; }
+
+/* ---------- ventana de AMIGOS ---------- */
+body.cf-beta #socialdlg { background: rgba(14, 15, 18, .72) !important; backdrop-filter: blur(6px) grayscale(.3); }
+body.cf-beta #socialdlg .social-shell {
+  background: #1f2025 !important; border: 0 !important; border-radius: 0 !important; border-left: 6px solid var(--bk-acc) !important;
+  box-shadow: 12px 12px 0 rgba(0, 0, 0, .45) !important; color: var(--bk-ink, #f3f1ec) !important; animation: bkVentana .45s var(--bk-ease) both;
+}
+body.cf-beta #socialdlg header small { font: 400 10px var(--body) !important; letter-spacing: .4em !important; color: var(--bk-acc) !important; }
+body.cf-beta #socialdlg h2 { font: 300 clamp(22px, 2.2vw, 30px) var(--body) !important; letter-spacing: .4em !important; text-transform: uppercase; font-style: normal !important; color: var(--bk-ink, #f3f1ec) !important; text-shadow: none !important; }
+body.cf-beta #socialdlg :is(aside, .social-chat, #dm-head, #dm-messages, .friend-card, #friend-list > *) { border-radius: 0 !important; }
+body.cf-beta #socialdlg :is(aside, .social-chat) { background: #16171b !important; border: 0 !important; box-shadow: none !important; }
+body.cf-beta #socialdlg :is(input, textarea) {
+  background: #121317 !important; border: 0 !important; border-bottom: 2px solid rgba(243, 241, 236, .18) !important; border-radius: 0 !important;
+  color: var(--bk-ink, #f3f1ec) !important; font: 400 14px var(--body) !important; outline: none !important; box-shadow: none !important;
+}
+body.cf-beta #socialdlg :is(input, textarea):focus { border-bottom-color: var(--bk-acc) !important; }
+body.cf-beta #socialdlg button {
+  border-radius: 0 !important; font-family: var(--body) !important; font-style: normal !important; letter-spacing: .14em; box-shadow: none !important;
+}
+body.cf-beta #socialdlg :is(#dm-send, #friend-form button) { background: var(--bk-acc) !important; color: #111 !important; border: 0 !important; font-weight: 800 !important; }
+body.cf-beta #socialdlg :is(#friend-mycode, #friend-blocks) { background: none !important; color: var(--bk-ink, #f3f1ec) !important; border: 1px solid rgba(243, 241, 236, .25) !important; }
+body.cf-beta #socialdlg :is(#friend-mycode, #friend-blocks):hover { border-color: var(--bk-acc) !important; color: var(--bk-acc) !important; }
+body.cf-beta #socialdlg #social-close { background: none !important; border: 1px solid rgba(243, 241, 236, .25) !important; color: var(--bk-ink, #f3f1ec) !important; transition: background .2s, color .2s, rotate .25s var(--bk-ease) !important; }
+body.cf-beta #socialdlg #social-close:hover { background: var(--bk-acc) !important; color: #111 !important; rotate: 90deg; }
+body.cf-beta #socialdlg :is(label, .friend-search-label) { font: 400 10px var(--body) !important; letter-spacing: .3em !important; text-transform: uppercase; color: rgba(243, 241, 236, .6) !important; }
+body.cf-beta #socialdlg .social-shell > header { background: none !important; border-bottom: 1px solid rgba(243, 241, 236, .14) !important; }
+body.cf-beta #socialdlg :is(#dm-head, .social-chat, #dm-messages, .social-chat > *) { background: #16171b !important; background-image: none !important; }
+body.cf-beta #socialdlg #dm-head { border-bottom: 2px solid var(--bk-acc) !important; font: 400 12px var(--body) !important; letter-spacing: .3em !important; font-style: normal !important; text-transform: uppercase; color: var(--bk-ink, #f3f1ec) !important; text-shadow: none !important; }
+body.cf-beta #socialdlg #dm-head * { font-family: var(--body) !important; font-style: normal !important; text-shadow: none !important; }
+body.cf-beta #socialdlg :is(#dm-send, #friend-form button) { clip-path: none !important; transform: none !important; }
+body.cf-beta #socialdlg #social-status { background: none !important; color: rgba(243, 241, 236, .6) !important; font: 400 11px var(--body) !important; letter-spacing: .1em; }
+
+/* ======================================================================
+   VENTANA DE CUENTA · layout nuevo (iniciar sesión / crear cuenta)
+   panel de color a la izquierda (js/ui/transiciones.js → .bk-cl-lado) + formulario a la derecha
+   ====================================================================== */
+.bk-cl-lado { display: none; }
+html body.cf-beta #acctdlg .box.bk-cl-login {
+  width: min(940px, 94vw) !important; max-width: none !important; min-height: min(560px, 90vh); max-height: 94vh; padding: 0 !important;
+  display: grid !important; grid-template-columns: minmax(270px, .92fr) 1.08fr; grid-template-rows: 1fr auto; overflow: hidden auto;
+  border-left: 0 !important; background: #1f2025 !important; box-shadow: 14px 14px 0 rgba(0, 0, 0, .5) !important;
+}
+html body.cf-beta #acctdlg .box.bk-cl-login > .x { position: absolute !important; top: 16px !important; right: 16px !important; z-index: 3; width: 38px; height: 38px; }
+html body.cf-beta #acctdlg .box.bk-cl-login > #acct-body { grid-column: 2; grid-row: 1; padding: 46px 46px 10px 34px !important; display: flex; flex-direction: column; }
+html body.cf-beta #acctdlg .box.bk-cl-login > #acct-msg { grid-column: 2; grid-row: 2; padding: 0 46px 24px 34px; min-height: 0; }
+html body.cf-beta #acctdlg .box.bk-cl-login > #acct-msg:empty { padding-bottom: 30px; }
+
+/* ---- panel lateral ---- */
+html body.cf-beta #acctdlg .box.bk-cl-login .bk-cl-lado {
+  grid-column: 1; grid-row: 1 / 3; position: relative; display: flex; flex-direction: column; overflow: hidden;
+  padding: 34px 54px 26px 34px; color: #111; background-color: var(--bk-acc);
+  background-image: repeating-linear-gradient(-45deg, rgba(0, 0, 0, .07) 0 2px, transparent 2px 16px), linear-gradient(160deg, rgba(255, 255, 255, .18), transparent 55%);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 44px) 100%, 0 100%);
+  animation: bkClLado .6s var(--bk-ease) both;
+}
+@keyframes bkClLado { from { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); } to { clip-path: polygon(0 0, 100% 0, calc(100% - 44px) 100%, 0 100%); } }
+.bk-cl-logo img { width: min(170px, 70%); display: block; filter: drop-shadow(5px 5px 0 rgba(0, 0, 0, .35)); animation: bkClPop .55s var(--bk-ease) both .25s; }
+@keyframes bkClPop { from { opacity: 0; scale: .7; rotate: -8deg; } to { opacity: 1; scale: 1; rotate: 0deg; } }
+.bk-cl-gran {
+  position: absolute; right: 34px; bottom: 18px; writing-mode: vertical-rl; rotate: 180deg; pointer-events: none;
+  font: 800 clamp(64px, 8vw, 112px)/.85 var(--body); letter-spacing: .04em; color: transparent; -webkit-text-stroke: 2px rgba(0, 0, 0, .2);
+  animation: bkClGran .8s var(--bk-ease) both .2s;
+}
+@keyframes bkClGran { from { opacity: 0; translate: 0 40px; } to { opacity: 1; translate: 0 0; } }
+.bk-cl-sub { margin: 22px 0 26px; max-width: 230px; font: 600 13px/1.4 var(--body); letter-spacing: .14em; text-transform: uppercase; }
+.bk-cl-lista { list-style: none; margin: 0; padding: 0; counter-reset: bkcl; display: grid; gap: 16px; max-width: 250px; position: relative; z-index: 1; }
+.bk-cl-lista li { counter-increment: bkcl; position: relative; padding-left: 42px; animation: bkClItem .5s var(--bk-ease) both; }
+.bk-cl-lista li:nth-child(1) { animation-delay: .35s; } .bk-cl-lista li:nth-child(2) { animation-delay: .45s; } .bk-cl-lista li:nth-child(3) { animation-delay: .55s; }
+@keyframes bkClItem { from { opacity: 0; translate: -16px 0; } to { opacity: 1; translate: 0 0; } }
+.bk-cl-lista li::before {
+  content: counter(bkcl, decimal-leading-zero); position: absolute; left: 0; top: 1px; width: 30px; height: 30px; display: grid; place-items: center;
+  background: #111; color: var(--bk-acc); font: 800 11px var(--body); letter-spacing: .04em; clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+.bk-cl-lista b { display: block; font: 800 13px var(--body); letter-spacing: .16em; text-transform: uppercase; }
+.bk-cl-lista span { display: block; margin-top: 2px; font: 500 12px/1.35 var(--body); opacity: .78; }
+.bk-cl-pie { margin-top: auto; padding-top: 22px; font: 700 10px var(--body); letter-spacing: .5em; opacity: .55; }
+
+/* ---- formulario ---- */
+html body.cf-beta #acctdlg .bk-cl-login #acct-body h3 {
+  margin: 0 0 22px !important; font: 300 clamp(26px, 2.6vw, 34px)/1.05 var(--body) !important; letter-spacing: .28em !important; padding: 0 !important; border: 0 !important;
+}
+html body.cf-beta #acctdlg .bk-cl-login #acct-body h3::before {
+  content: "BIENVENIDO DE VUELTA"; display: block; margin-bottom: 10px; font: 700 10px var(--body); letter-spacing: .45em; color: var(--bk-acc);
+}
+html body.cf-beta #acctdlg .bk-cl-crear #acct-body h3::before { content: "NUEVO PELEADOR"; }
+/* pestañas como interruptor */
+html body.cf-beta #acctdlg .bk-cl-login .tabs {
+  display: grid !important; grid-template-columns: 1fr 1fr; gap: 0; padding: 4px !important; margin: 0 0 8px !important;
+  background: #16171b !important; border: 0 !important; box-shadow: inset 0 0 0 1px rgba(243, 241, 236, .08);
+}
+html body.cf-beta #acctdlg .bk-cl-login .tabs button {
+  padding: 11px 8px !important; border: 0 !important; margin: 0 !important; font: 700 11px var(--body) !important; letter-spacing: .3em !important;
+  color: rgba(243, 241, 236, .55) !important; transition: background .25s var(--bk-ease), color .2s !important;
+}
+html body.cf-beta #acctdlg .bk-cl-login .tabs button.on { background: var(--bk-acc) !important; color: #111 !important; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+html body.cf-beta #acctdlg .bk-cl-login .tabs button:not(.on):hover { color: var(--bk-ink, #f3f1ec) !important; background: rgba(243, 241, 236, .05) !important; }
+/* campos numerados */
+html body.cf-beta #acctdlg .bk-cl-login #acct-body { counter-reset: bkcampo; }
+html body.cf-beta #acctdlg .bk-cl-login #acct-body > label:not(:has(input[type="checkbox"])) {
+  counter-increment: bkcampo; display: block !important; margin: 16px 0 0 !important; position: relative;
+}
+html body.cf-beta #acctdlg .bk-cl-login #acct-body > label:not(:has(input[type="checkbox"]))::before {
+  content: counter(bkcampo, decimal-leading-zero); margin-right: 10px; color: var(--bk-acc); font-weight: 700; letter-spacing: .06em;
+}
+html body.cf-beta #acctdlg .bk-cl-login #acct-body > label input:not([type="checkbox"]) {
+  display: block; width: 100% !important; box-sizing: border-box; height: 46px !important; margin-top: 8px !important; padding: 0 14px !important; font-size: 15px !important;
+}
+html body.cf-beta #acctdlg .bk-cl-login #acct-body > label:has(input[type="checkbox"]) {
+  margin: 16px 0 0 !important; font: 500 12px var(--body) !important; letter-spacing: .04em !important; text-transform: none !important; color: rgba(243, 241, 236, .75) !important; cursor: pointer;
+}
+html body.cf-beta #acctdlg .bk-cl-login #acct-body > label:has(input[type="checkbox"]) input { width: 16px; height: 16px; }
+html body.cf-beta #acctdlg .bk-cl-login #acct-body > small { margin: 6px 0 0 !important; font: 400 11px var(--body) !important; letter-spacing: .04em; color: rgba(243, 241, 236, .5); }
+/* botones */
+html body.cf-beta #acctdlg .bk-cl-login .go { width: 100% !important; height: 54px !important; margin: 22px 0 0 !important; display: flex !important; align-items: center; justify-content: center; gap: 14px; }
+html body.cf-beta #acctdlg .bk-cl-login .go::after { content: "▸"; letter-spacing: 0; font-weight: 800; transition: translate .2s var(--bk-ease); }
+html body.cf-beta #acctdlg .bk-cl-login .go:hover::after { translate: 6px 0; }
+html body.cf-beta #acctdlg .bk-cl-login .gg { position: relative; width: 100% !important; height: 46px !important; margin: 34px 0 0 !important; display: flex !important; align-items: center; justify-content: center; gap: 10px; }
+html body.cf-beta #acctdlg .bk-cl-login .gg::before {
+  content: "O TAMBIÉN"; position: absolute; left: 0; right: 0; top: -24px; text-align: center; pointer-events: none;
+  font: 700 9px var(--body); letter-spacing: .5em; color: rgba(243, 241, 236, .4);
+  background: linear-gradient(90deg, rgba(243, 241, 236, .14), rgba(243, 241, 236, .14)) left 50% / 30% 1px no-repeat, linear-gradient(90deg, rgba(243, 241, 236, .14), rgba(243, 241, 236, .14)) right 50% / 30% 1px no-repeat;
+}
+html body.cf-beta #acctdlg .bk-cl-login .lnk { align-self: flex-start; margin: 16px 0 0 !important; padding: 0 0 2px !important; }
+/* entrada escalonada del formulario (también al cambiar de pestaña) */
+html body.cf-beta #acctdlg .bk-cl-login #acct-body.bk-cl-entra > * { animation: bkClCampo .45s var(--bk-ease) both; }
+html body.cf-beta #acctdlg .bk-cl-login #acct-body.bk-cl-entra > :nth-child(1) { animation-delay: .12s; }
+html body.cf-beta #acctdlg .bk-cl-login #acct-body.bk-cl-entra > :nth-child(2) { animation-delay: .17s; }
+html body.cf-beta #acctdlg .bk-cl-login #acct-body.bk-cl-entra > :nth-child(3) { animation-delay: .22s; }
+html body.cf-beta #acctdlg .bk-cl-login #acct-body.bk-cl-entra > :nth-child(4) { animation-delay: .27s; }
+html body.cf-beta #acctdlg .bk-cl-login #acct-body.bk-cl-entra > :nth-child(5) { animation-delay: .32s; }
+html body.cf-beta #acctdlg .bk-cl-login #acct-body.bk-cl-entra > :nth-child(6) { animation-delay: .37s; }
+html body.cf-beta #acctdlg .bk-cl-login #acct-body.bk-cl-entra > :nth-child(n+7) { animation-delay: .42s; }
+@keyframes bkClCampo { from { opacity: 0; translate: 18px 0; } to { opacity: 1; translate: 0 0; } }
+body.cf-reducir #acctdlg :is(.bk-cl-lado, .bk-cl-lado *, #acct-body > *) { animation: none !important; }
+/* pantallas angostas: solo el formulario */
+@media (max-width: 760px) {
+  html body.cf-beta #acctdlg .box.bk-cl-login { grid-template-columns: 1fr; min-height: 0; }
+  html body.cf-beta #acctdlg .box.bk-cl-login .bk-cl-lado { display: none; }
+  html body.cf-beta #acctdlg .box.bk-cl-login > :is(#acct-body, #acct-msg) { grid-column: 1; padding-left: 24px !important; padding-right: 24px !important; }
+}
+
+/* ======================================================================
+   VENTANA DE AMIGOS · layout nuevo (3 columnas: panel de color | lista | chat)
+   markup en js/red/cuentas_social.js → socialBuild (.social-shell.soc2)
+   ====================================================================== */
+html body.cf-beta #socialdlg .social-shell.soc2 {
+  position: relative; width: min(1180px, 96vw) !important; height: min(700px, 92vh) !important; max-height: none !important;
+  display: grid !important; grid-template-columns: minmax(250px, 290px) minmax(260px, 340px) 1fr; padding: 0 !important; overflow: hidden;
+  background: #1f2025 !important; border: 0 !important; border-radius: 0 !important; box-shadow: 14px 14px 0 rgba(0, 0, 0, .5) !important;
+}
+html body.cf-beta #socialdlg .soc2 #social-close {
+  position: absolute; top: 14px; right: 14px; z-index: 4; width: 38px; height: 38px; display: grid; place-items: center; font-size: 16px; border-radius: 0 !important;
+}
+/* ---- panel de color ---- */
+html body.cf-beta #socialdlg .soc2 .soc-lado {
+  position: relative; display: flex; flex-direction: column; gap: 18px; overflow: hidden auto; padding: 30px 46px 22px 28px; color: #111;
+  background-color: var(--bk-acc) !important;
+  background-image: repeating-linear-gradient(-45deg, rgba(0, 0, 0, .07) 0 2px, transparent 2px 16px), linear-gradient(160deg, rgba(255, 255, 255, .18), transparent 55%) !important;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 36px) 100%, 0 100%); animation: bkSocLado .6s var(--bk-ease) both;
+}
+@keyframes bkSocLado { from { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); } to { clip-path: polygon(0 0, 100% 0, calc(100% - 36px) 100%, 0 100%); } }
+html body.cf-beta #socialdlg .soc2 .soc-lado header { background: none !important; border: 0 !important; padding: 0 !important; display: block; position: relative; z-index: 1; }
+html body.cf-beta #socialdlg .soc2 .soc-lado header small { display: block; font: 700 10px var(--body) !important; letter-spacing: .45em !important; color: rgba(0, 0, 0, .6) !important; }
+html body.cf-beta #socialdlg .soc2 .soc-lado h2 { margin: 8px 0 0 !important; font: 300 34px/1 var(--body) !important; letter-spacing: .3em !important; color: #111 !important; text-shadow: none !important; }
+.soc-cuenta { margin: 10px 0 0; font: 600 11px var(--body); letter-spacing: .2em; text-transform: uppercase; }
+.soc-cuenta b { display: inline-grid; place-items: center; min-width: 26px; height: 22px; padding: 0 6px; margin-right: 6px; background: #111; color: var(--bk-acc); font: 800 12px var(--body); }
+.soc-gran {
+  position: absolute; right: 30px; bottom: 14px; writing-mode: vertical-rl; rotate: 180deg; pointer-events: none;
+  font: 800 clamp(70px, 8vw, 116px)/.85 var(--body); letter-spacing: .04em; color: transparent; -webkit-text-stroke: 2px rgba(0, 0, 0, .18);
+  animation: bkClGran .8s var(--bk-ease) both .2s;
+}
+html body.cf-beta #socialdlg .soc2 .soc-codigo { position: relative; z-index: 1; background: #111; color: #f3f1ec; padding: 12px 14px 14px; box-shadow: 5px 5px 0 rgba(0, 0, 0, .3); animation: bkClItem .5s var(--bk-ease) both .3s; }
+html body.cf-beta #socialdlg .soc2 .soc-codigo small { display: block; font: 700 9px var(--body); letter-spacing: .4em; color: var(--bk-acc); }
+html body.cf-beta #socialdlg .soc2 .soc-codigo code { display: block; margin: 8px 0 10px; font: 500 11px/1.3 ui-monospace, Consolas, monospace; color: rgba(243, 241, 236, .85); overflow-wrap: anywhere; user-select: all; }
+html body.cf-beta #socialdlg .soc2 #friend-mycode {
+  width: 100% !important; margin: 0 !important; padding: 9px !important; background: var(--bk-acc) !important; color: #111 !important; border: 0 !important;
+  font: 800 11px var(--body) !important; letter-spacing: .3em !important; text-transform: uppercase; transition: filter .2s, translate .2s var(--bk-ease) !important;
+}
+html body.cf-beta #socialdlg .soc2 #friend-mycode:hover { filter: brightness(1.1); translate: 3px 0; }
+html body.cf-beta #socialdlg .soc2 #friend-form { position: relative; z-index: 1; margin: 0; animation: bkClItem .5s var(--bk-ease) both .4s; }
+html body.cf-beta #socialdlg .soc2 #friend-form label { display: block; margin: 0 0 8px; font: 700 10px var(--body) !important; letter-spacing: .35em !important; color: rgba(0, 0, 0, .7) !important; text-transform: uppercase; }
+html body.cf-beta #socialdlg .soc2 #friend-form div { display: flex; gap: 0; }
+html body.cf-beta #socialdlg .soc2 #friend-form input {
+  flex: 1; min-width: 0; height: 42px; padding: 0 12px !important; background: rgba(255, 255, 255, .85) !important; color: #111 !important;
+  border: 0 !important; border-bottom: 2px solid #111 !important; font: 500 13px var(--body) !important;
+}
+html body.cf-beta #socialdlg .soc2 #friend-form input::placeholder { color: rgba(0, 0, 0, .45); }
+html body.cf-beta #socialdlg .soc2 #friend-form button { width: 46px; height: 42px; padding: 0 !important; background: #111 !important; color: var(--bk-acc) !important; font: 800 20px var(--body) !important; border: 0 !important; }
+html body.cf-beta #socialdlg .soc2 #social-status {
+  position: relative; z-index: 1; margin: 0 !important; padding: 0 !important; min-height: 32px; font: 600 12px/1.4 var(--body) !important; letter-spacing: .04em; color: #111 !important; background: none !important;
+}
+html body.cf-beta #socialdlg .soc2 #friend-blocks {
+  position: relative; z-index: 1; margin: auto 0 0 !important; width: auto !important; align-self: flex-start; padding: 6px 0 !important; background: none !important; border: 0 !important;
+  border-bottom: 1px solid rgba(0, 0, 0, .4) !important; color: rgba(0, 0, 0, .75) !important; font: 700 10px var(--body) !important; letter-spacing: .3em !important; text-transform: uppercase;
+}
+html body.cf-beta #socialdlg .soc2 #friend-blocks:hover { color: #000 !important; border-bottom-color: #000 !important; }
+/* ---- lista ---- */
+html body.cf-beta #socialdlg .soc2 .soc-lista { display: flex; flex-direction: column; min-height: 0; padding: 30px 18px 18px 14px; border-right: 1px solid rgba(243, 241, 236, .08); animation: bkClCampo .5s var(--bk-ease) both .15s; }
+html body.cf-beta #socialdlg .soc2 .soc-lista .friend-search-label { display: block; margin: 0 0 10px; font: 700 10px var(--body) !important; letter-spacing: .45em !important; color: var(--bk-acc) !important; }
+html body.cf-beta #socialdlg .soc2 #friend-search { width: 100%; box-sizing: border-box; height: 40px; padding: 0 12px !important; }
+html body.cf-beta #socialdlg .soc2 #friend-list { flex: 1; min-height: 0; overflow: auto; margin-top: 8px; padding-right: 4px; display: block !important; }
+html body.cf-beta #socialdlg .soc2 .friend-group {
+  display: flex; align-items: center; gap: 8px; margin: 16px 0 6px !important; font: 700 10px var(--body) !important; letter-spacing: .4em !important; text-transform: uppercase; color: rgba(243, 241, 236, .55) !important;
+}
+html body.cf-beta #socialdlg .soc2 .friend-group span { min-width: 18px; padding: 2px 5px; text-align: center; background: rgba(243, 241, 236, .1); color: var(--bk-ink, #f3f1ec); letter-spacing: 0; }
+html body.cf-beta #socialdlg .soc2 .friend-group.incoming { color: var(--bk-acc) !important; }
+html body.cf-beta #socialdlg .soc2 .friend-group.incoming span { background: var(--bk-acc); color: #111; }
+html body.cf-beta #socialdlg .soc2 .friend-row {
+  display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; padding: 10px 8px !important; margin: 0 0 4px; border: 0 !important; border-left: 3px solid transparent !important;
+  background: rgba(243, 241, 236, .03); transition: background .2s, border-color .2s, translate .2s var(--bk-ease);
+}
+html body.cf-beta #socialdlg .soc2 .friend-row:hover { background: rgba(243, 241, 236, .07); border-left-color: rgba(243, 241, 236, .4) !important; translate: 3px 0; }
+html body.cf-beta #socialdlg .soc2 .friend-row.active { background: rgba(243, 241, 236, .09); border-left-color: var(--bk-acc) !important; }
+html body.cf-beta #socialdlg .soc2 .friend-row.incoming { border-left-color: var(--bk-acc) !important; background: color-mix(in srgb, var(--bk-acc) 12%, transparent); }
+html body.cf-beta #socialdlg .soc2 .friend-row.sent { opacity: .7; }
+html body.cf-beta #socialdlg .soc2 .friend-row img { width: 38px; height: 38px; flex: 0 0 auto; border-radius: 0 !important; object-fit: cover; box-shadow: 3px 3px 0 rgba(0, 0, 0, .4); }
+html body.cf-beta #socialdlg .soc2 .friend-info { flex: 1; min-width: 0; padding: 0 !important; background: none !important; border: 0 !important; text-align: left; color: var(--bk-ink, #f3f1ec) !important; }
+html body.cf-beta #socialdlg .soc2 .friend-info b { display: block; font: 800 13px var(--body) !important; letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body.cf-beta #socialdlg .soc2 .friend-info small { font: 400 11px var(--body) !important; color: rgba(243, 241, 236, .5) !important; letter-spacing: .03em; }
+html body.cf-beta #socialdlg .soc2 .friend-row > button:not(.friend-info) {
+  flex: 0 0 auto; padding: 6px 8px !important; background: none !important; border: 1px solid rgba(243, 241, 236, .2) !important; color: var(--bk-ink, #f3f1ec) !important;
+  font: 700 9px var(--body) !important; letter-spacing: .15em !important; text-transform: uppercase; transition: background .2s, color .2s, border-color .2s !important;
+}
+html body.cf-beta #socialdlg .soc2 .friend-row > button:not(.friend-info):hover { border-color: var(--bk-acc) !important; color: var(--bk-acc) !important; }
+html body.cf-beta #socialdlg .soc2 .friend-row > button.ok { background: var(--bk-acc) !important; color: #111 !important; border-color: var(--bk-acc) !important; }
+html body.cf-beta #socialdlg .soc2 .friend-row > button.quitar { width: 26px; padding: 6px 0 !important; font-size: 13px !important; letter-spacing: 0 !important; }
+html body.cf-beta #socialdlg .soc2 .friend-row > button.quitar:hover { border-color: #ff5a5a !important; color: #ff5a5a !important; }
+html body.cf-beta #socialdlg .soc2 .friend-back { margin: 8px 0 4px; padding: 6px 0 !important; background: none !important; border: 0 !important; color: var(--bk-acc) !important; font: 700 10px var(--body) !important; letter-spacing: .25em !important; text-transform: uppercase; }
+html body.cf-beta #socialdlg .soc2 .social-empty { padding: 18px 4px !important; font: 400 12px/1.6 var(--body) !important; color: rgba(243, 241, 236, .5) !important; }
+/* ---- chat ---- */
+html body.cf-beta #socialdlg .soc2 .social-chat { display: flex; flex-direction: column; min-height: 0; min-width: 0; border: 0 !important; background: #1a1b20 !important; animation: bkClCampo .5s var(--bk-ease) both .25s; }
+html body.cf-beta #socialdlg .soc2 #dm-head {
+  display: flex; align-items: center; gap: 8px; min-height: 66px; box-sizing: border-box; padding: 14px 64px 14px 22px !important; background: #1f2025 !important;
+  border-bottom: 2px solid var(--bk-acc) !important; font: 300 16px var(--body) !important; letter-spacing: .25em !important; text-transform: uppercase;
+}
+html body.cf-beta #socialdlg .soc2 #dm-head button { margin-left: 0; padding: 6px 10px !important; background: none !important; border: 1px solid rgba(243, 241, 236, .2) !important; color: var(--bk-ink, #f3f1ec) !important; font: 700 9px var(--body) !important; letter-spacing: .2em !important; }
+html body.cf-beta #socialdlg .soc2 #dm-head button:first-of-type { margin-left: auto; }
+html body.cf-beta #socialdlg .soc2 #dm-head button:hover { border-color: var(--bk-acc) !important; color: var(--bk-acc) !important; }
+html body.cf-beta #socialdlg .soc2 #dm-head button + button:hover { border-color: #ff5a5a !important; color: #ff5a5a !important; }
+html body.cf-beta #socialdlg .soc2 #dm-messages {
+  flex: 1; min-height: 0; overflow: auto; padding: 20px 22px !important; display: flex; flex-direction: column; gap: 8px; background: #16171b !important;
+  background-image: repeating-linear-gradient(-45deg, rgba(243, 241, 236, .015) 0 2px, transparent 2px 18px) !important;
+}
+html body.cf-beta #socialdlg .soc2 .dm-message {
+  max-width: 78%; align-self: flex-start; padding: 9px 13px !important; border-radius: 0 !important; background: #26272d !important; border-left: 3px solid rgba(243, 241, 236, .25);
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, .3); animation: bkMsg .3s var(--bk-ease) both;
+}
+html body.cf-beta #socialdlg .soc2 .dm-message.mine { align-self: flex-end; background: var(--bk-acc) !important; color: #111; border-left: 0; border-right: 3px solid rgba(0, 0, 0, .3); }
+html body.cf-beta #socialdlg .soc2 .dm-message p { font: 500 13px/1.45 var(--body) !important; }
+html body.cf-beta #socialdlg .soc2 .dm-message time { color: rgba(243, 241, 236, .45) !important; font: 400 9px var(--body) !important; letter-spacing: .1em; }
+html body.cf-beta #socialdlg .soc2 .dm-message.mine time { color: rgba(0, 0, 0, .55) !important; }
+@keyframes bkMsg { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+html body.cf-beta #socialdlg .soc2 .dm-day { align-self: center; margin: 6px 0; padding: 3px 10px; background: rgba(243, 241, 236, .08); font: 700 9px var(--body); letter-spacing: .3em; text-transform: uppercase; color: rgba(243, 241, 236, .55); }
+html body.cf-beta #socialdlg .soc2 #dm-messages .social-empty { margin: auto; text-align: center; max-width: 260px; }
+html body.cf-beta #socialdlg .soc2 #dm-form { display: flex; gap: 0; align-items: stretch; padding: 14px 22px 6px !important; background: #1f2025 !important; }
+html body.cf-beta #socialdlg .soc2 #dm-text { flex: 1; min-height: 46px; padding: 12px 14px !important; resize: none; }
+html body.cf-beta #socialdlg .soc2 #dm-send {
+  padding: 0 20px !important; background: var(--bk-acc) !important; color: #111 !important; border: 0 !important; font: 800 11px var(--body) !important; letter-spacing: .25em !important; text-transform: uppercase;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); transition: filter .2s !important;
+}
+html body.cf-beta #socialdlg .soc2 #dm-send:disabled { opacity: .3; filter: grayscale(1); }
+html body.cf-beta #socialdlg .soc2 .dm-footer { display: flex; justify-content: space-between; padding: 0 22px 14px; background: #1f2025; }
+html body.cf-beta #socialdlg .soc2 .dm-footer small { padding: 0 !important; font: 400 9px var(--body) !important; letter-spacing: .14em; color: rgba(243, 241, 236, .4) !important; }
+body.cf-reducir #socialdlg .soc2 :is(.soc-lado, .soc-gran, .soc-codigo, #friend-form, .soc-lista, .social-chat, .dm-message) { animation: none !important; }
+/* pantallas medianas: el chat pasa abajo de la lista */
+@media (max-width: 980px) {
+  html body.cf-beta #socialdlg .social-shell.soc2 { grid-template-columns: 250px 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+  html body.cf-beta #socialdlg .soc2 .soc-lado { grid-row: 1 / 3; }
+  html body.cf-beta #socialdlg .soc2 .soc-lista { border-right: 0; border-bottom: 1px solid rgba(243, 241, 236, .08); }
+}
+@media (max-width: 640px) {
+  html body.cf-beta #socialdlg .social-shell.soc2 { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr); height: calc(100dvh - 16px) !important; }
+  html body.cf-beta #socialdlg .soc2 .soc-lado { grid-row: auto; clip-path: none; padding: 18px; gap: 10px; animation: none; }
+  html body.cf-beta #socialdlg .soc2 :is(.soc-gran, .soc-codigo code) { display: none; }
+}
+html body.cf-beta #socialdlg .soc2 #dm-head button { white-space: nowrap; }
+html body.cf-beta #socialdlg .soc2 .friend-row.incoming { flex-wrap: wrap; row-gap: 8px; }
+html body.cf-beta #socialdlg .soc2 .friend-row.incoming .friend-info { flex-basis: calc(100% - 48px); }
+html body.cf-beta #socialdlg .soc2 .friend-row.incoming > button.ok { margin-left: 48px; }
+html body.cf-beta #socialdlg .soc2 #dm-head { font-size: 14px !important; letter-spacing: .16em !important; padding-right: 66px !important; overflow: hidden; }
+html body.cf-beta #socialdlg .soc2 #dm-head button { padding: 6px 8px !important; letter-spacing: .12em !important; flex: 0 0 auto; }
+
+/* ---- AMIGOS en dos bloques: la lista vive dentro del panel de color, a la derecha solo el chat ---- */
+html body.cf-beta #socialdlg .social-shell.soc2 { grid-template-columns: minmax(330px, 420px) 1fr !important; grid-template-rows: none !important; }
+html body.cf-beta #socialdlg .soc2 .soc-lado { gap: 12px; padding: 24px 54px 18px 24px; overflow: hidden; grid-row: auto !important; }
+html body.cf-beta #socialdlg .soc2 .soc-lado header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+html body.cf-beta #socialdlg .soc2 .soc-lado header small { flex-basis: 100%; }
+html body.cf-beta #socialdlg .soc2 .soc-lado h2 { font-size: 28px !important; margin: 4px 0 0 !important; }
+html body.cf-beta #socialdlg .soc2 .soc-cuenta { margin: 0; }
+html body.cf-beta #socialdlg .soc2 .soc-gran { opacity: .7; right: 26px; }
+/* código: una sola fila */
+html body.cf-beta #socialdlg .soc2 .soc-codigo { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; padding: 10px 10px 10px 12px; }
+html body.cf-beta #socialdlg .soc2 .soc-codigo small { grid-column: 1 / -1; }
+html body.cf-beta #socialdlg .soc2 .soc-codigo code { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+html body.cf-beta #socialdlg .soc2 #friend-mycode { width: auto !important; padding: 8px 12px !important; letter-spacing: .2em !important; }
+html body.cf-beta #socialdlg .soc2 #friend-form label { margin-bottom: 6px; }
+html body.cf-beta #socialdlg .soc2 #friend-form input { height: 38px; }
+html body.cf-beta #socialdlg .soc2 #friend-form button { height: 38px; }
+html body.cf-beta #socialdlg .soc2 #social-status { min-height: 16px; font-size: 11px !important; }
+html body.cf-beta #socialdlg .soc2 #social-status:empty { display: none; }
+/* lista sobre el azul */
+html body.cf-beta #socialdlg .soc2 .soc-lista { position: relative; z-index: 1; flex: 1; min-height: 0; padding: 0 !important; border: 0 !important; background: none !important; animation: bkClItem .5s var(--bk-ease) both .45s; }
+html body.cf-beta #socialdlg .soc2 .soc-lista-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+html body.cf-beta #socialdlg .soc2 .soc-lista .friend-search-label { margin: 0 !important; color: rgba(0, 0, 0, .7) !important; }
+html body.cf-beta #socialdlg .soc2 #friend-blocks { margin: 0 !important; align-self: auto; padding: 2px 0 !important; font-size: 9px !important; }
+html body.cf-beta #socialdlg .soc2 #friend-search {
+  height: 36px; background: rgba(255, 255, 255, .85) !important; color: #111 !important; border: 0 !important; border-bottom: 2px solid #111 !important; font: 500 13px var(--body) !important;
+}
+html body.cf-beta #socialdlg .soc2 #friend-search::placeholder { color: rgba(0, 0, 0, .45); }
+html body.cf-beta #socialdlg .soc2 #friend-list { margin-top: 4px; padding-right: 6px; scrollbar-width: thin; scrollbar-color: rgba(0, 0, 0, .45) transparent; }
+html body.cf-beta #socialdlg .soc2 .friend-group { color: rgba(0, 0, 0, .65) !important; margin: 12px 0 6px !important; }
+html body.cf-beta #socialdlg .soc2 .friend-group span { background: #111; color: var(--bk-acc); }
+html body.cf-beta #socialdlg .soc2 .friend-group.incoming { color: #111 !important; }
+html body.cf-beta #socialdlg .soc2 .friend-group.incoming span { background: #fff; color: #111; }
+html body.cf-beta #socialdlg .soc2 .friend-row { background: rgba(22, 23, 27, .92) !important; box-shadow: 4px 4px 0 rgba(0, 0, 0, .25); }
+html body.cf-beta #socialdlg .soc2 .friend-row:hover { background: #111 !important; border-left-color: rgba(255, 255, 255, .5) !important; }
+html body.cf-beta #socialdlg .soc2 .friend-row.active { background: #111 !important; border-left-color: #fff !important; }
+html body.cf-beta #socialdlg .soc2 .friend-row.incoming { background: #111 !important; border-left-color: #fff !important; }
+html body.cf-beta #socialdlg .soc2 .friend-row.sent { opacity: .8; }
+html body.cf-beta #socialdlg .soc2 .friend-back { color: #111 !important; }
+html body.cf-beta #socialdlg .soc2 .soc-lista .social-empty { color: rgba(0, 0, 0, .7) !important; }
+/* chat: más aire y la X sin tapar nada */
+html body.cf-beta #socialdlg .soc2 #dm-head { padding-right: 70px !important; }
+@media (max-width: 980px) {
+  html body.cf-beta #socialdlg .social-shell.soc2 { grid-template-columns: 1fr !important; grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr) !important; }
+  html body.cf-beta #socialdlg .soc2 .soc-lado { clip-path: none; padding-right: 24px; animation: none; }
+  html body.cf-beta #socialdlg .soc2 .soc-gran { display: none; }
+}
+
+/* ======================================================================
+   VENTANA DE CUENTA · PERFIL (con sesión iniciada)
+   la ficha se reparte en dos columnas desde js/ui/transiciones.js (.bk-pf-izq / .bk-pf-der)
+   el color es el que el jugador eligió en su perfil (--profile-accent), si no el del personaje
+   ====================================================================== */
+html body.cf-beta #acctdlg .box.bk-cl-perfil {
+  --pa: var(--profile-accent, var(--bk-acc));
+  width: min(1000px, 95vw) !important; max-width: none !important; max-height: 92vh; padding: 0 !important; overflow: hidden auto;
+  border-left: 0 !important; background: #1f2025 !important; box-shadow: 14px 14px 0 rgba(0, 0, 0, .5) !important; scrollbar-width: thin;
+}
+html body.cf-beta #acctdlg .bk-cl-perfil > .x { position: absolute !important; top: 14px !important; right: 14px !important; z-index: 6; width: 38px; height: 38px; background: rgba(17, 17, 17, .75) !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil #acct-body { padding: 0 !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil :is(.acct-discord-wrap, .acct-card) { margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; max-width: none !important; width: auto !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil .acct-card {
+  --pa: var(--profile-accent, var(--bk-acc));
+  position: relative; display: grid !important; grid-template-columns: minmax(280px, 330px) 1fr; overflow: hidden;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pf-c2, var(--pa)) 16%, #1f2025) 0%, #1f2025 46%) !important;
+}
+html body.cf-beta #acctdlg .bk-cl-perfil .acct-card > .pf-fx { position: absolute !important; inset: 0; z-index: 0; pointer-events: none; }
+/* banner a lo ancho, con corte diagonal abajo */
+html body.cf-beta #acctdlg .bk-cl-perfil .public-banner {
+  grid-column: 1 / -1; position: relative; height: clamp(150px, 24vh, 210px) !important; margin: 0 !important; border-radius: 0 !important; border: 0 !important;
+  background-size: cover !important; background-position: center !important; clip-path: polygon(0 0, 100% 0, 100% 72%, 0 100%); animation: bkPfBanner .6s var(--bk-ease) both;
+}
+@keyframes bkPfBanner { from { clip-path: polygon(0 0, 100% 0, 100% 0, 0 0); } to { clip-path: polygon(0 0, 100% 0, 100% 72%, 0 100%); } }
+html body.cf-beta #acctdlg .bk-cl-perfil .acct-bn-edit {
+  position: absolute !important; left: 18px !important; right: auto !important; top: 16px !important; padding: 8px 12px !important; border: 0 !important; border-radius: 0 !important;
+  background: rgba(17, 17, 17, .78) !important; color: #f3f1ec !important; box-shadow: 4px 4px 0 rgba(0, 0, 0, .35) !important;
+  font: 700 10px var(--body) !important; letter-spacing: .22em !important; text-transform: uppercase; transition: background .2s, color .2s !important;
+}
+html body.cf-beta #acctdlg .bk-cl-perfil .acct-bn-edit:hover { background: var(--pa) !important; color: #111 !important; }
+/* ---- columna izquierda: identidad y acciones ---- */
+.bk-pf-izq, .bk-pf-der { position: relative; z-index: 1; min-width: 0; }
+html body.cf-beta #acctdlg .bk-cl-perfil .bk-pf-izq { padding: 0 26px 26px 30px; margin-top: -92px; display: flex; flex-direction: column; gap: 14px; animation: bkClItem .5s var(--bk-ease) both .15s; }
+html body.cf-beta #acctdlg .bk-cl-perfil .public-head { display: block !important; position: relative; margin: 0 !important; padding: 0 !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil .public-head > img {
+  display: block; width: 136px !important; height: 136px !important; border-radius: 0 !important; object-fit: cover; margin: 0 !important;
+  border: 4px solid var(--pa) !important; box-shadow: 8px 8px 0 rgba(0, 0, 0, .45) !important; background: #111; cursor: pointer; transition: translate .2s var(--bk-ease);
+}
+html body.cf-beta #acctdlg .bk-cl-perfil .public-head > img:hover { translate: 3px -3px; }
+html body.cf-beta #acctdlg .bk-cl-perfil .public-status-slot { position: absolute; left: 150px; top: 58px; }
+html body.cf-beta #acctdlg .bk-cl-perfil .profile-status {
+  margin: 0 !important; padding: 6px 10px !important; border-radius: 0 !important; background: #111 !important; color: #f3f1ec !important; border: 0 !important;
+  border-left: 3px solid var(--pa) !important; box-shadow: 4px 4px 0 rgba(0, 0, 0, .35) !important; font: 600 11px var(--body) !important; letter-spacing: .06em; max-width: 160px;
+}
+html body.cf-beta #acctdlg .bk-cl-perfil .profile-status::before, html body.cf-beta #acctdlg .bk-cl-perfil .profile-status::after { display: none !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil .public-identity { margin: 18px 0 0 !important; padding: 0 !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil .acct-card[data-nf="normal"] h2, html body.cf-beta #acctdlg .bk-cl-perfil .acct-card:not([data-nf]) h2 {
+  font: 300 clamp(24px, 2.4vw, 30px)/1.1 var(--body) !important; letter-spacing: .16em !important; text-transform: uppercase; font-style: normal !important;
+  text-shadow: none !important; -webkit-text-stroke: 0 !important; color: #f3f1ec !important; transform: none !important; overflow-wrap: anywhere;
+}
+html body.cf-beta #acctdlg .bk-cl-perfil .public-identity > p { margin: 4px 0 0 !important; font: 500 12px var(--body) !important; letter-spacing: .12em; color: rgba(243, 241, 236, .5) !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil .discord-roles-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+html body.cf-beta #acctdlg .bk-cl-perfil .discord-role-pill {
+  border-radius: 0 !important; border: 0 !important; background: #16171b !important; box-shadow: inset 3px 0 0 var(--pill-color);
+  padding: 5px 9px 5px 11px !important; font: 700 9px var(--body) !important; letter-spacing: .2em !important; text-transform: uppercase; color: #f3f1ec !important;
+}
+html body.cf-beta #acctdlg .bk-cl-perfil .discord-role-pill .pill-dot { display: none !important; }
+/* acciones apiladas */
+html body.cf-beta #acctdlg .bk-cl-perfil .acct-discord-actions { display: flex !important; flex-direction: column; gap: 8px; margin: 6px 0 0 !important; padding: 0 !important; border: 0 !important; background: none !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil .acct-discord-actions .btn-icon { display: none !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil .acct-discord-actions button {
+  width: 100% !important; height: 44px; margin: 0 !important; display: flex !important; align-items: center; justify-content: space-between; padding: 0 16px !important;
+  border-radius: 0 !important; box-shadow: none !important; font: 700 11px var(--body) !important; letter-spacing: .3em !important; text-transform: uppercase; font-style: normal !important;
+  transition: translate .2s var(--bk-ease), background .2s, color .2s, border-color .2s !important;
+}
+html body.cf-beta #acctdlg .bk-cl-perfil .acct-discord-actions button::after { content: "▸"; letter-spacing: 0; }
+html body.cf-beta #acctdlg .bk-cl-perfil .acct-discord-actions button:hover { translate: 5px 0; }
+html body.cf-beta #acctdlg .bk-cl-perfil #acct-customize { background: var(--pa) !important; color: #111 !important; border: 0 !important; clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); box-shadow: 6px 6px 0 rgba(0, 0, 0, .4) !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil #acct-editname-btn { background: none !important; color: #f3f1ec !important; border: 1px solid rgba(243, 241, 236, .25) !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil #acct-editname-btn:hover { border-color: var(--pa) !important; color: var(--pa) !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil #acct-out { height: 34px; background: none !important; color: rgba(255, 110, 110, .85) !important; border: 0 !important; border-bottom: 1px solid rgba(255, 110, 110, .3) !important; padding: 0 2px !important; font-size: 10px !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil #acct-out::after { content: "⏻"; }
+html body.cf-beta #acctdlg .bk-cl-perfil #acct-out:hover { color: #ff6e6e !important; border-bottom-color: #ff6e6e !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil .acct-name-editor { display: flex; gap: 0; margin: 0 !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil .acct-name-editor.hidden { display: none !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil .acct-name-editor input { flex: 1; min-width: 0; height: 40px; padding: 0 12px !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil .acct-name-editor button { height: 40px; padding: 0 12px !important; border-radius: 0 !important; font: 700 10px var(--body) !important; letter-spacing: .15em; }
+html body.cf-beta #acctdlg .bk-cl-perfil .acct-name-editor .acct-btn-primary { background: var(--pa) !important; color: #111 !important; border: 0 !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil .acct-discord-notice { border-radius: 0 !important; background: rgba(250, 166, 26, .12) !important; border: 0 !important; border-left: 3px solid #faa61a !important; padding: 10px 12px !important; font: 500 12px var(--body) !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil .acct-discord-footer {
+  margin: auto 0 0 !important; padding: 12px 0 0 !important; border: 0 !important; border-top: 1px solid rgba(243, 241, 236, .1) !important; background: none !important;
+  display: flex; flex-direction: column; gap: 6px; font: 400 11px var(--body) !important; letter-spacing: .06em; color: rgba(243, 241, 236, .45) !important;
+}
+html body.cf-beta #acctdlg .bk-cl-perfil .acct-discord-footer .user-id { color: var(--pa); font-weight: 800; letter-spacing: .1em; }
+html body.cf-beta #acctdlg .bk-cl-perfil .acct-discord-footer button { align-self: flex-start; padding: 0 !important; background: none !important; border: 0 !important; color: rgba(243, 241, 236, .6) !important; font: 600 10px var(--body) !important; letter-spacing: .14em; text-decoration: underline; }
+/* ---- columna derecha: números y vitrina ---- */
+html body.cf-beta #acctdlg .bk-cl-perfil .bk-pf-der { padding: 4px 30px 30px 6px; display: flex; flex-direction: column; gap: 14px; }
+html body.cf-beta #acctdlg .bk-cl-perfil .public-stats { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 !important; padding: 0 !important; background: none !important; border: 0 !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil .public-stats > div {
+  display: flex !important; flex-direction: column; gap: 4px; padding: 14px 16px !important; margin: 0 !important; border-radius: 0 !important; border: 0 !important;
+  background: #16171b !important; box-shadow: inset 3px 0 0 var(--pa), 5px 5px 0 rgba(0, 0, 0, .3) !important; animation: bkClCampo .45s var(--bk-ease) both;
+}
+html body.cf-beta #acctdlg .bk-cl-perfil .public-stats > div:nth-child(1) { animation-delay: .2s; } html body.cf-beta #acctdlg .bk-cl-perfil .public-stats > div:nth-child(2) { animation-delay: .27s; } html body.cf-beta #acctdlg .bk-cl-perfil .public-stats > div:nth-child(3) { animation-delay: .34s; }
+html body.cf-beta #acctdlg .bk-cl-perfil .public-stats b { font: 800 clamp(22px, 2.4vw, 30px)/1 var(--body) !important; font-style: normal !important; letter-spacing: .02em; color: #f3f1ec !important; text-shadow: none !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body.cf-beta #acctdlg .bk-cl-perfil .public-stats small { font: 700 9px var(--body) !important; letter-spacing: .3em !important; text-transform: uppercase; color: rgba(243, 241, 236, .5) !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil :is(.pf-more, .profile-extras:not(:empty)) {
+  margin: 0 !important; padding: 18px 20px !important; border-radius: 0 !important; border: 0 !important; background: #16171b !important; box-shadow: 5px 5px 0 rgba(0, 0, 0, .3) !important;
+  animation: bkClCampo .45s var(--bk-ease) both .4s;
+}
+html body.cf-beta #acctdlg .bk-cl-perfil .profile-extras:empty { display: none !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil :is(.pf-more, .profile-extras) h4 { margin: 0 0 10px !important; font: 700 10px var(--body) !important; letter-spacing: .4em !important; text-transform: uppercase; color: var(--pa) !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil :is(.pf-more, .profile-extras) h4:not(:first-child) { margin-top: 18px !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil .profile-bio { margin: 0 !important; font: 500 14px/1.5 var(--body) !important; color: #f3f1ec !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil .profile-pronouns { display: inline-block; margin-bottom: 10px; padding: 3px 8px; background: rgba(243, 241, 236, .08); font: 600 10px var(--body); letter-spacing: .14em; text-transform: uppercase; }
+html body.cf-beta #acctdlg .bk-cl-perfil .pf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+html body.cf-beta #acctdlg .bk-cl-perfil .pf-chips span {
+  border-radius: 0 !important; border: 0 !important; background: #1f2025 !important; padding: 6px 10px !important; font: 700 10px var(--body) !important; letter-spacing: .14em; text-transform: uppercase; color: #f3f1ec !important;
+  box-shadow: inset 0 -2px 0 var(--pa);
+}
+html body.cf-beta #acctdlg .bk-cl-perfil .pf-chips span::before { display: none !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil .pf-main { display: flex; align-items: center; gap: 14px; padding: 10px !important; border-radius: 0 !important; border: 0 !important; background: #1f2025 !important; box-shadow: inset 3px 0 0 var(--pa); }
+html body.cf-beta #acctdlg .bk-cl-perfil .pf-main-art { width: 64px !important; height: 64px !important; border-radius: 0 !important; box-shadow: 4px 4px 0 rgba(0, 0, 0, .4) !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil .pf-main b { display: block; font: 300 20px var(--body) !important; letter-spacing: .2em !important; text-transform: uppercase; font-style: normal !important; text-shadow: none !important; color: #f3f1ec !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil .pf-main small { font: 500 11px var(--body) !important; color: rgba(243, 241, 236, .55) !important; letter-spacing: .04em; }
+html body.cf-beta #acctdlg .bk-cl-perfil .public-career:empty, html body.cf-beta #acctdlg .bk-cl-perfil .public-actions:empty, html body.cf-beta #acctdlg .bk-cl-perfil .public-badges:empty { display: none !important; }
+body.cf-reducir #acctdlg .bk-cl-perfil :is(.public-banner, .bk-pf-izq, .public-stats > div, .pf-more, .profile-extras) { animation: none !important; }
+@media (max-width: 760px) {
+  html body.cf-beta #acctdlg .bk-cl-perfil .acct-card { grid-template-columns: 1fr; }
+  html body.cf-beta #acctdlg .bk-cl-perfil .bk-pf-der { padding: 0 20px 24px; }
+  html body.cf-beta #acctdlg .bk-cl-perfil .bk-pf-izq { padding: 0 20px 18px; }
+  html body.cf-beta #acctdlg .bk-cl-perfil .public-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+html body.cf-beta #acctdlg .bk-cl-perfil #acct-out::after { content: "→" !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil .acct-discord-footer, html body.cf-beta #acctdlg .bk-cl-perfil .acct-discord-footer > div { text-align: left !important; justify-content: flex-start !important; align-items: flex-start !important; }
+
+/* ======================================================================
+   VESTIDOR · "Arma tu ficha" (todas sus pestañas)
+   barra de pestañas de color a la izquierda | controles | vista previa
+   ====================================================================== */
+html body.cf-beta #acctdlg .box.bk-cl-editor { width: min(1200px, 96vw) !important; overflow: hidden !important; }
+html body.cf-beta #acctdlg .bk-cl-editor .profile-editor {
+  --pa: var(--profile-accent, var(--bk-acc));
+  display: grid !important; grid-template-rows: auto minmax(0, 1fr) auto; height: min(820px, 92vh); background: #1f2025 !important; border: 0 !important; border-radius: 0 !important; margin: 0 !important;
+}
+/* cabecera */
+html body.cf-beta #acctdlg .bk-cl-editor .pe-top {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 24px 74px 18px 30px !important; margin: 0 !important;
+  background: none !important; border: 0 !important; border-bottom: 1px solid rgba(243, 241, 236, .1) !important; animation: bkClCampo .45s var(--bk-ease) both;
+}
+html body.cf-beta #acctdlg .bk-cl-editor .pe-top small { display: block; font: 700 10px var(--body) !important; letter-spacing: .45em !important; color: var(--pa) !important; }
+html body.cf-beta #acctdlg .bk-cl-editor .pe-top h3 { margin: 8px 0 0 !important; font: 300 clamp(24px, 2.6vw, 32px)/1 var(--body) !important; letter-spacing: .3em !important; text-transform: uppercase; font-style: normal !important; color: #f3f1ec !important; text-shadow: none !important; }
+html body.cf-beta #acctdlg .bk-cl-editor #pe-back {
+  padding: 10px 14px !important; background: none !important; border: 1px solid rgba(243, 241, 236, .25) !important; border-radius: 0 !important; box-shadow: none !important;
+  color: #f3f1ec !important; font: 700 10px var(--body) !important; letter-spacing: .25em !important; text-transform: uppercase; transition: border-color .2s, color .2s, translate .2s var(--bk-ease) !important;
+}
+html body.cf-beta #acctdlg .bk-cl-editor #pe-back::before { content: "← "; }
+html body.cf-beta #acctdlg .bk-cl-editor #pe-back:hover { border-color: var(--pa) !important; color: var(--pa) !important; translate: -4px 0; }
+/* área de trabajo en 3 columnas */
+html body.cf-beta #acctdlg .bk-cl-editor .pe-workspace { display: grid !important; grid-template-columns: 196px minmax(300px, 1fr) minmax(340px, 1.15fr) !important; grid-template-rows: minmax(0, 1fr) !important; min-height: 0; }
+/* barra de pestañas */
+html body.cf-beta #acctdlg .bk-cl-editor .pe-tabs {
+  position: relative !important; top: auto !important; grid-column: auto !important; display: flex !important; flex-direction: column; flex-wrap: nowrap !important; gap: 2px !important;
+  margin: 0 !important; padding: 18px 26px 18px 0 !important; overflow: auto; counter-reset: petab; color: #111;
+  background-color: var(--pa) !important; background-image: repeating-linear-gradient(-45deg, rgba(0, 0, 0, .07) 0 2px, transparent 2px 16px) !important;
+  border: 0 !important; clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); animation: bkSocLado .55s var(--bk-ease) both;
+}
+html body.cf-beta #acctdlg .bk-cl-editor .pe-tabs button {
+  counter-increment: petab; flex: 0 0 auto !important; display: flex; align-items: center; gap: 12px; min-height: 0 !important; width: 100%; padding: 12px 14px 12px 20px !important;
+  border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; transform: none !important;
+  color: #111 !important; text-align: left; font: 700 11px var(--body) !important; letter-spacing: .26em !important; text-transform: uppercase; font-style: normal !important;
+  transition: background .2s, color .2s, padding .2s var(--bk-ease) !important;
+}
+html body.cf-beta #acctdlg .bk-cl-editor .pe-tabs button::before { content: counter(petab, decimal-leading-zero); font: 400 10px var(--body); letter-spacing: .06em; opacity: .6; }
+html body.cf-beta #acctdlg .bk-cl-editor .pe-tabs button:hover { background: rgba(0, 0, 0, .1) !important; padding-left: 26px !important; }
+html body.cf-beta #acctdlg .bk-cl-editor .pe-tabs button.on { background: #111 !important; color: var(--pa) !important; padding-left: 26px !important; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+html body.cf-beta #acctdlg .bk-cl-editor .pe-tabs button.on::before { opacity: 1; }
+/* controles */
+html body.cf-beta #acctdlg .bk-cl-editor .pe-controls { padding: 22px 26px 26px 22px !important; background: none !important; overflow: auto; scrollbar-width: thin; }
+html body.cf-beta #acctdlg .bk-cl-editor .pe-controls fieldset { margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; animation: bkClCampo .4s var(--bk-ease) both !important; }
+html body.cf-beta #acctdlg .bk-cl-editor .pe-controls fieldset[hidden] { display: none !important; }
+html body.cf-beta #acctdlg .bk-cl-editor .pe-controls legend {
+  display: block; float: left; width: 100%; padding: 0 0 12px !important; margin: 0 0 18px !important; border-bottom: 1px solid rgba(243, 241, 236, .1);
+  font: 300 20px var(--body) !important; letter-spacing: .24em !important; text-transform: uppercase; font-style: normal !important; color: #f3f1ec !important; text-shadow: none !important;
+}
+html body.cf-beta #acctdlg .bk-cl-editor .pe-controls legend + * { clear: both; }
+html body.cf-beta #acctdlg .bk-cl-editor .pe-controls legend small { float: right; margin-top: 4px; font: 700 11px var(--body); letter-spacing: .1em; color: var(--pa); }
+html body.cf-beta #acctdlg .bk-cl-editor .pe-caption { clear: both; margin: 22px 0 10px !important; font: 700 10px var(--body) !important; letter-spacing: .38em !important; text-transform: uppercase; color: var(--pa) !important; }
+/* opciones como bloques planos */
+html body.cf-beta #acctdlg .bk-cl-editor :is(.pe-options, .pe-themes, .pe-auras) { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px !important; margin: 0 !important; }
+html body.cf-beta #acctdlg .bk-cl-editor :is(.pe-options, .pe-themes, .pe-auras) button {
+  min-height: 46px; padding: 10px 12px !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important; background: #16171b !important; color: #f3f1ec !important;
+  box-shadow: inset 0 -2px 0 rgba(243, 241, 236, .08) !important; transform: none !important; text-align: left;
+  font: 700 10px var(--body) !important; letter-spacing: .14em !important; text-transform: uppercase; font-style: normal !important;
+  transition: background .2s, color .2s, translate .2s var(--bk-ease), box-shadow .2s !important;
+}
+html body.cf-beta #acctdlg .bk-cl-editor :is(.pe-options, .pe-themes, .pe-auras) button:hover { translate: 0 -2px; box-shadow: inset 0 -2px 0 var(--pa) !important; }
+html body.cf-beta #acctdlg .bk-cl-editor :is(.pe-options, .pe-themes, .pe-auras) button.on { background: var(--pa) !important; color: #111 !important; box-shadow: 4px 4px 0 rgba(0, 0, 0, .45) !important; }
+html body.cf-beta #acctdlg .bk-cl-editor :is(.pe-options, .pe-themes, .pe-auras) button.on::after { content: " ✓"; }
+/* foto y banner */
+html body.cf-beta #acctdlg .bk-cl-editor .pe-tiles { display: grid !important; grid-template-columns: 1fr 1.6fr; gap: 8px !important; margin: 0 !important; }
+html body.cf-beta #acctdlg .bk-cl-editor .pe-tiles button {
+  display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 110px; padding: 12px !important; border: 0 !important; border-radius: 0 !important;
+  background: #16171b !important; color: #f3f1ec !important; box-shadow: inset 0 0 0 1px rgba(243, 241, 236, .08) !important; font: 700 10px var(--body) !important; letter-spacing: .2em !important; text-transform: uppercase;
+  transition: box-shadow .2s, translate .2s var(--bk-ease) !important;
+}
+html body.cf-beta #acctdlg .bk-cl-editor .pe-tiles button:hover { translate: 0 -3px; box-shadow: inset 0 0 0 2px var(--pa), 5px 5px 0 rgba(0, 0, 0, .35) !important; }
+html body.cf-beta #acctdlg .bk-cl-editor .pe-tiles img { width: 56px; height: 56px; object-fit: cover; border-radius: 0 !important; border: 2px solid var(--pa); }
+html body.cf-beta #acctdlg .bk-cl-editor .pe-banner-thumb { width: 100%; height: 56px; border-radius: 0 !important; background-size: cover; background-position: center; }
+html body.cf-beta #acctdlg .bk-cl-editor .pe-subtle {
+  margin: 10px 0 0 !important; padding: 0 0 2px !important; background: none !important; border: 0 !important; border-bottom: 1px solid rgba(243, 241, 236, .3) !important; border-radius: 0 !important;
+  color: rgba(243, 241, 236, .65) !important; font: 600 10px var(--body) !important; letter-spacing: .16em !important; text-transform: uppercase; text-decoration: none !important;
+}
+html body.cf-beta #acctdlg .bk-cl-editor .pe-subtle:hover { color: var(--pa) !important; border-bottom-color: var(--pa) !important; }
+/* colores */
+html body.cf-beta #acctdlg .bk-cl-editor .pe-colors { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 18px !important; }
+html body.cf-beta #acctdlg .bk-cl-editor .pe-colors label { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: #16171b; font: 700 10px var(--body) !important; letter-spacing: .3em !important; text-transform: uppercase; color: rgba(243, 241, 236, .6) !important; }
+html body.cf-beta #acctdlg .bk-cl-editor .pe-colors input[type="color"] { width: 100%; height: 46px; padding: 0; border: 0; background: none; cursor: pointer; }
+html body.cf-beta #acctdlg .bk-cl-editor .pe-colors input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+html body.cf-beta #acctdlg .bk-cl-editor .pe-colors input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 0; box-shadow: 4px 4px 0 rgba(0, 0, 0, .4); }
+/* datos */
+html body.cf-beta #acctdlg .bk-cl-editor fieldset[data-tab="Datos"] label { display: block; margin: 0 0 16px !important; font: 700 10px var(--body) !important; letter-spacing: .32em !important; text-transform: uppercase; color: rgba(243, 241, 236, .6) !important; }
+html body.cf-beta #acctdlg .bk-cl-editor fieldset[data-tab="Datos"] :is(input, textarea) { display: block; width: 100% !important; box-sizing: border-box; margin-top: 8px !important; padding: 12px 14px !important; text-transform: none; letter-spacing: .02em; }
+html body.cf-beta #acctdlg .bk-cl-editor fieldset[data-tab="Datos"] textarea { min-height: 110px; resize: vertical; line-height: 1.5; }
+html body.cf-beta #acctdlg .bk-cl-editor #pe-count { display: block; margin-top: 6px; text-align: right; letter-spacing: .1em; color: rgba(243, 241, 236, .4); }
+/* pegatinas */
+html body.cf-beta #acctdlg .bk-cl-editor .pe-stickers { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 6px !important; }
+html body.cf-beta #acctdlg .bk-cl-editor .pe-stickers button {
+  aspect-ratio: 1; padding: 8px !important; border: 0 !important; border-radius: 0 !important; background: #16171b !important; box-shadow: inset 0 0 0 1px rgba(243, 241, 236, .08) !important;
+  transition: translate .2s var(--bk-ease), box-shadow .2s !important;
+}
+html body.cf-beta #acctdlg .bk-cl-editor .pe-stickers button:hover { translate: 0 -3px; }
+html body.cf-beta #acctdlg .bk-cl-editor .pe-stickers button.on, html body.cf-beta #acctdlg .bk-cl-editor .pe-stickers button[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--pa), 4px 4px 0 rgba(0, 0, 0, .4) !important; }
+html body.cf-beta #acctdlg .bk-cl-editor .pe-stickers img { max-width: 100%; max-height: 100%; }
+html body.cf-beta #acctdlg .bk-cl-editor #pe-place {
+  width: 100%; margin-top: 14px !important; padding: 12px !important; border: 1px solid var(--pa) !important; border-radius: 0 !important; background: none !important; color: var(--pa) !important;
+  font: 700 11px var(--body) !important; letter-spacing: .26em !important; text-transform: uppercase; transition: background .2s, color .2s !important;
+}
+html body.cf-beta #acctdlg .bk-cl-editor #pe-place:hover { background: var(--pa) !important; color: #111 !important; }
+/* vista previa */
+html body.cf-beta #acctdlg .bk-cl-editor .pe-stage {
+  padding: 22px 26px 26px !important; border-left: 1px solid rgba(243, 241, 236, .08); overflow: auto; scrollbar-width: thin;
+  background: #16171b !important; background-image: repeating-linear-gradient(-45deg, rgba(243, 241, 236, .018) 0 2px, transparent 2px 18px) !important; animation: bkClCampo .5s var(--bk-ease) both .15s;
+}
+html body.cf-beta #acctdlg .bk-cl-editor .pe-stage-label { width: auto !important; margin: 0 0 4px !important; font: 700 10px var(--body) !important; letter-spacing: .45em !important; color: var(--pa) !important; }
+html body.cf-beta #acctdlg .bk-cl-editor #pe-decal-help { margin: 0 0 14px !important; font: 400 11px var(--body) !important; color: rgba(243, 241, 236, .45) !important; letter-spacing: .04em; }
+html body.cf-beta #acctdlg .bk-cl-editor .pe-preview { border-radius: 0 !important; box-shadow: 8px 8px 0 rgba(0, 0, 0, .45) !important; overflow: hidden; }
+html body.cf-beta #acctdlg .bk-cl-editor .pe-preview .public-banner { border-radius: 0 !important; }
+html body.cf-beta #acctdlg .bk-cl-perfil .pe-preview[data-nf="normal"] h2 { font: 300 24px/1.1 var(--body) !important; letter-spacing: .16em !important; text-transform: uppercase; font-style: normal !important; text-shadow: none !important; -webkit-text-stroke: 0 !important; color: #f3f1ec !important; }
+/* pie: guardar */
+html body.cf-beta #acctdlg .bk-cl-editor .pe-footer { display: flex; justify-content: flex-end; padding: 14px 26px !important; margin: 0 !important; background: #1f2025 !important; border: 0 !important; border-top: 1px solid rgba(243, 241, 236, .1) !important; }
+html body.cf-beta #acctdlg .bk-cl-editor #pe-save { width: min(420px, 100%) !important; height: 52px !important; margin: 0 !important; display: flex !important; align-items: center; justify-content: center; gap: 14px; background: var(--pa) !important; }
+html body.cf-beta #acctdlg .bk-cl-editor #pe-save::after { content: "▸"; letter-spacing: 0; font-weight: 800; }
+/* el selector Personalizar / Vista previa solo existe en pantallas chicas */
+html body.cf-beta #acctdlg .bk-cl-editor .pe-switch button { border-radius: 0 !important; background: #16171b !important; border: 0 !important; color: #f3f1ec !important; font: 700 10px var(--body) !important; letter-spacing: .25em !important; text-transform: uppercase; }
+html body.cf-beta #acctdlg .bk-cl-editor .pe-switch button[aria-pressed="true"] { background: var(--pa) !important; color: #111 !important; }
+body.cf-reducir #acctdlg .bk-cl-editor :is(.pe-top, .pe-tabs, fieldset, .pe-stage) { animation: none !important; }
+@media (max-width: 980px) {
+  html body.cf-beta #acctdlg .bk-cl-editor .pe-workspace { grid-template-columns: 1fr !important; grid-template-rows: auto minmax(0, 1fr) !important; }
+  html body.cf-beta #acctdlg .bk-cl-editor .pe-tabs { flex-direction: row; overflow-x: auto; padding: 8px !important; clip-path: none; }
+  html body.cf-beta #acctdlg .bk-cl-editor .pe-tabs button { width: auto; white-space: nowrap; padding: 10px 12px !important; }
+  html body.cf-beta #acctdlg .bk-cl-editor .profile-editor[data-pane="controls"] .pe-stage { display: none !important; }
+  html body.cf-beta #acctdlg .bk-cl-editor .profile-editor[data-pane="preview"] :is(.pe-controls, .pe-tabs) { display: none !important; }
+  html body.cf-beta #acctdlg .bk-cl-editor .pe-top { padding-right: 64px !important; }
+}
+html body.cf-beta #acctdlg .bk-cl-editor .pe-preview .public-identity { padding: 0 16px !important; }
