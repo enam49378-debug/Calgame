@@ -158,23 +158,27 @@ const FACE_DEFAULTS = {"javi":{"pal":{"S":"#f3cbba","T":"#e0a590","K":"#3c302d",
 /* BBS_EYES_BEGIN */
 const BBS_EYES = {"tex":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABwklEQVR4AZSSzytEURTHzz33YcY0aiQLv4uGsCBlYStEskdZSmyUUpSMja3ERBa25A/wezZjrVDTMFIsbE3zhvnVzFzvXO+ON4Myp/u995zPOee+d+97CIZNdjSK5R63MNzcGGutcv7GqWCqv1PMjHSL0d4WgRPtDVmCL4kkUAP5JKfm0IVhz/GEsHLKvUUTtEBZCQdssttYo60MlGTGmCi25qZ7oMTAcjhsGuixJGicAa5fh5jHfwtKqY+4PIria1d3Mr/tj6fAtPpqF+xsrsLe1hqgajBzciFGkoFlUmxlZR7QXikzKOciJ2rWy9tgdmIRMPbqa95fHAWrSh12RrIy8ompZ9XU1sl7w8PNjScF1bo71y9IKlarlb0/XsLSgRdwxutjxYg2c7oHmNK/7sDj8WAgcFRKzYWSG+j3ZyIaupCKBE/lZ6TCSPCLL4z3ZWqZM0msUEiNDOU+MoecAzEScpMzBlzTIBw4zm0OpmE2LdzZTMYMAYy/F+h8JzdhTWTz610dIyxXaDoITISQczMEYIyB/nAuhrtcaYb59XRUKDBEjjmknl7ROpjfaVTQW1W0Df3g391GkXVk0mlr+Kf/CQAA//9hTt9DAAAABklEQVQDAGGo00upiPkUAAAAAElFTkSuQmCC","cubes":[{"n":"eye_r","f":[1.0,3.0,-3.8],"s":[2.0,2.0,1.0],"uv":{"top":[3.0,4.0,1.0,3.0],"left":[3.0,4.0,4.0,6.0],"bottom":[5.0,3.0,3.0,4.0],"back":[4.0,4.0,6.0,6.0],"front":[1.0,4.0,3.0,6.0],"right":[0.0,4.0,1.0,6.0]}},{"n":"eyebrow_er","f":[2.975,3.975,-4.05],"s":[1.0,1.0,1.0],"uv":{"top":[2.0,9.0,1.0,8.0],"left":[2.0,9.0,3.0,10.0],"bottom":[3.0,8.0,2.0,9.0],"back":[3.0,9.0,4.0,10.0],"front":[1.0,9.0,2.0,10.0],"right":[0.0,9.0,1.0,10.0]}},{"n":"eyebrow_r","f":[1.0,4.975,-4.05],"s":[2.0,1.0,1.0],"uv":{"top":[3.0,7.0,1.0,6.0],"left":[3.0,7.0,4.0,8.0],"bottom":[5.0,6.0,3.0,7.0],"back":[4.0,7.0,6.0,8.0],"front":[1.0,7.0,3.0,8.0],"right":[0.0,7.0,1.0,8.0]}},{"n":"pupil_l","f":[-2.0,3.0,-3.85],"s":[1.0,2.0,1.0],"uv":{"top":[8.0,1.0,7.0,0.0],"left":[8.0,1.0,9.0,3.0],"bottom":[9.0,0.0,8.0,1.0],"back":[9.0,1.0,10.0,3.0],"front":[7.0,1.0,8.0,3.0],"right":[6.0,1.0,7.0,3.0]}},{"n":"eyelid_rt","f":[1.0,5.0,-3.95],"s":[2.0,0.9,1.0],"uv":{"top":[3.0,11.0,1.0,10.0],"left":[3.0,11.0,4.0,12.0],"bottom":[5.0,10.0,3.0,11.0],"back":[4.0,11.0,6.0,12.0],"front":[1.0,11.0,3.0,12.0],"right":[0.0,11.0,1.0,12.0]}},{"n":"eyebrow_l","f":[-3.0,4.975,-4.05],"s":[2.0,1.0,1.0],"uv":{"top":[9.0,7.0,7.0,6.0],"left":[9.0,7.0,10.0,8.0],"bottom":[11.0,6.0,9.0,7.0],"back":[10.0,7.0,12.0,8.0],"front":[7.0,7.0,9.0,8.0],"right":[6.0,7.0,7.0,8.0]}},{"n":"eyelid_lt","f":[-3.0,5.0,-3.95],"s":[2.0,0.9,1.0],"uv":{"top":[9.0,11.0,7.0,10.0],"left":[9.0,11.0,10.0,12.0],"bottom":[11.0,10.0,9.0,11.0],"back":[10.0,11.0,12.0,12.0],"front":[7.0,11.0,9.0,12.0],"right":[6.0,11.0,7.0,12.0]}},{"n":"anchor","f":[1.0,3.0,-4.0],"s":[0.0,2.0,1.0],"uv":{"right":[1.0,14.0,2.0,16.0]}},{"n":"anchor","f":[3.0,3.0,-4.0],"s":[0.0,2.0,1.0],"uv":{"left":[0.0,14.0,1.0,16.0]}},{"n":"anchor","f":[1.0,5.0,-4.0],"s":[2.0,0.0,1.0],"uv":{"bottom":[2.0,14.0,4.0,15.0]}},{"n":"anchor","f":[1.0,3.0,-4.0],"s":[2.0,0.0,1.0],"uv":{"top":[2.0,15.0,4.0,16.0]}},{"n":"anchor","f":[-3.0,3.0,-4.0],"s":[0.0,2.0,1.0],"uv":{"right":[7.0,14.0,8.0,16.0]}},{"n":"anchor","f":[-1.0,3.0,-4.0],"s":[0.0,2.0,1.0],"uv":{"left":[6.0,14.0,7.0,16.0]}},{"n":"anchor","f":[-3.0,5.0,-4.0],"s":[2.0,0.0,1.0],"uv":{"bottom":[8.0,14.0,10.0,15.0]}},{"n":"anchor","f":[-3.0,3.0,-4.0],"s":[2.0,0.0,1.0],"uv":{"top":[8.0,15.0,10.0,16.0]}},{"n":"eye_l","f":[-3.0,3.0,-3.8],"s":[2.0,2.0,1.0],"uv":{"top":[9.0,4.0,7.0,3.0],"left":[9.0,4.0,10.0,6.0],"bottom":[11.0,3.0,9.0,4.0],"back":[10.0,4.0,12.0,6.0],"front":[7.0,4.0,9.0,6.0],"right":[6.0,4.0,7.0,6.0]}},{"n":"eyebrow_el","f":[-3.975,3.975,-4.05],"s":[1.0,1.0,1.0],"uv":{"top":[8.0,9.0,7.0,8.0],"left":[8.0,9.0,9.0,10.0],"bottom":[9.0,8.0,8.0,9.0],"back":[9.0,9.0,10.0,10.0],"front":[7.0,9.0,8.0,10.0],"right":[6.0,9.0,7.0,10.0]}},{"n":"eyelid_lb","f":[-3.0,2.1,-3.95],"s":[2.0,0.9,1.0],"uv":{"top":[9.0,13.0,7.0,12.0],"left":[9.0,13.0,10.0,14.0],"bottom":[11.0,12.0,9.0,13.0],"back":[10.0,13.0,12.0,14.0],"front":[7.0,13.0,9.0,14.0],"right":[6.0,13.0,7.0,14.0]}},{"n":"eyelid_rb","f":[1.0,2.1,-3.95],"s":[2.0,0.9,1.0],"uv":{"top":[3.0,13.0,1.0,12.0],"left":[3.0,13.0,4.0,14.0],"bottom":[5.0,12.0,3.0,13.0],"back":[4.0,13.0,6.0,14.0],"front":[1.0,13.0,3.0,14.0],"right":[0.0,13.0,1.0,14.0]}},{"n":"pupil_r","f":[1.0,3.0,-3.85],"s":[1.0,2.0,1.0],"uv":{"top":[2.0,1.0,1.0,0.0],"left":[2.0,1.0,3.0,3.0],"bottom":[3.0,0.0,2.0,1.0],"back":[3.0,1.0,4.0,3.0],"front":[1.0,1.0,2.0,3.0],"right":[0.0,1.0,1.0,3.0]}}]};
 /* BBS_EYES_END */
-let BBS_EYES_TEX = null;
-// ojos 3D de Javi: cubos del modelo player/eyes de BBS (x y z se invierten porque BBS mira a -Z y el juego a +Z)
+// Personajes con los ojos 3D del modelo player/eyes de BBS: textura 16×16 de sus ojos y la altura (dy, en px) que tiene
+// la transformación del form de los ojos en su película de BBS (Javi -1 px, gato -2 px).
+const OJOS_BBS = { javi: { dy: -1 }, gato: { tex: 'personajes/gato/ojos.png', dy: -2 } };
+const BBS_EYES_TEX = {};
+// ojos 3D: cubos del modelo player/eyes de BBS (x y z se invierten porque BBS mira a -Z y el juego a +Z)
 function bbsEyesAttach(f) {
   const m = f.model; if (!m || !m.head || f.eyes3d) return;
-  if (!BBS_EYES_TEX) { BBS_EYES_TEX = new THREE.TextureLoader().load(BBS_EYES.tex); BBS_EYES_TEX.magFilter = BBS_EYES_TEX.minFilter = THREE.NearestFilter; BBS_EYES_TEX.generateMipmaps = false; }
-  const mat = fighterToonMaterial(BBS_EYES_TEX, 0.5, THREE.FrontSide, { spec: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const cfg = OJOS_BBS[f.facePreset] || OJOS_BBS.javi, k = f.facePreset in OJOS_BBS ? f.facePreset : 'javi';
+  if (!BBS_EYES_TEX[k]) { const tx = BBS_EYES_TEX[k] = new THREE.TextureLoader().load(cfg.tex || BBS_EYES.tex); tx.magFilter = tx.minFilter = THREE.NearestFilter; tx.generateMipmaps = false; }
+  const mat = fighterToonMaterial(BBS_EYES_TEX[k], 0.5, THREE.FrontSide, { spec: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const grp = new THREE.Group(), parts = {}, face = ['left', 'right', 'top', 'bottom', 'front', 'back'];
   for (const c of BBS_EYES.cubes) {
     const sz = c.s.map(v => Math.max(v, .02)), g = new THREE.BoxGeometry(sz[0] * PX, sz[1] * PX, sz[2] * PX), uv = g.attributes.uv;
     face.forEach((k, i) => { const r = c.uv[k] || [0, 0, 1, 1]; uv.setXY(i * 4, r[0] / 16, 1 - r[1] / 16); uv.setXY(i * 4 + 1, r[2] / 16, 1 - r[1] / 16); uv.setXY(i * 4 + 2, r[0] / 16, 1 - r[3] / 16); uv.setXY(i * 4 + 3, r[2] / 16, 1 - r[3] / 16); });
     const mesh = new THREE.Mesh(g, mat); mesh.renderOrder = 7;
-    mesh.position.set(-(c.f[0] + c.s[0] / 2) * PX, (c.f[1] + c.s[1] / 2 - 1) * PX,   // -1 px: la transformación del form de los ojos en el BBS (t y = -0.0625)
+    mesh.position.set(-(c.f[0] + c.s[0] / 2) * PX, (c.f[1] + c.s[1] / 2 + cfg.dy) * PX,   // dy: la transformación del form de los ojos en el BBS (Javi t y = -0.0625)
       -(c.f[2] + c.s[2] / 2) * PX); mesh.userData.base = mesh.position.clone();
     grp.add(mesh); (parts[c.n] = parts[c.n] || []).push(mesh);
   }
   const hm = m.head.children.find(o => o.isMesh); if (hm) { hm.material.alphaTest = .5; hm.material.needsUpdate = true; }   // la skin tendrá agujeros donde van los ojos
-  grp.visible = false; m.head.add(grp); f.eyes3d = { grp, parts };
+  grp.visible = false; m.head.add(grp); f.eyes3d = { grp, parts, dy: cfg.dy };
 }
 // st = estado de la cara; neutral = sin expresión hecha a mano (entonces se ven los ojos 3D en vez de los píxeles)
 function bbsEyeSample(eyes, t) {
@@ -187,13 +191,16 @@ function bbsEyeSample(eyes, t) {
   }
   return out;
 }
+// la animación de ojos en curso (clip de personaje o emote), o null si no hay
+const ojosAnim = f => f.eyeAnimT != null && D.G.time - f.eyeAnimT < .12 ? f.eyeAnim : null;
+const OJOS_PAR = { eyebrow_er: 'eyebrow_r', eyebrow_el: 'eyebrow_l' };   // la punta de la ceja sigue a la ceja
+function ojosAnimDe(ea, n) { const a = ea[n], pa = OJOS_PAR[n] && ea[OJOS_PAR[n]]; return a || pa ? [(a ? a[0] : 0) + (pa ? pa[0] : 0), (a ? a[1] : 0) + (pa ? pa[1] : 0), a ? a[2] : 1] : null; }
 function bbsEyesUpdate(f, st, neutral) {
   const E = f.eyes3d; if (!E) return; E.grp.visible = neutral;
   if (!neutral) return;
-  const ea = f.eyeAnimT != null && D.G.time - f.eyeAnimT < .12 ? f.eyeAnim : null;   // la animación en curso (guardar lanza, idle con voz...) manda sobre el parpadeo normal
+  const ea = ojosAnim(f);   // la animación en curso (guardar lanza, idle con voz, emotes...) manda sobre el parpadeo normal
   const lid = st === 'blink' ? 1 : 0, gx = st === 'glanceL' ? -.5 : st === 'glanceR' ? .5 : 0, gy = st === 'glanceU' ? .4 : st === 'glanceD' ? -.4 : 0;
-  const PAR = { eyebrow_er: 'eyebrow_r', eyebrow_el: 'eyebrow_l' };
-  const get = n => { const a = ea && ea[n], pa = ea && PAR[n] && ea[PAR[n]]; return [(a ? a[0] : 0) + (pa ? pa[0] : 0), (a ? a[1] : 0) + (pa ? pa[1] : 0), a ? a[2] : 1]; };
+  const get = n => ojosAnimDe(ea, n) || [0, 0, 1];
   for (const n in E.parts) E.parts[n].forEach(o => {
     let dx = 0, dy = 0, sy = 1;
     if (ea && n !== 'anchor') { const g = get(n); dx = g[0]; dy = g[1]; sy = g[2]; }
@@ -323,14 +330,15 @@ function ojosUpdate(f, dt) {
   const k = 1 - Math.exp(-dt * 26);
   E.s = E.s || { lid: 0, ceja: 0, gx: 0, gy: 0 };
   E.s.lid += (cerrar - E.s.lid) * k; E.s.ceja += (ceja - E.s.ceja) * k; E.s.gx += (gx - E.s.gx) * k; E.s.gy += (gy - E.s.gy) * k;
-  const lidMov = alto === 1 ? .55 : 1;
+  const lidMov = alto === 1 ? .55 : 1, ea = ojosAnim(f);
   for (const n in E.parts) E.parts[n].forEach(o => {
     let dx = 0, dy = 0;
     if (n === 'eyelid_rt' || n === 'eyelid_lt') dy = -E.s.lid * lidMov;
     else if (n === 'eyelid_rb' || n === 'eyelid_lb') dy = E.s.lid * lidMov;
     else if (n === 'pupil_l' || n === 'pupil_r') { dx = E.s.gx; dy = E.s.gy; }
     else if (n.startsWith('eyebrow')) dy = E.s.ceja;
-    o.position.set(o.userData.base.x + dx * PX, o.userData.base.y + dy * PX, o.userData.base.z);
+    let sy = 1; const g = ea && n !== 'anchor' && ojosAnimDe(ea, n); if (g) { dx = g[0]; dy = g[1]; sy = g[2]; }
+    o.position.set(o.userData.base.x + dx * PX, o.userData.base.y + dy * PX, o.userData.base.z); o.scale.y = sy;
   });
   E.grp.visible = true;
 }
@@ -344,10 +352,10 @@ function updateFace(f, dt) {
   if (f.facePreset && FACE_LIB[f.facePreset]) {
     const lib = FACE_LIB[f.facePreset], st = faceState(f, dt), id = f.faceForce != null ? f.faceForce : (lib.use[st] || lib.use[FACE_FALLBACK[st]] || lib.use.idle || '');   // una situación sin expresión usa la de reposo (ojos abiertos), no la cara sin ojos
     let id2 = id;
-    if (f.facePreset === 'javi' && f.model) { bbsEyesAttach(f); const neutral = f.faceForce == null && (id === lib.use.idle || ['blink', 'glanceL', 'glanceR', 'glanceU', 'glanceD'].includes(st)); bbsEyesUpdate(f, st, neutral); if (neutral) id2 = 'normal'; }
+    if (OJOS_BBS[f.facePreset] && f.model) { bbsEyesAttach(f); const neutral = f.faceForce == null && (id === lib.use.idle || !!ojosAnim(f) || ['blink', 'glanceL', 'glanceR', 'glanceU', 'glanceD'].includes(st)); bbsEyesUpdate(f, st, neutral); if (neutral) id2 = 'normal'; }
     const key = f.facePreset + ':' + id2 + ':' + (f.faceVer || 0) + ':' + (f.faceForce != null ? 'f' : ''); if (key === f.faceKey) return;
     f.faceKey = key; paintFacePreset(f, id2);
-    if (f.eyes3d && f.eyes3d.grp.visible) { const g = f.faceCtx; for (const cx of [1, 2, 5, 6]) for (const ry of [4, 5]) { g.clearRect(8 + cx, 8 + ry, 1, 1); g.clearRect(40 + cx, 8 + ry, 1, 1); } f.model.tex.needsUpdate = true; }   // agujeros en la cara y el sombrero: se ven los ojos 3D que están detrás
+    if (f.eyes3d && f.eyes3d.grp.visible) { const g = f.faceCtx, r0 = 3 - (f.eyes3d.dy || -1); for (const cx of [1, 2, 5, 6]) for (const ry of [r0, r0 + 1]) { g.clearRect(8 + cx, 8 + ry, 1, 1); g.clearRect(40 + cx, 8 + ry, 1, 1); } f.model.tex.needsUpdate = true; }   // agujeros en la cara y el sombrero: se ven los ojos 3D que están detrás
     return;
   }
   const a = f.action, attacking = a && !['flourish', 'stow', 'draw', 'awaken'].includes(a.name);

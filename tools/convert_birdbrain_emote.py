@@ -568,6 +568,14 @@ def main():
     args = ap.parse_args()
 
     clip = build_clip(args.dat)
+    # ojos para TODOS los personajes con ojos 3D (Javi, gato, skins con ojos): misma pista `eyes` que saca bbs_a_clip.py
+    import subprocess, tempfile
+    tmp = Path(tempfile.gettempdir()) / "birdbrain_ojos.json"
+    subprocess.run([sys.executable, str(TOOLS_DIR / "bbs_a_clip.py"), str(args.dat), str(tmp), "loop"], capture_output=True)
+    if tmp.is_file():
+        ojos = json.loads(tmp.read_text(encoding="utf-8")).get("eyes")
+        if ojos: clip["eyes"] = ojos; print(f"[convert_birdbrain] ojos animados: {len(ojos)} piezas")
+        tmp.unlink()
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(clip, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"[convert_birdbrain] saved -> {args.out} ({args.out.stat().st_size} bytes)")

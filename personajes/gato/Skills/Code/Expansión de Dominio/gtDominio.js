@@ -39,25 +39,28 @@ function gtdTexturas() {
   });
   // cielo: degradado por bandas (sin suavizar), nubes de bloques, tira de película con Steve y línea de tiempo
   const dentro = pix(512, 256, (g, w, h) => {
-    const bandas = ['#0a0f26', '#0f1838', '#142048', '#1d2a66', '#2a3c8a', '#3a4fb0', '#2a3c8a', '#142048', '#0a0f26'];
-    bandas.forEach((c, i) => { g.fillStyle = c; g.fillRect(0, i * h / bandas.length, w, h / bandas.length + 1); });
-    for (let i = 0; i < 70; i++) { g.fillStyle = i % 3 ? '#ffffff' : '#ffd54f'; g.fillRect((i * 97) % w, (i * 41) % (h * .3), 2, 2); }   // estrellas cuadradas
-    g.fillStyle = 'rgba(255,255,255,.18)';
-    for (let i = 0; i < 9; i++) { const x = (i * 71) % w, y = h * (.62 + (i % 3) * .08); g.fillRect(x, y, 34, 6); g.fillRect(x + 6, y - 6, 22, 6); g.fillRect(x + 10, y + 6, 18, 4); }
-    const y0 = h * .3, y1 = h * .46;   // tira de película
-    g.fillStyle = '#05060c'; g.fillRect(0, y0, w, y1 - y0);
-    g.fillStyle = '#e8e4d8'; for (let x = 4; x < w; x += 10) { g.fillRect(x, y0 + 2, 5, 4); g.fillRect(x, y1 - 6, 5, 4); }
-    for (let i = 0; i < 16; i++) {
-      const x = i * w / 16 + 2, fw = w / 16 - 4;
-      g.fillStyle = ['#6fb0ff', '#9ad06a', '#ffcf70', '#c89aff'][i % 4]; g.fillRect(x, y0 + 8, fw, y1 - y0 - 16);
-      steve(g, x + fw / 2 - 8, y0 + 12 + (i % 4) * 1, 2);
-      g.fillStyle = '#e03c3c'; g.font = '700 8px monospace'; g.fillText(String(i + 1).padStart(2, '0'), x + 2, y0 + 15);
+    const H2 = h / 2, cz = [14, 16, 48], cm = [70, 52, 150], ch = [255, 132, 88];   // cénit, medio y horizonte
+    for (let y = 0; y < h; y += 2) {
+      const k = Math.min(1, y / H2), c = k < .62 ? cz.map((v, i) => v + (cm[i] - v) * (k / .62)) : cm.map((v, i) => v + (ch[i] - v) * ((k - .62) / .38));
+      for (let x = 0; x < w; x += 2) { const d = ((x + y) >> 1) % 2 ? 5 : -5, o = y > H2 ? .35 : 1; g.fillStyle = `rgb(${(c[0] + d) * o | 0},${(c[1] + d) * o | 0},${(c[2] + d) * o | 0})`; g.fillRect(x, y, 2, 2); }
     }
-    const yt = h * .56; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, yt - 6, w, 12);   // línea de tiempo con fotogramas clave
-    g.fillStyle = 'rgba(255,255,255,.7)'; for (let x = 0; x < w; x += 4) g.fillRect(x, yt + (x % 32 ? 2 : -4), 1, x % 32 ? 3 : 8);
-    g.fillStyle = '#ffd54f'; for (let x = 10; x < w; x += 44) g.fillRect(x, yt - 2, 5, 5);
+    for (let i = 0; i < 110; i++) { const y = (i * 41) % (H2 * .55); g.fillStyle = i % 4 ? 'rgba(255,255,255,' + (1 - y / (H2 * .55)) + ')' : '#ffd54f'; g.fillRect((i * 97) % w, y, i % 7 ? 1 : 2, i % 7 ? 1 : 2); }
+    const sol = (x, y, s, c1, c2) => { g.fillStyle = c2; g.fillRect(x - s, y - s, s * 2, s * 2); g.fillStyle = c1; g.fillRect(x - s * .6, y - s * .6, s * 1.2, s * 1.2); };
+    sol(w * .22, H2 * .86, 16, '#fff6c0', 'rgba(255,214,90,.55)'); sol(w * .72, H2 * .3, 10, '#e8ecf4', 'rgba(200,210,255,.25)');
+    g.fillStyle = '#b8c0d4'; g.fillRect(w * .72 - 3, H2 * .3 - 2, 3, 3); g.fillRect(w * .72 + 2, H2 * .3 + 2, 2, 2);
+    g.fillStyle = 'rgba(255,255,255,.75)';   // nubes de bloques
+    for (let i = 0; i < 12; i++) { const x = (i * 83) % w, y = H2 * (.5 + (i % 4) * .08); g.fillRect(x, y, 30, 5); g.fillRect(x + 6, y - 4, 18, 4); }
+    const y0 = H2 * .64, y1 = H2 * .76;   // tira de película fina sobre el horizonte
+    g.fillStyle = '#05060c'; g.fillRect(0, y0, w, y1 - y0);
+    g.fillStyle = '#e8e4d8'; for (let x = 3; x < w; x += 8) { g.fillRect(x, y0 + 1, 4, 2); g.fillRect(x, y1 - 3, 4, 2); }
+    for (let i = 0; i < 24; i++) { const x = i * w / 24 + 2, fw = w / 24 - 4; g.fillStyle = ['#6fb0ff', '#9ad06a', '#ffcf70', '#c89aff'][i % 4]; g.fillRect(x, y0 + 4, fw, y1 - y0 - 8); steve(g, x + fw / 2 - 4, y0 + 4, 1); }
+    g.fillStyle = '#3a2a5a'; for (let x = 0; x < w; x += 4) g.fillRect(x, H2 - 2 - ((x * 7) % 5), 4, 6);   // sierra lejana
   });
-
+  // bloque de pasto (lado) para el anillo de bloques
+  const bloque = pix(16, 16, (g) => {
+    const tierra = ['#7a5534', '#8b6440', '#5f4128', '#966c45'], pasto = ['#5fa043', '#6fb34f', '#4e8a36'];
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const r = (x * 7 + y * 13 + x * y) % 4; g.fillStyle = y < 3 || (y < 5 && (x * 5 + y) % 3 === 0) ? pasto[r % 3] : tierra[r]; g.fillRect(x, y, 1, 1); }
+  });
   // afuera: cúpula negra con red verde y ecuador dorado
   const fuera = lienzo(1024, 512, (g, w, h) => {
     g.fillStyle = '#05070d'; g.fillRect(0, 0, w, h);
@@ -91,7 +94,8 @@ function gtdTexturas() {
   });
   tira.wrapS = THREE.RepeatWrapping; tira.repeat.set(3, 1);
   piso.wrapS = piso.wrapT = THREE.RepeatWrapping; piso.repeat.set(2, 2);
-  return (_gtdTx = { piso, dentro, fuera, grietas, cuadro, tira });
+  dentro.wrapS = THREE.RepeatWrapping;
+  return (_gtdTx = { piso, dentro, fuera, grietas, cuadro, tira, bloque });
 }
 const _gtdEsfera = new THREE.SphereGeometry(1, 72, 36); _gtdEsfera.userData.shared = true;
 const _gtdDisco = new THREE.CircleGeometry(1, 72); _gtdDisco.userData.shared = true;
@@ -108,12 +112,14 @@ function gtdCss() {
   st.textContent = `
 .gtd-tit{position:fixed;left:0;right:0;top:28%;z-index:60;pointer-events:none;text-align:center;font-family:var(--body,system-ui);color:#fff;animation:gtdTit 1.6s cubic-bezier(.2,.8,.2,1) both}
 .gtd-tit small{display:inline-block;padding:4px 18px;background:#3ddc84;color:#06140c;font:900 14px var(--body,system-ui);letter-spacing:.5em;transform:skewX(-12deg);box-shadow:3px 3px 0 #000}
-.gtd-tit b{display:block;margin-top:10px;font:900 italic clamp(38px,7vw,92px)/1 var(--display,var(--body,system-ui));letter-spacing:.04em;text-shadow:4px 4px 0 #000,0 0 30px #3ddc84}
+.gtd-tit b{display:block;margin-top:10px;font:900 italic clamp(38px,7vw,92px)/1 var(--display,var(--body,system-ui));letter-spacing:.04em;text-shadow:4px 4px 0 #0b3d22,8px 8px 0 #000,0 0 34px #3ddc84}
+.gtd-tit em{position:absolute;left:0;right:0;top:50%;z-index:-1;transform:translateY(-50%);font:900 normal clamp(70px,14vw,190px)/1 serif;letter-spacing:.18em;color:rgba(61,220,132,.13);-webkit-text-stroke:2px rgba(143,255,192,.45);animation:gtdKanji 1.6s ease-out both}
+@keyframes gtdKanji{from{transform:translateY(-50%) scale(1.5);opacity:0;filter:blur(8px)}30%{opacity:1;filter:none}to{transform:translateY(-50%) scale(1.04)}}
 .gtd-tit i{display:block;width:min(560px,70vw);height:6px;margin:12px auto 0;background:linear-gradient(90deg,transparent,#ffd54f,transparent);font-style:normal;animation:gtdRaya .9s .2s both}
 @keyframes gtdTit{0%{opacity:0;transform:translateX(-60px) skewX(-8deg)}14%{opacity:1;transform:none}82%{opacity:1;transform:translateX(10px)}100%{opacity:0;transform:translateX(70px);filter:blur(6px)}}
 @keyframes gtdRaya{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-.gtd-iris{position:fixed;left:50%;top:50%;z-index:59;pointer-events:none;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 220vmax #000,inset 0 0 40px 10px #3ddc84;animation:gtdCierra .34s cubic-bezier(.7,0,.9,.4) both}
-.gtd-iris.abre{animation:gtdAbre .7s cubic-bezier(.15,.8,.25,1) both}
+.gtd-iris{position:fixed;left:50%;top:50%;z-index:59;pointer-events:none;transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 0 220vmax #000,inset 0 0 0 6px #3ddc84,inset 0 0 0 12px #0b3d22;animation:gtdCierra .36s steps(9) both}
+.gtd-iris.abre{animation:gtdAbre .7s steps(12) both}
 @keyframes gtdCierra{from{width:260vmax;height:260vmax}to{width:0;height:0}}
 @keyframes gtdAbre{from{width:0;height:0}70%{opacity:1}to{width:260vmax;height:260vmax;opacity:0}}
 .gtd-marco{position:fixed;inset:0;z-index:30;pointer-events:none;animation:gtdIn .5s both;box-shadow:inset 0 0 120px rgba(10,15,40,.7)}
@@ -144,7 +150,29 @@ CF.mover('gtDominio', function (f, o) {
 
   // ---------- la cúpula (afuera negra con red, adentro el estudio) ----------
   const dom = new THREE.Group(); dom.position.copy(C);
-  const mFuera = new THREE.MeshBasicMaterial({ map: TX.fuera, side: THREE.FrontSide, fog: false });
+  // afuera: obsidiana en bloques que se arma de abajo hacia arriba, borde que brilla y un escaneo verde que sube
+  const mFuera = new THREE.ShaderMaterial({
+    uniforms: { uT: { value: 0 }, uProg: { value: 0 }, uCol: { value: new THREE.Color(col) }, uOro: { value: new THREE.Color(GT_ORO) } },
+    vertexShader: 'varying vec2 vUv; varying vec3 vP; varying vec3 vN; varying vec3 vV; void main(){ vUv = uv; vP = position; vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: `uniform float uT, uProg; uniform vec3 uCol, uOro; varying vec2 vUv; varying vec3 vP; varying vec3 vN; varying vec3 vV;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      void main(){
+        vec2 g = vec2(vUv.x * 96., vUv.y * 48.), c = floor(g), f = fract(g); float r = h(c), rp = h(c * 8. + floor(f * 8.));
+        float lv = clamp(vP.y, 0., 1.), umbral = uProg * 1.2 - r * .12;
+        if (lv > umbral) discard;
+        float borde = smoothstep(.09, 0., umbral - lv);
+        vec3 col = mix(vec3(.018, .010, .04), vec3(.075, .04, .13), rp * .7 + r * .3);
+        if (rp > .93) col = vec3(.28, .12, .46);                                   // motas moradas de obsidiana
+        float junta = step(.93, max(f.x, f.y)); col *= 1. - junta * .55;
+        col += uCol * step(.962, r) * (.45 + .55 * sin(uT * 3. + r * 40.)) * (1. - junta);   // bloques que laten
+        col += uCol * exp(-abs(lv - fract(uT * .32)) * 26.) * .55;                // escaneo que sube
+        if (vP.y < .045) col = mix(uOro * .55, uOro, rp);                          // zócalo dorado
+        float fr = pow(1. - abs(dot(normalize(vN), normalize(vV))), 2.6); col += uCol * fr * .9;
+        col += (uCol * 1.6 + .4) * borde;
+        gl_FragColor = vec4(col, 1.);
+      }`,
+    side: THREE.FrontSide, fog: false, toneMapped: false,
+  });
   const mDentro = new THREE.MeshBasicMaterial({ map: TX.dentro, side: THREE.BackSide, fog: false });
   const mGrieta = new THREE.MeshBasicMaterial({ map: TX.grietas, side: THREE.DoubleSide, fog: false, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending });
   const mBorde = new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, fog: false, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending });
@@ -158,11 +186,12 @@ CF.mover('gtDominio', function (f, o) {
   const piso = new THREE.Mesh(_gtdDisco, mPiso); piso.rotation.x = -Math.PI / 2; piso.position.y = .045; piso.scale.setScalar(R - .05); mundo.add(piso);
   const mTira = new THREE.MeshBasicMaterial({ map: TX.tira, side: THREE.BackSide, fog: false, transparent: true, toneMapped: false });
   const tira = new THREE.Mesh(new THREE.CylinderGeometry(R * .93, R * .93, 1.1, 96, 1, true), mTira); tira.position.y = 5.2; mundo.add(tira);
-  const mCuadro = new THREE.MeshBasicMaterial({ map: TX.cuadro, fog: false });
+  const mCuadro = new THREE.MeshLambertMaterial({ map: TX.cuadro, emissive: '#ffffff', emissiveMap: TX.cuadro, emissiveIntensity: .55, fog: false });
   const geoCuadro = new THREE.BoxGeometry(2.4, 2.4, 2.4), cuadros = [];
   for (let i = 0; i < 9; i++) { const q = new THREE.Mesh(geoCuadro, mCuadro); q.userData.a = i / 9 * TAU; q.userData.r = R * (.55 + (i % 3) * .1); q.userData.y = 4 + (i % 4) * 1.6; q.add(new THREE.LineSegments(new THREE.EdgesGeometry(geoCuadro), new THREE.LineBasicMaterial({ color: '#ffd54f', fog: false }))); mundo.add(q); cuadros.push(q); }
   // muñecos de bloques (cuerpo de Minecraft: cabeza, torso, 2 brazos, 2 piernas) que bailan un ciclo, con su copia fantasma (papel cebolla)
-  const matM = { piel: new THREE.MeshBasicMaterial({ color: '#e0a878', fog: false }), pelo: new THREE.MeshBasicMaterial({ color: '#4a2e1a', fog: false }), ropa: new THREE.MeshBasicMaterial({ color: '#2fb0b0', fog: false }), pant: new THREE.MeshBasicMaterial({ color: '#3a4fb0', fog: false }), ojo: new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false }) };
+  const lam = (c, e = .45) => new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: e, fog: false });
+  const matM = { piel: lam('#e0a878'), pelo: lam('#4a2e1a'), ropa: lam('#2fb0b0'), pant: lam('#3a4fb0'), ojo: lam('#ffffff', .9) };
   const matFan = new THREE.MeshBasicMaterial({ color: '#ff5a5a', transparent: true, opacity: .28, fog: false, depthWrite: false });
   const muñecos = [];
   const hacerMuñeco = (fantasma) => {
@@ -179,6 +208,20 @@ CF.mover('gtDominio', function (f, o) {
     const an = i / 8 * TAU + .2, r = R * .78; grp.position.set(Math.cos(an) * r, 0, Math.sin(an) * r); grp.rotation.y = -an - Math.PI / 2; grp.scale.setScalar(2.2);
     grp.userData = { m, f2, fase: i * .8 }; mundo.add(grp); muñecos.push(grp);
   }
+  // anillo de bloques de pasto contra la pared (como el borde de un mundo de Minecraft) y nubes de cubos
+  const mBloque = new THREE.MeshLambertMaterial({ map: TX.bloque, emissive: '#ffffff', emissiveMap: TX.bloque, emissiveIntensity: .5, fog: false });
+  const celdas = [];
+  [[R - 1.3, 1, 3], [R - 2.4, 0, 2]].forEach(([rr, hmin, hvar]) => {
+    const n = Math.floor(TAU * rr);
+    for (let i = 0; i < n; i++) { const an = i / n * TAU, k = Math.abs(Math.sin(i * 12.9898 + rr * 78.2) * 43758.5) % 1, alto = hmin + Math.floor(k * (hvar + 1)); for (let j = 0; j < alto; j++) celdas.push([an, rr, j]); }
+  });
+  const bloques = new THREE.InstancedMesh(_gtdCaja, mBloque, Math.max(1, celdas.length));
+  { const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s1 = new V3(1, 1, 1), p = new V3();
+    celdas.forEach(([an, rr, j], i) => { q.setFromEuler(e.set(0, -an, 0)); p.set(Math.cos(an) * rr, .5 + j, Math.sin(an) * rr); bloques.setMatrixAt(i, m4.compose(p, q, s1)); }); }
+  mundo.add(bloques);
+  const mNube = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: .6, transparent: true, opacity: .82, fog: false, depthWrite: false });
+  const nubes = new THREE.Group(); nubes.position.y = 10.5; mundo.add(nubes);
+  for (let i = 0; i < 7; i++) { const an = i / 7 * TAU, r = 5 + (i % 3) * 2; for (let k = 0; k < 3; k++) { const b = new THREE.Mesh(_gtdCaja, mNube); b.scale.set(3 - k * .7, .7, 2 - k * .4); b.position.set(Math.cos(an) * r + k * .9, (i % 2) * .8 + (k === 1 ? .5 : 0), Math.sin(an) * r + k * .4); nubes.add(b); } }
   const posar = (g, t) => {   // un ciclo de baile: brazos arriba y abajo, piernas alternas, cabeza que asiente
     const u = g.userData, s = Math.sin(t * 3), c = Math.cos(t * 3);
     u.bi.rotation.x = s * 1.1; u.bd.rotation.x = -s * 1.1; u.bi.rotation.z = .2 + Math.max(0, c) * .9; u.bd.rotation.z = -.2 - Math.max(0, -c) * .9;
@@ -317,7 +360,7 @@ CF.mover('gtDominio', function (f, o) {
   let ip = 0;
   const yoDentro = () => { const me = yo(); return !!(me && atrapados.has(me)); };
   const cerrar = () => {
-    cerrada = true; casco.scale.setScalar(R); mundo.visible = true;
+    cerrada = true; casco.scale.setScalar(R); mundo.visible = true; mFuera.uniforms.uProg.value = 1.3;
     atrapados = new Set(G.fighters.filter(q => dentroDe(q) && !q.isBoss));
     if (!f.remote) for (const g of victimas()) pegar(g, { dmg: .01, stun: .5, kb: 0, up: 0, guardBreak: true });
     ringAt(new V3(C.x, C.y + .15, C.z), col, R * 1.15, .6); ringAt(new V3(C.x, C.y + .15, C.z), '#ffffff', R * 1.05, .45);
@@ -338,13 +381,13 @@ CF.mover('gtDominio', function (f, o) {
     const N = 190, im = new THREE.InstancedMesh(_gtdCaja, new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, transparent: true, toneMapped: false }), N);
     im.frustumCulled = false;
     const P = [], V = [], W = [], S = [], M4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), eu = new THREE.Euler(), cc = new THREE.Color(), sc = new V3();
-    const pal = ['#05070d', '#0b1220', '#3ddc84', '#8fffc0', '#1d2a66', '#3a4fb0', '#f3efe4', '#ffd54f', '#ffffff'];
+    const pal = ['#0b0716', '#1a1030', '#47206e', '#3ddc84', '#8fffc0', '#0b0716', '#5fa043', '#ffd54f', '#ff8458'];
     for (let i = 0; i < N; i++) {
       const th = rand(0, TAU), ph = Math.acos(rand(0, 1)), n = new V3(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th));
       P.push(new V3(C.x + n.x * R, C.y + n.y * R, C.z + n.z * R));
       V.push(n.clone().multiplyScalar(rand(3, 11)).add(new V3(0, rand(1, 5), 0)));
       W.push(new V3(rand(-6, 6), rand(-6, 6), rand(-6, 6)));
-      const s = rand(.5, 1.6); S.push(new V3(s, s * rand(.6, 1.5), .08));
+      const s = rand(.45, 1.3); S.push(new V3(s, s, s * rand(.3, 1)));
       im.setColorAt(i, cc.set(pal[i % pal.length]));
     }
     let t2 = 0, l2 = G.time;
@@ -374,13 +417,14 @@ CF.mover('gtDominio', function (f, o) {
   addFx(new THREE.Object3D(), TOTAL + .1, () => {
     const dt = Math.min(.05, G.time - last); last = G.time; tt += dt;
     if (rota) return;
+    mFuera.uniforms.uT.value = tt;
     if (!f.alive && tt > T_CIERRA && tt < T_CIERRA + DENTRO) tt = T_CIERRA + DENTRO;   // si cae el dueño, la cúpula se rompe ya
     if (tt >= T_IRIS && !iris && !cerrada && (local || cercaMio(R))) iris = gtdPantalla('gtd-iris', '', 1500);
     // crecer: una gota de tinta que se infla desde el guante y se cierra sobre todos
     if (tt >= T_ALZA && !cerrada) {
       casco.visible = true;
       const k = clamp((tt - T_ALZA) / (T_CIERRA - T_ALZA), 0, 1), e = 1 - Math.pow(1 - k, 3), r = R * (e + Math.sin(k * Math.PI) * .06);
-      casco.scale.setScalar(Math.max(.01, r));
+      casco.scale.setScalar(Math.max(.01, r)); mFuera.uniforms.uProg.value = clamp(k * 1.25, 0, 1.3);
       mBorde.opacity = .55 * (1 - k * .6);
       if (Math.random() < dt * 60) { const an = rand(0, TAU); emit(C.x + Math.cos(an) * r, C.y + .3, C.z + Math.sin(an) * r, Math.cos(an) * 2, rand(1, 4), Math.sin(an) * 2, Math.random() < .3 ? GT_ORO : col, rand(.1, .2), rand(.3, .6), -.2, 1); }
       if (k >= 1) cerrar();
@@ -391,7 +435,7 @@ CF.mover('gtDominio', function (f, o) {
     mBorde.opacity = Math.max(0, mBorde.opacity - dt * .8);
     encerrar();
     barrido(dt, u);
-    tira.rotation.y += dt * .25;
+    tira.rotation.y += dt * .25; nubes.rotation.y += dt * .05; TX.dentro.offset.x += dt * .004;
     for (const q of cuadros) { q.userData.a += dt * .18; const a = q.userData.a; q.position.set(Math.cos(a) * q.userData.r, q.userData.y + Math.sin(tt * 1.3 + a * 3) * .4, Math.sin(a) * q.userData.r); q.rotation.y += dt * .9; q.rotation.x += dt * .5; }
     muñecos.forEach((g, i) => { posar(g.userData.m, tt + g.userData.fase); posar(g.userData.f2, tt + g.userData.fase - .22); g.userData.f2.position.x = Math.sin(tt * 3 + g.userData.fase) * -.5; });
     gizmo.rotation.y += dt * .6;
@@ -410,8 +454,8 @@ CF.mover('gtDominio', function (f, o) {
     if (marco) { marco.remove(); marco = null; }
     if (iris) { iris.remove(); iris = null; }
     scene.remove(dom);
-    dom.traverse(n => { if (n.geometry && !n.geometry.userData.shared) n.geometry.dispose(); });
-    [mFuera, mDentro, mGrieta, mBorde, mPiso, mTira, mCuadro, mCab, mCabL, matFan, ...Object.values(matM)].forEach(m => m.dispose());
+    dom.traverse(n => { if (n.geometry && !n.geometry.userData.shared) n.geometry.dispose(); }); bloques.dispose();
+    [mFuera, mDentro, mGrieta, mBorde, mPiso, mTira, mCuadro, mCab, mCabL, matFan, mBloque, mNube, ...Object.values(matM)].forEach(m => m.dispose());
     for (const g of golpes) if (g.parent) g.parent.remove(g);
   });
 
@@ -448,7 +492,7 @@ CF.mover('gtDominio', function (f, o) {
       { at: T_SELLO, fn: () => {
         sphereFlash(chestOf(f), col, 1.1, .3); ringAt(new V3(f.pos.x, C.y + .1, f.pos.z), col, 3, .5);
         try { sfx('tsb_charge', f.pos, .9); } catch (e) { }
-        if (local || cercaMio(R)) gtdPantalla('gtd-tit', '<small>EXPANSIÓN DE DOMINIO</small><b>ESTUDIO DEL ANIMADOR</b><i></i>', 1650);
+        if (local || cercaMio(R)) gtdPantalla('gtd-tit', '<em>領域展開</em><small>EXPANSIÓN DE DOMINIO</small><b>ESTUDIO DEL ANIMADOR</b><i></i>', 1650);
       } },
       { at: T_ALZA, fn: () => {
         const p = gtPunta(f, 1.2); sphereFlash(p, '#ffffff', 1.6, .25); burst(p, 24, col, 9, .16, .5, .3);

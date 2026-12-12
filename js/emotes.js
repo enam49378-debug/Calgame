@@ -62,7 +62,7 @@
       if (window.CF_EMOTE_CLIPS) { cb && cb(); return; }
       if (cb) clipsWait.push(cb);
       if (clipsState) return; clipsState = 1;
-      const s = document.createElement('script'); s.src = 'js/emote_clips.js?v=3';
+      const s = document.createElement('script'); s.src = 'js/emote_clips.js?v=6';
       s.onload = () => { clipsState = 2; while (clipsWait.length) { try { clipsWait.shift()(); } catch (e) { console.warn(e); } } };
       s.onerror = () => { clipsState = 0; clipsWait.length = 0; };
       document.head.appendChild(s);
@@ -234,8 +234,13 @@
       }
       const u = clamp(a.t / .22, 0, 1), w = u * u * (3 - 2 * u);               // entrada suave desde la pose anterior
       if (w < 1) for (const j in f.anim.x) if (typeof a.from[j] === 'number') f.anim.x[j] = a.from[j] + (f.anim.x[j] - a.from[j]) * w;
-      // Ojos animados e imagen facial exclusivos para Jesuluto; otros personajes solo reproducen el baile R6.
-      f._jlEmote = (f.ch && f.ch.id === 'jesuluto' && f.model && f.model.jlRig && (clip.jlBbs || clip.jlEyes))
+      // Ojos del emote (pupilas, párpados y cejas de BBS): los usan todos los ojos 3D del juego (Javi, gato, skins con ojos y Jesuluto)
+      if (clip.eyes) { f.eyeAnim = bbsEyeSample(clip.eyes, time); f.eyeAnimT = G.time; }
+      // la cara «><» de la película (Teto): en los demás personajes los ojos se aprietan cerrados
+      const fv = clip.jlEyes && clip.jlEyes.faceVis;
+      if (f.eyeAnim && fv && fv.some(iv => time >= iv[0] && time < iv[1])) Object.assign(f.eyeAnim, { eyelid_rt: [0, -1, 1], eyelid_lt: [0, -1, 1], eyelid_rb: [0, 1, 1], eyelid_lb: [0, 1, 1], eyebrow_r: [0, -.5, 1], eyebrow_l: [0, -.5, 1] });
+      // Imagen facial y rig de pantalla exclusivos de Jesuluto.
+      f._jlEmote = (f.ch && f.ch.id === 'jesuluto' && f.model && f.model.jlRig && (clip.jlBbs || clip.jlEyes || clip.eyes))
         ? { action: a, time, clip, blend: w } : null;
       f.anim.apply(); return true;
     }

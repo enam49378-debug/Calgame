@@ -281,8 +281,16 @@ window.CF_GRAFICOS.crearJesulutoFx = function crearJesulutoFx(D) {
       }
       if (faceVis) jlEnsureBirdFace(m, jeEyes.faceImg).visible = true;
       else if (m.jlBirdFace) m.jlBirdFace.visible = false;
-    } else if (m.jlBirdFace) {
-      m.jlBirdFace.visible = false;
+    } else {
+      if (m.jlBirdFace) m.jlBirdFace.visible = false;
+      // emote sin ojos propios de Jesuluto: sus pupilas siguen las pupilas de la película (mismo movimiento en px)
+      if (clip.eyes && f.eyeAnim && rig.groups.eyes_pupil_l) {
+        if (m.screen) m.screen.mesh.visible = false;
+        if (rig.groups.eyes_anchor) rig.groups.eyes_anchor.visible = true;
+        const pl = f.eyeAnim.pupil_l || [0, 0, 1], pr = f.eyeAnim.pupil_r || [0, 0, 1];
+        jlApplyBbsPose(rig.groups.eyes_pupil_l, rig.rest.eyes_pupil_l, -pl[0], pl[1], 0, 0, 0, 0, 1, pl[2], 1, w);
+        jlApplyBbsPose(rig.groups.eyes_pupil_r, rig.rest.eyes_pupil_r, -pr[0], pr[1], 0, 0, 0, 0, 1, pr[2], 1, w);
+      }
     }
   }
   function jlUpdateScreen(f, m) {
