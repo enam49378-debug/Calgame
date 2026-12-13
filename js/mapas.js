@@ -11,6 +11,9 @@
    ajustar con localStorage 'bsb_map_rot' (segundos, mínimo 20). */
 (window.CF_HABILIDADES = window.CF_HABILIDADES || []).push(function (A) {
   with (A) {
+    // CAMBIO DE MAPA DESACTIVADO por ahora (pedido del owner): la partida se queda siempre en la Ciudad Aurora (mapa A).
+    // Los eventos del mapa siguen funcionando. Para volver a activarlo: MAPA_ROTA = true.
+    const MAPA_ROTA = false;
     let EVERY = 300; try { const v = +localStorage.getItem('bsb_map_rot'); if (v >= 20) EVERY = v; } catch (e) { }
     const ORDER = ['A', 'J', 'B'];
     const TIPS = {
@@ -104,6 +107,7 @@
 
     // ---------- 1) absorción ----------
     function begin(to) {
+      if (!MAPA_ROTA) return false;   // cambio de mapa desactivado (ni el reloj ni la sala lo disparan)
       if (TRAVEL.on || !G.player || !G.player.alive || G.over || to === MAPCUR.id) return false;
       TRAVEL.on = TRAVEL.freeze = TRAVEL.lock = true; T.phase = 'absorb'; T.t = 0; T.from = MAPCUR.id; T.to = to; T.swapped = false; T.list = []; T.spawns = null; T.extras = [];
       $('hud').style.visibility = 'hidden'; CH.classList.remove('on', 'hot');
@@ -345,6 +349,7 @@
         if (T.phase === 'absorb') absorbTick(dt); else if (T.phase === 'tunnel') tunnelTick(dt); else if (T.phase === 'arrive') arriveTick(dt);
         return;
       }
+      if (!MAPA_ROTA) { if (MAPCUR.id !== 'A') setMapNow('A'); CH.classList.remove('on'); if (!G.paused && !G.over && !G.cine) eventsTick(dt); return; }
       if (G.paused || G.over || G.cine) { updateChip(0); return; }
       const coord = !G.mp || amCoord();
       if (G.mp) {   // el que pasa a ser coordinador sigue el reloj que llevaba el anterior
@@ -368,6 +373,7 @@
     }
     function adopt(id) {   // recién entrado a una sala: se pone en el mapa de la sala sin animación
       if (!G.player || G.state !== 'play') return false;
+      if (!MAPA_ROTA) id = 'A';
       setMapNow(id); S.lastChange = performance.now(); respawn(G.player); G.player.iframes = 2; return true;
     }
     function syncEvents(ev, se) {
