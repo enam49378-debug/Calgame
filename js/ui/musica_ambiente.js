@@ -88,51 +88,30 @@ function updateMusic(dt){
     }
   }
   const ultScoring=ULT_MUS.track&&!ULT_MUS.fade&&!ULT_MUS.track.el.paused;
-  const emoteRec=EMOTE_MUS.track;
-  const emoteNode=EMOTE_MUS.node;
-  if(emoteRec||emoteNode){
-    const own=EMOTE_MUS.owner;
-    const endedOrStopped=!own||!own.alive||!G.fighters?.includes?.(own)||!own.action||!own.action.isEmote||own.action.emote!==EMOTE_MUS.emoteId;
-    if(emoteRec&&!HTML_AUDIO_LEVELS.has(emoteRec)){EMOTE_MUS.track=null;EMOTE_MUS.owner=null;EMOTE_MUS.emoteId=null;}
-    else{
-      const htmlDone=emoteRec&&!emoteRec.el.loop&&emoteRec.el.ended;
-      if(G.state!=='play'||G.over||!MUS.on||endedOrStopped||htmlDone)EMOTE_MUS.fade=true;
-      let dg=1;
-      if(own&&!own.isPlayer&&camera&&own.pos){dg=clamp(1-Math.max(0,camera.position.distanceTo(own.pos)-6)/24,0,1);}
-      EMOTE_MUS.distGain=dg;
-      const trim=EMOTE_MUS.trim||1;
-      const tgt=(EMOTE_MUS.fade||ultScoring)?0:MUS.vol*trim*1.15*pause*(.4+.6*MUS.duck)*dg;
-      if(emoteNode&&EMOTE_MUS.gainNode){
-        const k=1-Math.exp(-dt/(tgt>EMOTE_MUS.base?.08:.18));
-        EMOTE_MUS.base+=(tgt-EMOTE_MUS.base)*k;
-        const gVal=clamp(EMOTE_MUS.base*(AUDIO_LEVELS.music/100),0,1.5);
-        try{if(D.AC)EMOTE_MUS.gainNode.gain.setTargetAtTime(gVal,D.AC.currentTime,.02);}catch(e){}
-        if(EMOTE_MUS.fade&&EMOTE_MUS.base<.003)releaseEmoteNode();
-      }
-      if(emoteRec){
-        fadeAudioTrack(emoteRec,tgt,dt,.08,.18);
-        if(EMOTE_MUS.fade&&emoteRec.base<.003){releaseHtmlAudio(emoteRec);EMOTE_MUS.track=null;EMOTE_MUS.owner=null;EMOTE_MUS.emoteId=null;}
-      }
-    }
-  }
-  const emoteHtmlPlaying=!!(EMOTE_MUS.track&&!EMOTE_MUS.track.el.paused);
-  const emoteNodePlaying=!!(EMOTE_MUS.node);
-  const emoteScoring=!!((emoteHtmlPlaying||emoteNodePlaying)&&!EMOTE_MUS.fade&&EMOTE_MUS.distGain>.08);
-  const scoring=!!(ultScoring||emoteScoring);
-  const sceneGain=scoring?0:(G.cine||STAGE.on)?.47:1;   // durante la ulti o cancion de emote la cancion de la pelea se calla del todo
+  // música de emotes: una voz por luchador (la tuya y la de los que están cerca), aparte de la música del juego
+  const emoteMax=updateEmoteVoices(dt,pause,ultScoring);
+  const scoring=!!(ultScoring||emoteMax>.25);
+  const sceneGain=(scoring?0:(G.cine||STAGE.on)?.47:1)*(ultScoring?1:1-clamp(emoteMax*1.4,0,1));   // durante la ulti o un emote con canción cerca, la canción de la pelea se calla
   if(MUS.track)fadeAudioTrack(MUS.track,MUS.vol*MUS.track.trim*pause*sceneGain*MUS.duck,dt,scoring?.25:.6,scoring?.12:.17);
   if(MUS.old){fadeAudioTrack(MUS.old,0,dt,.25,.20);if(MUS.old.base<.003){releaseHtmlAudio(MUS.old);MUS.old=null;}}
   // red de seguridad: nunca debe sonar más de una música a la vez (se apaga cualquier pista suelta que no sea la actual, la anterior en fundido, la de ulti, emote o título)
-  if((MUS.sweepT=(MUS.sweepT||0)-dt)<=0){MUS.sweepT=.5;const keep=new Set([MUS.track,MUS.old,ULT_MUS.track,EMOTE_MUS.track,D.TITLE.mus]);for(const r of [...HTML_AUDIO_LEVELS])if(r.category==='music'&&!keep.has(r))releaseHtmlAudio(r);
+  if((MUS.sweepT=(MUS.sweepT||0)-dt)<=0){MUS.sweepT=.5;const keep=new Set([MUS.track,MUS.old,ULT_MUS.track,D.TITLE.mus]);for(const r of [...HTML_AUDIO_LEVELS])if(r.category==='music'&&!keep.has(r))releaseHtmlAudio(r);
     if(G.state==='play'&&D.TITLE.mus&&!D.TITLE.on)releaseHtmlAudio(D.TITLE.mus),D.TITLE.mus=null;}
 }
 const ULT_MUS = {track:null,pre:null,fade:false};
-const EMOTE_MUS = {track:null,node:null,gainNode:null,pre:{},bufs:{},loading:{},fade:false,owner:null,emoteId:null,distGain:1,base:0,trim:1,token:0};
-function releaseEmoteNode(){
-  if(EMOTE_MUS.node){try{EMOTE_MUS.node.onended=null;EMOTE_MUS.node.stop();}catch(e){}try{EMOTE_MUS.node.disconnect();}catch(e){}EMOTE_MUS.node=null;}
-  if(EMOTE_MUS.gainNode){try{EMOTE_MUS.gainNode.disconnect();}catch(e){}EMOTE_MUS.gainNode=null;}
-  if(!EMOTE_MUS.track){EMOTE_MUS.owner=null;EMOTE_MUS.emoteId=null;EMOTE_MUS.base=0;}
-}
+// ================= Música de emotes (como en Fortnite) =================
+// - Va aparte de la música del juego: tiene su propio volumen (Ajustes > «Música de emotes») y su propio interruptor; la tecla M y el
+//   volumen de «Música» no la tocan.
+// - Cada luchador que hace un emote con canción tiene SU voz: se oye la tuya y la de quienes están cerca (se reciben por la red con el
+//   emote, igual que la animación). Suenan desde que empieza el emote aunque estén lejos (en silencio), así al acercarte ya van por
+//   donde van. El volumen baja con la distancia y se reparte entre izquierda y derecha según dónde esté el que baila.
+// - Si varios hacen el mismo emote a la vez, solo se oye el más cercano (no se pisa). Máximo 4 voces a la vez.
+const EMUS = {on:true};
+try{EMUS.on=localStorage.getItem('bsb_emote_music')!=='0';}catch(e){}
+window.CF_EMUS=EMUS;
+const EMOTE_MUS = {pre:{},bufs:{},loading:{},voices:new Map(),maxGain:0};
+EMUS.voces=EMOTE_MUS.voices;   // para depurar: CF_EMUS.voces
+const EMOTE_NEAR=7, EMOTE_FAR=42, EMOTE_BASE=.37, EMOTE_MAX_VOICES=4;
 function loadEmoteBuffer(src){
   if(!src||location.protocol==='file:'||typeof fetch!=='function')return Promise.resolve(null);
   if(EMOTE_MUS.bufs[src])return Promise.resolve(EMOTE_MUS.bufs[src]);
@@ -149,67 +128,116 @@ function emoteMusicPreload(src){
   if(location.protocol!=='file:')loadEmoteBuffer(src);
   if(!EMOTE_MUS.pre[src]){try{const el=new Audio(src);el.preload='auto';EMOTE_MUS.pre[src]=el;}catch(e){}}
 }
-function startEmoteBufferNode(f,id,buf,loop){
-  if(!D.AC||!D.master||!buf)return false;
+function killEmoteVoice(v){
+  if(v.node){try{v.node.onended=null;v.node.stop();}catch(e){}try{v.node.disconnect();}catch(e){}v.node=null;}
+  if(v.pan){try{v.pan.disconnect();}catch(e){}v.pan=null;}
+  if(v.gain){try{v.gain.disconnect();}catch(e){}v.gain=null;}
+  if(v.html){releaseHtmlAudio(v.html);v.html=null;}
+  if(EMOTE_MUS.voices.get(v.f)===v)EMOTE_MUS.voices.delete(v.f);
+}
+// Con `span` [inicio, fin] (segundos) la cancion suena entera UNA vez y despues repite solo ese tramo: la intro no vuelve a sonar.
+function emoteVoiceOffset(v,dur){
+  const act=v.f&&v.f.action;if(!(act&&act.isEmote&&act.emote===v.id&&dur>0))return 0;
+  const t=act.t||0,sp=v.span;
+  if(sp&&sp[1]>sp[0]&&sp[1]<=dur+.01)return t<sp[1]?t:sp[0]+((t-sp[0])%(sp[1]-sp[0]));
+  return t%dur;
+}
+function startEmoteNode(v,buf){
+  if(!D.AC||!buf)return false;
+  const out=D.emoteBus||D.master; if(!out)return false;
   if(D.AC.state==='suspended'||D.AC.state==='interrupted'){try{D.AC.resume();}catch(e){}}
-  {const own=EMOTE_MUS.owner,eid=EMOTE_MUS.emoteId;releaseEmoteNode();EMOTE_MUS.owner=own;EMOTE_MUS.emoteId=eid;}   // releaseEmoteNode borraba el dueño: al cuadro siguiente se daba el emote por terminado y la cancion se apagaba
-  const srcNode=D.AC.createBufferSource(), g=D.AC.createGain();
-  srcNode.buffer=buf;
-  srcNode.loop=!!loop;
-  if(loop){srcNode.loopStart=0;srcNode.loopEnd=buf.duration;}
-  EMOTE_MUS.base=MUS.vol*(EMOTE_MUS.trim||1);
-  g.gain.setValueAtTime(clamp(EMOTE_MUS.base*(AUDIO_LEVELS.music/100),0,1.5),D.AC.currentTime);
-  srcNode.connect(g); g.connect(D.master);
-  const act=f&&f.action;
-  const off=(act&&act.isEmote&&act.emote===id&&buf.duration>0)?((act.t||0)%buf.duration):0;
-  srcNode.onended=()=>{if(EMOTE_MUS.node===srcNode&&!srcNode.loop)releaseEmoteNode();};
-  srcNode.start(0,off);
-  EMOTE_MUS.node=srcNode;
-  EMOTE_MUS.gainNode=g;
+  const src=D.AC.createBufferSource(), g=D.AC.createGain();
+  src.buffer=buf; src.loop=v.loop;
+  if(v.loop){if(v.span&&v.span[1]>v.span[0]){src.loopStart=v.span[0];src.loopEnd=Math.min(v.span[1],buf.duration);}else{src.loopStart=0;src.loopEnd=buf.duration;}}
+  g.gain.setValueAtTime(0,D.AC.currentTime);
+  src.connect(g);
+  if(D.AC.createStereoPanner){const pn=D.AC.createStereoPanner();g.connect(pn);pn.connect(out);v.pan=pn;}else g.connect(out);
+  src.onended=()=>{if(v.node===src&&!src.loop)v.fade=true;};
+  src.start(0,emoteVoiceOffset(v,buf.duration));
+  v.node=src;v.gain=g;
   return true;
 }
-function emoteMusic(f,id,src,loop=true){
-  if(!MUS.on||!src)return;
-  if(EMOTE_MUS.track)releaseHtmlAudio(EMOTE_MUS.track);
-  EMOTE_MUS.track=null;
-  releaseEmoteNode();
-  const tok=++EMOTE_MUS.token;
-  EMOTE_MUS.owner=f||null;
-  EMOTE_MUS.emoteId=id;
-  EMOTE_MUS.fade=false;
-  EMOTE_MUS.distGain=1;
-  EMOTE_MUS.base=0;
-  EMOTE_MUS.trim=musicTrim(src,'emote_'+id);
+function startEmoteHtml(v){
+  const pre=EMOTE_MUS.pre[v.src]||null;if(pre){try{pre.currentTime=0;}catch(e){}}EMOTE_MUS.pre[v.src]=null;
+  const el=pre||new Audio(v.src);
+  el.loop=v.loop&&!(v.span&&v.span[1]>v.span[0]);el.preload='auto';
+  if(v.loop&&v.span&&v.span[1]>v.span[0]){const sp=v.span;let last=0;el.addEventListener('timeupdate',()=>{if(el.currentTime>=sp[1]-.08&&el.currentTime>=last){try{el.currentTime=sp[0];}catch(e){}}last=el.currentTime;});el.addEventListener('ended',()=>{try{el.currentTime=sp[0];el.play();}catch(e){}});}
+  const rec=trackHtmlAudio(el,0,'emotes');   // categoría propia: no depende de la música del juego
+  rec.trim=v.trim;
+  v.html=rec;
+  playTrackedAudio(rec,true);
+  emoteMusicPreload(v.src);
+}
+function emoteMusic(f,id,src,loop=true,span=null){
+  if(!EMUS.on||!src||!f)return;
+  stopEmoteMusic(f,true);                                  // un emote con canción por luchador
+  const v={f,id,src,loop:!!loop,span:Array.isArray(span)?span:null,trim:musicTrim(src,'emote_'+id),node:null,gain:null,pan:null,html:null,base:0,fade:false,g:0};
+  EMOTE_MUS.voices.set(f,v);
   if(!D.AC)initAudio();
   if(D.AC&&location.protocol!=='file:'){
-    if(EMOTE_MUS.bufs[src]&&startEmoteBufferNode(f,id,EMOTE_MUS.bufs[src],loop))return;
-    loadEmoteBuffer(src).then(buf=>{
-      if(EMOTE_MUS.token!==tok||EMOTE_MUS.fade||!MUS.on)return;
-      if(!f||!f.alive||!f.action||!f.action.isEmote||f.action.emote!==id)return;
-      if(buf&&startEmoteBufferNode(f,id,buf,loop))return;
-      const pre=EMOTE_MUS.pre[src]||null;if(pre){try{pre.currentTime=0;}catch(e){}}EMOTE_MUS.pre[src]=null;
-      EMOTE_MUS.track=makeMusicTrack(src,'emote_'+id,!!loop,pre);
-    });
+    const go=buf=>{
+      if(EMOTE_MUS.voices.get(f)!==v||v.fade)return;
+      if(!f.alive||!f.action||!f.action.isEmote||f.action.emote!==id)return;
+      if(buf&&startEmoteNode(v,buf))return;
+      startEmoteHtml(v);
+    };
+    if(EMOTE_MUS.bufs[src])go(EMOTE_MUS.bufs[src]);else loadEmoteBuffer(src).then(go);
     return;
   }
-  const pre=EMOTE_MUS.pre[src]||null;
-  if(pre){try{pre.currentTime=0;}catch(e){}}
-  EMOTE_MUS.pre[src]=null;
-  EMOTE_MUS.track=makeMusicTrack(src,'emote_'+id,!!loop,pre);
-  try{EMOTE_MUS.track.el.currentTime=0;}catch(e){}
-  emoteMusicPreload(src);
+  startEmoteHtml(v);
 }
 function stopEmoteMusic(f,immediate=false){
-  if(!EMOTE_MUS.track&&!EMOTE_MUS.node&&!EMOTE_MUS.owner)return;
-  if(f&&EMOTE_MUS.owner&&EMOTE_MUS.owner!==f)return;
-  ++EMOTE_MUS.token;
-  if(immediate){
-    if(EMOTE_MUS.track){releaseHtmlAudio(EMOTE_MUS.track);EMOTE_MUS.track=null;}
-    releaseEmoteNode();
-    EMOTE_MUS.owner=null;EMOTE_MUS.emoteId=null;EMOTE_MUS.fade=false;
-  } else {
-    EMOTE_MUS.fade=true;
+  const list=f?[EMOTE_MUS.voices.get(f)].filter(Boolean):[...EMOTE_MUS.voices.values()];
+  for(const v of list){if(immediate)killEmoteVoice(v);else v.fade=true;}
+}
+// volumen (por distancia) y paneo de la voz de cada luchador; devuelve el volumen más alto que se está oyendo
+function updateEmoteVoices(dt,pause,ultScoring){
+  const E=EMOTE_MUS;
+  if(!E.voices.size){E.maxGain=0;return 0;}
+  const cam=camera&&camera.matrixWorld?camera.matrixWorld.elements:null;
+  const off=G.state!=='play'||G.over||!EMUS.on;
+  const live=[];
+  for(const v of [...E.voices.values()]){
+    const f=v.f,act=f&&f.action;
+    const stopped=!f||!f.alive||!G.fighters?.includes?.(f)||!act||!act.isEmote||act.emote!==v.id;
+    const htmlGone=v.html&&!HTML_AUDIO_LEVELS.has(v.html);
+    const htmlDone=v.html&&!v.html.el.loop&&!(v.loop&&v.span)&&v.html.el.ended;
+    if(stopped||off||htmlGone||htmlDone)v.fade=true;
+    let g=1,pn=0;
+    if(!f.isPlayer&&camera&&f.pos){
+      const dx=f.pos.x-camera.position.x,dy=f.pos.y-camera.position.y,dz=f.pos.z-camera.position.z,d=Math.hypot(dx,dy,dz);
+      const k=clamp(1-Math.max(0,d-EMOTE_NEAR)/(EMOTE_FAR-EMOTE_NEAR),0,1);
+      g=k*k*(3-2*k);
+      if(cam&&d>1.5)pn=clamp((dx*cam[0]+dy*cam[1]+dz*cam[2])/d,-1,1)*.8*Math.min(1,(d-1.5)/4);
+    }
+    v.g=v.fade?0:g;v.pn=pn;
+    if(!v.fade)live.push(v);
   }
+  // mismo emote sonando varias veces: solo la más cercana; y como mucho EMOTE_MAX_VOICES a la vez
+  const bySrc=new Map();
+  for(const v of live){const w=bySrc.get(v.src);if(!w||v.g>w.g||(v.g===w.g&&v.f.isPlayer))bySrc.set(v.src,v);}
+  const top=[...bySrc.values()].sort((a,b)=>b.g-a.g).slice(0,EMOTE_MAX_VOICES);
+  for(const v of live)if(!top.includes(v))v.g=0;
+  let maxG=0;
+  for(const v of [...E.voices.values()]){
+    const tgt=(v.fade||ultScoring)?0:EMOTE_BASE*v.trim*pause*(.5+.5*MUS.duck)*v.g;
+    const k=1-Math.exp(-dt/(tgt>v.base?.08:.18));
+    v.base+=(tgt-v.base)*k;
+    const playing=!!v.node||(v.html&&!v.html.el.paused);
+    if(playing&&!v.fade&&!ultScoring)maxG=Math.max(maxG,v.g);
+    if(v.gain&&D.AC){try{v.gain.gain.setTargetAtTime(clamp(v.base,0,1.5),D.AC.currentTime,.02);if(v.pan)v.pan.pan.setTargetAtTime(v.pn,D.AC.currentTime,.05);}catch(e){}}
+    if(v.html)fadeAudioTrack(v.html,tgt,dt,.08,.18);
+    if(v.fade&&(v.html?v.html.base:v.base)<.003)killEmoteVoice(v);
+  }
+  E.maxGain=maxG;
+  return maxG;
+}
+function toggleEmoteMusic(){
+  EMUS.on=!EMUS.on;
+  try{localStorage.setItem('bsb_emote_music',EMUS.on?'1':'0');}catch(e){}
+  if(!EMUS.on)stopEmoteMusic(null,true);
+  syncAudioControls();
+  if(G.state==='play')D.addFeedText(EMUS.on?'Música de emotes activada':'Música de emotes desactivada','#9fd3ff');
 }
 function ultMusicPreload(id){
   try{const el=new Audio(musFile('ult_'+id,ultMusicRel(id)));el.preload='auto';ULT_MUS.pre={id,el};}catch(e){}
@@ -225,7 +253,8 @@ function ultMusic(id){
 }
 function musicKick(){
   if(D.AC&&(D.AC.state==='suspended'||D.AC.state==='interrupted'))initAudio();
-  if(MUS.on)for(const record of [MUS.track,ULT_MUS.track,EMOTE_MUS.track,D.TITLE.mus])if(record?.el.paused)playTrackedAudio(record,true);
+  if(MUS.on)for(const record of [MUS.track,ULT_MUS.track,D.TITLE.mus])if(record?.el.paused)playTrackedAudio(record,true);
+  if(EMUS.on)for(const v of EMOTE_MUS.voices.values())if(v.html?.el.paused)playTrackedAudio(v.html,true);
   for(const record of D.TITLE.amb)if(record.el.paused)playTrackedAudio(record,true);
   if(AMB.ready)for(const layer of AMB.L)if(layer.record?.el.paused)playTrackedAudio(layer.record,true);
 }
@@ -242,7 +271,7 @@ function toggleMusic(){
   MUS.on=!MUS.on;
   try{localStorage.setItem('bsb_music',MUS.on?'1':'0');}catch(e){}
   if(MUS.on)musicKick();
-  else {for(const record of [MUS.track,MUS.old,ULT_MUS.track,EMOTE_MUS.track,D.TITLE.mus])record?.el.pause();stopEmoteMusic(null,true);}
+  else {for(const record of [MUS.track,MUS.old,ULT_MUS.track,D.TITLE.mus])record?.el.pause();}   // la música de los emotes sigue sonando: tiene su propio interruptor
   syncAudioControls();refreshHtmlAudio();
   if(G.state==='play')D.addFeedText(MUS.on?'Música activada':'Música desactivada','#9fd3ff');
 }
@@ -408,5 +437,5 @@ function updateAmbience(dt) {
   }
 }
 
-  return { AMB, AMB_KIND, AMB_LAYERS, MUS, MUSIC_TRIM, SND, SND_LIST, ULT_MUS, EMOTE_MUS, dialogueAudible, emoteMusic, emoteMusicPreload, fadeAudioTrack, initAmbience, lazyLoadVoice, loadSounds, makeMusicTrack, musicKick, musicNextFight, musicPlay, musicTrim, playSnd, preloadSounds, stopEmoteMusic, toggleMusic, ultMusic, ultMusicPreload, updateAmbience, updateBeach, updateMusic };
+  return { AMB, AMB_KIND, AMB_LAYERS, MUS, MUSIC_TRIM, SND, SND_LIST, ULT_MUS, EMOTE_MUS, dialogueAudible, emoteMusic, emoteMusicPreload, fadeAudioTrack, initAmbience, lazyLoadVoice, loadSounds, makeMusicTrack, musicKick, musicNextFight, musicPlay, musicTrim, playSnd, preloadSounds, stopEmoteMusic, toggleEmoteMusic, toggleMusic, ultMusic, ultMusicPreload, updateAmbience, updateBeach, updateMusic };
 };

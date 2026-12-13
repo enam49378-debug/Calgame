@@ -19,7 +19,7 @@ window.CF_GRAFICOS.crearMotorEscena = function crearMotorEscena(dep = {}) {
   // Se cambia en la consola (F12):  tonos('aces')  o  tonos('ninguno')  y se guarda en tu navegador.
   const TONOS = { aces: THREE.ACESFilmicToneMapping, ninguno: THREE.NoToneMapping };
   renderer.toneMapping = TONOS[(() => { try { return localStorage.getItem('bsb_tonos'); } catch (e) { return null; } })()] ?? TONOS.aces;
-  renderer.toneMappingExposure = 0.96;
+  renderer.toneMappingExposure = 1.1;
   window.tonos = modo => { if (!(modo in TONOS)) return 'usa tonos("ninguno") o tonos("aces")'; renderer.toneMapping = TONOS[modo]; try { localStorage.setItem('bsb_tonos', modo); } catch (e) { } scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; ms.forEach(m => { m.needsUpdate = true; }); }); return modo; };
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, (typeof WEAK_PC !== 'undefined' && (WEAK_PC || LOW_PC)) ? 1.0 : 1.5));
   renderer.setSize(innerWidth, innerHeight);
@@ -210,7 +210,7 @@ window.CF_GRAFICOS.crearMotorEscena = function crearMotorEscena(dep = {}) {
     skyCol: { value: new THREE.Color(SKY) },
     rimCol: { value: new THREE.Color(0x62d8ff) },
     rimWarm: { value: new THREE.Color(0xffc070) },
-    shadowTint: { value: new THREE.Color(0x3a446e) },
+    shadowTint: { value: new THREE.Color(0x6a78a6) },
     impact: { value: 0 },
     impactCol: { value: new THREE.Color(0xffffff) },
   };
@@ -255,7 +255,7 @@ window.CF_GRAFICOS.crearMotorEscena = function crearMotorEscena(dep = {}) {
         float cityLuma=max(.001,dot(gl_FragColor.rgb,vec3(.299,.587,.114)));
         float cityBand=floor(cityLuma*4.0+.35)/4.0;
         gl_FragColor.rgb*=mix(1.,max(.25,cityBand)/cityLuma,${toon?'.04':'.08'});
-        vec3 cShTint=mix(vec3(.24,.27,.34),uZzzShadow*mix(1.,.38,uZzzNight),uZzz*.65);
+        vec3 cShTint=mix(vec3(.46,.50,.58),uZzzShadow*mix(1.,.38,uZzzNight),uZzz*.65);
         gl_FragColor.rgb=max(gl_FragColor.rgb,diffuseColor.rgb*cShTint);   // sombras urbanas limpias sin saturar
         if(uZzz>.5){
           float zzzWall=1.-smoothstep(.65,.90,abs(vZzzWNorm.y));
@@ -303,7 +303,7 @@ window.CF_GRAFICOS.crearMotorEscena = function crearMotorEscena(dep = {}) {
         #include <fog_fragment>
       `);
     };
-    material.customProgramCacheKey=()=> 'zenless-city-v9'+(cut?'-cut':'')+(toon?'-t':phong?'-p':'');return material;
+    material.customProgramCacheKey=()=> 'zenless-city-v10'+(cut?'-cut':'')+(toon?'-t':phong?'-p':'');return material;
   }
 
   const HEMI = scene.children.find(o => o.isHemisphereLight);

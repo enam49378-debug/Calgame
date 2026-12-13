@@ -114,3 +114,8 @@ html body.cf-beta #bk-ficha .bk-desc { margin-bottom: 10px; }
 html body.cf-beta #bk-ficha .bk-stats { margin-bottom: 12px; gap: 6px 22px; }
 html body.cf-beta #bk-ficha .bk-habs { margin-bottom: 12px; }
 html body.cf-beta #bk-ficha .bk-hi { height: 46px; }
+
+/* personajes en desarrollo (js/game.js EN_DESARROLLO): cartel en la tarjeta; bloqueado para quien no es Calsito */
+#menu #roster .rc .rc-devtag { position: absolute; top: 6px; right: 6px; z-index: 4; padding: 2px 7px; border-radius: 3px; font: 800 9px var(--body, system-ui); letter-spacing: .08em; color: #1a1200; background: linear-gradient(90deg, #ffd700, #ffb300); box-shadow: 0 0 10px rgba(255, 200, 0, .45); pointer-events: none; }
+#menu #roster .rc.rc-lock canvas { filter: grayscale(.85) brightness(.6); }
+#menu #roster .rc.rc-lock .rc-devtag { color: #ffe9a0; background: rgba(20, 14, 0, .85); border: 1px solid #ffd700; box-shadow: none; }

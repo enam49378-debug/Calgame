@@ -227,6 +227,56 @@
     // premios por kills (los reparte js/emotes.js): lista de cosméticos que aún no tienes y desbloqueo
     const lockedPool = () => CAT.filter(c => !c.boss && !c.free && !loot().c.includes(c.id)).map(c => ({ t: 'c', id: c.id }));
     function unlock(id) { const c = byId(id); if (!c) return ''; if (window.CF_LOOT && !CF_LOOT.c.includes(id)) { CF_LOOT.c.push(id); if (window.CF_LOOT_SAVE) CF_LOOT_SAVE(); } return c.n; }
-    window.CF_COS = { lockedPool, unlock, remote, grantBoss, equippedIds: () => { sane(); return idsOf(); }, open: openPanel, list: () => CAT.map(c => ({ id: c.id, n: c.n, slot: c.slot })) };
+
+    // ---- visor 3D suelto (lo usa el cartel de premios, js/ui/rango_especial.js): el luchador elegido en un canvas cualquiera.
+    // Sirve tambien en el menu (sin partida): usa la skin del personaje elegido.
+    function visorSkin() {
+      const p = G.player;
+      if (p && p.model && p.model.tex && p.model.tex.image) return { img: p.model.tex.image, slim: !!(p.ch && p.ch.slim) };
+      try { const id = G.charId; const img = charSkin(id); return img ? { img, slim: !!(CHARS[id] && CHARS[id].slim) } : null; } catch (e) { return null; }
+    }
+    function visorBase(cv) {
+      const sk = visorSkin(); if (!sk || !sk.img || !sk.img.width) return null;
+      const rr = new T.WebGLRenderer({ canvas: cv, alpha: true, antialias: true }); rr.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); rr.setClearColor(0x000000, 0);
+      const sc = new T.Scene(); sc.add(new T.HemisphereLight(0xffffff, 0x556677, 1.2)); const dl = new T.DirectionalLight(0xffffff, 1); dl.position.set(2, 3, 4); sc.add(dl);
+      const rim = new T.DirectionalLight(0xffe0a0, .8); rim.position.set(-3, 2, -3); sc.add(rim);
+      const c2 = document.createElement('canvas'); c2.width = sk.img.width; c2.height = sk.img.height; c2.getContext('2d').drawImage(sk.img, 0, 0);
+      const m = buildModel(c2, sk.slim, sc);
+      const cam = new T.PerspectiveCamera(28, 1, .1, 40); cam.position.set(0, 1.05, 7.4); cam.lookAt(0, .95, 0);
+      return { rr, sc, m, cam, an: new Animator(m), raf: 0, t0: performance.now(), last: 0, vivo: true };
+    }
+    function visorTamano(V) {
+      const cv = V.rr.domElement, w = cv.clientWidth || 360, h = cv.clientHeight || 360;
+      if (cv.width !== Math.round(w * V.rr.getPixelRatio())) { V.rr.setSize(w, h, false); V.cam.aspect = w / h; V.cam.updateProjectionMatrix(); }
+    }
+    function visorParar(V) { if (!V) return; V.vivo = false; if (V.raf) cancelAnimationFrame(V.raf); try { V.rr.dispose(); } catch (e) { } }
+    function previewTo(cv, id) {
+      const c = byId(id); if (!c) return null;
+      const V = visorBase(cv); if (!V) return null;
+      const fl = { model: V.m, vel: { x: 0, z: 0 }, alive: true }; mountFor(fl, [id]);
+      const A = ANIMS.power, track = buildTrack(A.seq, Object.assign({}, REST), 0);
+      // las auras no son objetos: en el visor van como un halo de su color detras del luchador
+      let halo = null;
+      if (c.mk === 'aura') {
+        const g = document.createElement('canvas'); g.width = g.height = 128; const x = g.getContext('2d'), r = x.createRadialGradient(64, 64, 8, 64, 64, 64);
+        r.addColorStop(0, c.col || '#fff'); r.addColorStop(.45, (c.col || '#fff') + '88'); r.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = r; x.fillRect(0, 0, 128, 128);
+        halo = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(g), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); halo.position.set(0, 1, -.4); halo.scale.set(2.6, 3.4, 1); V.sc.add(halo);
+      }
+      const frame = now => {
+        V.raf = 0; if (!V.vivo) return;
+        const dt = Math.min(.05, Math.max(0, (now - (V.last || now)) / 1000)); V.last = now; const T2 = (now - V.t0) / 1000;
+        visorTamano(V);
+        V.an.bbR6 = false; V.an.play(track, Math.min(T2 % (A.dur + .4), A.dur - 1e-3), dt, false);
+        const co = fl._cos; if (co) for (const o of co.objs) if (o.userData.anim) { try { o.userData.anim(now / 1000, fl); } catch (e) { } }
+        if (halo) { const p = 1 + .08 * Math.sin(T2 * 3); halo.scale.set(2.6 * p, 3.4 * p, 1); halo.material.opacity = .75 + .25 * Math.sin(T2 * 2.1); }
+        const kk = Math.min(1, T2 / .55), ez = 1 + 2.2 * Math.pow(kk - 1, 3) + 1.2 * Math.pow(kk - 1, 2);
+        if (V.s0 == null) V.s0 = V.m.root.scale.x || 1;
+        V.m.root.scale.setScalar(V.s0 * Math.max(.001, ez)); V.m.root.rotation.y = T2 * .7 + (1 - kk) * -2.4;
+        V.rr.render(V.sc, V.cam); V.raf = requestAnimationFrame(frame);
+      };
+      V.raf = requestAnimationFrame(frame);
+      return { stop: () => { unmount(fl); visorParar(V); } };
+    }
+    window.CF_COS = { previewTo, lockedPool, unlock, remote, grantBoss, equippedIds: () => { sane(); return idsOf(); }, open: openPanel, list: () => CAT.map(c => ({ id: c.id, n: c.n, slot: c.slot, free: !!c.free, boss: c.boss || 0, k: c.k || 0 })) };
   }
 });

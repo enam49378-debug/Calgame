@@ -403,8 +403,12 @@ window.CF_UI.crearSelector = function crearSelector(D) {
       const shD = bbSet(ch.id), shName = shD && (SH.kf ? (SH.kf === ch.intro ? 'entrada_menu' : 'lucimiento') : ('idle'));
       if (shD && shD[shName] && SH.kfT >= 0) {
         f.anim.bbR6 = true; f.anim.play(javiBBTrack(shName, ch.id), SH.kf ? SH.kfT : SH.t % shD[shName].length, dt, true);
+        { const cl = shD[shName], tt = SH.kf ? SH.kfT : SH.t % cl.length; if (cl.boca && window.CF_BOCA_SAMPLE) f.bocaAnim = CF_BOCA_SAMPLE(cl.boca, tt);
+          f.alasAnim = null; if (SH.kf && cl.alas) for (const k of cl.alas) if (tt >= k[0]) f.alasAnim = k[1]; }
       } else { f.anim.bbR6 = false; if (useTrack && SH.track) f.anim.play(SH.track, SH.kfT, dt); else f.anim.update(dt, pose, k, .62); }
     }
+    if (!SH.kf) f.alasAnim = null;
+    if (ch.wings && window.CF_ALAS_UPDATE) CF_ALAS_UPDATE(f, f.model, dt, SH.t);   // alas de Sekza: se ven durante la intro (pista `alas` del clip)
     if (!SH.kf && SH.landed) jlLocomotion(f, dt, 0, true);
     f.model.root.rotation.y = .35 + SH.spinY + (SH.dragOn ? 0 : Math.sin(SH.t * .45) * .08);
     if (f.model.gripRot) f.model.gripRot.rotation.x = f.anim.x.sx + twirlAngle(f, dt);

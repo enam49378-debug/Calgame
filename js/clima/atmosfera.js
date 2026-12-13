@@ -365,7 +365,7 @@ function updateCityWeather(dt,instant=false){
   ZZZ_U.night.value=night;ZZZ_U.sunset.value=sunset;ZZZ_U.wet.value=WX.wet;ZZZ_U.sunDir.value.copy(SUN_DIR);ZZZ_U.skyCol.value.copy(WX.skyHorizon);
   ZZZ_U.rimCol.value.set(0x64d9ff).lerp(_c.set(0x4ee8ff),night).lerp(_c.set(0xff8ee0),sunset*.35);
   ZZZ_U.rimWarm.value.set(0xffc66d).lerp(_c.set(0xff7848),sunset*.7).lerp(_c.set(0xffb45a),night*.5);
-  ZZZ_U.shadowTint.value.set(0x3a446e).lerp(_c.set(0x28305a),night*.6).lerp(_c.set(0x4d345c),sunset*.55);
+  ZZZ_U.shadowTint.value.set(0x6a78a6).lerp(_c.set(0x3a4478),night*.6).lerp(_c.set(0x6a4a7a),sunset*.55);
   const focus=D.G.player?D.G.player.pos:camera.position,uniforms=WX.rainUniforms;
   uniforms.uCenter.value.copy(focus);uniforms.uTime.value=WX.time;uniforms.uRain.value=WX.rain;
   uniforms.uWind.value.set((.8+WX.wind*3)+Math.sin(WX.time*.15)*WX.wind,Math.cos(WX.time*.1)*WX.wind*1.6);uniforms.uNight.value=night;uniforms.uFog.value.copy(WX.skyHorizon);
@@ -461,9 +461,9 @@ function updateCityWeather(dt,instant=false){
     if(beta){
       const daySunFade=THREE.MathUtils.smoothstep(height,-0.02,0.14),moonCastFade=THREE.MathUtils.smoothstep(-height,0.08,0.24);
       HEMI.color.set(zzz?0x5a78c8:0x7b92c1).lerp(_c.set(zzz?0xcad9e8:0xd2dfe9),day);HEMI.groundColor.set(zzz?0x1e2a52:0x26394d).lerp(_c.set(zzz?0x3b4048:0x4f5650),day);   // noche: luz de luna azul, el piso no queda negro
-      HEMI.intensity=(zzz?(.3+day*.24):(.46+day*.1))+WX.flash*.25;   // noche anime: azul y legible, no negra
+      HEMI.intensity=(zzz?(.46+day*.5):(.58+day*.34))+WX.flash*.25;   // noche anime: azul y legible, no negra
       sun.color.set(zzz?0xfff5e0:0xfff2d6).lerp(_c.set(zzz?0xff9d66:0xffaf78),sunset*.78).lerp(_c.set(0x8ab4ff),moonCastFade);
-      const daySunI=Math.pow(Math.max(0,height),.4)*daySunFade*(zzz?1.2:1.08)*(1-WX.cloud*.52);   // con el sol bajo todavía ilumina (hora dorada)
+      const daySunI=Math.pow(Math.max(0,height),.4)*daySunFade*(zzz?1.38:1.2)*(1-WX.cloud*.52);   // con el sol bajo todavía ilumina (hora dorada)
       const moonShadowI=night*moonCastFade*(zzz?.23:.18)*(1-WX.cloud*.45);
       sun.intensity=daySunI+moonShadowI+WX.flash;
       WX.moonLight.intensity=night*(zzz?(.5-.16*moonCastFade):(.44-.12*moonCastFade))*(1-WX.cloud*.45);
@@ -478,9 +478,9 @@ function updateCityWeather(dt,instant=false){
       ZZZ_U.keyDir.value.copy(sun.position).sub(sun.target.position).normalize();
     }else{
       HEMI.color.set(zzz?0x506cb8:0x7b92c1).lerp(_c.set(zzz?0xd4efff:0xe4f1ff),day);HEMI.groundColor.set(zzz?0x161c34:0x26394d).lerp(_c.set(zzz?0x454e68:0x657c54),day);
-      HEMI.intensity=(zzz?(.32+day*.22):(.48+day*.08))+WX.flash*.25;
+      HEMI.intensity=(zzz?(.46+day*.46):(.58+day*.32))+WX.flash*.25;
       sun.color.set(zzz?0xfff5e0:0xfff2d6).lerp(_c.set(zzz?0xff9d66:0xffaf78),sunset*.78);
-      sun.intensity=Math.pow(Math.max(0,height),.4)*(zzz?1.2:1.1)*(1-WX.cloud*.54)+WX.flash;
+      sun.intensity=Math.pow(Math.max(0,height),.4)*(zzz?1.38:1.22)*(1-WX.cloud*.54)+WX.flash;
       WX.moonLight.intensity=night*(zzz?.55:.44)*(1-WX.cloud*.45);
       WX.fillLight.intensity=night*(zzz?.32:.24);WX.fillLight.position.set(camera.position.x,camera.position.y+4,camera.position.z);WX.fillLight.target.position.copy(focus);
       WX.moonLight.position.set(-Math.cos(a)*45,Math.max(12,-height*65),-22);

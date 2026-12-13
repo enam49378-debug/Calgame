@@ -62,13 +62,15 @@
       if (window.CF_EMOTE_CLIPS) { cb && cb(); return; }
       if (cb) clipsWait.push(cb);
       if (clipsState) return; clipsState = 1;
-      const s = document.createElement('script'); s.src = 'js/emote_clips.js?v=6';
+      const s = document.createElement('script'); s.src = 'js/emote_clips.js?v=9';
       s.onload = () => { clipsState = 2; while (clipsWait.length) { try { clipsWait.shift()(); } catch (e) { console.warn(e); } } };
       s.onerror = () => { clipsState = 0; clipsWait.length = 0; };
       document.head.appendChild(s);
     }
     const tracks = {};
     const getClip = name => rbxClips[name] || (window.CF_EMOTE_CLIPS && window.CF_EMOTE_CLIPS[name]) || null;
+    // tiempo dentro del clip: con `loopFrom` suena una vez desde 0 y despues repite solo el tramo [loopFrom, length] (intro + bucle, como los emotes de Fortnite)
+    const clipTime = (clip, t) => !clip.loop ? Math.min(clip.length, t) : (clip.loopFrom > 0 && clip.loopFrom < clip.length ? (t < clip.loopFrom ? t : clip.loopFrom + (t - clip.loopFrom) % (clip.length - clip.loopFrom)) : t % clip.length);
     if (window.CF_ROBLOX_EMOTES) for (const r of window.CF_ROBLOX_EMOTES.getAll()) registerRobloxEmote(r);
     function clipTrack(name) {
       const clip = getClip(name); if (!clip) return null;
@@ -178,8 +180,8 @@
           f.bbPrevState = f.bbState; f.bbState = 'emote:' + id; f.bbStateTime = 0;
           if (typeof stopEmoteMusic === 'function') stopEmoteMusic(f, true);
           const emSnd = e.sound || (clipInit && clipInit.sound);
-          const audible = !!(f.isPlayer || !camera || !f.pos || camera.position.distanceTo(f.pos) <= 30);
-          if (emSnd && audible && typeof emoteMusic === 'function') emoteMusic(f, id, emSnd, !!e.loop);
+          // cada luchador tiene su propia voz de música (la de los de lejos suena en silencio y se oye al acercarte): js/ui/musica_ambiente.js
+          if (emSnd && typeof emoteMusic === 'function') emoteMusic(f, id, emSnd, !!e.loop, e.soundLoop || null);
           if (e.onStart) e.onStart(f, a, clipInit);
         },
         tick: (a, t, dt) => {
@@ -192,7 +194,7 @@
           // Respaldo de ojos/cara en jugadores remotos usando Jesuluto cuando el tick corre sin playClip local
           if (f.remote && e.clip && f.ch && f.ch.id === 'jesuluto' && f.model && f.model.jlRig) {
             const c2 = getClip(e.clip);
-            if (c2 && (c2.jlBbs || c2.jlEyes)) f._jlEmote = { action: a, time: c2.loop ? t % c2.length : Math.min(c2.length, t), clip: c2, blend: clamp(t / .22, 0, 1) };
+            if (c2 && (c2.jlBbs || c2.jlEyes)) f._jlEmote = { action: a, time: clipTime(c2, t), clip: c2, blend: clamp(t / .22, 0, 1) };
           }
           if (e.moon) { const F = fwd(f.yaw); f.vel.x = -F.x * 1.7; f.vel.z = -F.z * 1.7; }
           const fx = e.fx;
@@ -224,7 +226,7 @@
     function playClip(f, a, dt) {
       const clip = getClip(a.emoteClip); if (!clip) return false;
       if (!a.from) a.from = Object.assign({}, f.anim.x);
-      const time = clip.loop ? a.t % clip.length : Math.min(clip.length, a.t);
+      const time = clipTime(clip, a.t);
       f.anim.bbR6 = true;
       if (clip.exact) {
         sampleExactClip(clip, time, f.anim.x, f.anim.v);
@@ -236,6 +238,7 @@
       if (w < 1) for (const j in f.anim.x) if (typeof a.from[j] === 'number') f.anim.x[j] = a.from[j] + (f.anim.x[j] - a.from[j]) * w;
       // Ojos del emote (pupilas, párpados y cejas de BBS): los usan todos los ojos 3D del juego (Javi, gato, skins con ojos y Jesuluto)
       if (clip.eyes) { f.eyeAnim = bbsEyeSample(clip.eyes, time); f.eyeAnimT = G.time; }
+      if (clip.boca) { f.bocaAnim = bbsBocaSample(clip.boca, time); f.bocaAnimT = G.time; }
       // la cara «><» de la película (Teto): en los demás personajes los ojos se aprietan cerrados
       const fv = clip.jlEyes && clip.jlEyes.faceVis;
       if (f.eyeAnim && fv && fv.some(iv => time >= iv[0] && time < iv[1])) Object.assign(f.eyeAnim, { eyelid_rt: [0, -1, 1], eyelid_lt: [0, -1, 1], eyelid_rb: [0, 1, 1], eyelid_lb: [0, 1, 1], eyebrow_r: [0, -.5, 1], eyebrow_l: [0, -.5, 1] });
@@ -463,6 +466,55 @@
       if (n < 3 && !extra.includes(id)) { extra.push(id); wr('bsb_emote_extra', extra); const free = slots.indexOf(null); if (free >= 0) { slots[free] = id; saveSlots(); } got.push('Emote «' + byId(id).n + '»'); }
       return got;
     }
-    window.CF_EMOTES = { grantBoss, play: (f, i, net) => play(f, i, !!net), playClip, onPublicKill, get kills() { return kills; }, list: () => EM.map(e => ({ id: e.id, n: e.n, k: e.k })) };
+
+    // ---- visor 3D suelto (lo usa el cartel de premios, js/ui/rango_especial.js): el luchador elegido en un canvas cualquiera.
+    // Sirve tambien en el menu (sin partida): usa la skin del personaje elegido.
+    function visorSkin() {
+      const p = G.player;
+      if (p && p.model && p.model.tex && p.model.tex.image) return { img: p.model.tex.image, slim: !!(p.ch && p.ch.slim) };
+      try { const id = G.charId; const img = charSkin(id); return img ? { img, slim: !!(CHARS[id] && CHARS[id].slim) } : null; } catch (e) { return null; }
+    }
+    function visorBase(cv) {
+      const sk = visorSkin(); if (!sk || !sk.img || !sk.img.width) return null;
+      const rr = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true }); rr.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); rr.setClearColor(0x000000, 0);
+      const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0x556677, 1.2)); const dl = new THREE.DirectionalLight(0xffffff, 1); dl.position.set(2, 3, 4); sc.add(dl);
+      const rim = new THREE.DirectionalLight(0xffe0a0, .8); rim.position.set(-3, 2, -3); sc.add(rim);
+      const c2 = document.createElement('canvas'); c2.width = sk.img.width; c2.height = sk.img.height; c2.getContext('2d').drawImage(sk.img, 0, 0);
+      const m = buildModel(c2, sk.slim, sc);
+      const cam = new THREE.PerspectiveCamera(28, 1, .1, 40); cam.position.set(0, 1.05, 7.4); cam.lookAt(0, .95, 0);
+      return { rr, sc, m, cam, an: new Animator(m), raf: 0, t0: performance.now(), last: 0, vivo: true };
+    }
+    function visorTamano(V) {
+      const cv = V.rr.domElement, w = cv.clientWidth || 360, h = cv.clientHeight || 360;
+      if (cv.width !== Math.round(w * V.rr.getPixelRatio())) { V.rr.setSize(w, h, false); V.cam.aspect = w / h; V.cam.updateProjectionMatrix(); }
+    }
+    function visorParar(V) { if (!V) return; V.vivo = false; if (V.raf) cancelAnimationFrame(V.raf); try { V.rr.dispose(); } catch (e) { } }
+    function previewTo(cv, id) {
+      const e = byId(id); if (!e) return null;
+      const V = visorBase(cv); if (!V) return null;
+      if (e.clip && !getClip(e.clip)) loadClips(() => { });
+      let cur = null, tr0 = null;
+      const frame = now => {
+        V.raf = 0; if (!V.vivo) return;
+        const dt = Math.min(.05, Math.max(0, (now - (V.last || now)) / 1000)); V.last = now; const T = (now - V.t0) / 1000;
+        visorTamano(V);
+        const clipObj = e.clip ? getClip(e.clip) : null;
+        if (!e.clip || clipObj) {
+          const tr = (e.clip && !(clipObj && clipObj.exact)) ? clipTrack(e.clip) : null;
+          if (cur !== e.id) { cur = e.id; V.an.reset(); if (!e.clip) tr0 = buildTrack(e.seq, Object.assign({}, REST), 0); }
+          const len = e.clip ? e.len : e.dur, tm = Math.max(0, T - .35) % (len + .6), t = Math.min(tm, len - 1e-3);
+          if (clipObj && clipObj.exact) { V.an.bbR6 = true; sampleExactClip(clipObj, e.loop ? clipTime(clipObj, Math.max(0, T - .35)) : t, V.an.x, V.an.v); V.an.apply(); }
+          else if (e.clip && tr) { V.an.bbR6 = true; V.an.play(tr, e.loop ? tm % len : t, dt, true); }
+          else if (tr0) { V.an.bbR6 = false; V.an.play(tr0, t, dt, false); }
+        }
+        const kk = Math.min(1, T / .55), ez = 1 + 2.2 * Math.pow(kk - 1, 3) + 1.2 * Math.pow(kk - 1, 2);
+        if (V.s0 == null) V.s0 = V.m.root.scale.x || 1;
+        V.m.root.scale.setScalar(V.s0 * Math.max(.001, ez)); V.m.root.rotation.y = .35 + Math.sin(T * .5) * .35 + (1 - kk) * -2.4;
+        V.rr.render(V.sc, V.cam); V.raf = requestAnimationFrame(frame);
+      };
+      V.raf = requestAnimationFrame(frame);
+      return { stop: () => visorParar(V) };
+    }
+    window.CF_EMOTES = { previewTo, grantBoss, play: (f, i, net) => play(f, i, !!net), playClip, onPublicKill, get kills() { return kills; }, list: () => EM.map(e => ({ id: e.id, n: e.n, k: e.k, boss: e.boss || null })) };
   }
 });

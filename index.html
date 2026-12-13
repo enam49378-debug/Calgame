@@ -58,7 +58,7 @@
 <link rel="stylesheet" href="css/ui_boceto.css?v=35">
 <link rel="stylesheet" href="css/perfil_efectos.css?v=6">
 <link rel="stylesheet" href="css/opciones_boceto.css?v=1">
-<link rel="stylesheet" href="css/personajes_boceto.css?v=2">
+<link rel="stylesheet" href="css/personajes_boceto.css?v=3">
 <link rel="stylesheet" href="css/hud_boceto.css?v=5">
 <link rel="stylesheet" href="css/emotes_boceto.css?v=3">
 <link rel="stylesheet" href="css/cosmeticos_boceto.css?v=4">
@@ -582,6 +582,11 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
           <small>La música del menú y de las peleas (la tecla M la silencia).</small>
         </div>
         <div class="field audio-field">
+          <label for="volume-emotes">Música de emotes <output id="volume-emotes-value" for="volume-emotes">100%</output></label>
+          <input id="volume-emotes" data-volume="emotes" type="range" min="0" max="100" step="1" value="100">
+          <small>Las canciones de los emotes (la tuya y la de quienes están cerca). Va aparte de la música del juego: la tecla M no la silencia.</small>
+        </div>
+        <div class="field audio-field">
           <label for="volume-voices">Voces <output id="volume-voices-value" for="volume-voices">100%</output></label>
           <input id="volume-voices" data-volume="voices" type="range" min="0" max="100" step="1" value="100">
           <small>Las voces de los personajes. La música baja mientras hablan.</small>
@@ -593,6 +598,7 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
         </div>
         <div class="audio-actions">
           <button type="button" id="music-toggle" aria-pressed="true">Música activada</button>
+          <button type="button" id="emote-music-toggle" aria-pressed="true">Música de emotes activada</button>
           <button type="button" id="audio-reset">Restablecer volúmenes</button>
         </div>
       </section>
@@ -863,31 +869,32 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
 <!-- ==================================================================== -->
 <!-- Módulos de gráficos y renderizado 3D (js/graficos/)                  -->
 <!-- ==================================================================== -->
-<script defer src="js/graficos/motor_escena.js?v=8"></script>
-<script defer src="js/graficos/materiales_peleador.js?v=6"></script>
+<script defer src="js/graficos/motor_escena.js?v=10"></script>
+<script defer src="js/graficos/cabezas_bbs.js?v=1"></script>
+<script defer src="js/graficos/materiales_peleador.js?v=9"></script>
 <script defer src="js/graficos/escenario_ulti.js?v=2"></script>
 <script defer src="js/graficos/efectos_combate.js?v=27"></script>
 <script defer src="js/graficos/rendimiento.js?v=11"></script>
-<script defer src="js/graficos/calidad_post.js?v=20"></script>
+<script defer src="js/graficos/calidad_post.js?v=21"></script>
 
 <!-- ==================================================================== -->
 <!-- Scripts modulares del juego                                          -->
 <!-- ==================================================================== -->
 <script defer src="js/physics.js?v=7.7"></script>
 <script defer src="js/destruction.js?v=7.4"></script>
-<script defer src="js/animations.js?v=7.58"></script>
-<script defer src="js/personajes.js?v=8.31"></script>
-<script defer src="js/habilidades.js?v=7.79"></script>
+<script defer src="js/animations.js?v=7.61"></script>
+<script defer src="js/personajes.js?v=8.33"></script>
+<script defer src="js/habilidades.js?v=7.81"></script>
 <script defer src="personajes/soru/personaje.js?v=3"></script>
 <script defer src="personajes/soru/habilidades.js?v=4"></script>
 <script defer src="personajes/frann/personaje.js?v=3"></script>
 <script defer src="personajes/frann/habilidades.js?v=4"></script>
 <script defer src="personajes/berpol/personaje.js?v=2"></script>
 <script defer src="personajes/berpol/habilidades.js?v=2"></script>
-<script defer src="js/emote_list.js?v=8"></script>
+<script defer src="js/emote_list.js?v=25"></script>
 <script defer src="js/roblox_emotes.js?v=4"></script>
-<script defer src="js/emotes.js?v=15"></script>
-<script defer src="js/cosmetics.js?v=5"></script>
+<script defer src="js/emotes.js?v=24"></script>
+<script defer src="js/cosmetics.js?v=8"></script>
 <script defer src="js/bbmodelos.js?v=5"></script>
 <script defer src="js/sonidos.js?v=1"></script>
 <script defer src="js/mini.js?v=3"></script>
@@ -928,11 +935,11 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
 <script defer src="js/graficos/jesuluto_ulti_clip.js?v=2"></script>
 <script defer src="js/graficos/jesuluto_glitch.js?v=1"></script>
 <script defer src="js/graficos/jesuluto_fx.js?v=8"></script>
-<script defer src="js/graficos/despertar_fx.js?v=1"></script>
+<script defer src="js/graficos/despertar_fx.js?v=2"></script>
 <script defer src="js/graficos/aura_aaa.js?v=3"></script>
 <script defer src="js/graficos/vfx_3d_anime.js?v=2"></script>
-<script defer src="js/graficos/expresiones.js?v=7"></script>
-<script defer src="js/clima/atmosfera.js?v=8"></script>
+<script defer src="js/graficos/expresiones.js?v=15"></script>
+<script defer src="js/clima/atmosfera.js?v=10"></script>
 <script defer src="js/combate/destello_negro.js?v=3"></script>
 <script defer src="js/combate/secuencias.js?v=16"></script>
 <script defer src="js/combate/intro_entrada.js?v=3"></script>
@@ -940,16 +947,17 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
 <script defer src="js/mundo/cartel_mall.js?v=11"></script>
 <script defer src="js/mundo/ciudad_pro.js?v=11"></script>
 <script defer src="js/mundo/ciudad_aurora_bg.js?v=21"></script>
-<script defer src="js/mundo/arena_pruebas.js?v=4"></script>
+<script defer src="js/mundo/arena_pruebas.js?v=6"></script>
 <script defer src="js/mundo/cameos_playa.js?v=1"></script>
-<script defer src="js/red/cuentas_social.js?v=9"></script>
-<script defer src="js/ui/musica_ambiente.js?v=61"></script>
-<script defer src="js/ui/selector.js?v=4"></script>
-<script defer src="js/ui/visor_cinematicas.js?v=1"></script>
+<script defer src="js/red/cuentas_social.js?v=10"></script>
+<script defer src="js/ui/musica_ambiente.js?v=63"></script>
+<script defer src="js/ui/selector.js?v=7"></script>
+<script defer src="js/ui/visor_cinematicas.js?v=3"></script>
 <script defer src="js/ui/libro_habilidades.js?v=1"></script>
 <script defer src="js/audio/sfx_anime.js?v=3"></script>
 <script defer src="js/graficos/guante_loki.js?v=3"></script>
-<script defer src="js/game.js?v=15.48"></script>
+<script defer src="js/game.js?v=15.54"></script>
+  <script defer src="js/ui/rango_especial.js?v=5"></script>
 
 <noscript><main style="padding:24px;max-width:720px;margin:auto;color:#f3f4f8;font-family:sans-serif"><h1>CalFight — Juego de Peleas Anime 3D Online</h1><p>Pelea en una ciudad de bloques destructible gratis desde tu navegador, en solitario contra bots o multijugador con amigos en <a href="https://calfight.vercel.app/">calfight.vercel.app</a>.</p></main></noscript>
 <div id="gamever" aria-hidden="true">v1.17.1</div>

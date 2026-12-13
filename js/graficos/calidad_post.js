@@ -322,7 +322,7 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
     const isPcDx = GFX_CFG.preset === 'pcdx';
     if (THREE.ACESFilmicToneMapping != null) {
       renderer.toneMapping = isPcDx ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
-      renderer.toneMappingExposure = isPcDx ? 1.08 : 1.0;
+      renderer.toneMappingExposure = isPcDx ? 1.2 : 1.1;
     }
     if (renderer.capabilities && renderer.capabilities.getMaxAnisotropy) {
       const cap = renderer.capabilities.getMaxAnisotropy() || 4;

@@ -2003,7 +2003,8 @@ const { VERITY_KINDS, _sv1, _sv2, _sv3, _vh, addSpiderLegs, addWings, buildWebDi
 // ===== Aura de llamas, lenguas de fuego y rayos (Javi): vive en js/graficos/aura_aaa.js =====
 window.CF_AURA_AAA = CF_GRAFICOS.crearAuraAAA({ scene, camera, renderer, V3, PX, ringAt, gfxLevel: () => (typeof GFX !== 'undefined' ? GFX.level : 0), getH: () => renderer.domElement.height });
 // ===== Expresiones faciales y caras: vive en js/graficos/expresiones.js =====
-const { ojosHuecos, ojosLeer, ojosEscribir, ojosDesdeSkin, ojosAtlas, ojosAttach, ojosRepintar, OJOS_FILA, BBS_EYES, FACE_ART, FACE_DEFAULTS, FACE_FALLBACK, FACE_FPS, FACE_IMG_CACHE, FACE_INFO_CACHE, FACE_LIB, FACE_POOL, FACE_STATES, FACE_VER, analyzeFace, bbsEyeSample, bbsEyesAttach, bbsEyesUpdate, copyCanvas, drawFace, drawFaceArt, ensureNormal, ensureNormalAll, faceAnimTick, faceCharId, faceEyeCells, faceImageTex, faceState, feFaceInfo, feGifFrames, hex2, loadFaceLib, makeNormal, paintFacePreset, refreshFaces, saveFaceLib, setFaceDecal, setupFace, updateFace, updateFaceAnims } = CF_GRAFICOS.crearExpresiones({ $, PX, camera, dist2d, fighterToonMaterial, rand, wrapA, yawTo, get feFaceBase() { return feFaceBase; }, get feRender() { return feRender; }, get CHARS() { return CHARS; }, get charSkin() { return charSkin; }, get G() { return G; }, get enemiesOf() { return enemiesOf; }, get SH() { return SH; } });
+const { bbsBocaSample, ojosHuecos, ojosLeer, ojosEscribir, ojosDesdeSkin, ojosAtlas, ojosAttach, ojosRepintar, OJOS_FILA, BBS_EYES, FACE_ART, FACE_DEFAULTS, FACE_FALLBACK, FACE_FPS, FACE_IMG_CACHE, FACE_INFO_CACHE, FACE_LIB, FACE_POOL, FACE_STATES, FACE_VER, analyzeFace, bbsEyeSample, bbsEyesAttach, bbsEyesUpdate, copyCanvas, drawFace, drawFaceArt, ensureNormal, ensureNormalAll, faceAnimTick, faceCharId, faceEyeCells, faceImageTex, faceState, feFaceInfo, feGifFrames, hex2, loadFaceLib, makeNormal, paintFacePreset, refreshFaces, saveFaceLib, setFaceDecal, setupFace, updateFace, updateFaceAnims } = CF_GRAFICOS.crearExpresiones({ $, PX, camera, dist2d, fighterToonMaterial, rand, wrapA, yawTo, get feFaceBase() { return feFaceBase; }, get feRender() { return feRender; }, get CHARS() { return CHARS; }, get charSkin() { return charSkin; }, get G() { return G; }, get enemiesOf() { return enemiesOf; }, get SH() { return SH; } });
+window.CF_ALAS_UPDATE = (f, m, dt, T) => updateWings(f, m, dt, T); window.CF_BOCA_SAMPLE = (r, t) => bbsBocaSample(r, t); window.CF_EYE_SAMPLE = (e, t) => bbsEyeSample(e, t);   // para el menú (js/ui/selector.js)
 // ===== Editor de expresiones (modo desarrollador): caras de cada personaje: vive en js/editores/editor_expresiones.js =====
 const { FE, feChangeChar, feClose, feColor, feDownload, feDrawFace, feDrawMain, feExpr, feFaceBase, feFaceCanvas, feImgChanged, feImportPNG, feInit, feLetterFor, feLib, feMsg, feOpen, fePaintAt, feRender, feRenderImg, feSelect } = CF_EDITORES.crearEditorExpresiones({ $, FACE_ART, FACE_DEFAULTS, FACE_LIB, FACE_POOL, FACE_STATES, ensureNormalAll, faceAnimTick, faceEyeCells, faceImageTex, feFaceInfo, feGifFrames, hex2, loadFaceLib, makeNormal, refreshFaces, saveFaceLib, get CHARS() { return CHARS; }, get charSkin() { return charSkin; }, get G() { return G; }, get sfx() { return sfx; }, get SH() { return SH; }, get showSelect() { return showSelect; }, get DEV() { return DEV; }, get edOpen() { return edOpen; } });
 // ===== Armas de vóxeles (lanza, cetro, espada) y ojos brillantes de los modelos: vive en js/graficos/armas.js =====
@@ -2344,7 +2345,7 @@ const BB_ACTIONS = {
   sebolla: { sebBrawlA: 'habilidad_1_paliza', sebBallA: 'habilidad_2_pelota', sebSandA: 'habilidad_3_sandwich', sebParry: 'habilidad_4_parry', sebCounter: 'habilidad_4_parry_contra', sebMount: 'despertar_montura', sebBuffer: 'despertar_buffering', sebGlitch: 'despertar_glitch', sebSee: 'despertar_observado', awaken: 'despertar_accion', flourish: 'lucimiento' },
   ukyo: { ukSweep: 'habilidad_1_barrido', ukLunge: 'habilidad_2_estocada', ukKnives: 'habilidad_3_cuchillas', ukFireball: 'habilidad_4_bola', ukSun: 'despertar_corte', ukPhoenix: 'despertar_fenix', ukRing: 'despertar_anillo', awaken: 'despertar_accion', draw: 'sacar_espada', stow: 'guardar_espada', flourish: 'lucimiento' },
   rocket: { rkWeb: 'habilidad_1_tela', rkZip: 'habilidad_2_gancho', rkBite: 'habilidad_3_picadura', rkTraps: 'habilidad_4_trampas', rkLegStabs: 'despertar_patas', rkWebField: 'despertar_red', rkSwarm: 'despertar_enjambre', awaken: 'despertar_accion', flourish: 'lucimiento' },
-  sekza: { sekBoomerang: 'habilidad_1_viento', sekDive: 'habilidad_2_picada', sekParry: 'habilidad_3_parry', counterHit: 'habilidad_3_parry_contra', sekUpdraft: 'habilidad_4_corriente', sekRain: 'despertar_lluvia', sekFlight: 'despertar_vuelo', sekLock: 'despertar_mirada', awaken: 'despertar_accion', flourish: 'lucimiento' },
+  sekza: { awaken: 'despertar_accion', flourish: 'lucimiento' },
   gato: { illusion: 'habilidad_1_ilusiones', blink: 'habilidad_3_enganio', zone: 'despertar_espejismo', awaken: 'despertar_accion', flourish: 'lucimiento' },
   redbird: { rbBeam: 'habilidad_1_rayo', rbRicochet: 'habilidad_2_rebote', rbVisorGrab: 'habilidad_3_furia', rbRecoilDive: 'habilidad_4_retroceso', beam: 'habilidad_1_rayo', flourish: 'lucimiento' },
 };
@@ -2529,6 +2530,7 @@ function playJaviBB(f, selection, dt) {
   const time=clip.loop?baseSel.time%clip.length:Math.min(clip.length,baseSel.time);
   f.anim.bbR6=true;f.anim.play(track,time,dt,true);
   if(clip.eyes){f.eyeAnim=bbsEyeSample(clip.eyes,time);f.eyeAnimT=G.time;}
+  if(clip.boca){f.bocaAnim=bbsBocaSample(clip.boca,time);f.bocaAnimT=G.time;}
   // Transiciones calibradas para M1, dashes, saltos, caidas y aterrizajes Battlegrounds
   const isDash = baseSel.name.startsWith('esquive');
   const isJump = baseSel.name === 'salto';
@@ -2690,8 +2692,19 @@ const skillsOf = f => (f.ch === CHARS.javi && (f.spearLost || f._fistKit)) ? (f.
 // Kaiza, Nyx, Volt, Brasa, Yuki y Titán están guardados en personajes/_sin_usar/ (no se cargan; ver el LEEME de esa carpeta)
 for (const id in CHARS) CHARS[id].id = id;
 // v1.15 (rediseno): personajes activos tras el rediseño anime Battlegrounds.
-const ROSTER_ACTIVO = ['javi', 'redbird', 'gato'];
+const ROSTER_ACTIVO = ['javi', 'redbird', 'gato', 'sekza'];
 const CHAR_IDS = Object.keys(CHARS).filter(k => !CHARS[k].hidden && (!ROSTER_ACTIVO || ROSTER_ACTIVO.includes(k)));   // los personajes ocultos (invocaciones) no salen en el menú
+// Personajes EN DESARROLLO: se ven en el selector con su cartel, pero solo los juegan el Owner, quien tenga el rol Calsito
+// (js/red/cuentas_social.js avisa el rol con window.CF_MI_ROL) y quien corre el repo en local. Los bots no los usan salvo para ellos.
+const EN_DESARROLLO = ['sekza'];
+const LOCAL_DEV = /^(localhost|127\.|\[::1\])/.test(location.hostname) || location.protocol === 'file:';
+const puedeDesarrollo = () => {
+  if (window.CF_MI_ROL === 'owner' || window.CF_MI_ROL === 'calsito') return true;
+  if (LOCAL_DEV && /[?&]publico=1\b/.test(location.search)) return false;     // en local, ?publico=1 muestra el juego como lo ve un jugador comun
+  return LOCAL_DEV || (() => { try { return !!DEV.on; } catch (e) { return false; } })();
+};
+const charUsable = id => !EN_DESARROLLO.includes(id) || puedeDesarrollo();
+const botCharIds = () => CHAR_IDS.filter(charUsable);
 // muñeco de entrenamiento (no aparece en el selector)
 // Equilibrio: todos pegan algo menos (DMG_GLOBAL) y cada personaje ajusta su fuerza (dmgMul) para que ninguno domine
 const DMG_GLOBAL = .85;
@@ -2856,12 +2869,12 @@ window.getBlockstrikeDiagnostics=()=>({build:FRAME_HEALTH.build,contextLost:FRAM
 
 // ================= Audio sintetizado =================
 // Preferencias locales: el volumen nunca se transmite a los demás jugadores de la sala.
-const AUDIO_LEVELS={general:100,ambient:100,game:100,music:100,voices:100,ui:100};   // ui: sonidos de menús y transiciones (js/ui/sonidos_ui.js)
+const AUDIO_LEVELS={general:100,ambient:100,game:100,music:100,emotes:100,voices:100,ui:100};   // ui: sonidos de menús y transiciones (js/ui/sonidos_ui.js)
 try{
   const saved=JSON.parse(localStorage.getItem('bsb_audio_levels_v1')||'null');
   if(saved)for(const key of Object.keys(AUDIO_LEVELS))if(typeof saved[key]==='number'&&Number.isFinite(saved[key]))AUDIO_LEVELS[key]=Math.round(clamp(saved[key],0,100));
 }catch(e){}
-let gameAudioBus=null,ambientAudioBus=null,voicesAudioBus=null;
+let gameAudioBus=null,ambientAudioBus=null,voicesAudioBus=null,emoteAudioBus=null;   // emoteAudioBus: música de los emotes (js/ui/musica_ambiente.js), aparte de la música del juego
 const HTML_AUDIO_LEVELS=new Set(), ACTIVE_DIALOGUE=new Set();
 // Original voice recordings, one channel per fighter, with priority and cooldowns.
 /* VOCES_BEGIN */
@@ -2958,7 +2971,7 @@ function playCharacterClip(f,key,priority){
   if(!AC||AC.state==='closed'||G.state!=='play'||!CHARACTER_VOICE_KEYS.has(key)||CHARACTER_VOICE_META[key].character!==f.ch.id)return null;
   const s=characterVoiceState(f);stopCharacterVoice(f);
   const duration=SND.buf[key]?.duration||CHARACTER_VOICE_DURATION[key]||3,h={key,priority,until:performance.now()+duration*1000};
-  const volume=characterVoiceVolume(f,key);
+  const volume=characterVoiceVolume(f,key);f.voiceUntil=G.time+duration;   // la boca de Sekza se mueve mientras habla
   h.level=volume;
   s.audio=h;
   {const mv=new RegExp('^'+f.ch.id+'\\/reposo_(\\d+)$').exec(key),vn=mv&&'idle_voz_'+mv[1],vd=vn&&(bbSet(f.ch.id)||{})[vn];f.idleVar=vd?{name:vn,t0:G.time,until:G.time+Math.max(duration+.15,vd.length)}:null;}
@@ -3075,6 +3088,7 @@ function soundChannel(category='game'){return (category==='ambient'?ambientAudio
 function syncAudioControls(){
   $('music-toggle').textContent=MUS.on?'Música activada':'Música desactivada';
   $('music-toggle').setAttribute('aria-pressed',String(MUS.on));
+  if(window.CF_EMUS&&$('emote-music-toggle')){$('emote-music-toggle').textContent=CF_EMUS.on?'Música de emotes activada':'Música de emotes desactivada';$('emote-music-toggle').setAttribute('aria-pressed',String(CF_EMUS.on));}
   for(const key of Object.keys(AUDIO_LEVELS)){
     $('volume-'+key).value=AUDIO_LEVELS[key];$('volume-'+key+'-value').textContent=AUDIO_LEVELS[key]+'%';
     $('volume-'+key).setAttribute('aria-valuetext',AUDIO_LEVELS[key]+'%');
@@ -3119,7 +3133,7 @@ function applyAudioLevels(){
   if(AC&&master){
     const t=AC.currentTime;
     master.gain.cancelScheduledValues(t);master.gain.setTargetAtTime(.5*AUDIO_LEVELS.general/100,t,.025);
-    for(const [node,key]of [[ambientAudioBus,'ambient'],[gameAudioBus,'game'],[voicesAudioBus,'voices']])if(node){node.gain.cancelScheduledValues(t);node.gain.setTargetAtTime(AUDIO_LEVELS[key]/100,t,.025);}
+    for(const [node,key]of [[ambientAudioBus,'ambient'],[gameAudioBus,'game'],[voicesAudioBus,'voices'],[emoteAudioBus,'emotes']])if(node){node.gain.cancelScheduledValues(t);node.gain.setTargetAtTime(AUDIO_LEVELS[key]/100,t,.025);}
   }
   refreshHtmlAudio();
 }
@@ -3149,6 +3163,7 @@ function initPauseAudioControls(){
   $('pause-back').addEventListener('click',()=>{if(SETTINGS_EXT)closeSettings();else setPauseView('home');});
   for(const el of document.querySelectorAll('[data-volume]'))el.addEventListener('input',()=>setAudioLevel(el.dataset.volume,el.value));
   $('music-toggle').addEventListener('click',toggleMusic);
+  $('emote-music-toggle').addEventListener('click',toggleEmoteMusic);
   $('audio-reset').addEventListener('click',()=>{
     for(const key of Object.keys(AUDIO_LEVELS))AUDIO_LEVELS[key]=100;
     saveAudioLevels();
@@ -3176,6 +3191,7 @@ function initAudio() {
       gameAudioBus=AC.createGain();gameAudioBus.gain.value=AUDIO_LEVELS.game/100;gameAudioBus.connect(master);
       ambientAudioBus=AC.createGain();ambientAudioBus.gain.value=AUDIO_LEVELS.ambient/100;ambientAudioBus.connect(master);
       voicesAudioBus=AC.createGain();voicesAudioBus.gain.value=AUDIO_LEVELS.voices/100;voicesAudioBus.connect(master);
+      emoteAudioBus=AC.createGain();emoteAudioBus.gain.value=AUDIO_LEVELS.emotes/100;emoteAudioBus.connect(master);
       NB = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const d = NB.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     } catch (e) { AC = null; }
@@ -3315,7 +3331,7 @@ function sfx(k, pos, mul = 1, { range = 45, title = false } = {}) {
 }
 
 // ===== Música y ambiente sonoro: vive en js/ui/musica_ambiente.js =====
-const { AMB, AMB_KIND, AMB_LAYERS, MUS, MUSIC_TRIM, SND, SND_LIST, ULT_MUS, EMOTE_MUS, dialogueAudible, emoteMusic, emoteMusicPreload, fadeAudioTrack, initAmbience, lazyLoadVoice, loadSounds, makeMusicTrack, musicKick, musicNextFight, musicPlay, musicTrim, playSnd, preloadSounds, stopEmoteMusic, toggleMusic, ultMusic, ultMusicPreload, updateAmbience, updateBeach, updateMusic } = CF_UI.crearMusicaAmbiente({ ACTIVE_DIALOGUE, AUDIO_CFG, AUDIO_LEVELS, BEACH, CHARACTER_VOICE_FILES, CHARS, CITY, G, HTML_AUDIO_LEVELS, SHORE, STAGE, SUN_DIR, WX, _c, camera, clamp, initAudio, musFile, playBufferSound, playHtmlEffect, playTrackedAudio, refreshHtmlAudio, releaseHtmlAudio, sndUrl, soundCategory, soundChannel, stopMenuVoice, syncAudioControls, trackHtmlAudio, ultMusicRel, get AC() { return AC; }, get master() { return master; }, get CULL() { return CULL; }, get SEA() { return SEA; }, get addFeedText() { return addFeedText; }, get TITLE() { return TITLE; } });
+const { AMB, AMB_KIND, AMB_LAYERS, MUS, MUSIC_TRIM, SND, SND_LIST, ULT_MUS, EMOTE_MUS, dialogueAudible, emoteMusic, emoteMusicPreload, fadeAudioTrack, initAmbience, lazyLoadVoice, loadSounds, makeMusicTrack, musicKick, musicNextFight, musicPlay, musicTrim, playSnd, preloadSounds, stopEmoteMusic, toggleEmoteMusic, toggleMusic, ultMusic, ultMusicPreload, updateAmbience, updateBeach, updateMusic } = CF_UI.crearMusicaAmbiente({ ACTIVE_DIALOGUE, AUDIO_CFG, AUDIO_LEVELS, BEACH, CHARACTER_VOICE_FILES, CHARS, CITY, G, HTML_AUDIO_LEVELS, SHORE, STAGE, SUN_DIR, WX, _c, camera, clamp, initAudio, musFile, playBufferSound, playHtmlEffect, playTrackedAudio, refreshHtmlAudio, releaseHtmlAudio, sndUrl, soundCategory, soundChannel, stopMenuVoice, syncAudioControls, trackHtmlAudio, ultMusicRel, get AC() { return AC; }, get master() { return master; }, get emoteBus() { return emoteAudioBus; }, get CULL() { return CULL; }, get SEA() { return SEA; }, get addFeedText() { return addFeedText; }, get TITLE() { return TITLE; } });
 // ================= Timers en tiempo de juego =================
 const TIMERS = [];
 const later = (s, fn) => TIMERS.push({ t: s, fn });
@@ -5482,10 +5498,10 @@ const DEST_DEFAULT = {
   sonSpin: .8, sonHoming: .5, sonBoom: .6, sonCyclone: .3, sonBoost: 1.1, sonBlast: 2,
   fistDiv: .8, blackFlash: 1.4, manjiKick: .9, fistFlurry: .7, bf3: 1.6, groundBreak: 2.2, shoulderDash: 1.2, fistRain: 1.4,
   serious: 0, chore: 1.2, zone: .5, shoot: .3, orbitals: .3, slam: 1.5, javiDive: 1.5, beam: .9, rush: .8, airCombo: .6, dashCombo: .6, pillar: 1.3, blink: 0, wave: 1.3, illusion: 0, barrage: .5,
-  slash: .7, lunge: .5, spearThrow: .6, whirl: .6, spearRain: 1.1, eyeBolts: .5, optoJump: .5, sekBoomerang: .4, sekDive: 1, sekParry: 0, sekUpdraft: .6, rkWeb: 0, rkZip: .2, rkBite: .3, rkTraps: .3,
+  slash: .7, lunge: .5, spearThrow: .6, whirl: .6, spearRain: 1.1, eyeBolts: .5, optoJump: .5, sekMordida: .4, sekPicada: 1.2, sekPlumas: .3, sekRugido: .8, rkWeb: 0, rkZip: .2, rkBite: .3, rkTraps: .3,
   ukSweep: .6, ukLunge: .5, ukKnives: .3, ukFireball: 1, sebPackage: .5, sebPearl: .4, sebCreeper: 1.8, sebAnvil: 1.4, randiPaloma: .2, randiCuyes: .7, randiNazca: 1, randiLlamas: 1.2, randiPisco: 0, capAdapt: 0,
   jlError: .3, jlClippy: .2, jlUndo: 0, jlFormat: .4, cuts: .5, flameline: .9, nova: 1.5, iceage: 1, grab: 0, counter: 0, meteor: 2, rbBeam: .9, rbRicochet: .7, rbVisorGrab: .8, rbRecoilDive: 1.1, rbOverload: 1.2, rbMirrors: .2, rbSatellite: 1, rbChain: .4, rbGuadana: .4, gtTridente: .3, gtPaso: .1, gtPunal: .2, gtCaida: .22, gtLluvia: .4, gtEjercito: .32, gtCadena: .16, gtYggdrasil: .9, rbFantasma: .3, rbPrision: .3,
-  sekRain: 1, sekFlight: .5, sekLock: .3, rkLegStabs: .4, rkWebField: 0, rkSwarm: .2, ukSun: 1.5, ukPhoenix: 1.4, ukRing: 1.2, sebBeam: 1.2, sebVariants: .6, sebEclipse: 1.8,
+  sekLluvia: .8, sekDevorar: .6, sekAbduct: .6, sekFauces: 1.6, rkLegStabs: .4, rkWebField: 0, rkSwarm: .2, ukSun: 1.5, ukPhoenix: 1.4, ukRing: 1.2, sebBeam: 1.2, sebVariants: .6, sebEclipse: 1.8,
   sebBrawlA: .6, sebBallA: 1, sebSandA: .8, sebRemote: .3, sebRoulette: .8, sebBomb: 1, sebParry: 0, sebMount: 1.6, sebBuffer: 0, sebBounce: .5, sebStare: 1, sebSwap: .6, sebWall: 1, sebGaze: 1.4, sebChoir: .3, sebGlitch: .4, sebSee: 0,
   randiMahoraga: 0, randiCondor: 1.2, randiPerros: .3, randiTinku: 0, jlRain: .8, jlGiant: 1.6, jlWave: 1.2, pullStrike: .6, m: 0, c: 0,
 };
@@ -5591,7 +5607,7 @@ function updateCine(dt) {
   if (f.model && f.model.root) { f.model.root.visible = true; f.model.root.scale.set(1, 1, 1); }
   if (f.spear && !c.drawn && c.t >= (isJavi ? .12 : .22)) { c.drawn = true; setSpear(f, true); sfx('draw', f.pos, .8); }
   const cineBB = bbSet(f.ch.id);
-  if (f.ch.wings) updateWings({ alive: true, awak: c.t > 1.0 ? 1 : 0, onGround: true }, f.model, dt, c.t);
+  if (f.ch.wings) updateWings({ ch: f.ch, alive: true, awak: c.t > 1.0 ? 1 : 0, onGround: true, alasAnim: c.t > 1.0 ? 'flap' : null }, f.model, dt, c.t);
   if (f.ch.legs) updateSpiderLegs(Object.assign(Object.create(f), { alive: true, awak: c.t > 1.05 ? 1 : 0, onGround: true }), f.model, dt, c.t);
   if (cineBB && cineBB.cinematica_ulti && !f.ch.cineNoBB) { f.anim.bbR6 = true; f.anim.play(javiBBTrack('cinematica_ulti', f.ch.id), c.t, dt, true); }
   else { f.anim.bbR6 = false; f.anim.play(c.track, c.t, dt, true); }
@@ -7888,7 +7904,7 @@ function applyAiLevels() { for (const f of G.fighters) if (f.ai) f.ai.P = aiPara
 function spawnBots(n) {
   const names = [...BOT_NAMES].sort(() => Math.random() - .5);
   for (let i = 0; i < n; i++) {
-    const ch = CHAR_IDS[Math.random() * CHAR_IDS.length | 0];
+    const bi = botCharIds(), ch = bi[Math.random() * bi.length | 0];
     const ov = {};
     if (Math.random() < .6) ov.shirt = SHIRTS[Math.random() * SHIRTS.length | 0];
     if (Math.random() < .4) ov.hair = ['#3b2414', '#1a1a1a', '#c8a15a', '#7b4b2a', '#e0e0e0'][Math.random() * 5 | 0];
@@ -7975,6 +7991,7 @@ async function warmMatch(set, frame) {
   }
 }
 async function startMatch() {
+  if (!charUsable(G.charId)) { await uiAlert(`${CHARS[G.charId].name} está en desarrollo: por ahora solo lo pueden usar los jugadores con el rango Calsito. Elegí otro personaje.`, 'PERSONAJE EN DESARROLLO'); return; }
   initAudio(); requestLock();
   if (G.mode === 'mp' && !NET.named && !(await joinRoom())) { unlock(); openTab('cfg'); return; }
   G.mp = G.mode === 'mp' || !!NET.named;
@@ -8469,6 +8486,7 @@ const CF_A = (() => {
     get BBS_EYES() { return BBS_EYES; },
     get bbsEyesAttach() { return bbsEyesAttach; },
     get bbsEyeSample() { return bbsEyeSample; },
+    get bbsBocaSample() { return bbsBocaSample; },
     get bbsEyesUpdate() { return bbsEyesUpdate; },
     get updateFace() { return updateFace; },
     get FACE_POOL() { return FACE_POOL; },
@@ -10607,7 +10625,7 @@ const dummies = () => G.fighters.filter(f => f.dummy);
 const roomBots = () => G.fighters.filter(f => f.roomBot);
 function dropRoomBot(b) { if (b.netId && NET.named && NET.named.dropAs) NET.named.dropAs(b.netId); try { ringAt(new V3(b.pos.x, b.pos.y, b.pos.z), b.ch.color, 2.4, .4); } catch (e) { } b.dispose(); const i = G.fighters.indexOf(b); if (i >= 0) G.fighters.splice(i, 1); }
 function spawnRoomBot() {
-  const ch = CHAR_IDS[Math.random() * CHAR_IDS.length | 0], ov = {};
+  const bi = botCharIds(), ch = bi[Math.random() * bi.length | 0], ov = {};
   if (Math.random() < .6) ov.shirt = SHIRTS[Math.random() * SHIRTS.length | 0];
   const usados = new Set(roomBots().map(b => b.name)), libres = BOT_NAMES.map(n => ('BOT ' + n).slice(0, 16)).filter(n => !usados.has(n)), nombre = libres.length ? libres[Math.random() * libres.length | 0] : 'BOT ' + (NET.botSeq + 1);   // cada bot con un nombre distinto
   const f = new Fighter({ name: nombre, char: ch, skinOv: ov, lvlVar: rand(-.8, .8) });
@@ -10702,6 +10720,7 @@ function renderRoster() {
     let cv; try { cv = bustPortrait(charSkin(id)); } catch (e) { cv = headPortrait(charSkin(id)); }
     const rk = document.createElement('i'); rk.className = 'rk'; rk.textContent = rank; const nm = document.createElement('span'); nm.className = 'rn'; nm.textContent = ch.name.toUpperCase(); const lv = document.createElement('b'); lv.className = 'rl'; lv.textContent = 'Nv. 60'; const el = document.createElement('em'); el.className = 're'; el.style.background = ch.color; b.classList.add('rank' + rank); b.style.setProperty('--i', CHAR_IDS.indexOf(id));
     b.append(cv, rk, nm, lv, el);
+    if (EN_DESARROLLO.includes(id)) { b.classList.add('rc-dev'); b.classList.toggle('rc-lock', !charUsable(id)); const dv = document.createElement('small'); dv.className = 'rc-devtag'; dv.textContent = charUsable(id) ? 'EN DESARROLLO' : '🔒 SOLO CALSITO'; b.appendChild(dv); }
     b.addEventListener('click', () => { initAudio(); if (G.charId !== id) { G.charId = id; showSelect(id); menuVoice(id); } else sfx('select'); });
     b.addEventListener('dblclick', () => { initAudio(); G.charId = id; showSelect(id); setZzzView('detail', 'base'); });
     r.appendChild(b);
@@ -10717,6 +10736,7 @@ function renderRoster() {
   }
   const cnt = $('zzz-rcount'); if (cnt) cnt.textContent = `${CHAR_IDS.length} AGENTES`;
 }
+window.addEventListener('cf-mi-rol', () => { try { if ($('roster')) renderRoster(); } catch (e) { } });
 function setZzzView(view, subTab) {
   const m = $('menu'), sec = $('tab-sel');
   if (!m) return;

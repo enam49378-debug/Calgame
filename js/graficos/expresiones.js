@@ -162,22 +162,31 @@ const BBS_EYES = {"tex":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQC
 // la transformación del form de los ojos en su película de BBS (Javi -1 px, gato -2 px).
 const OJOS_BBS = { javi: { dy: -1 }, gato: { tex: 'personajes/gato/ojos.png', dy: -2 } };
 const BBS_EYES_TEX = {};
+// ojo, pupila y párpados: la cara de adelante con su material; los costados (dentro de la cuenca) con el de las paredes,
+// iluminado como la piel y sin brillos, para que no se note un borde alrededor de cada ojo
+const OJO_PARED_UV = [0, 14, 1, 15];
+const ojoCaras = (frente, pared) => [pared, pared, pared, pared, frente, pared];
 // ojos 3D: cubos del modelo player/eyes de BBS (x y z se invierten porque BBS mira a -Z y el juego a +Z)
 function bbsEyesAttach(f) {
   const m = f.model; if (!m || !m.head || f.eyes3d) return;
   const cfg = OJOS_BBS[f.facePreset] || OJOS_BBS.javi, k = f.facePreset in OJOS_BBS ? f.facePreset : 'javi';
   if (!BBS_EYES_TEX[k]) { const tx = BBS_EYES_TEX[k] = new THREE.TextureLoader().load(cfg.tex || BBS_EYES.tex); tx.magFilter = tx.minFilter = THREE.NearestFilter; tx.generateMipmaps = false; }
-  const mat = fighterToonMaterial(BBS_EYES_TEX[k], 0.5, THREE.FrontSide, { spec: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const mat = fighterToonMaterial(BBS_EYES_TEX[k], 0.5, THREE.FrontSide, { spec: 0.45, sinRim: true });
+  // paredes del hueco (cubos «anchor»): dentro de la cuenca llega menos luz; sin esto se ven como un borde claro alrededor de los ojos
+  // paredes del hueco y costados de ojo/pupila/párpados: misma luz que la piel de al lado y sin brillos (así no se nota ningún borde)
+  const matPared = fighterToonMaterial(BBS_EYES_TEX[k], 0.5, THREE.FrontSide, { spec: 0, sinRim: true });
   const grp = new THREE.Group(), parts = {}, face = ['left', 'right', 'top', 'bottom', 'front', 'back'];
   for (const c of BBS_EYES.cubes) {
     const sz = c.s.map(v => Math.max(v, .02)), g = new THREE.BoxGeometry(sz[0] * PX, sz[1] * PX, sz[2] * PX), uv = g.attributes.uv;
-    face.forEach((k, i) => { const r = c.uv[k] || [0, 0, 1, 1]; uv.setXY(i * 4, r[0] / 16, 1 - r[1] / 16); uv.setXY(i * 4 + 1, r[2] / 16, 1 - r[1] / 16); uv.setXY(i * 4 + 2, r[0] / 16, 1 - r[3] / 16); uv.setXY(i * 4 + 3, r[2] / 16, 1 - r[3] / 16); });
-    const mesh = new THREE.Mesh(g, mat); mesh.renderOrder = 7;
+    const lado = c.n !== 'anchor' && !c.n.startsWith('eyebrow');   // costados de ojo/pupila/párpados: un píxel de pared (color piel)
+    face.forEach((k, i) => { const r = lado && i < 4 ? OJO_PARED_UV : c.uv[k] || [0, 0, 1, 1]; uv.setXY(i * 4, r[0] / 16, 1 - r[1] / 16); uv.setXY(i * 4 + 1, r[2] / 16, 1 - r[1] / 16); uv.setXY(i * 4 + 2, r[0] / 16, 1 - r[3] / 16); uv.setXY(i * 4 + 3, r[2] / 16, 1 - r[3] / 16); });
+    const mesh = new THREE.Mesh(g, c.n === 'anchor' ? matPared : c.n.startsWith('eyebrow') ? mat : ojoCaras(mat, matPared)); mesh.renderOrder = 7;
     mesh.position.set(-(c.f[0] + c.s[0] / 2) * PX, (c.f[1] + c.s[1] / 2 + cfg.dy) * PX,   // dy: la transformación del form de los ojos en el BBS (Javi t y = -0.0625)
       -(c.f[2] + c.s[2] / 2) * PX); mesh.userData.base = mesh.position.clone();
     grp.add(mesh); (parts[c.n] = parts[c.n] || []).push(mesh);
   }
   const hm = m.head.children.find(o => o.isMesh); if (hm) { hm.material.alphaTest = .5; hm.material.needsUpdate = true; }   // la skin tendrá agujeros donde van los ojos
+  if (m.mats) for (const mt of [mat, matPared]) if (!m.mats.includes(mt)) m.mats.push(mt);   // misma luz, brillo y aura que el resto del cuerpo
   grp.visible = false; m.head.add(grp); f.eyes3d = { grp, parts, dy: cfg.dy };
 }
 // st = estado de la cara; neutral = sin expresión hecha a mano (entonces se ven los ojos 3D en vez de los píxeles)
@@ -186,7 +195,8 @@ function bbsEyeSample(eyes, t) {
   for (const n in eyes) {
     const r = eyes[n]; let v;
     if (t <= r[0][0]) v = r[0]; else if (t >= r[r.length - 1][0]) v = r[r.length - 1];
-    else { let i = 0; while (r[i + 1][0] < t) i++; const u = (t - r[i][0]) / (r[i + 1][0] - r[i][0]), w = u * u * (3 - 2 * u); v = [0, 1, 2, 3].map(k => r[i][k] + (r[i + 1][k] - r[i][k]) * w); }
+    else { let i = 0; while (r[i + 1][0] < t) i++;   // gap<=.07: filas densas (60 fps con la interpolacion de BBS) van en recta; clips viejos (un punto por cuadro clave) van suaves
+      const gap = r[i + 1][0] - r[i][0], u = (t - r[i][0]) / gap, w = gap <= .07 ? u : u * u * (3 - 2 * u); v = [0, 1, 2, 3].map(k => r[i][k] + (r[i + 1][k] - r[i][k]) * w); }
     out[n] = [v[1], v[2], v[3]];
   }
   return out;
@@ -195,6 +205,21 @@ function bbsEyeSample(eyes, t) {
 const ojosAnim = f => f.eyeAnimT != null && D.G.time - f.eyeAnimT < .12 ? f.eyeAnim : null;
 const OJOS_PAR = { eyebrow_er: 'eyebrow_r', eyebrow_el: 'eyebrow_l' };   // la punta de la ceja sigue a la ceja
 function ojosAnimDe(ea, n) { const a = ea[n], pa = OJOS_PAR[n] && ea[OJOS_PAR[n]]; return a || pa ? [(a ? a[0] : 0) + (pa ? pa[0] : 0), (a ? a[1] : 0) + (pa ? pa[1] : 0), a ? a[2] : 1] : null; }
+// boca de las cabezas con bisagra (Sekza): la abre el clip (pista `boca`, radianes) o el código (f.bocaAbre durante f.bocaHasta)
+function bbsBocaSample(r, t) {
+  if (t <= r[0][0]) return r[0][1]; if (t >= r[r.length - 1][0]) return r[r.length - 1][1];
+  let i = 0; while (r[i + 1][0] < t) i++; const u = (t - r[i][0]) / (r[i + 1][0] - r[i][0]); return r[i][1] + (r[i + 1][1] - r[i][1]) * u;
+}
+function bocaUpdate(f, dt) {
+  const B = f.model.boca, T = D.G.time;
+  // el clip deja f.bocaAnim cada cuadro; se consume acá (no depende del reloj: en el menú G.time no corre)
+  if (f.bocaAnim != null) { f._bocaV = f.bocaAnim; f._bocaHold = .12; f.bocaAnim = null; } else f._bocaHold = (f._bocaHold || 0) - dt;
+  let obj = f._bocaHold > 0 ? f._bocaV : 0;
+  if (f.bocaHasta && T < f.bocaHasta) obj = Math.max(obj, f.bocaAbre == null ? .9 : f.bocaAbre);
+  else if (f.voiceUntil && T < f.voiceUntil) obj = Math.max(obj, (Math.sin(T * 22) * .5 + .5) * .35);   // habla
+  f.bocaA = (f.bocaA || 0) + (obj - (f.bocaA || 0)) * (1 - Math.exp(-dt * 28));
+  B.rotation.x = -f.bocaA;
+}
 function bbsEyesUpdate(f, st, neutral) {
   const E = f.eyes3d; if (!E) return; E.grp.visible = neutral;
   if (!neutral) return;
@@ -266,7 +291,7 @@ function ojosAtlas(o, out) {
     else if (n === 'eyebrow_er') { main = cel(0, 4); fn = () => cel(0, 4); }
     else if (n === 'eyebrow_el') { main = cel(7, 4); fn = () => cel(7, 4); }
     else if (n.startsWith('eyelid')) { main = o.parpado; fn = () => o.parpado; }
-    else { for (const k in cb.uv) llenar(cb.uv[k], o.hueco); continue; }   // paredes del hueco
+    else { for (const k in cb.uv) llenar(cb.uv[k], o.parpado || o.hueco); continue; }   // paredes del hueco: color de la piel, así no se ve un borde
     for (const k of caras) llenar(cb.uv[k], main);
     frente(cb.uv.front, fn);
   }
@@ -287,23 +312,26 @@ function ojosAttach(f, o) {
   tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
   // dentro de la cuenca (ojo, pupila, párpados y paredes del hueco) la luz llega menos: más oscuro y sin brillo.
   // Las cejas van sobre la cara (capa de afuera) y se iluminan como la piel.
-  const matIn = fighterToonMaterial(tex, 0.5, THREE.FrontSide, { color: 0xa9a9a9, spec: 0.08, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  const matOut = fighterToonMaterial(tex, 0.5, THREE.FrontSide, { spec: 0.22, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const matIn = fighterToonMaterial(tex, 0.5, THREE.FrontSide, { color: 0xa9a9a9, spec: 0.08, sinRim: true });
+  const matOut = fighterToonMaterial(tex, 0.5, THREE.FrontSide, { spec: 0.22, sinRim: true });
+  // paredes del hueco y costados de ojo/pupila/párpados: luz de piel, sin brillos (así no se nota ningún borde)
+  const matPared = fighterToonMaterial(tex, 0.5, THREE.FrontSide, { spec: 0, sinRim: true });
   const grp = new THREE.Group(), parts = {}, face = ['left', 'right', 'top', 'bottom', 'front', 'back'];
   for (const c of BBS_EYES.cubes) {
-    const mat = c.n.startsWith('eyebrow') ? matOut : matIn;
+    const mat = c.n === 'anchor' ? matPared : c.n.startsWith('eyebrow') ? matOut : matIn;
     // las paredes de abajo del hueco suben 1 px con ojos de Steve
     const aj = ojosAjuste(c.n, c.s, o.alto), bajo = o.alto === 1 && c.n === 'anchor' && c.s[1] === 0 && c.f[1] === 3;
     const sz = c.s.map(v => Math.max(v, .02)), g = new THREE.BoxGeometry(sz[0] * PX, sz[1] * PX, sz[2] * PX), uv = g.attributes.uv;
-    face.forEach((k, i) => { const r = c.uv[k] || [0, 0, 1, 1]; uv.setXY(i * 4, r[0] / 16, 1 - r[1] / 16); uv.setXY(i * 4 + 1, r[2] / 16, 1 - r[1] / 16); uv.setXY(i * 4 + 2, r[0] / 16, 1 - r[3] / 16); uv.setXY(i * 4 + 3, r[2] / 16, 1 - r[3] / 16); });
-    const mesh = new THREE.Mesh(g, mat); mesh.renderOrder = 7;
+    const lado = c.n !== 'anchor' && !c.n.startsWith('eyebrow');   // costados de ojo/pupila/párpados: un píxel de pared (color piel)
+    face.forEach((k, i) => { const r = lado && i < 4 ? OJO_PARED_UV : c.uv[k] || [0, 0, 1, 1]; uv.setXY(i * 4, r[0] / 16, 1 - r[1] / 16); uv.setXY(i * 4 + 1, r[2] / 16, 1 - r[1] / 16); uv.setXY(i * 4 + 2, r[0] / 16, 1 - r[3] / 16); uv.setXY(i * 4 + 3, r[2] / 16, 1 - r[3] / 16); });
+    const mesh = new THREE.Mesh(g, mat === matIn ? ojoCaras(matIn, matPared) : mat); mesh.renderOrder = 7;
     mesh.position.set(-(c.f[0] + c.s[0] / 2) * PX, (c.f[1] + c.s[1] / 2 - 1 + aj.dy + (bajo ? 1 : 0)) * PX, -(c.f[2] + c.s[2] / 2) * PX);
     mesh.scale.y = aj.sy; mesh.userData.base = mesh.position.clone(); mesh.userData.sy0 = aj.sy;
     grp.add(mesh); (parts[c.n] = parts[c.n] || []).push(mesh);
   }
   const hm = m.head.children.find(x => x.isMesh); if (hm) { hm.material.alphaTest = .5; hm.material.needsUpdate = true; }
-  m.head.add(grp); f.eyes3d = { grp, parts, tex, mats: [matIn, matOut], atlas, alto: o.alto };
-  if (m.mats) for (const mt of [matIn, matOut]) if (!m.mats.includes(mt)) m.mats.push(mt);   // recibe la misma luz, brillo al recibir golpes y aura que el resto del cuerpo (antes se veía encendido en el mapa)
+  m.head.add(grp); f.eyes3d = { grp, parts, tex, mats: [matIn, matOut, matPared], atlas, alto: o.alto };
+  if (m.mats) for (const mt of [matIn, matOut, matPared]) if (!m.mats.includes(mt)) m.mats.push(mt);   // recibe la misma luz, brillo al recibir golpes y aura que el resto del cuerpo (antes se veía encendido en el mapa)
   ojosHuecos(f, o);
 }
 // abre los agujeros de los ojos en la cara (capa base y sombrero) para que se vean los cubos de detrás
@@ -345,6 +373,7 @@ function ojosUpdate(f, dt) {
 
 // elige la expresión según lo que esté pasando: parpadeo, enojo al atacar, dolor, K.O., alegría, despertar
 function updateFace(f, dt) {
+  if (f.model && f.model.boca) bocaUpdate(f, dt);
   if (!f.faceCtx) return;
   f.blinkT -= dt; if (f.blinkT < -.13) f.blinkT = rand(1.8, 4.5);
   if (f.ojosCF) { if (!f.eyes3d) ojosAttach(f, f.ojosCF); ojosUpdate(f, dt); return; }
@@ -586,5 +615,5 @@ function setFaceDecal(f, img) {
   m.decal.scale.set(s, s, 1); m.decal.position.set((fit.ox || 0) * PX, (8 - (row + .5) + (fit.oy || 0)) * PX, 5.2 * PX); m.decal.visible = true;
 }
 
-  return { ojosHuecos, ojosLeer, ojosEscribir, ojosDesdeSkin, ojosAtlas, ojosAttach, ojosRepintar, OJOS_FILA, BBS_EYES, FACE_ART, FACE_DEFAULTS, FACE_FALLBACK, FACE_FPS, FACE_IMG_CACHE, FACE_INFO_CACHE, FACE_LIB, FACE_POOL, FACE_STATES, FACE_VER, analyzeFace, bbsEyeSample, bbsEyesAttach, bbsEyesUpdate, copyCanvas, drawFace, drawFaceArt, ensureNormal, ensureNormalAll, faceAnimTick, faceCharId, faceEyeCells, faceImageTex, faceState, feFaceInfo, feGifFrames, hex2, loadFaceLib, makeNormal, paintFacePreset, refreshFaces, saveFaceLib, setFaceDecal, setupFace, updateFace, updateFaceAnims };
+  return { bbsBocaSample, ojosHuecos, ojosLeer, ojosEscribir, ojosDesdeSkin, ojosAtlas, ojosAttach, ojosRepintar, OJOS_FILA, BBS_EYES, FACE_ART, FACE_DEFAULTS, FACE_FALLBACK, FACE_FPS, FACE_IMG_CACHE, FACE_INFO_CACHE, FACE_LIB, FACE_POOL, FACE_STATES, FACE_VER, analyzeFace, bbsEyeSample, bbsEyesAttach, bbsEyesUpdate, copyCanvas, drawFace, drawFaceArt, ensureNormal, ensureNormalAll, faceAnimTick, faceCharId, faceEyeCells, faceImageTex, faceState, feFaceInfo, feGifFrames, hex2, loadFaceLib, makeNormal, paintFacePreset, refreshFaces, saveFaceLib, setFaceDecal, setupFace, updateFace, updateFaceAnims };
 };

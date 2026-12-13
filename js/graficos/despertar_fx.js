@@ -28,9 +28,10 @@ function addWings(model, col) {
 function updateBBWings(f, m, dt, T) {   // alas de Sekza hechas en Blockbench (modelos/sekza/alas_sekza.bbmodel)
   let b = m.bbw; if (!b) { const inst = CF_BBM.make('sekza_alas', 1 / 16); if (!inst) return false; const g = new THREE.Group(); inst.root.rotation.y = Math.PI; inst.root.position.y = -12 * PX; g.add(inst.root); g.visible = false; m.torso.add(g); b = m.bbw = { g, inst, k: 0, t: 0 }; }
   if (m.wings) m.wings.root.visible = false;
-  b.k = clamp(b.k + (f.alive && (f.awak > 0 || f.rFlightT > 0) ? 1 : -1) * dt * 3.5, 0, 1); b.g.visible = b.k > .01; if (!b.g.visible) return true;
-  const e = b.k * b.k * (3 - 2 * b.k), air = !f.onGround || f.rFlightT > 0, sp = Math.hypot(f.vel.x, f.vel.z); b.g.scale.setScalar(.2 + .8 * e); b.t += dt;
-  const vy = f.vel.y, an = !air ? (sp > 1 ? 'walk' : 'idle') : vy > 2.5 ? 'flyup' : vy < -9 ? 'dive' : vy < -2.5 ? (f.rFlightT > 0 ? 'flydown' : 'soar') : (sp > 4 ? 'fly' : 'flap'); b.inst.update(b.inst.anims[an] ? an : 'fly', b.t, dt); return true;
+  const ov = f.alasAnim;   // animación forzada (intro del menú, cinemáticas): las alas se ven aunque no esté despierta
+  b.k = clamp(b.k + ((ov || (f.alive && (f.awak > 0 || f.rFlightT > 0))) ? 1 : -1) * dt * (ov ? 6 : 3.5), 0, 1); b.g.visible = b.k > .01; if (!b.g.visible) return true;
+  const e = b.k * b.k * (3 - 2 * b.k), air = !f.onGround || f.rFlightT > 0, sp = f.vel ? Math.hypot(f.vel.x, f.vel.z) : 0; b.g.scale.setScalar(.2 + .8 * e); b.t += dt;
+  const vy = f.vel ? f.vel.y : 0, an = !air ? (sp > 1 ? 'walk' : 'idle') : vy > 2.5 ? 'flyup' : vy < -9 ? 'dive' : vy < -2.5 ? (f.rFlightT > 0 ? 'flydown' : 'soar') : (sp > 4 ? 'fly' : 'flap'); const an2 = ov && b.inst.anims[ov] ? ov : an; if (an2 !== b.an) { b.an = an2; if (ov) b.t = 0; } b.inst.update(b.inst.anims[an2] ? an2 : 'fly', b.t, dt); return true;
 }
 function updateWings(f, m, dt, T) {
   if (f && f.ch && f.ch.wings && window.CF_BBM && CF_BBM.has('sekza_alas') && updateBBWings(f, m, dt, T)) return;

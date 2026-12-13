@@ -4,6 +4,7 @@ SplineMath, KeyframeChannel/KeyframeSegment, ModelFormRenderer.applyPose, FormRe
 
 Uso:  python tools/bbs_a_clip.py <pelicula.dat> <salida.json> [loop|once] [replay=0] [desde=<tick>] [ruta=<archivo.json>] [--sin-suelo]
   desde=N  el clip empieza en el tick N de la película (t=0 del clip = tick N): sirve para escenas que arrancan a mitad de la animación.
+  avance   el avance hacia adelante queda DENTRO del clip (para intros: el personaje llega volando o corriendo)
   ruta=F   el desplazamiento del cuerpo entero (transform) NO se mete en el clip: se guarda en F como [[t, derecha, altura, adelante], ...] para la
            coreografía (apos/vpos), que es quien mueve de verdad al luchador. El giro del cuerpo entero sí queda en el clip.
 
@@ -142,7 +143,7 @@ def comp_chans(prop, bone=None):
 
 
 def order_key(name):
-    name = name.split('.bones.')[0]                                  # 'pose_overlay0.bones.anchor' -> capa 'pose_overlay0'
+    name = name.split('.bones.')[0].split(':')[0]                     # 'pose_overlay0.bones.anchor' o 'pose_overlay0:anchor' -> capa 'pose_overlay0'
     if '_overlay' not in name: return -1
     suf = name.split('_overlay')[1]
     return 0 if suf == '' else int(suf) + 1
@@ -153,10 +154,13 @@ tr_props = sorted([n for n, p in props.items() if n.startswith('transform') and 
 BONES = ['head', 'low_body', 'left_arm', 'right_arm', 'left_leg', 'right_leg']
 bone_tracks = {b: [] for b in BONES}      # en orden: base y luego overlays
 anchor_tracks = []                        # hueso `anchor` (raíz de todo el modelo)
+extra_bone_tracks = {}                    # huesos extra del modelo (boca 'Top Head', 'Mouth'...): van aparte en el clip
 low_anchor_tracks = []                    # hueso `low_anchor` (bajo `anchor`)
 for n in pose_props:
-    if '.bones.' in n:
-        sub_b = n.split('.bones.')[1]
+    if '.bones.' in n or ':' in n:                                   # una pista por hueso ('pose:right_leg', formato nuevo de BBS)
+        sub_b = n.split('.bones.')[1] if '.bones.' in n else n.split(':', 1)[1]
+        if sub_b not in ('anchor', 'low_anchor') and sub_b not in bone_tracks:
+            extra_bone_tracks.setdefault(sub_b, []).append((n, comp_chans(props[n]))); continue
         if sub_b == 'anchor': anchor_tracks.append((n, comp_chans(props[n])))
         elif sub_b == 'low_anchor': low_anchor_tracks.append((n, comp_chans(props[n])))
         elif sub_b in bone_tracks: bone_tracks[sub_b].append((n, comp_chans(props[n])))
@@ -310,7 +314,7 @@ for tm in times:
     R_root = M_tot[:3, :3]
     hip0 = np.array([0.0, HIP, 0.0])
     d_root = M_tot[:3, :3] @ hip0 + M_tot[:3, 3] - hip0     # cuánto se mueve la cintura (x lateral, y altura, z adelante)
-    d_root[2] -= (rt[2] * 16.0) if (root_tracks and not RUTA) else 0.0          # el avance lo hace el luchador de verdad (ver RECORRIDO): queda solo el adelanto de la cintura por inclinarse
+    d_root[2] -= (rt[2] * 16.0) if (root_tracks and not RUTA and 'avance' not in extra) else 0.0   # `avance`: el clip se lleva el recorrido (intros que llegan volando)          # el avance lo hace el luchador de verdad (ver RECORRIDO): queda solo el adelanto de la cintura por inclinarse
     for b in BONES:
         chs = bone_tracks[b]
         if chs: t, s, r, r2, p = combine(chs, tick, overlay_pivot=False)
@@ -364,19 +368,60 @@ for ci, c in enumerate(chan_names):
     print('vuelta completa en', c, ': se quita', k, 'vuelta(s) desde t =', rows[i0][0])
 
 # ---- ojos (parte 0 del formulario: pupilas, cejas y párpados): [t, x, y, escala y] por hueso
+#      Se muestrean a 60 cuadros por segundo con LA MISMA interpolación de BBS que el cuerpo (constant, linear, hermite, cubic, akima...)
+#      y se suman las capas (`0/pose` y `0/pose_overlay*`), igual que ModelFormRenderer. Antes solo se guardaba un punto por cuadro clave y el
+#      juego los unía con una curva suave: los parpadeos "de golpe" (constant/step) se veían como una transición lenta y las pupilas se movían de más.
+#      Luego se quitan los puntos que no aportan (rectas), asi el clip no engorda.
+def _eye_tracks():
+    names = sorted(n for n in props if n.startswith('0/pose') and props[n].get('keyframes'))
+    return sorted(names, key=lambda n: order_key(n.split('/', 1)[1]))
 eyes = {}
-ek = props.get('0/pose', {}).get('keyframes', [])
-for b in sorted({b for kf in ek for b in ((kf.get('value') or {}).get('pose') or {})}):
-    rows_e = []
-    for kf in ek:
-        v = ((kf.get('value') or {}).get('pose') or {}).get(b, {}); t = v.get('t', [0, 0, 0]); sc = v.get('s', [1, 1, 1])
-        rows_e.append([round(kf['tick'] / TPS - DESDE / TPS, 4), round(-t[0], 4), round(t[1], 4), round(sc[1], 4)])
-    if DESDE:                                                   # lo que pasó antes del tick DESDE: solo queda el último valor, puesto en t=0
-        pre = [r_ for r_ in rows_e if r_[0] <= 0]; rows_e = ([[0.0] + pre[-1][1:]] if pre else []) + [r_ for r_ in rows_e if r_[0] > 0]
-    if any(abs(r_[1]) + abs(r_[2]) + abs(r_[3] - 1) > 1e-6 for r_ in rows_e): eyes[b] = rows_e
+ENAMES = _eye_tracks()
+EBONES = sorted({b for n in ENAMES for kf in props[n]['keyframes'] for b in ((kf.get('value') or {}).get('pose') or {})})
+if ENAMES and EBONES:
+    ELAST = max(kf['tick'] for n in ENAMES for kf in props[n]['keyframes'])
+    ELEN = min(max(ELAST / TPS - DESDE / TPS, 0.0), LEN)
+    NE = int(round(ELEN * 60)) + 1
+    for b in EBONES:
+        chs_e = [(n, comp_chans(props[n], b)) for n in ENAMES]
+        dense = []
+        for i_ in range(NE + 1):
+            tm_ = min(i_ / 60, ELEN); tk = DESDE + tm_ * TPS
+            t_, s_, r_, r2_, p_ = combine(chs_e, tk)
+            dense.append([round(tm_, 4), round(float(-t_[0]), 4), round(float(t_[1]), 4), round(float(s_[1]), 4)])
+            if tm_ >= ELEN: break
+        keep = [dense[0]]
+        for i_ in range(1, len(dense) - 1):                       # quita el punto si la recta entre sus vecinos conservados lo reproduce
+            a_, c_ = keep[-1], dense[i_ + 1]; u_ = (dense[i_][0] - a_[0]) / max(1e-9, c_[0] - a_[0])
+            if any(abs(a_[k] + (c_[k] - a_[k]) * u_ - dense[i_][k]) > 4e-4 for k in (1, 2, 3)): keep.append(dense[i_])
+        if len(dense) > 1: keep.append(dense[-1])
+        if any(abs(r_[1]) + abs(r_[2]) + abs(r_[3] - 1) > 1e-6 for r_ in keep): eyes[b] = keep
+
+# ---- boca (hueso 'Top Head' o 'Mouth' del modelo): [t, ángulo en radianes] (+ = abre hacia arriba)
+boca = None
+for bn in ('Top Head', 'Mouth'):
+    if bn in extra_bone_tracks:
+        chs = extra_bone_tracks[bn]; filas = []
+        for i_ in range(int(round(LEN * 30)) + 1):
+            tk = DESDE + i_ / 30 * TPS; filas.append([round(i_ / 30, 4), round(float(combine(chs, tk)[2][0]), 4)])
+        if any(abs(f_[1]) > 1e-4 for f_ in filas): boca = filas
+        break
 
 clip = {'length': round(LEN, 4), 'loop': mode == 'loop', 'contacts': [], 'channels': chan_names, 'samples': rows}
 if eyes: clip['eyes'] = eyes
+if boca: clip['boca'] = boca
+# alas (parte de la película con acciones, p. ej. 'Wigs Sekza'): [[t, animación del modelo de alas del juego]]
+ALAS_MAP = {'flywalk': 'flap', 'fly': 'fly', 'dive': 'dive', 'soar': 'soar', 'flyup': 'flyup', 'flydown': 'flydown', 'flap': 'flap', 'walk': 'walk', 'idle': 'idle'}
+for _k in sorted(props):
+    if _k.endswith('/actions') and not IS_FAKE_BBMODEL:
+        _al = []
+        for _kf in props[_k]['keyframes']:
+            _t = (_kf['tick'] - DESDE) / TPS
+            if _t < 0 or _t > LEN: continue
+            _a = ((_kf.get('value') or {}).get('idle')) or 'idle'
+            _al.append([round(_t, 3), ALAS_MAP.get(_a, 'fly')])
+        if _al: clip['alas'] = _al; print('alas:', _al)
+        break
 os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
 json.dump(clip, open(out, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 if RUTA: json.dump(ruta_rows, open(RUTA, 'w'), separators=(',', ':')); print('ruta guardada:', RUTA, len(ruta_rows), 'puntos')

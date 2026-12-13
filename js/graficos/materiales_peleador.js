@@ -186,6 +186,7 @@ window.CF_GRAFICOS.crearMaterialesPeleador = function crearMaterialesPeleador(de
         uZzzSunDir: ZZZ_U.sunDir,
         uZzzKeyDir: ZZZ_U.keyDir,
         uZzzSpec: { value: specLevel },
+        uZzzSinRim: { value: extra.sinRim ? 1 : 0 },
       });
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vZzzFN;')
@@ -209,7 +210,8 @@ uniform vec3 uZzzWarm;
 uniform vec3 uZzzShadow;
 uniform vec3 uZzzSunDir;
 uniform vec3 uZzzKeyDir;
-uniform float uZzzSpec;`)
+uniform float uZzzSpec;
+uniform float uZzzSinRim;`)
         .replace('#include <fog_fragment>', `
           vec3 zV = normalize(vViewPosition);
           vec3 zN = normalize(vNormal);
@@ -225,7 +227,7 @@ uniform float uZzzSpec;`)
               float zTermBand = smoothstep(-0.20, 0.04, zNdotL) * (1.0 - smoothstep(0.05, 0.40, zNdotL));
               float zWarmth = clamp((diffuseColor.r - diffuseColor.b) * 1.4 + 0.35, 0.25, 1.0);
               vec3 zTermCol = mix(vec3(1.02, 0.52, 0.36), vec3(0.46, 0.62, 1.12), uZzzNight * 0.85);
-              gl_FragColor.rgb += diffuseColor.rgb * zTermCol * zTermBand * zWarmth * smoothstep(0.04, 0.32, diffLum) * 0.28;
+              gl_FragColor.rgb += diffuseColor.rgb * zTermCol * zTermBand * zWarmth * smoothstep(0.04, 0.32, diffLum) * 0.28 * (1.0 - uZzzSinRim);
 
               // 2. Separación superior / oclusión inferior de planos
               float zTopSheen = smoothstep(0.55, 0.90, clamp(vZzzFN.y * 0.5 + 0.5, 0.0, 1.0));
@@ -238,10 +240,10 @@ uniform float uZzzSpec;`)
               float zSpecCore = smoothstep(0.85, 0.92, zNdotH) * smoothstep(0.0, 0.26, zNdotL);
               float zSpecBroad = smoothstep(0.58, 0.78, zNdotH) * smoothstep(0.04, 0.35, zNdotL) * 0.22;
               vec3 zSpecCol = mix(vec3(1.0, 0.96, 0.88), uZzzRim, uZzzNight * 0.65);
-              gl_FragColor.rgb += zSpecCol * (zSpecCore + zSpecBroad) * uZzzSpec * (0.58 - 0.16 * uZzzNight);
+              gl_FragColor.rgb += zSpecCol * (zSpecCore + zSpecBroad) * uZzzSpec * (0.58 - 0.16 * uZzzNight) * (1.0 - uZzzSinRim);
 
               // 4. Doble rim light nítido de silueta (sin manchar caras planas)
-              float zRimMask = smoothstep(0.56, 0.86, 1.0 - zNdotV);
+              float zRimMask = smoothstep(0.56, 0.86, 1.0 - zNdotV) * (1.0 - uZzzSinRim);
               vec3 zRimCool = uZzzRim * (1.0 - smoothstep(0.28, 0.72, zSunFacing)) * (0.42 + uZzzNight * 0.26);
               vec3 zRimSun = mix(uZzzWarm, uZzzRim, uZzzNight * 0.45) * smoothstep(0.42, 0.88, zSunFacing) * (0.44 + uZzzSunset * 0.14);
               gl_FragColor.rgb += (zRimCool + zRimSun) * zRimMask;
@@ -251,7 +253,7 @@ uniform float uZzzSpec;`)
               gl_FragColor.rgb = max(gl_FragColor.rgb, diffuseColor.rgb * zFloorTint);
             } else {
               float zSunFacing = clamp(dot(normalize(vZzzFN), normalize(uZzzSunDir)) * 0.5 + 0.5, 0.0, 1.0);
-              float zRimMask = smoothstep(0.42, 0.72, 1.0 - zNdotV);
+              float zRimMask = smoothstep(0.42, 0.72, 1.0 - zNdotV) * (1.0 - uZzzSinRim);
               vec3 zRimColor = mix(uZzzRim, uZzzWarm, smoothstep(0.35, 0.85, zSunFacing));
               gl_FragColor.rgb += zRimColor * zRimMask * (0.44 + uZzzNight * 0.22);
               float zTopSheen = smoothstep(0.55, 0.85, clamp(vZzzFN.y * 0.5 + 0.5, 0.0, 1.0)) * smoothstep(0.50, 0.75, zSunFacing);
@@ -259,14 +261,14 @@ uniform float uZzzSpec;`)
               gl_FragColor.rgb = max(gl_FragColor.rgb, diffuseColor.rgb * mix(vec3(0.34, 0.36, 0.54), uZzzShadow * 0.96, 0.65));
             }
           } else {
-            float chRim = pow(1.0 - zNdotV, 2.6);
+            float chRim = pow(1.0 - zNdotV, 2.6) * (1.0 - uZzzSinRim);
             gl_FragColor.rgb += vec3(0.55, 0.78, 1.0) * chRim * 0.32;
             gl_FragColor.rgb = max(gl_FragColor.rgb, diffuseColor.rgb * vec3(0.32, 0.34, 0.48));
           }
           #include <fog_fragment>
         `);
     };
-    mat.customProgramCacheKey = () => 'cf-fighter-zzz-v2-' + alpha + '-' + side + '-' + (map ? 'm' : 'c');
+    mat.customProgramCacheKey = () => 'cf-fighter-zzz-v3-' + alpha + '-' + side + '-' + (map ? 'm' : 'c');
     return mat;
   }
   function hasOverlayPixels(skin, u, v, w, h, d) {
@@ -404,8 +406,34 @@ uniform float uZzzSpec;`)
     parent.add(root);
     return {root, inner:groups.anchor, ...parts, bind, tex, mats:[bodyMat,eyeMat], parent, jlGlitch: !!(opts && opts.glitch), jlRig:{groups, rest, animatedExtras}};
   }
+  // Cabeza entera de un .bbmodel (boca con bisagra, dientes, lengua, pelo): js/graficos/cabezas_bbs.js, hecha con tools/cabeza_bbs.py.
+  // Esconde la cabeza de caja y cuelga las piezas del mismo hueso `head`, con la skin del personaje como textura.
+  function montarCabezaBBS(m, D) {
+    for (const o of m.head.children) if (o.isMesh) o.visible = false;
+    const base = m.mats[0], over = m.mats[1], G = {};
+    const geo = (p, u) => {
+      const n = p.length / 12, pos = new Float32Array(p.length), idx = [];
+      for (let i = 0; i < p.length; i++) pos[i] = p[i] * PX;
+      for (let q = 0; q < n; q++) { const b = q * 4; idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }   // esquinas: arriba-izq, arriba-der, abajo-izq, abajo-der
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(u), 2));
+      g.setIndex(idx); g.computeVertexNormals(); return g;
+    };
+    for (const gd of D.grupos) {
+      const grp = new THREE.Group(); grp.name = gd.n; grp.position.set(gd.piv[0] * PX, gd.piv[1] * PX, gd.piv[2] * PX);
+      (gd.padre ? G[gd.padre] : m.head).add(grp); G[gd.n] = grp;
+      if (gd.cuerpo.length) {
+        const g = addOutlineOffset(geo(gd.cuerpo, gd.uvc), .3 * PX), me = new THREE.Mesh(g, base); me.castShadow = true; grp.add(me);
+        const ol = new THREE.Mesh(g, OUTLINE_MAT); m.outlines.push(ol); me.add(ol);
+      }
+      if (gd.capa.length) grp.add(new THREE.Mesh(geo(gd.capa, gd.uvk), over));
+    }
+    m.cabezaG = G; m.boca = D.boca ? G[D.boca] : null;
+    return m;
+  }
   function buildFighterModel(ch, skin, custom, slim, parent, opts) {
-    return ch.screenHead && (!custom || (opts && opts.glitch)) ? buildJesulutoModel(skin, parent, opts) : buildModel(skin, slim, parent);
+    if (ch.screenHead && (!custom || (opts && opts.glitch))) return buildJesulutoModel(skin, parent, opts);
+    const m = buildModel(skin, slim, parent), cab = !custom && window.CF_CABEZAS && CF_CABEZAS[ch.id];
+    return cab ? montarCabezaBBS(m, cab) : m;
   }
 
   return {

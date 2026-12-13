@@ -26,3 +26,13 @@ python tools/actualizar_emotes.py
 
 (También se ejecuta automáticamente cuando corres `python tools/actualizar_personajes.py`.)
 Esto regenera `js/emote_list.js` y `js/emote_clips.js`.
+
+## Emote con intro + bucle (dos películas de BBS)
+
+```powershell
+python tools/emote_intro_bucle.py Aura Aura_parteloop aura
+```
+
+Une `Aura.dat` (intro, suena una vez) y `Aura_parteloop.dat` (bucle) en un solo clip con `loopFrom`. El emote debe existir antes (`emote_rapido.py`).
+Los ojos de la película (pupilas, párpados, cejas) se exportan a 60 cuadros por segundo con la interpolación exacta de BBS.
+Para que la música también repita solo un tramo: `soundLoop: [inicio, fin]` (segundos) en `emote.js`.

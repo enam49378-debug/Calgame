@@ -499,6 +499,16 @@
       { x: -16, z: 12 },
       { x: 16, z: 12 }
     );
+    // Luz de relleno propia de la arena: con las luces fisicas de THREE el concreto y los edificios (MeshStandard) quedaban oscuros y apagados.
+    // Cada material con textura suma un poco de su propio color (emisivo suave), como el relleno que ya tienen los materiales toon del resto del juego.
+    const rellenados = new Set();
+    scene.traverse(o => {
+      if (!o.isMesh) return;
+      for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
+        if (!m || !m.isMeshStandardMaterial || !m.map || m.emissiveMap || rellenados.has(m)) continue;
+        rellenados.add(m); m.emissiveMap = m.map; m.emissive.setRGB(1, 1, 1); m.emissiveIntensity = 0.7; m.needsUpdate = true;
+      }
+    });
     colMarkDirty();
   };
 })(window);

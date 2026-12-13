@@ -9471,178 +9471,437 @@ CF.mover('gatoDespertar', function (f) {
   });
 });
 
-/* ===== personajes/sekza/Skills/Code/Corriente Ascendente/sekUpdraft.js ===== */
-/* Habilidad: Corriente Ascendente  ·  personaje: sekza  ·  movimiento: sekUpdraft
-   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
-   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
-// Corriente Ascendente: columna de aire que sube a los rivales y los deja flotando indefensos
-CF.mover('sekUpdraft', function (f, o) {
-    const tg = findTarget(f, 24), F = fwd(f.yaw), R = o.r || 3.4, P = tg ? tg.pos.clone() : new V3(f.pos.x + F.x * 9, 0, f.pos.z + F.z * 9);
-    clampArena(P, 2); P.y = groundAt(P.x, P.z);
-    startAction(f, {
-      name: 'sekUpdraft', bbClip: 'habilidad_4_corriente', dur: .7, speedMul: .2, aim: true,
-      steps: [{ at: .25, fn: () => {
-        warnCircle(P, R, o.color, .6); sfx('whoosh', P);
-        later(.6, () => {
-          for (const g of enemiesOf(f)) if (Math.hypot(g.pos.x - P.x, g.pos.z - P.z) < R + .4 && g.pos.y - P.y < 3)
-            applyHit(f, g, { dmg: o.dmg || 3, stun: 1.7, kb: 0, up: 19, color: o.color, guardBreak: true, hitstop: .05, shake: .25 });
-          lightColumn(P, o.color, 22); ringAt(P, o.color, R * 1.4, .5); sfx('heavy', P);
-          for (let n = 0; n < 14; n++) later(n * .045, () => { for (let k = 0; k < 4; k++) { const an = n * .8 + k * TAU / 4, rr = R * .8 * (1 - n / 18); emit(P.x + Math.cos(an) * rr, P.y + .2, P.z + Math.sin(an) * rr, -Math.sin(an) * 5, rand(12, 20), Math.cos(an) * 5, k % 2 ? o.color : '#ffffff', .2, .6, 0, 0); } });
-        });
-      } }],
-    });
-  });
+/* ===== personajes/sekza/Skills/Code/00_SekzaFX/sekFx.js ===== */
+/* Efectos compartidos de Sekza (Garra del Cielo): plumas que vuelan, mordiscos, presas en la boca y fauces gigantes.
+   La boca de la cabeza con bisagra la abren las animaciones (pista `boca`) o el código con sekBoca(). */
+const SEK_COL = '#ffb020', SEK_ROJO = '#ff4d2e', SEK_PLUMA = '#fff3d6', SEK_CIELO = '#7fd4ff';
+const _skPlumaGeo = (() => { const g = new THREE.ConeGeometry(.1, .8, 4); g.rotateX(Math.PI / 2); g.scale(1, .3, 1); g.userData.shared = true; return g; })();
+const _skCaja = new THREE.BoxGeometry(1, 1, 1); _skCaja.userData.shared = true;
+const _skDiente = (() => { const g = new THREE.ConeGeometry(.22, .7, 4); g.userData.shared = true; return g; })();
 
-/* ===== personajes/sekza/Skills/Code/Lluvia de Plumas/sekRain.js ===== */
-/* Habilidad: Lluvia de Plumas  ·  personaje: sekza  ·  movimiento: sekRain
-   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
-   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
-// Lluvia de Plumas (despierta): se eleva y llueven plumas sobre la zona del rival
-CF.mover('sekRain', function (f, o) {
-    const tg0 = findTarget(f, 22), F = fwd(f.yaw), col = o.color; let acc = 0;
-    const C = () => (tg0 && tg0.alive ? tg0.pos : new V3(f.pos.x + F.x * 9, 0, f.pos.z + F.z * 9));
-    const drop = () => {
-      const c = C(), an = rand(0, TAU), rr = Math.sqrt(Math.random()) * 6.5, q = clampArena(new V3(c.x + Math.cos(an) * rr, 0, c.z + Math.sin(an) * rr), 1); q.y = groundAt(q.x, q.z);
-      slashLine(new V3(q.x + rand(-.6, .6), q.y + 13, q.z + rand(-.6, .6)), new V3(q.x, q.y + .5, q.z), col, .3, .13); ringAt(q, col, 1.3, .3);
-      later(.28, () => {
-        for (const g of enemiesOf(f)) if (Math.hypot(g.pos.x - q.x, g.pos.z - q.z) < 1.9 && g.pos.y - q.y < 2.6) applyHit(f, g, { dmg: o.dmg || 3.2, stun: .45, kb: 3, up: 4, color: col, hitstop: .03, shake: .12 });
-        burst(new V3(q.x, q.y + .5, q.z), 8, col, 6, .16, .3, .8); burst(new V3(q.x, q.y + .5, q.z), 4, '#ffffff', 5, .12, .25, .8);
-      });
-    };
-    startAction(f, {
-      name: 'sekRain', bbClip: 'despertar_lluvia', dur: 2.1, noControl: true, armor: true, aim: true,
-      start: () => { f.vel.set(0, 10, 0); f.onGround = false; sfx('whoosh', f.pos); ringAt(new V3(f.pos.x, f.pos.y + .05, f.pos.z), col, 4, .5); },
-      tick: (a, t, dt) => {
-        if (t < 1.85) { const hy = groundAt(f.pos.x, f.pos.z) + 3.4; f.vel.y = t < .3 ? 10 : clamp((hy - f.pos.y) * 7, -6, 9); f.vel.x *= .9; f.vel.z *= .9; }
-        if (t > .45 && t < 1.8) { acc += dt; while (acc >= .09) { acc -= .09; drop(); } }
-      },
-    });
-  });
+// abre la boca desde el código (ángulo en radianes, durante `dur` segundos)
+function sekBoca(f, ang = 1.2, dur = .3) { f.bocaAbre = ang; f.bocaHasta = G.time + dur; }
+function sekGolpe(f, g, o) { return applyHit(f, g, Object.assign({ color: SEK_COL }, o)); }
+function sekImpacto(p, s = 1) { try { VFXTSB.impactFrames(SEK_COL); VFXTSB.small(new V3(p.x, p.y - .6, p.z), { scale: 1.2 * s }); } catch (e) { } }
+// punto delante de la boca (donde queda la presa)
+function sekBocaPos(f, d = 1.15, h = .25) { const F = fwd(f.yaw); return new V3(f.pos.x + F.x * d, f.pos.y + h, f.pos.z + F.z * d); }
+// sujeta a la presa en un punto (solo si la controla esta máquina)
+function sekSujetar(g, p, yaw) {
+  if (!g || !g.alive || g.remote) return;
+  g.pos.copy(p); g.vel.set(0, 0, 0); g.onGround = false;
+  if (yaw != null) g.yaw = yaw;
+  if (g.model && g.model.root) { g.model.root.position.copy(g.pos); g.model.root.rotation.y = g.yaw; }
+}
+// el rival más cercano dentro de `r` (y opcionalmente dentro de un cono de `cono` radianes respecto a `yaw`)
+function sekPresa(f, r, yaw, cono) {
+  let best = null, bd = r;
+  for (const g of enemiesOf(f)) {
+    if (!g.alive || g.isBoss) continue;
+    const d = dist2d(f, g); if (d > bd) continue;
+    if (cono != null) { const a = Math.atan2(g.pos.x - f.pos.x, g.pos.z - f.pos.z), da = Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw)); if (Math.abs(da) > cono) continue; }
+    bd = d; best = g;
+  }
+  return best;
+}
 
-/* ===== personajes/sekza/Skills/Code/Mirada Letal/sekLock.js ===== */
-/* Habilidad: Mirada Letal  ·  personaje: sekza  ·  movimiento: sekLock
-   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
-   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
-// Mirada Letal (despierta): fija a todos los rivales y los castiga con luz del cielo
-CF.mover('sekLock', function (f, o) {
-    const tgs = enemiesOf(f).filter(g => g.alive && dist2d(f, g) < (o.range || 30)); if (!tgs.length) return false;
-    const col = o.color;
-    startAction(f, {
-      name: 'sekLock', bbClip: 'despertar_mirada', dur: 2.2, speedMul: .15, aim: true, eyes: true, armor: true,
-      steps: [
-        { at: .35, fn: () => {
-          sfx('zap', f.pos);
-          for (const tg of tgs) {
-            const grp = new THREE.Group(), rg = new THREE.RingGeometry(.86, 1, 40), cg = new THREE.BoxGeometry(2.4, .05, .12), cg2 = new THREE.BoxGeometry(.12, .05, 2.4), m = glowMat(col, .9), m2 = glowMat('#ffffff', .9);
-            const ring = new THREE.Mesh(rg, m); ring.rotation.x = -Math.PI / 2; grp.add(ring, new THREE.Mesh(cg, m2), new THREE.Mesh(cg2, m2));
-            addFx(grp, .95, (g, k) => { g.position.set(tg.pos.x, groundAt(tg.pos.x, tg.pos.z) + .15, tg.pos.z); g.rotation.y += .12; const sc = 2.6 - 1.5 * easeOut(k); g.scale.set(sc, 1, sc); m.opacity = .5 + .5 * Math.abs(Math.sin(k * 22)); }, () => { rg.dispose(); cg.dispose(); cg2.dispose(); m.dispose(); m2.dispose(); });
-          }
-        } },
-        { at: 1.3, fn: () => {
-          for (const tg of tgs) {
-            if (!tg.alive) continue;
-            const c = chestOf(tg).clone(), top = new V3(c.x, c.y + 16, c.z);
-            laserLeg(top, c, col, .5, .4); laserLeg(top, c, '#ffffff', .2, .35); impactStar(c, '#ffffff', 2.2, .25);
-            explode(f, c, 2.2, { dmg: o.dmg || 9, stun: .8, kb: 4, up: 8, color: col, guardBreak: true, hitstop: .1, shake: .4 });
-          }
-          screenFlash(.25); sfx('ult', f.pos, .7);
-        } },
-      ],
-    });
-  });
+// pluma filosa: vuela (si `homing`, persigue a `tg`) y corta al primer rival que toca
+function sekPluma(f, p0, dir, o = {}) {
+  const mat = new THREE.MeshBasicMaterial({ color: o.color || SEK_PLUMA, toneMapped: false });
+  const m = new THREE.Mesh(_skPlumaGeo, mat); m.position.copy(p0);
+  const v = dir.clone().normalize().multiplyScalar(o.vel || 24); let vivo = true, last = G.time;
+  addFx(m, o.dur || 1.2, () => {
+    if (!vivo) { m.visible = false; return; }
+    const dt = Math.min(.05, G.time - last); last = G.time;
+    if (o.tg && o.tg.alive && o.homing) { const to = chestOf(o.tg).sub(m.position).normalize().multiplyScalar(v.length()); v.lerp(to, Math.min(1, dt * o.homing)); }
+    if (o.grav) v.y -= o.grav * dt;
+    m.position.addScaledVector(v, dt); m.lookAt(m.position.clone().add(v));
+    if (Math.random() < .55) emit(m.position.x, m.position.y, m.position.z, 0, 0, 0, o.estela || SEK_COL, .05, .22, 0, 1);
+    if (m.position.y < groundAt(m.position.x, m.position.z, m.position.y + 1) + .05) {
+      vivo = false; burst(m.position, 4, SEK_PLUMA, 3, .05, .2, .2); if (o.alSuelo) o.alSuelo(m.position.clone()); return;
+    }
+    if (f.remote) return;
+    for (const g of enemiesOf(f)) {
+      if (!g.alive || (o.ya && o.ya.has(g))) continue;
+      if (chestOf(g).distanceTo(m.position) < .75 + (g.hitR || 0)) {
+        if (o.ya) o.ya.add(g);
+        sekGolpe(f, g, Object.assign({ dmg: 3, kb: 3, up: 2, dir: v.clone().setY(0).normalize(), hitstop: .03, shake: .12 }, o.hit));
+        burst(m.position, 7, SEK_COL, 5, .06, .3, .2); vivo = false; return;
+      }
+    }
+  }, () => mat.dispose());
+  return m;
+}
 
-/* ===== personajes/sekza/Skills/Code/Ojo del Águila/sekParry.js ===== */
-/* Habilidad: Ojo del Águila  ·  personaje: sekza  ·  movimiento: sekParry
-   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
-   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
-// Ojo del Águila: parry. Si la golpean durante la ventana, esquiva y contraataca desde atrás (mecánica de contra)
-CF.mover('sekParry', function (f, o) {
-    startAction(f, { name: 'sekParry', bbClip: 'habilidad_3_parry', dur: .9, counter: true, speedMul: 0, anim: [[0, 'counter', 700]], start: () => { ringAt(chestOf(f), o.color, 1.8, .35, 'face', f.yaw); sfx('block', f.pos); } });
-  });
+// onda del rugido: anillo que sale de la boca y se agranda hacia adelante
+function sekOnda(p, yaw, col = SEK_CIELO, vel = 16, dur = .5) {
+  const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .7, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending });
+  const m = new THREE.Mesh(new THREE.TorusGeometry(.6, .07, 6, 28), mat), F = fwd(yaw);
+  m.position.copy(p); m.rotation.y = yaw;
+  addFx(m, dur, (o, k) => { m.position.set(p.x + F.x * vel * dur * k, p.y, p.z + F.z * vel * dur * k); m.scale.setScalar(1 + k * 7); mat.opacity = .7 * (1 - k); },
+    () => { m.geometry.dispose(); mat.dispose(); });
+}
 
-/* ===== personajes/sekza/Skills/Code/Picada de Halcón/sekDive.js ===== */
-/* Habilidad: Picada de Halcón  ·  personaje: sekza  ·  movimiento: sekDive
-   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
-   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
-// Picada de Halcón: sube con las alas, marca el piso y cae como flecha con un impacto que lanza
-CF.mover('sekDive', function (f, o) {
-    const tg = findTarget(f, 24), F = fwd(f.yaw), dest = new V3(), dir = new V3();
-    const setDest = () => { if (tg && tg.alive) dest.set(tg.pos.x, groundAt(tg.pos.x, tg.pos.z), tg.pos.z); else dest.set(f.pos.x + F.x * 10, groundAt(f.pos.x + F.x * 10, f.pos.z + F.z * 10), f.pos.z + F.z * 10); clampArena(dest, 1.5); };
-    setDest(); let dove = false, hit = false, gh = 0;
-    startAction(f, {
-      name: 'sekDive', bbClip: 'habilidad_2_picada', dur: 1.6, noControl: true, armor: true, aim: true,
-      start: () => { f.vel.set(0, 17, 0); f.onGround = false; f.iframes = Math.max(f.iframes, .7); sfx('jump', f.pos); ringAt(new V3(f.pos.x, f.pos.y + .05, f.pos.z), o.color, 3, .4); burst(new V3(f.pos.x, f.pos.y + .3, f.pos.z), 14, o.color, 6, .2, .4, 1); warnCircle(dest, 2.8, o.color, .6); },
-      tick: (a, t, dt) => {
-        if (!dove) {
-          setDest(); f.yaw = Math.atan2(dest.x - f.pos.x, dest.z - f.pos.z); f.vel.x *= .9; f.vel.z *= .9;
-          if (t >= .5) { dove = true; dir.set(dest.x - f.pos.x, dest.y + .8 - f.pos.y, dest.z - f.pos.z).normalize(); f.vel.set(dir.x * 30, dir.y * 30, dir.z * 30); sfx('dash', f.pos); }
-          return;
+// fauces gigantes: dos mandíbulas con dientes (abajo y arriba) que se cierran sobre un punto. Devuelve { grp, abrir(k) }
+function sekFauces(escala = 1) {
+  const grp = new THREE.Group(), encia = new THREE.MeshBasicMaterial({ color: '#7a1020' }), lab = new THREE.MeshBasicMaterial({ color: '#2a0a10' }), di = new THREE.MeshBasicMaterial({ color: '#fff6e8' });
+  const mand = (arriba) => {
+    const m = new THREE.Group(), s = arriba ? -1 : 1;
+    const base = new THREE.Mesh(_skCaja, encia); base.scale.set(5.2, .9, 4.2); m.add(base);
+    const borde = new THREE.Mesh(_skCaja, lab); borde.scale.set(5.6, .5, 4.6); borde.position.y = -s * .55; m.add(borde);
+    const pon = (x, z) => { const d = new THREE.Mesh(_skDiente, di); d.position.set(x, s * .75, z); if (arriba) d.rotation.x = Math.PI; m.add(d); };
+    for (let i = 0; i < 7; i++) pon(-2.25 + i * .75, 1.75);
+    for (let i = 0; i < 4; i++) { pon(-2.25, 1 - i * .85); pon(2.25, 1 - i * .85); }
+    grp.add(m); return m;
+  };
+  const abajo = mand(false), arriba = mand(true);
+  grp.scale.setScalar(escala);
+  return { grp, abajo, arriba, mats: [encia, lab, di], abrir(k) { abajo.position.y = 0; arriba.position.y = 1.8 + k * 5.5; arriba.rotation.x = -k * .35; } };
+}
+
+// alas durante una habilidad (aunque no esté despierta): tramos [[desde, hasta, animación], ...] en el tiempo de la acción
+function sekAlas(f, t, tramos) { let an = null; for (const r of tramos) if (t >= r[0] && t < r[1]) { an = r[2]; break; } f.alasAnim = an; }
+// víctima agarrada: su clip *_victima va en el tiempo de la habilidad
+function sekVicIni(f, g, clip, stun) { if (g && g.alive && !g.remote && !g.isBoss) { grabVictimStart(f, g, clip, stun); return true; } return false; }
+function sekVicT(g, t) { if (g && g.choreTrack && !g.remote) g.choreTime = t; }
+function sekVicFin(f, g) { if (g && !g.remote && g.cineLock === f) grabVictimRelease(f, g); }
+
+/* ===== personajes/sekza/Skills/Code/Devorador/sekDevorar.js ===== */
+/* Despertar 2: Devorador · personaje: sekza · movimiento: sekDevorar
+   Salta sobre el rival más cercano con la boca abierta al máximo y, si lo atrapa, lo mastica tres veces y lo escupe lejos.
+   Si no atrapa a nadie, solo cae mordiendo el aire. Tiempos = animación a2_devorar (1.8 s):
+   salto .26-.5 · mordida .52 · mascadas .8 / 1.05 / 1.3 · escupe 1.52. */
+CF.mover('sekDevorar', function (f, o) {
+  const yaw = aimYawFor(f), F = fwd(yaw);
+  const tg = sekPresa(f, o.range || 9, yaw, 1.4);
+  const ini = f.pos.clone();
+  const dst = tg ? tg.pos.clone().addScaledVector(new V3(ini.x - tg.pos.x, 0, ini.z - tg.pos.z).normalize(), 1.1) : new V3(f.pos.x + F.x * 4, f.pos.y, f.pos.z + F.z * 4);
+  dst.y = groundAt(dst.x, dst.z, dst.y + 2);
+  let presa = null;
+  const masca = (n) => {
+    if (!presa || !presa.alive) return;
+    sekGolpe(f, presa, { dmg: o.dmgMasca || 4, stun: .7, kb: 0, up: 0, guardBreak: true, hitstop: .06, shake: .25, noRC: n < 2 });
+    burst(chestOf(presa), 10, SEK_ROJO, 6, .07, .3, .2); popText(chestOf(presa), ['ÑAM', 'ÑAM', '¡ÑAM!'][n], SEK_ROJO, 18 + n * 3);
+    try { sfx('an_hit_mid', presa.pos, .9); } catch (e) { }
+    if (f.isPlayer) G.shake = Math.max(G.shake || 0, .2 + n * .1);
+  };
+  startAction(f, {
+    name: 'sekDevorar', bbClip: 'a2_devorar', bbStart: 0, dur: 1.8, aim: false, noControl: true, speedMul: 0, armor: true,
+    start: () => { f.iframes = Math.max(f.iframes, .55); },
+    steps: [
+      { at: .26, fn: () => { ringAt(new V3(ini.x, ini.y + .1, ini.z), SEK_COL, 2, .35); try { sfx('whoosh', f.pos, 1); } catch (e) { } } },
+      { at: .52, fn: () => {
+        const p = sekBocaPos(f, 1.2, 1);
+        try { sfx('m1_4', p, 1); sfx('heavy', p, .7); } catch (e) { }
+        burst(p, 12, '#ffffff', 7, .07, .35, .2);
+        if (f.remote) return;
+        if (tg && tg.alive && dist2d(f, tg) < 2.6 + (tg.hitR || 0)) {
+          presa = tg; sekVicIni(f, presa, 'a2_devorar_victima', 2);
+          sekGolpe(f, presa, { dmg: o.dmg || 6, stun: 1.2, kb: 0, up: 0, guardBreak: true, hitstop: .12, shake: .45 });
+          sekImpacto(chestOf(presa), 1); popText(chestOf(presa), '¡ATRAPADO!', SEK_COL, 20);
         }
-        f.vel.x = dir.x * 30; f.vel.z = dir.z * 30; gh += dt; if (gh > .05) { gh = 0; ghost(f, o.color, .45, .25); }
-        if (!hit) for (const g of enemiesOf(f)) if (chestOf(g).distanceTo(chestOf(f)) < 1.6) { hit = true; applyHit(f, g, { dmg: 4, stun: .5, kb: 3, dir: new V3(dir.x, 0, dir.z), color: o.color, guardBreak: true, hitstop: .05, shake: .2 }); break; }
-        if (f.onGround && t > .6) {
-          explode(f, new V3(f.pos.x, f.pos.y + .8, f.pos.z), 3, { dmg: o.dmg || 9, kb: 8, up: 11, ragdoll: .9, color: o.color, guardBreak: true, hitstop: .1, shake: .5 });
-          f.vel.x = f.vel.z = 0; a.t = Math.max(a.t, 1.0); dove = false; a.tick = null;
-        }
-      },
-    });
+      } },
+      { at: .80, fn: () => masca(0) },
+      { at: 1.05, fn: () => masca(1) },
+      { at: 1.30, fn: () => masca(2) },
+      { at: 1.52, fn: () => {
+        sekVicFin(f, presa);
+        if (!presa || !presa.alive) return;
+        const D = fwd(f.yaw);
+        burst(sekBocaPos(f, 1.3, 1.6), 18, SEK_ROJO, 9, .08, .4, .2); sekOnda(sekBocaPos(f, 1, 1.6), f.yaw, SEK_ROJO, 12, .4);
+        try { sfx('tsb_boom_epic', f.pos, .7); } catch (e) { }
+        sekGolpe(f, presa, { dmg: o.dmgEscupe || 8, kb: 20, up: 9, ragdoll: 1.4, guardBreak: true, dir: D, hitstop: .1, shake: .5 });
+        presa = null;
+      } },
+    ],
+    tick: (a, t, dt) => {
+      sekAlas(f, t, [[.18, .55, 'dive'], [1.42, 1.62, 'flap']]);
+      sekVicT(presa, t);
+      if (f.remote) return;
+      if (t >= .26 && t <= .5) {   // salto en arco hasta la presa
+        const u = (t - .26) / .24;
+        f.pos.set(ini.x + (dst.x - ini.x) * u, ini.y + (dst.y - ini.y) * u + 3.2 * Math.sin(u * Math.PI), ini.z + (dst.z - ini.z) * u);
+        f.vel.set(0, 0, 0); f.onGround = false;
+        if (tg && tg.alive) f.yaw = yawTo(f, tg);
+      }
+      if (presa && t > .52 && t < 1.52) {
+        const nod = Math.max(0, Math.sin((t - .52) * TAU / .25)) * .25;   // sube y baja con cada mascada
+        sekSujetar(presa, sekBocaPos(f, 1.25, .35 + nod), f.yaw + Math.PI);
+      }
+    },
+    onEnd: () => { f.alasAnim = null; sekVicFin(f, presa); presa = null; },
   });
+});
 
-/* ===== personajes/sekza/Skills/Code/Viento Cortante/sekBoomerang.js ===== */
-/* Habilidad: Viento Cortante  ·  personaje: sekza  ·  movimiento: sekBoomerang
-   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
-   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
-// Viento Cortante: una hoz de viento sale en curva, llega lejos y vuelve jalando a los que cruza
-CF.mover('sekBoomerang', function (f, o) {
-    startAction(f, {
-      name: 'sekBoomerang', bbClip: 'habilidad_1_viento', dur: .5, speedMul: .3, aim: true,
-      steps: [{ at: .16, fn: () => {
-        const F = fwd(f.yaw), R = rightOf(f.yaw), side = Math.random() < .5 ? 1 : -1, col = o.color, T = 1.5, tg0 = findTarget(f, 18), R0 = tg0 ? clamp(dist2d(f, tg0) + 1.5, 7, 16) : (o.range || 11), out = new Set(), back = new Set();
-        const g1 = new THREE.RingGeometry(.5, 1, 20, 1, -1.2, 2.4), g2 = new THREE.RingGeometry(.78, 1, 20, 1, -1.2, 2.4), m1 = glowMat(col, .75), m2 = glowMat('#ffffff', .95);
-        const grp = new THREE.Group(), a = new THREE.Mesh(g1, m1), b = new THREE.Mesh(g2, m2); a.rotation.x = b.rotation.x = -Math.PI / 2; grp.add(a, b); grp.scale.setScalar(1.7); scene.add(grp);
-        sfx('whoosh', f.pos); let t = 0;
-        const nd = ndt(); const tick = () => { const dt = nd();
-          t += dt; const u = Math.min(1, t / T);
-          const fw = R0 * (1 - Math.cos(TAU * u)) / 2, la = side * 2.4 * Math.sin(TAU * u);
-          grp.position.set(f.pos.x + F.x * fw + R.x * la, f.pos.y + 1.2, f.pos.z + F.z * fw + R.z * la); grp.rotation.y += .55;
-          emit(grp.position.x, grp.position.y, grp.position.z, rand(-1, 1), rand(0, 1), rand(-1, 1), col, .16, .22, 0, 0);
-          for (const g of enemiesOf(f)) {
-            if (chestOf(g).distanceTo(grp.position) > 2.0) continue;
-            if (u < .5 && !out.has(g)) { out.add(g); applyHit(f, g, { dmg: o.dmg || 4, stun: .35, kb: 3, up: 2, dir: F, color: col, hitstop: .04, shake: .15 }); }
-            else if (u >= .5 && !back.has(g)) { back.add(g); applyHit(f, g, { dmg: o.dmg || 4, stun: .5, kb: 8, up: 1, dir: new V3(f.pos.x - g.pos.x, 0, f.pos.z - g.pos.z), color: col, hitstop: .04, shake: .15 }); }
-          }
-          if (u < 1 && G.state === 'play') later(0, tick);
-          else { scene.remove(grp); g1.dispose(); g2.dispose(); m1.dispose(); m2.dispose(); }
-        };
-        tick();
-      } }],
-    });
-  });
-
-/* ===== personajes/sekza/Skills/Code/Vuelo Rasante/sekFlight.js ===== */
-/* Habilidad: Vuelo Rasante  ·  personaje: sekza  ·  movimiento: sekFlight
-   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
-   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
-// Vuelo Rasante (despierta): sale como flecha persiguiendo al rival y lanza a todos los que cruza
-CF.mover('sekFlight', function (f, o) {
-    javiSpeak(f, 'fly');
-    const tg = findTarget(f, 26), hitSet = new Set(), dir = fwd(f.yaw).clone(); let gh = 0;
-    startAction(f, {
-      name: 'sekFlight', bbClip: 'despertar_vuelo', dur: 1.4, noControl: true, armor: true, aim: true, speedMul: 0,
-      start: () => { f.vel.set(0, 7, 0); f.onGround = false; sfx('whoosh', f.pos); ghost(f, o.color, .5, .3); },
-      tick: (a, t, dt) => {
-        if (t < .2) { f.vel.x = f.vel.z = 0; f.vel.y = 7; return; }
-        if (tg && tg.alive && t < .95) dir.copy(chestOf(tg).sub(chestOf(f)).normalize());
-        const V = 27; f.vel.set(dir.x * V, dir.y * V * .8 + 1.5, dir.z * V); f.yaw = Math.atan2(dir.x, dir.z);
-        gh += dt; if (gh > .05) { gh = 0; ghost(f, o.color, .4, .25); emit(f.pos.x, f.pos.y + 1, f.pos.z, rand(-1, 1), rand(-1, 1), rand(-1, 1), o.color, .2, .3, 0, 0); }
-        for (const g of enemiesOf(f)) if (!hitSet.has(g) && chestOf(g).distanceTo(chestOf(f)) < 1.9) {
-          hitSet.add(g); applyHit(f, g, { dmg: o.dmg || 6, stun: .7, kb: 9, up: 7, dir: new V3(dir.x, 0, dir.z), color: o.color, guardBreak: true, hitstop: .06, shake: .3 });
-          impactStar(chestOf(g), o.color, 2, .22); sfx('heavy', g.pos, .6);
+/* ===== personajes/sekza/Skills/Code/Fauces del Cielo/sekFauces.js ===== */
+/* Despertar 4: Fauces del Cielo · personaje: sekza · movimiento: sekFauces
+   Levanta las garras al cielo y unas fauces gigantes salen del suelo alrededor del rival (o adelante): la mandíbula de
+   arriba baja abierta siguiéndolo y se cierra de golpe cuando Sekza baja las garras. Rompe la guardia y lo lanza.
+   Tiempos = animación a4_fauces (1.5 s): salen en .3, muerden en .9. */
+CF.mover('sekFauces', function (f, o) {
+  const yaw = aimYawFor(f), F = fwd(yaw), tg = sekPresa(f, o.range || 25, yaw, 1.4);
+  const c = tg ? tg.pos.clone() : new V3(f.pos.x + F.x * 10, f.pos.y, f.pos.z + F.z * 10);
+  c.y = groundAt(c.x, c.z, c.y + 2);
+  const T_SALE = .3, T_MUERDE = .9, RAD = o.radio || 2.6;
+  let J = null, cerro = false, presa = null;
+  startAction(f, {
+    name: 'sekFauces', bbClip: 'a4_fauces', bbStart: 0, dur: 1.5, aim: true, noControl: true, speedMul: 0, armor: true,
+    steps: [
+      { at: .1, fn: () => { try { sfx('tsb_charge', f.pos, .9); } catch (e) { } } },
+      { at: T_SALE, fn: () => {
+        J = sekFauces(o.escala || 1);
+        J.grp.position.copy(c); J.grp.rotation.y = Math.atan2(f.pos.x - c.x, f.pos.z - c.z);
+        ringAt(new V3(c.x, c.y + .08, c.z), SEK_ROJO, 3.4, .5); burst(new V3(c.x, c.y + .3, c.z), 20, '#5a2a14', 8, .1, .5, -.3);
+        try { sfx('an_debris', c, 1); } catch (e) { }
+        let t0 = G.time;
+        addFx(J.grp, 1.5 - T_SALE, (g, k) => {
+          const t = G.time - t0 + T_SALE;
+          if (!cerro && tg && tg.alive && !f.remote) { c.x += (tg.pos.x - c.x) * .06; c.z += (tg.pos.z - c.z) * .06; }   // la sigue un poco
+          g.position.x = c.x; g.position.z = c.z;
+          const sube = Math.min(1, (t - T_SALE) / .18);
+          g.position.y = c.y - 1.8 * (1 - sube) - (t > 1.25 ? (t - 1.25) * 9 : 0);
+          J.abrir(t < T_MUERDE - .04 ? Math.min(1, (t - T_SALE) / .25) : Math.max(0, 1 - (t - (T_MUERDE - .04)) / .05));
+        }, () => { J.mats.forEach(m => m.dispose()); });
+      } },
+      { at: .45, fn: () => {   // si el rival quedó dentro de las fauces, queda atrapado (forcejea mirando la mandíbula de arriba)
+        if (!f.remote && tg && tg.alive && !tg.cineLock && Math.hypot(tg.pos.x - c.x, tg.pos.z - c.z) < RAD + (tg.hitR || 0) && sekVicIni(f, tg, 'a4_fauces_victima', 1)) presa = tg;
+      } },
+      { at: T_MUERDE, fn: () => {
+        cerro = true; sekVicFin(f, presa); presa = null;
+        const p = new V3(c.x, c.y + 1.4, c.z);
+        sekImpacto(p, 1.3); sphereFlash(p, SEK_ROJO, 2.4, .2); burst(p, 30, '#ffffff', 10, .1, .5, .1); burst(p, 20, SEK_ROJO, 8, .1, .5, .2);
+        ringAt(new V3(c.x, c.y + .1, c.z), SEK_COL, 4.5, .5);
+        try { sfx('tsb_boom_epic', p, 1); sfx('m1_4', p, 1); } catch (e) { }
+        if (f.isPlayer) G.shake = Math.max(G.shake || 0, .6);
+        if (!f.remote) for (const g of enemiesOf(f)) {
+          if (!g.alive || Math.hypot(g.pos.x - c.x, g.pos.z - c.z) > RAD + (g.hitR || 0)) continue;
+          sekGolpe(f, g, { dmg: o.dmg || 13, stun: .6, kb: 6, up: 14, ragdoll: 1.3, guardBreak: true, dir: new V3(g.pos.x - f.pos.x, 0, g.pos.z - f.pos.z).normalize(), hitstop: .14, shake: .6 });
+          popText(chestOf(g), '¡CRUNCH!', SEK_ROJO, 24);
         }
-      },
-      onEnd: () => { f.vel.x *= .2; f.vel.z *= .2; },
-    });
+      } },
+    ],
+    tick: (a, t) => {
+      sekAlas(f, t, [[.3, .95, 'soar']]);
+      if (presa) { sekVicT(presa, t); sekSujetar(presa, new V3(c.x, c.y + .45, c.z), Math.atan2(f.pos.x - c.x, f.pos.z - c.z)); }
+    },
+    onEnd: () => { f.alasAnim = null; sekVicFin(f, presa); presa = null; },
   });
+});
+
+/* ===== personajes/sekza/Skills/Code/Lluvia de Plumas/sekLluvia.js ===== */
+/* Despertar 1: Lluvia de Plumas · personaje: sekza · movimiento: sekLluvia
+   Despega, se queda suspendida aleteando sobre el campo y cada aletazo suelta plumas filosas que caen del cielo sobre
+   la zona del rival (o adelante). Tiempos = animación a1_lluvia (1.5 s): arriba de .3 a 1.3. */
+CF.mover('sekLluvia', function (f, o) {
+  const yaw = aimYawFor(f), F = fwd(yaw), tg = sekPresa(f, o.range || 20, yaw, 1.3);
+  const zona = tg ? tg.pos.clone() : new V3(f.pos.x + F.x * 8, f.pos.y, f.pos.z + F.z * 8);
+  const ZR = o.radio || 5, y0 = f.pos.y, ya = new Set();
+  let siguiente = .4;
+  startAction(f, {
+    name: 'sekLluvia', bbClip: 'a1_lluvia', bbStart: 0, dur: 1.5, aim: false, noControl: true, speedMul: 0, armor: true,
+    steps: [
+      { at: .26, fn: () => { ringAt(new V3(f.pos.x, f.pos.y + .1, f.pos.z), SEK_COL, 2.6, .4); burst(f.pos.clone(), 16, SEK_PLUMA, 7, .07, .4, -.1); try { sfx('tsb_whoosh', f.pos, 1); } catch (e) { } } },
+      { at: .5, fn: () => { try { sfx('tsb_charge', f.pos, .7); } catch (e) { } ringAt(new V3(zona.x, groundAt(zona.x, zona.z, zona.y + 2) + .08, zona.z), SEK_ROJO, ZR, .9); } },
+    ],
+    tick: (a, t, dt) => {
+      sekAlas(f, t, [[.14, .3, 'flyup'], [.3, 1.3, 'flap'], [1.3, 1.45, 'flydown']]);
+      if (!f.remote) {
+        const h = t < .3 ? 0 : t < .45 ? 4.5 * Math.sin((t - .3) / .15 * Math.PI / 2) : t < 1.28 ? 4.5 + Math.sin(t * 9) * .25 : 4.5 * Math.max(0, 1 - (t - 1.28) / .1);
+        f.pos.y = y0 + h; f.vel.set(0, 0, 0); f.onGround = h <= 0;
+      }
+      if (t >= siguiente && t < 1.3) {   // cada pocos cuadros cae un puñado de plumas
+        siguiente += .06;
+        for (let i = 0; i < 2; i++) {
+          const an = rand(0, TAU), r = Math.sqrt(Math.random()) * ZR, gx = zona.x + Math.cos(an) * r, gz = zona.z + Math.sin(an) * r;
+          const p0 = new V3(gx + rand(-1, 1), groundAt(gx, gz, zona.y + 2) + 11, gz + rand(-1, 1));
+          sekPluma(f, p0, new V3(gx - p0.x, -11, gz - p0.z), { vel: 26, dur: .9, ya: i ? ya : null, hit: { dmg: o.dmg || 2.2, kb: 1, up: 0, stun: .2 },
+            alSuelo: (p) => { if (Math.random() < .3) ringAt(new V3(p.x, p.y + .05, p.z), SEK_COL, .8, .2); } });
+        }
+        if (Math.random() < .25) ya.clear();   // se puede volver a cortar a la misma víctima cada tanto
+      }
+    },
+    onEnd: () => { f.alasAnim = null; if (!f.remote) f.vel.y = Math.min(f.vel.y, 0); },
+  });
+});
+
+/* ===== personajes/sekza/Skills/Code/Mordisco Rapaz/sekMordida.js ===== */
+/* Habilidad 1: Mordisco Rapaz · personaje: sekza · movimiento: sekMordida
+   Se agacha abriendo la boca, sale disparada como una flecha y al primer rival que alcanza le cierra las fauces encima:
+   lo sacude de lado a lado y lo tira al cielo de un cabezazo. Tiempos = animación h1_mordida (1.0 s). */
+CF.mover('sekMordida', function (f, o) {
+  const F0 = fwd(aimYawFor(f));
+  let presa = null, mordio = false;
+  const T_SALE = .2, T_MUERDE = .52, T_TIRA = .82;
+
+  startAction(f, {
+    name: 'sekMordida', bbClip: 'h1_mordida', bbStart: 0, dur: 1.0, aim: true, noControl: true, speedMul: 0, armor: true,
+    steps: [
+      { at: .06, fn: () => { try { sfx('an_elec_charge', f.pos, .6); } catch (e) { } } },
+      { at: T_SALE, fn: () => { f.iframes = Math.max(f.iframes, .28); try { sfx('whoosh', f.pos, 1); } catch (e) { } ringAt(new V3(f.pos.x, f.pos.y + .1, f.pos.z), SEK_COL, 1.6, .25); } },
+      { at: T_MUERDE, fn: () => {
+        mordio = true;
+        const p = sekBocaPos(f, 1.2, 1.1);
+        try { sfx('an_hit_mid', p, 1); sfx('m1_4', p, .8); } catch (e) { }
+        if (presa && presa.alive) {
+          sekGolpe(f, presa, { dmg: o.dmg || 7, stun: .8, kb: 0, up: 0, guardBreak: true, hitstop: .1, shake: .4, dir: F0 });
+          sekImpacto(chestOf(presa), .8); popText(chestOf(presa), '¡ÑAM!', SEK_ROJO, 22);
+        } else hitArea(f, p, 1.4, { dmg: o.dmg || 7, kb: 5, up: 3, stun: .3, color: SEK_COL, set: new Set() });
+        burst(p, 10, '#ffffff', 6, .07, .3, .2);
+      } },
+      ...[.60, .68, .76].map(at => ({ at, fn: () => {
+        if (!presa || !presa.alive) return;
+        sekGolpe(f, presa, { dmg: o.dmgSacudir || 1.2, stun: .5, kb: 0, up: 0, hitstop: .03, shake: .12, noRC: true });
+        burst(chestOf(presa), 5, SEK_ROJO, 4, .05, .25, .1);
+      } })),
+      { at: T_TIRA, fn: () => {
+        sekVicFin(f, presa);
+        if (!presa || !presa.alive) return;
+        try { sfx('heavy', f.pos, .9); } catch (e) { }
+        sekGolpe(f, presa, { dmg: o.dmgTiro || 4, kb: 3, up: 17, ragdoll: 1.1, guardBreak: true, hitstop: .08, shake: .35, dir: F0 });
+        presa = null;
+      } },
+    ],
+    tick: (a, t, dt) => {
+      sekAlas(f, t, [[.16, .52, 'dive'], [.8, .95, 'flap']]);
+      sekVicT(presa, t);
+      if (t >= T_SALE && t < T_MUERDE - .02 && !presa) {
+        if (!f.remote) { f.vel.x = F0.x * (o.vel || 26); f.vel.z = F0.z * (o.vel || 26); }
+        if (Math.random() < .9) emit(f.pos.x + rand(-.3, .3), f.pos.y + rand(.5, 1.6), f.pos.z + rand(-.3, .3), -F0.x * 2, rand(0, .5), -F0.z * 2, Math.random() < .4 ? SEK_PLUMA : SEK_COL, rand(.06, .1), .3, 0, 1);
+        if (!f.remote) {   // el primero que queda delante de la boca es la presa
+          const p = sekBocaPos(f, 1.1, 0);
+          for (const g of enemiesOf(f)) if (g.alive && !g.isBoss && Math.hypot(g.pos.x - p.x, g.pos.z - p.z) < 1.5 + (g.hitR || 0)) { presa = g; break; }
+          if (presa) { f.vel.x = f.vel.z = 0; f.yaw = yawTo(f, presa); sekVicIni(f, presa, 'h1_mordida_victima', 1.2); }
+        }
+      } else if (t >= T_MUERDE - .02 && !f.remote) { f.vel.x *= .6; f.vel.z *= .6; }
+      if (presa && t < T_TIRA && !f.remote) {
+        const k = t > .56 && t < .8 ? Math.sin((t - .56) * 26) * .45 : 0;   // sacudida de lado a lado
+        const R = rightOf(f.yaw), p = sekBocaPos(f, 1.25, mordio ? .3 : 0);
+        p.x += R.x * k; p.z += R.z * k;
+        sekSujetar(presa, p, f.yaw + Math.PI);
+      }
+    },
+    onEnd: () => { f.alasAnim = null; sekVicFin(f, presa); presa = null; },
+  });
+});
+
+/* ===== personajes/sekza/Skills/Code/Picada de Halcón/sekPicada.js ===== */
+/* Habilidad 2: Picada de Halcón · personaje: sekza · movimiento: sekPicada
+   Marca el piso donde está el rival (o adelante), despega de un aletazo, sube encogida y cae en picada de cabeza:
+   el impacto rompe la guardia y lanza a todos por el aire. Tiempos = animación h2_picada (1.3 s). */
+CF.mover('sekPicada', function (f, o) {
+  const yaw = aimYawFor(f), F = fwd(yaw), R = o.r || 3.2;
+  const tg = sekPresa(f, o.range || 18, yaw, 1.2);
+  const ini = f.pos.clone();
+  const dst = tg ? tg.pos.clone() : new V3(f.pos.x + F.x * 9, f.pos.y, f.pos.z + F.z * 9);
+  dst.y = groundAt(dst.x, dst.z, dst.y + 2);
+  const T_DESPEGA = .22, T_CAE = .88;
+  let marca = null;
+
+  startAction(f, {
+    name: 'sekPicada', bbClip: 'h2_picada', bbStart: 0, dur: 1.3, aim: false, noControl: true, speedMul: 0, armor: true,
+    steps: [
+      { at: .04, fn: () => {
+        // marca en el piso: un anillo que se cierra
+        const mat = new THREE.MeshBasicMaterial({ color: SEK_ROJO, transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
+        marca = new THREE.Mesh(new THREE.RingGeometry(R * .9, R, 40), mat); marca.rotation.x = -Math.PI / 2; marca.position.set(dst.x, dst.y + .06, dst.z);
+        addFx(marca, T_CAE, (m, k) => { m.scale.setScalar(1.4 - k * .4); mat.opacity = .35 + .45 * Math.abs(Math.sin(k * 18)); }, () => { marca.geometry.dispose(); mat.dispose(); });
+      } },
+      { at: T_DESPEGA, fn: () => { ringAt(new V3(ini.x, ini.y + .1, ini.z), SEK_COL, 2.4, .4); burst(new V3(ini.x, ini.y + .3, ini.z), 14, SEK_PLUMA, 7, .07, .4, -.1); try { sfx('tsb_whoosh', f.pos, 1); } catch (e) { } } },
+      { at: .6, fn: () => { try { sfx('whoosh', f.pos, 1.1); } catch (e) { } } },
+      { at: T_CAE, fn: () => {
+        const c = new V3(dst.x, dst.y + .2, dst.z);
+        ringAt(c, SEK_COL, R * 1.3, .5); ringAt(c, '#ffffff', R, .35); sphereFlash(new V3(c.x, c.y + .6, c.z), SEK_COL, R * .7, .22);
+        burst(c, 26, SEK_COL, 10, .12, .5, -.2); burst(c, 12, SEK_PLUMA, 8, .08, .5, -.1); sekImpacto(new V3(c.x, c.y + 1, c.z), 1.1);
+        try { sfx('tsb_boom_epic', c, .9); sfx('boom', c, .7); } catch (e) { }
+        if (f.isPlayer) G.shake = Math.max(G.shake || 0, .55);
+        if (!f.remote) hitArea(f, new V3(c.x, c.y + .8, c.z), R, { dmg: o.dmg || 9, kb: 9, up: 12, ragdoll: 1, guardBreak: true, color: SEK_COL, hitstop: .1, shake: .5, set: new Set() });
+      } },
+    ],
+    onEnd: () => { f.alasAnim = null; },
+    tick: (a, t, dt) => {
+      sekAlas(f, t, [[.1, .55, 'flyup'], [.55, .9, 'dive'], [.9, 1.15, 'flap']]);
+      if (f.remote || t < T_DESPEGA || t > T_CAE) return;
+      // vuelo: sube hasta 7 m y cae en picada (acelerando) sobre la marca
+      const u = (t - T_DESPEGA) / (T_CAE - T_DESPEGA), sube = .55;
+      const h = u < sube ? 7 * Math.sin(u / sube * Math.PI / 2) : 7 * (1 - Math.pow((u - sube) / (1 - sube), 2));
+      const k = u < sube ? u * .35 / sube : .35 + .65 * Math.pow((u - sube) / (1 - sube), 1.6);
+      f.pos.set(ini.x + (dst.x - ini.x) * k, ini.y + (dst.y - ini.y) * k + h, ini.z + (dst.z - ini.z) * k);
+      f.vel.set(0, 0, 0); f.onGround = false;
+      f.yaw = Math.atan2(dst.x - ini.x, dst.z - ini.z) || f.yaw;
+      if (u > sube && Math.random() < .9) emit(f.pos.x, f.pos.y + 1, f.pos.z, rand(-.5, .5), 3, rand(-.5, .5), Math.random() < .5 ? SEK_PLUMA : SEK_COL, rand(.07, .12), .3, 0, 1);
+    },
+  });
+});
+
+/* ===== personajes/sekza/Skills/Code/Plumas Filosas/sekPlumas.js ===== */
+/* Habilidad 3: Plumas Filosas · personaje: sekza · movimiento: sekPlumas
+   Levanta las alas y de un aletazo dispara un abanico de plumas filosas que persiguen al rival más cercano del frente.
+   Tiempos = animación h3_plumas (0.72 s): las plumas salen en .32. */
+CF.mover('sekPlumas', function (f, o) {
+  startAction(f, {
+    name: 'sekPlumas', bbClip: 'h3_plumas', bbStart: 0, dur: .72, aim: true, noControl: true, speedMul: .25,
+    tick: (a, t) => sekAlas(f, t, [[0, .66, 'flap']]),
+    onEnd: () => { f.alasAnim = null; },
+    steps: [
+      { at: .12, fn: () => { try { sfx('whoosh', f.pos, .7); } catch (e) { } } },
+      { at: .32, fn: () => {
+        const yaw = aimYawFor(f), tg = sekPresa(f, o.range || 16, yaw, .9), n = o.n || 7, ya = new Set();
+        const o0 = new V3(f.pos.x, f.pos.y + 1.4, f.pos.z);
+        for (let i = 0; i < n; i++) {
+          const a = yaw + (i / (n - 1) - .5) * (o.abanico || 1.1), d = new V3(Math.sin(a), rand(-.02, .08), Math.cos(a));
+          sekPluma(f, o0.clone().addScaledVector(d, .6), d, { tg, homing: tg ? 3.5 : 0, vel: 22, dur: 1.1, ya: i % 2 ? ya : null, hit: { dmg: o.dmg || 2.4, kb: 2.5, up: 1.5, stun: .15 } });
+        }
+        burst(o0, 16, SEK_PLUMA, 7, .07, .35, .1); ringAt(new V3(f.pos.x, f.pos.y + 1.2, f.pos.z), SEK_COL, 1.8, .25);
+        try { sfx('swing', f.pos, 1); sfx('slide', f.pos, .5); } catch (e) { }
+      } },
+    ],
+  });
+});
+
+/* ===== personajes/sekza/Skills/Code/Rugido del Cielo/sekRugido.js ===== */
+/* Habilidad 4: Rugido del Cielo · personaje: sekza · movimiento: sekRugido
+   Toma aire echándose atrás y ruge con la boca abierta al máximo: tres ondas de sonido salen en cono, aturden a los de
+   enfrente y la última los empuja lejos. Rompe la guardia. Tiempos = animación h4_rugido (1.25 s): ondas en .4 / .62 / .84. */
+CF.mover('sekRugido', function (f, o) {
+  const largo = o.range || 8, cono = o.cono || .62, aturdidos = [];
+  const soltar = () => { for (const g of aturdidos) sekVicFin(f, g); aturdidos.length = 0; };
+  const pulso = (fuerte) => {
+    const yaw = f.yaw, p = new V3(f.pos.x, f.pos.y + 1.75, f.pos.z), F = fwd(yaw);
+    sekOnda(p.clone().addScaledVector(F, .6), yaw, fuerte ? '#ffffff' : SEK_CIELO, 16, .5);
+    for (let i = 0; i < 10; i++) emit(p.x + F.x, p.y + rand(-.3, .3), p.z + F.z, F.x * rand(8, 14) + rand(-2, 2), rand(-1, 2), F.z * rand(8, 14) + rand(-2, 2), Math.random() < .5 ? SEK_CIELO : '#ffffff', rand(.06, .12), .4, 0, 1);
+    try { sfx(fuerte ? 'tsb_boom_epic' : 'an_zap', f.pos, fuerte ? .7 : .6); } catch (e) { }
+    if (f.isPlayer) G.shake = Math.max(G.shake || 0, fuerte ? .45 : .2);
+    if (fuerte) soltar();
+    if (f.remote) return;
+    for (const g of enemiesOf(f)) {
+      if (!g.alive) continue;
+      const dx = g.pos.x - f.pos.x, dz = g.pos.z - f.pos.z, d = Math.hypot(dx, dz);
+      if (d > largo + (g.hitR || 0)) continue;
+      const da = Math.atan2(Math.sin(Math.atan2(dx, dz) - yaw), Math.cos(Math.atan2(dx, dz) - yaw));
+      if (Math.abs(da) > cono && d > 1.2) continue;
+      const dir = new V3(dx, 0, dz).normalize();
+      if (fuerte) sekGolpe(f, g, { dmg: o.dmg || 4, kb: 16, up: 6, ragdoll: .8, guardBreak: true, dir, hitstop: .08, shake: .35 });
+      else {
+        sekGolpe(f, g, { dmg: o.dmgPulso || 1.5, stun: .55, kb: 2, up: 0, guardBreak: true, dir, hitstop: .03, shake: .12, noRC: true });
+        if (!aturdidos.includes(g) && !g.cineLock && sekVicIni(f, g, 'h4_rugido_victima', .7)) { aturdidos.push(g); g.yaw = Math.atan2(-dx, -dz); }   // se tapa los oídos
+      }
+    }
+  };
+  startAction(f, {
+    name: 'sekRugido', bbClip: 'h4_rugido', bbStart: 0, dur: 1.25, aim: true, noControl: true, speedMul: 0, armor: true,
+    steps: [
+      { at: .1, fn: () => { try { sfx('tsb_charge', f.pos, .6); } catch (e) { } } },
+      { at: .40, fn: () => pulso(false) },
+      { at: .62, fn: () => pulso(false) },
+      { at: .84, fn: () => pulso(true) },
+    ],
+    onEnd: () => { f.alasAnim = null; soltar(); },
+    tick: (a, t) => {
+      sekAlas(f, t, [[.34, 1.05, 'soar']]);
+      for (const g of aturdidos) sekVicT(g, t);
+      if (t > .4 && t < 1.0 && Math.random() < .5) { const p = sekBocaPos(f, .7, 1.75); emit(p.x, p.y, p.z, rand(-.5, .5), rand(0, .8), rand(-.5, .5), SEK_ROJO, rand(.05, .08), .25, 0, 1); }
+    },
+  });
+});
 
 /* ===== personajes/sekza/Skills/Code/Vuelo Sin Retorno/sekAbduct.js ===== */
 /* Habilidad: Vuelo Sin Retorno  ·  personaje: sekza  ·  movimiento: sekAbduct   (habilidad 3 del despertar)
@@ -12159,31 +12418,6 @@ CF.coreografia('gatoTrick', function () {
       { t: 2.6, fx: 'ring', at: 'ground', r: 3, big: 1 },
     ],
     shots: [[0, 'hero', { s: -1, fov: 50 }], [.55, 'faceA', { fov: 38 }], [.95, 'lowV', { fov: 54 }], [1.45, 'orbit', { r: 4.2, h: 1.5, spd: -2.2, fov: 50 }], [2.0, 'faceV', { fov: 38 }], [2.28, 'up', { fov: 56 }], [2.5, 'wide'], [2.8, 'faceA', { s: -1, fov: 36 }], [3.2, 'hero']],
-  };
-});
-
-/* ===== personajes/sekza/Skills/Animation/Cacería/sekHunt.coreografia.js ===== */
-/* Coreografía (cinemática) · personaje: sekza · habilidad: Cacería · id: sekHunt
-   Línea de tiempo de la escena: att = pose del atacante, vic = pose de la víctima, ev = eventos (golpes, efectos), shots = cámara.
-   Puedes usar cualquier función del juego (applyHit, sfx, ...) dentro de los eventos. */
-// Cacería: lo atrapa con las garras, lo sube hasta las nubes y lo suelta en picada contra el piso
-CF.coreografia('sekHunt', function () {
-  return {
-    dur: 3.4,
-    att: [[.1, 'aCollar'], [.5, 'castUp'], [.9, 'aCollar'], [1.7, 'aCollar'], [2.0, 'fall'], [2.5, 'land'], [3.2, 'ninja']],
-    vic: [[.1, 'vLifted'], [.9, 'vDangle'], [1.7, 'vDangle'], [2.0, 'vBack'], [2.45, 'downB']],
-    apos: [[0, 0, 0, 0, 0], [.45, 0, 0, .2, 0], [1.1, 0, 8.4, .3, 0], [1.7, 0, 9.4, .3, 0], [2.3, 0, 0, .2, 0, 'i']],
-    vpos: [[0, 0, 0, 1.1, 0], [.45, 0, .8, 1.1, 0], [1.1, 0, 8.3, 1.2, 0], [1.7, 0, 9.1, 1.25, 0], [2.3, 0, .2, 1.5, 0, 'i']],
-    ev: [
-      { t: .1, text: '¡A CAZAR!', who: 'att' },
-      { t: .5, hit: 2, fx: 'impact' },
-      { t: .6, fx: 'ring', at: 'att', r: 4, face: 1 },
-      { t: 1.0, fx: 'magic', at: 'att' },
-      { t: 1.7, text: '¡ADIÓS!', who: 'att' },
-      { t: 2.28, rel: { dmg: 14, kb: 6, up: 0, rag: 1.8 }, fx: 'boom', at: 'ground', r: 3.4, big: 1, slow: .25 },
-      { t: 2.3, fx: 'crack', at: 'ground' },
-    ],
-    shots: [[0, 'two'], [.45, 'lowA'], [1.0, 'up'], [1.5, 'orbit', { r: 5, spd: 2, h: 1 }], [2.0, 'top'], [2.3, 'ground'], [2.8, 'hero']],
   };
 });
 

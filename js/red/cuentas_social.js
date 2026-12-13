@@ -659,8 +659,8 @@ async function socialLoad(){
 }
 function socialReset(){SOC.epoch++;for(const off of SOC.off)off();SOC.off=[];for(const off of SOC.watched.values())off();SOC.watched.clear();SOC.checking.clear();SOC.verified.clear();SOC.roles.clear();SOC.profiles.clear();SOC.links.clear();SOC.ready=false;SOC.owner=false;D.OWNER_AUTHED=false;SOC.uid='';SOC.profileKey='';SOC.sessionAt=0;SOC.sending=false;SOC.sendAt=0;if(SOC.chatOff)SOC.chatOff();SOC.chatOff=null;SOC.thread=null;SOC.messages=[];}
 async function socialAuthChanged(){
-  socialReset();const u=ACCT.user,epoch=SOC.epoch;if(!u){syncOwnerBeta();socialRender();return;}
-  SOC.uid=u.uid;SOC.owner=!!(u.emailVerified&&u.email&&ACCT.ownerH.includes(await acctSha(u.email)));if(epoch!==SOC.epoch)return;D.OWNER_AUTHED=SOC.owner;syncOwnerBeta();
+  socialReset();miRolAviso();const u=ACCT.user,epoch=SOC.epoch;if(!u){syncOwnerBeta();socialRender();return;}
+  SOC.uid=u.uid;SOC.owner=!!(u.emailVerified&&u.email&&ACCT.ownerH.includes(await acctSha(u.email)));if(epoch!==SOC.epoch)return;D.OWNER_AUTHED=SOC.owner;syncOwnerBeta();miRolAviso();
   try{await socialLoad();if(epoch!==SOC.epoch)return;
     socialWatchRole(u.uid);
     if(!u.emailVerified){SOC.error='Verificá tu correo para usar amigos y mensajes.';netShareProfile();socialRender();return;}
@@ -706,9 +706,11 @@ async function socialPublishSession(){
   if(SOC.sessionAt&&SOC.sessionPeer===peer&&Date.now()-SOC.sessionAt<90000)return;
   try{await SOC.db.collection('cf_sessions').doc(peer).set({uid:ACCT.user.uid,expires:firebase.firestore.Timestamp.fromMillis(Date.now()+240000)});SOC.sessionAt=Date.now();SOC.sessionPeer=peer;}catch(e){socialError(e);}
 }
+// el rol propio (Calsito) se avisa al resto del juego: personajes en desarrollo y el cartel del rango (js/ui/rango_especial.js)
+function miRolAviso(){const r=SOC.owner?'owner':(SOC.uid&&SOC.roles.get(SOC.uid))||'';if(window.CF_MI_ROL===r)return;window.CF_MI_ROL=r;try{window.dispatchEvent(new CustomEvent('cf-mi-rol',{detail:r}));}catch(e){}}
 function socialWatchRole(uid){
   if(!SOC.db||!validAccountId(uid)||SOC.watched.has(uid))return;
-  const epoch=SOC.epoch,off=SOC.db.collection('cf_roles').doc(uid).onSnapshot(s=>{if(epoch!==SOC.epoch)return;const r=s.exists?s.data().role:'';SOC.roles.set(uid,['owner','calsito'].includes(r)?r:'');ROOM_UI.signature='';socialRefreshVisible();if(uid===SOC.uid)acctPaint();},()=>{});
+  const epoch=SOC.epoch,off=SOC.db.collection('cf_roles').doc(uid).onSnapshot(s=>{if(epoch!==SOC.epoch)return;const r=s.exists?s.data().role:'';SOC.roles.set(uid,['owner','calsito'].includes(r)?r:'');ROOM_UI.signature='';socialRefreshVisible();if(uid===SOC.uid){acctPaint();miRolAviso();}},()=>{});
   const profileOff=SOC.db.collection('cf_profiles').doc(uid).onSnapshot(s=>{if(epoch!==SOC.epoch)return;const p=s.exists?cleanPublicProfile(s.data()):null;if(p){SOC.profiles.set(uid,p);ROOM_UI.signature='';socialRefreshVisible();}},()=>{});SOC.watched.set(uid,()=>{off();profileOff();});
 }
 async function socialCheckEntry(e){
