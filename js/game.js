@@ -1437,7 +1437,7 @@ function jlGlitchSkinCanvas(onReady) {
 }
 if (window.CF_JL_GLITCH && CF_JL_GLITCH.skin) jlGlitchSkinCanvas();
 function setJesulutoGlitchModel(f, on) {
-  if (!f || !f.ch || f.ch.id !== 'jesuluto' || !f.model) return;
+  if (!f || !f.ch || f.ch.id !== 'jesuluto' || !f.model || f.skinModelo) return;
   const want = !!(on && window.CF_JL_GLITCH && CF_JL_GLITCH.clips);
   if (!!f.model.jlGlitch === want) return;
   const faceC = copyCanvas(want ? jlGlitchSkinCanvas() : f.skin);
@@ -2716,27 +2716,50 @@ const DUMMY_CH = {
 };
 const STAT_NAMES = ['VIDA', 'DAÑO', 'VELOCIDAD', 'ALCANCE', 'DIFICULTAD'];
 const SKIN_CACHE = {};
-const charSkin = id => SKIN_CACHE[id] || (SKIN_CACHE[id] = CHARS[id].skinCanvas || makeSkinCanvas(CHARS[id].skin));
+// La skin de cada peleador se carga de personajes/<id>/skin.png. Antes, si la imagen fallaba una sola vez (corte de red,
+// "ERR_CACHE_READ_FAILURE" del navegador) o se pedía antes de llegar, quedaba GUARDADA la skin de relleno (camiseta azul)
+// para siempre. Ahora: reintenta, no guarda el relleno, y cuando llega la buena refresca el menú y a los luchadores.
+const SKIN_FALLBACK = {};
+const charSkin = id => SKIN_CACHE[id] || (CHARS[id].skinCanvas ? (SKIN_CACHE[id] = CHARS[id].skinCanvas) : (SKIN_FALLBACK[id] || (SKIN_FALLBACK[id] = makeSkinCanvas(CHARS[id].skin))));
+function skinLlego(id) {
+  SKIN_CACHE[id] = CHARS[id].skinCanvas;
+  if (!SKIN_FALLBACK[id] && !(G.fighters || []).some(f => f && f._skinRelleno)) return;   // nadie alcanzó a usar el relleno
+  try { if (typeof renderRoster === 'function' && $('roster')) renderRoster(); } catch (e) { }
+  try { if (G.state === 'menu' && G.charId === id && typeof showSelect === 'function') showSelect(id, true); } catch (e) { }
+  // luchadores ya armados con el relleno: se pinta la skin buena encima de su textura
+  for (const f of G.fighters || []) {
+    if (!f || !f._skinRelleno || f.ch !== CHARS[id] || !f.model || !f.model.tex) continue;
+    try { const img = f.model.tex.image, g = img.getContext('2d'); g.clearRect(0, 0, img.width, img.height); g.drawImage(CHARS[id].skinCanvas, 0, 0, img.width, img.height); f.skin = CHARS[id].skinCanvas; f._skinRelleno = false; f.model.tex.needsUpdate = true; } catch (e) { }
+  }
+}
+function cargarSkinPeleador(id, intento = 0) {
+  return new Promise(res => {
+    const img = new Image();
+    img.onload = () => {
+      const c = normalizeSkin(img);
+      if (c) { CHARS[id].skinCanvas = c; CHARS[id].slim = detectSlim(c); skinLlego(id); }
+      res(true);
+    };
+    img.onerror = () => {
+      if (intento >= 5) { console.warn('skin sin cargar:', id); return res(false); }
+      // reintento con otra dirección (salta el caché roto del navegador), cada vez esperando un poco más
+      setTimeout(() => cargarSkinPeleador(id, intento + 1).then(res), 300 * (intento + 1));
+    };
+    img.src = CHARS[id].skinData + (intento ? (CHARS[id].skinData.includes('?') ? '&' : '?') + 'r=' + Date.now() : '');
+  });
+}
 function loadCharSkins() {
   const ids = Object.keys(CHARS).filter(id => CHARS[id].skinData);
   let loaded = 0;
   LOADER.setProgress(30, 'Cargando skins de peleadores...');
-  return Promise.all(ids.map(id => new Promise(res => {
-    const img = new Image();
-    img.onload = () => {
-      const c = normalizeSkin(img);
-      if (c) { CHARS[id].skinCanvas = c; CHARS[id].slim = detectSlim(c); }
+  return Promise.all(ids.map(id => {
+    // la pantalla de carga no espera más de 6 s por skin: si sigue fallando, la skin llega después y se refresca sola
+    const p = cargarSkinPeleador(id);
+    return Promise.race([p, new Promise(r => setTimeout(r, 6000))]).then(() => {
       loaded++;
       LOADER.setProgress(30 + (loaded / Math.max(1, ids.length)) * 12, 'Cargando peleador ' + loaded + '/' + ids.length + '...');
-      res();
-    };
-    img.onerror = () => {
-      loaded++;
-      LOADER.setProgress(30 + (loaded / Math.max(1, ids.length)) * 12, 'Cargando peleador ' + loaded + '/' + ids.length + '...');
-      res();
-    };
-    img.src = CHARS[id].skinData;
-  })));
+    });
+  }));
 }
 const LVL_NAMES = ['', 'Novato', 'Novato', 'Aprendiz', 'Aprendiz', 'Peleador', 'Peleador', 'Veterano', 'Veterano', 'Maestro', 'Leyenda'];
 function aiParams(l) {
@@ -2750,7 +2773,7 @@ const G = {
   state: 'menu', matchGen: 0, fighters: [], player: null, time: 0, hitstop: 0, slowT: 0, shake: 0, fovKick: 0, camSens: 1, autoRun: true, lockTarget: null,
   combo: 0, comboT: 0, comboDmg: 0, lastHitDmg: 0, paused: false, over: false, goal: 10, bots: 5, baseLvl: 5, botLvl: 5, auto: true, balT: 12, winPK: 0, winPD: 0,
   mp: false, mode: 'bots',
-  charId: 'javi', customSkin: null, customSlim: false, pname: 'Jugador', cine: null, linesI: 0,
+  charId: 'javi', customSkin: null, customSlim: false, skinModelo: (() => { try { return localStorage.getItem('bsb_skin_modelo') || null; } catch (e) { return null; } })(), pname: 'Jugador', cine: null, linesI: 0,
 };
 function recordPlayerComboHit(dmg) {
   const d = Math.max(1, Math.round(dmg));
@@ -2764,9 +2787,10 @@ class Fighter {
     this.name = o.name; this.ch = o.ch || CHARS[o.char]; this.isPlayer = !!o.isPlayer; this.seed = rand(0, 10);
     this.remote = !!o.remote; this.peer = o.peer || null;
     const skin = o.skin || this.ch.skinCanvas || makeSkinCanvas(Object.assign({}, this.ch.skin, o.skinOv || {}));
-    this.skin = skin; this.customSkin = !!o.skin; this.customSlim = o.skin ? !!o.slim : !!this.ch.slim;
+    this.skin = skin; this._skinRelleno = !o.skin && !this.ch.skinCanvas; this.customSkin = !!o.skin; this.customSlim = o.skin ? !!o.slim : !!this.ch.slim;
     const faceC = copyCanvas(skin);
-    this.model = buildFighterModel(this.ch, faceC, this.customSkin, this.customSlim, scene);
+    this.skinModelo = o.skinModelo && window.CF_SKINS_MODELO && CF_SKINS_MODELO[o.skinModelo] ? o.skinModelo : null;   // skin del juego con modelo (Ali...)
+    this.model = buildFighterModel(this.ch, faceC, this.customSkin, this.customSlim, scene, this.skinModelo ? { skinModelo: this.skinModelo } : null);
     if (!this.model.jlRig) setupFace(this, faceC, !o.skin);
     this.anim = new Animator(this.model);
     if (WEAPONS[this.ch.weapon]) { this.spear = WEAPONS[this.ch.weapon](); this.model.mats.push(this.spear.material); }
@@ -8003,7 +8027,7 @@ async function startMatch() {
   G.bots = +$('nbots').value; G.goal = +$('goalsel').value;
   G.baseLvl = +$('lvl').value; G.botLvl = G.baseLvl; G.auto = $('auto').checked; G.balT = 12; G.winPK = 0; G.winPD = 0;
   G.pname = ($('pname-in').value || 'Jugador').trim().slice(0, 16) || 'Jugador';
-  const p = new Fighter({ name: G.pname, char: G.charId, isPlayer: true, skin: G.customSkin || null, slim: G.customSkin ? G.customSlim : false });
+  const p = new Fighter({ name: G.pname, char: G.charId, isPlayer: true, skin: G.customSkin || null, slim: G.customSkin ? G.customSlim : false, skinModelo: G.skinModelo || null });
   p.kills = SESSION_STATS.kills || 0;
   p.deaths = SESSION_STATS.deaths || 0;
   G.fighters.push(p); G.player = p; respawn(p);
@@ -10247,7 +10271,7 @@ function netSendPlay() {
 }
 function presenceOf(f, ch) {
   return {
-    v: 1, gv: GAME_VERSION, em: f.isPlayer && f.action && f.action.isEmote ? f.action.emote : undefined, mp: MAPCUR.id, tr: CF_A.MAPAS && CF_A.MAPAS.inTunnel() ? 1 : 0, cos: f.isPlayer && window.CF_COS ? CF_COS.equippedIds() : undefined, ts: Math.round(performance.now()), st: 'play', nm: f.name, ch, uid: f.isPlayer && ACCT.user?.uid ? ACCT.user.uid : undefined, x: r2(f.pos.x), y: r2(f.pos.y), z: r2(f.pos.z), yw: r2(f.yaw), ry: r2(wrapA(f.model.root.rotation.y)),
+    v: 1, gv: GAME_VERSION, em: f.isPlayer && f.action && f.action.isEmote ? f.action.emote : undefined, mp: MAPCUR.id, tr: CF_A.MAPAS && CF_A.MAPAS.inTunnel() ? 1 : 0, cos: f.isPlayer && window.CF_COS ? CF_COS.equippedIds() : undefined, sm: f.isPlayer && f.skinModelo ? f.skinModelo : undefined, ts: Math.round(performance.now()), st: 'play', nm: f.name, ch, uid: f.isPlayer && ACCT.user?.uid ? ACCT.user.uid : undefined, x: r2(f.pos.x), y: r2(f.pos.y), z: r2(f.pos.z), yw: r2(f.yaw), ry: r2(wrapA(f.model.root.rotation.y)),
     j: JOINTS.map(k => r2(f.anim.x[k])), hp: Math.max(0, Math.round(f.hp)), mh: f.maxHp, al: f.alive ? 1 : 0, aw: f.awak > 0 ? 1 : 0,
     dx: f.isPlayer && NET.destOut ? NET.destOut.filter(e => G.time - e.t < 2.5) : undefined, vc: characterVoicePresence(f), jf: spearReceiptList(f), sd: serializeLostSpear(f), sr: f.spearRecoveryUntil>G.time ? f.spearRecovery : null,
     wxSafe: f.iframes>0||!!f.cineLock||!!f.choreTrack?1:0, ab: f.abyss ? 1 : 0, og: f.onGround ? 1 : 0, b6: f.anim.bbR6 ? 1 : 0, rft:r2(f.rFlightT||0), sp: f.spearOut ? 1 : 0, sv: f.spearThrown ? 0 : 1, tw: r2(f.twA || 0), rg: f.ragdoll > 0 ? 1 : 0, bl: f.blocking ? 1 : 0, pg: f.isPlayer && NET.named ? (NET.named.isHost ? 1 : Math.round(+NET.named.ping || 0)) : undefined,
@@ -10494,10 +10518,11 @@ function netTick(dt) {
     if (pr.st !== 'play' || !chDef || typeof pr.x !== 'number') continue;
     seen.add(pe.peer);
     let px = NET.proxies.get(pe.peer);
-    if (px && px.ch !== chDef) { removeProxy(pe.peer); px = null; }
+    const smR = typeof pr.sm === 'string' && window.CF_SKINS_MODELO && CF_SKINS_MODELO[pr.sm] ? pr.sm : null;   // skin del juego que lleva el otro jugador
+    if (px && (px.ch !== chDef || (px.skinModelo || null) !== smR)) { removeProxy(pe.peer); px = null; }
     if (!px) {
       const sk = NET.skins[pe.peer];
-      px = new Fighter({ name: String(pr.nm || 'Amigo').slice(0, 16), ch: chDef, remote: true, peer: pe.peer, skin: sk ? sk.c : null, slim: sk ? sk.slim : false });
+      px = new Fighter({ name: String(pr.nm || 'Amigo').slice(0, 16), ch: chDef, remote: true, peer: pe.peer, skin: sk ? sk.c : null, slim: sk ? sk.slim : false, skinModelo: smR });
       px.pos.set(+pr.x || 0, +pr.y || 0, +pr.z || 0); NET.proxies.set(pe.peer, px); G.fighters.push(px);
       NET.lastHit[pe.peer] = Math.max(0, ...(Array.isArray(pr.hits) ? pr.hits.map(h => +h.s || 0) : [0]));
       NET.lastAct[pe.peer] = pr.act ? pr.act.s : 0;
@@ -11057,6 +11082,52 @@ addEventListener('hashchange', () => {
   if (NET.room) joinRoom();
 });
 $('skinbtn').addEventListener('click', () => $('skinfile').click());
+// ---- SKINS DEL JUEGO (con modelo, estilo Fortnite): js/graficos/skins_modelo.js, hechas con tools/skin_modelo.py
+const SKM_FOTO = {};
+function skmFoto(id, cb) {   // retrato 3D de la skin (se saca una vez con un renderer aparte)
+  if (SKM_FOTO[id]) return cb(SKM_FOTO[id]);
+  const sc = new THREE.Scene(), m = buildFighterModel(CHARS.javi, copyCanvas(charSkin('javi')), false, false, sc, { skinModelo: id });
+  let vueltas = 0;
+  const sacar = () => {   // espera a que llegue la textura de la skin (si no, sale una silueta)
+    if (!(m.skmTex && m.skmTex.userData.ok) && ++vueltas < 60) return setTimeout(sacar, 150);
+    try {
+      const rr = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); rr.setSize(240, 300, false); rr.setClearColor(0, 0);
+      sc.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.6)); const dl = new THREE.DirectionalLight(0xffffff, 1.4); dl.position.set(2, 3, 4); sc.add(dl);
+      m.root.rotation.y = .45; m.root.updateMatrixWorld(true);
+      const cam = new THREE.PerspectiveCamera(24, 240 / 300, .1, 30); cam.position.set(0, 1.05, 6.6); cam.lookAt(0, .98, 0);
+      rr.render(sc, cam); SKM_FOTO[id] = rr.domElement.toDataURL('image/png');
+      rr.dispose(); try { rr.forceContextLoss(); } catch (e) { }
+    } catch (e) { SKM_FOTO[id] = ''; }
+    try { disposeModel(m); } catch (e) { }
+    cb(SKM_FOTO[id]);
+  };
+  sacar();
+}
+function setSkinModelo(id) {
+  G.skinModelo = id && window.CF_SKINS_MODELO && CF_SKINS_MODELO[id] ? id : null;
+  try { if (G.skinModelo) localStorage.setItem('bsb_skin_modelo', G.skinModelo); else localStorage.removeItem('bsb_skin_modelo'); } catch (e) { }
+  renderSkinsJuego();
+  try { showSelect(G.charId, true); } catch (e) { }
+  const msg = $('skm-msg'); if (msg) msg.textContent = G.skinModelo ? `Skin «${CF_SKINS_MODELO[G.skinModelo].n}» puesta: la usás con cualquier peleador.` : 'Volviste al aspecto normal del peleador.';
+}
+function renderSkinsJuego() {
+  const grid = $('skm-grid'); if (!grid) return;
+  const L = window.CF_SKINS_MODELO || {};
+  grid.innerHTML = '';
+  const tile = (id, nombre) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'skm-it' + ((G.skinModelo || null) === id ? ' on' : ''); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String((G.skinModelo || null) === id));
+    const fig = document.createElement('div'); fig.className = 'skm-fig';
+    if (id) skmFoto(id, url => { if (url) fig.style.backgroundImage = `url(${url})`; }); else fig.textContent = '—';
+    const n = document.createElement('b'); n.textContent = nombre;
+    const t = document.createElement('small'); t.textContent = id ? 'SKIN DEL JUEGO' : 'ASPECTO DEL PELEADOR';
+    b.append(fig, n, t); b.onclick = () => { sfx('select'); setSkinModelo(id); };
+    grid.appendChild(b);
+  };
+  tile(null, 'Normal');
+  for (const [id, D] of Object.entries(L)) tile(id, D.n);
+  const bd = $('skm-badge'); if (bd) bd.textContent = G.skinModelo ? (L[G.skinModelo] ? L[G.skinModelo].n.toUpperCase() : '') : Object.keys(L).length + ' ORIGINALES';
+}
+setTimeout(renderSkinsJuego, 0);
 $('skinreset').addEventListener('click', () => { setCustomSkin(null, 'Skin quitada. Se usa la del peleador.'); try { localStorage.removeItem('bsb_skin'); localStorage.removeItem('bsb_mc'); } catch (e) { } G.mcName = ''; mcPintarRecientes(); });
 
 // ================= Skin por usuario de Minecraft (NameMC) =================
@@ -11445,7 +11516,7 @@ function titleGrade(on) {
 function titleBuild() {
   if (TITLE.fig) { scene.remove(TITLE.fig.model.root); disposeModel(TITLE.fig.model); TITLE.fig = null; }
   const id = G.charId, ch = CHARS[id], skin = G.customSkin || charSkin(id), faceC = copyCanvas(skin);
-  const model = buildFighterModel(ch, faceC, !!G.customSkin, G.customSkin ? G.customSlim : !!ch.slim, scene);
+  const model = buildFighterModel(ch, faceC, !!G.customSkin, G.customSkin ? G.customSlim : !!ch.slim, scene, G.skinModelo ? { skinModelo: G.skinModelo } : null);
   model.root.traverse(o => { if (o.isMesh) o.receiveShadow = false; });   // sin sombras propias: con el sol bajo se veían manchas
   const fig = { model, anim: new Animator(model), ch, alive: true, hp: 1, maxHp: 1, blinkT: rand(1, 3) }; fig.anim.bbR6 = true;
   if (!model.jlRig) setupFace(fig, faceC, !G.customSkin);

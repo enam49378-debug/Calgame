@@ -23,11 +23,13 @@ window.CF_TEXTURES = (() => {
   function configure(texture, spec, capabilities, fallback = 'pixel') {
     const quality = profiles.has(spec?.cf_quality) ? spec.cf_quality : fallback;
     const img = texture.image;
-    const mip = quality !== 'pixel' && !!img && (capabilities?.isWebGL2 || (powerOfTwo(img.width) && powerOfTwo(img.height)));
+    const isLargePixel = quality === 'pixel' && !!img && Math.max(img.width || 0, img.height || 0) >= 128 && !!capabilities?.isWebGL2;
+    const mip = (quality !== 'pixel' || isLargePixel) && !!img && (capabilities?.isWebGL2 || (powerOfTwo(img.width) && powerOfTwo(img.height)));
     texture.magFilter = quality === 'suave' ? T.LinearFilter : T.NearestFilter;
     texture.minFilter = mip ? (quality === 'suave' ? T.LinearMipmapLinearFilter : T.NearestMipmapLinearFilter) : texture.magFilter;
     texture.generateMipmaps = mip;
-    texture.anisotropy = mip ? Math.max(1, Math.min(8, capabilities?.getMaxAnisotropy?.() || 1, Number(spec?.cf_anisotropy) || 8)) : 1;
+    const maxAniso = capabilities?.getMaxAnisotropy?.() || 1;
+    texture.anisotropy = mip ? Math.max(1, Math.min(16, maxAniso, Number(spec?.cf_anisotropy) || 16)) : 1;
     (texture.userData ||= {}).quality = quality;
     texture.needsUpdate = true;
     return texture;

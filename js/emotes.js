@@ -199,12 +199,24 @@
           if (e.moon) { const F = fwd(f.yaw); f.vel.x = -F.x * 1.7; f.vel.z = -F.z * 1.7; }
           const fx = e.fx;
           if (fx && Math.floor(t * 3) !== Math.floor((t - dt) * 3)) {
-            const P = chestOf(f);
-            if (fx === 'gold') { burst(P, 6, '#ffd54f', 4, .1, .8, -.2); ringAt(new V3(f.pos.x, f.pos.y + .1, f.pos.z), '#ffd54f', 1.8, .7); }
-            else if (fx === 'fire') { burst(P, 8, '#ff6a3c', 5, .14, .7, -.3); burst(P, 4, '#ffd23f', 4, .1, .6, -.3); }
-            else if (fx === 'abyss') { burst(P, 7, '#39e6ff', 5, .12, .8, -.2); burst(P, 3, '#ff4fd8', 4, .1, .7, -.2); ringAt(new V3(f.pos.x, f.pos.y + .1, f.pos.z), '#39e6ff', 2.2, .8); }
-            else if (fx === 'aura') { ringAt(new V3(f.pos.x, f.pos.y + .1, f.pos.z), '#9be8ff', 1.5, .9); }
-            else if (fx === 'confetti') { for (const c of ['#ff5f8a', '#ffd23f', '#4fd0c9', '#c46bff']) burst(new V3(P.x, P.y + .8, P.z), 5, c, 4, .1, 1.1, .6); }
+            const P = chestOf(f), EM = window.CF_RBX_EM;
+            const Gpos = new V3(f.pos.x, f.pos.y + .12, f.pos.z);
+            if (fx === 'gold') {
+              if (EM) EM.emit('emote_gold', P, { scale: 1.0 });
+              burst(P, 4, '#ffd54f', 4, .1, .7, -.2); ringAt(Gpos, '#ffd54f', 1.8, .7);
+            } else if (fx === 'fire') {
+              if (EM) EM.emit('emote_fire', P, { scale: 1.05 });
+              burst(P, 5, '#ff6a3c', 5, .12, .65, -.3);
+            } else if (fx === 'abyss') {
+              if (EM) EM.emit('emote_abyss', P, { scale: 1.05 });
+              burst(P, 5, '#39e6ff', 5, .11, .7, -.2); ringAt(Gpos, '#39e6ff', 2.2, .8);
+            } else if (fx === 'aura') {
+              if (EM) EM.emit('emote_aura', Gpos, { scale: 1.0 });
+              ringAt(Gpos, '#9be8ff', 1.5, .9);
+            } else if (fx === 'confetti') {
+              if (EM) EM.emit('emote_confetti', new V3(P.x, P.y + .7, P.z), { scale: 1.0 });
+              for (const c of ['#ff5f8a', '#ffd23f', '#4fd0c9', '#c46bff']) burst(new V3(P.x, P.y + .8, P.z), 3, c, 4, .09, 1.0, .6);
+            }
           }
         },
         onEnd: (a) => {

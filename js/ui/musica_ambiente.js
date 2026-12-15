@@ -297,11 +297,15 @@ async function preloadSounds(names){
   async function worker(){
     while(next<names.length){
       const name=names[next++];
-      try{
-        const response=await fetch(sndUrl(name));
-        if(response.status===404)SND.missing.add(name);
-        if(response.ok)SND.buf[name]=await context.decodeAudioData(await response.arrayBuffer());
-      }catch(e){/* Se prueba el reproductor HTML cuando se necesita el archivo. */}
+      // si el caché del navegador está roto (ERR_CACHE_READ_FAILURE) se reintenta una vez saltándolo
+      for(const cache of ['default','reload']){
+        try{
+          const response=await fetch(sndUrl(name),{cache});
+          if(response.status===404)SND.missing.add(name);
+          if(response.ok)SND.buf[name]=await context.decodeAudioData(await response.arrayBuffer());
+          break;
+        }catch(e){/* Se prueba el reproductor HTML cuando se necesita el archivo. */}
+      }
     }
   }
   await Promise.all(Array.from({length:Math.min(2,names.length)},worker));

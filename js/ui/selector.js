@@ -307,7 +307,7 @@ window.CF_UI.crearSelector = function crearSelector(D) {
     if (!quiet) { try { localStorage.setItem('bsb_lastchar', id); } catch (e) { } }
     if (SH.fig) disposeModel(SH.fig.model);
     const skin = G.customSkin || charSkin(id), faceC = copyCanvas(skin);
-    const model = buildFighterModel(ch, faceC, !!G.customSkin, G.customSkin ? G.customSlim : !!ch.slim, SH.scene);
+    const model = buildFighterModel(ch, faceC, !!G.customSkin, G.customSkin ? G.customSlim : !!ch.slim, SH.scene, G.skinModelo ? { skinModelo: G.skinModelo } : null);
     SH.fig = { model, anim: new Animator(model), ch, alive: true };
     if (!model.jlRig) setupFace(SH.fig, faceC, !G.customSkin);
     if (WEAPONS[ch.weapon]) { SH.fig.spear = WEAPONS[ch.weapon](); model.mats.push(SH.fig.spear.material); setSpear(SH.fig, false); }

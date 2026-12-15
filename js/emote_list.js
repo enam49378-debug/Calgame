@@ -395,22 +395,33 @@ _curEmoteMeta = {"folder": "aura", "audio": "emotes/aura/assets/musica.ogg"};
     g.fillStyle = r; g.fillRect(0, 0, n, n);
   }, 64);
   const texPiso = () => tex('piso2', (g, n) => {
-    const c = n / 2, R = c - 4;
-    const r = g.createRadialGradient(c, c, 0, c, c, c);                 // charco oscuro suave
-    r.addColorStop(0, 'rgba(4,0,10,.78)'); r.addColorStop(.55, 'rgba(6,0,14,.5)'); r.addColorStop(.85, 'rgba(8,0,18,.12)'); r.addColorStop(1, 'rgba(8,0,18,0)');
+    const c = n / 2, R = c - 8;
+    const r = g.createRadialGradient(c, c, 0, c, c, c);                 // charco oscuro profundo
+    r.addColorStop(0, 'rgba(4,0,12,.86)'); r.addColorStop(.52, 'rgba(10,2,24,.62)'); r.addColorStop(.82, 'rgba(24,4,52,.22)'); r.addColorStop(1, 'rgba(8,0,18,0)');
     g.fillStyle = r; g.fillRect(0, 0, n, n);
     g.lineCap = 'round';
-    const linea = (al, w, blur) => { g.strokeStyle = 'rgba(176,110,255,' + al + ')'; g.lineWidth = w; g.shadowColor = 'rgba(150,70,255,.9)'; g.shadowBlur = blur; };
-    linea(.85, 2.6, 10); g.beginPath(); g.arc(c, c, R * .80, 0, Math.PI * 2); g.stroke();
-    linea(.5, 1.4, 5); g.beginPath(); g.arc(c, c, R * .74, 0, Math.PI * 2); g.stroke();
-    linea(.22, 1, 3); g.beginPath(); g.arc(c, c, R * .46, 0, Math.PI * 2); g.stroke();
-    // marcas finas entre los dos anillos (runas sugeridas, sin dibujos de neon)
-    linea(.6, 1.6, 5);
-    for (let i = 0; i < 48; i++) { const a = i * Math.PI / 24, l = i % 4 ? .03 : .055; g.beginPath(); g.moveTo(c + Math.cos(a) * R * (.755), c + Math.sin(a) * R * .755); g.lineTo(c + Math.cos(a) * R * (.755 + l), c + Math.sin(a) * R * (.755 + l)); g.stroke(); }
-    // estrella de seis puntas apenas visible
-    linea(.28, 1.2, 3);
-    for (const o of [-Math.PI / 2, Math.PI / 6]) { g.beginPath(); for (let i = 0; i < 4; i++) { const a = o + i * 2 * Math.PI / 3, x = c + Math.cos(a) * R * .74, y = c + Math.sin(a) * R * .74; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
-  }, 512);
+    const linea = (al, w, blur, col = '195,125,255') => { g.strokeStyle = 'rgba(' + col + ',' + al + ')'; g.lineWidth = w; g.shadowColor = 'rgba(165,75,255,.95)'; g.shadowBlur = blur; };
+    linea(.96, 5.2, 18, '220,160,255'); g.beginPath(); g.arc(c, c, R * .82, 0, Math.PI * 2); g.stroke();
+    linea(.72, 2.8, 10, '180,105,255'); g.beginPath(); g.arc(c, c, R * .74, 0, Math.PI * 2); g.stroke();
+    linea(.48, 2.2, 8, '150,80,255'); g.beginPath(); g.arc(c, c, R * .48, 0, Math.PI * 2); g.stroke();
+    // marcas finas y glifos rúnicos entre los dos anillos
+    linea(.82, 2.8, 10, '210,145,255');
+    for (let i = 0; i < 48; i++) {
+      const a = i * Math.PI / 24, l = i % 4 ? .032 : .064;
+      g.beginPath(); g.moveTo(c + Math.cos(a) * R * .752, c + Math.sin(a) * R * .752);
+      g.lineTo(c + Math.cos(a) * R * (.752 + l), c + Math.sin(a) * R * (.752 + l)); g.stroke();
+    }
+    // doble estrella hexagonal arcana
+    linea(.55, 2.4, 8, '190,110,255');
+    for (const o of [-Math.PI / 2, Math.PI / 6]) {
+      g.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const a = o + i * 2 * Math.PI / 3, x = c + Math.cos(a) * R * .74, y = c + Math.sin(a) * R * .74;
+        i ? g.lineTo(x, y) : g.moveTo(x, y);
+      }
+      g.stroke();
+    }
+  }, 1024);
   const texPolvo = () => tex('polvo', (g, n) => {
     const c = n / 2, r = g.createRadialGradient(c, c, n * .30, c, c, c);
     r.addColorStop(0, 'rgba(6,0,12,0)'); r.addColorStop(.62, 'rgba(10,3,20,.55)'); r.addColorStop(.8, 'rgba(40,12,70,.35)'); r.addColorStop(1, 'rgba(10,3,20,0)');
@@ -438,14 +449,14 @@ _curEmoteMeta = {"folder": "aura", "audio": "emotes/aura/assets/musica.ogg"};
       vec3 V = normalize(cameraPosition - vW);
       float nv = abs(dot(normalize(vN), V)), fr = 1. - nv;
       float n = vn(vW * vec3(5., 2.2, 5.) + vec3(0., -uT * 3.0, 0.)) * .6 + vn(vW * vec3(11., 5., 11.) + vec3(0., -uT * 4.6, 0.)) * .4;
-      if (uGlow > .5) {                                       // halo violeta detras de la silueta (caras traseras, mezcla aditiva)
-        float g = pow(nv, 2.2) * smoothstep(.2, .8, n) * uK;
-        gl_FragColor = vec4(vec3(.42, .12, .85) * g * .9, 1.);
+      if (uGlow > .5) {                                       // halo violeta HDR detras de la silueta (caras traseras, mezcla aditiva)
+        float g = pow(nv, 1.85) * smoothstep(.16, .78, n) * uK;
+        gl_FragColor = vec4(vec3(.58, .18, 1.25) * g * 1.15, 1.);
         return;
       }
-      float e = smoothstep(.12, .80, fr + (n - .5) * .95);   // oscuridad en los bordes, rota por el ruido
-      vec3 col = mix(vec3(.008, .0, .018), vec3(.20, .05, .36), pow(fr, 5.) * smoothstep(.45, .9, n));
-      gl_FragColor = vec4(col, min(1., e * uK * 1.05));
+      float e = smoothstep(.18, .82, fr + (n - .48) * .92);   // llamas oscuras con filo violeta neon en los bordes
+      vec3 col = mix(vec3(.012, .003, .03), vec3(.52, .14, .95), pow(fr, 3.6) * smoothstep(.38, .88, n));
+      gl_FragColor = vec4(col, min(1., e * uK * .88));
     }`;
 
   // ================= PRESENCIA EN PANTALLA =================
@@ -490,26 +501,30 @@ _curEmoteMeta = {"folder": "aura", "audio": "emotes/aura/assets/musica.ogg"};
     PRES.el.style.opacity = Math.min(1, k * (.9 + .1 * lat));
     PRES.vin.style.transform = 'scale(' + (1.04 - .05 * lat * k).toFixed(4) + ')';
     if (PRES.lienzo) PRES.lienzo.style.filter = 'saturate(' + (1 - .42 * k).toFixed(3) + ') contrast(' + (1 + .08 * k).toFixed(3) + ') brightness(' + (1 - .05 * k - .04 * lat * k).toFixed(3) + ')';
-    // zarcillos: humo oscuro que entra desde los bordes (multiply) con un filo violeta (screen)
+    // zarcillos afilados estilo anime que reptan desde los bordes (en lugar de círculos borrosos)
     const g = PRES.g, gb = PRES.gb;
     g.clearRect(0, 0, 320, 180);
     gb.clearRect(0, 0, 320, 180);
     for (let i = 0; i < PRES.zar.length; i++) {
       let z = PRES.zar[i]; z.edad += dt;
       if (z.edad >= z.vida) { z = PRES.zar[i] = nuevoZarcillo(0); }
-      const u = z.edad / z.vida, alc = (10 + 26 * k) * Math.sin(Math.PI * Math.min(1, u * 1.3));
-      const a = z.ang + Math.sin(T * 1.3 + z.ond) * .25;
-      const px = z.x + Math.cos(a) * alc, py = z.y + Math.sin(a) * alc, rr = z.r * (1 - .35 * u);
+      const u = z.edad / z.vida, alc = (14 + 34 * k) * Math.sin(Math.PI * Math.min(1, u * 1.25));
+      const a = z.ang + Math.sin(T * 1.8 + z.ond) * .28;
+      const px = z.x + Math.cos(a) * alc, py = z.y + Math.sin(a) * alc;
+      const mx = (z.x + px) * .5 + Math.sin(T * 2.1 + z.ond) * 10, my = (z.y + py) * .5 + Math.cos(T * 1.9 + z.ond) * 10;
       const al = Math.sin(Math.PI * u) * k;
-      const r1 = g.createRadialGradient(px, py, 0, px, py, rr);
-      r1.addColorStop(0, 'rgba(14,3,24,' + (.75 * al).toFixed(3) + ')'); r1.addColorStop(1, 'rgba(18,4,30,0)');
-      g.fillStyle = r1; g.beginPath(); g.arc(px, py, rr, 0, 6.283); g.fill();
-      // cuerpo del zarcillo: del borde hasta la punta
-      g.strokeStyle = 'rgba(10,2,20,' + (.6 * al).toFixed(3) + ')'; g.lineWidth = rr * .9; g.lineCap = 'round';
-      g.beginPath(); g.moveTo(z.x, z.y); g.quadraticCurveTo((z.x + px) / 2 + Math.sin(T + z.ond) * 8, (z.y + py) / 2 + Math.cos(T + z.ond) * 8, px, py); g.stroke();
-      const r2 = gb.createRadialGradient(px, py, rr * .3, px, py, rr * 1.1);
-      r2.addColorStop(0, 'rgba(120,40,220,0)'); r2.addColorStop(.7, 'rgba(120,40,220,' + (.35 * al * (.6 + .4 * lat)).toFixed(3) + ')'); r2.addColorStop(1, 'rgba(120,40,220,0)');
-      gb.fillStyle = r2; gb.beginPath(); gb.arc(px, py, rr * 1.1, 0, 6.283); gb.fill();
+      const nx = -Math.sin(a) * (z.r * .45), ny = Math.cos(a) * (z.r * .45);
+      // lengua de sombra afilada
+      g.fillStyle = 'rgba(10,2,22,' + (.72 * al).toFixed(3) + ')';
+      g.beginPath();
+      g.moveTo(z.x - nx, z.y - ny);
+      g.quadraticCurveTo(mx - nx * .4, my - ny * .4, px, py);
+      g.quadraticCurveTo(mx + nx * .4, my + ny * .4, z.x + nx, z.y + ny);
+      g.closePath(); g.fill();
+      // filo eléctrico violeta en la punta del zarcillo
+      gb.strokeStyle = 'rgba(168,85,247,' + (.55 * al * (.65 + .35 * lat)).toFixed(3) + ')';
+      gb.lineWidth = 2.2; gb.lineCap = 'round';
+      gb.beginPath(); gb.moveTo(z.x, z.y); gb.quadraticCurveTo(mx, my, px, py); gb.stroke();
     }
     PRES.raf = requestAnimationFrame(presTick);
   }
@@ -558,7 +573,7 @@ _curEmoteMeta = {"folder": "aura", "audio": "emotes/aura/assets/musica.ogg"};
         if (!c.isMesh || !c.geometry || c.isSkinnedMesh || c.userData.auraPiel) continue;
         const mt = Array.isArray(c.material) ? c.material[0] : c.material;
         if (!mt || (m.mats && m.mats[0] && mt !== m.mats[0])) continue;      // solo la piel base (no el segundo capa, ni ojos, ni brillos)
-        for (const [mat, ord] of [[mHalo, 8]]) {
+        for (const [mat, ord] of [[mPiel, 7], [mHalo, 8]]) {
           const t = new T.Mesh(c.geometry, mat); t.position.copy(c.position); t.quaternion.copy(c.quaternion); t.scale.copy(c.scale);
           t.renderOrder = ord; t.frustumCulled = false; t.castShadow = false; t.userData.auraPiel = true; g.add(t); piel.push(t);
         }
@@ -567,31 +582,89 @@ _curEmoteMeta = {"folder": "aura", "audio": "emotes/aura/assets/musica.ogg"};
     const sp = (m_, o) => { const s = new T.Sprite(m_.clone()); s.visible = false; s.renderOrder = o; grupo.add(s); return s; };
     const mB = new T.SpriteMaterial({ map: texBrasa(), transparent: true, depthWrite: false, blending: T.AdditiveBlending });
     const mH = new T.SpriteMaterial({ map: texHumo(), transparent: true, depthWrite: false });
-    for (let i = 0; i < 22; i++) brasas.push({ s: sp(mB, 10), vida: 0, edad: 0 });
+    for (let i = 0; i < 28; i++) brasas.push({ s: sp(mB, 10), vida: 0, edad: 0 });
     for (let i = 0; i < 16; i++) humo.push({ s: sp(mH, 5), vida: 0, edad: 0 });
     const suelo = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: texPiso(), transparent: true, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2 }));
     suelo.rotation.x = -Math.PI / 2; suelo.position.y = .03; suelo.renderOrder = 2; grupo.add(suelo);
+    // Segundo anillo arcano contrarrotatorio con mezcla aditiva (brillo neon violeta)
+    const suelo2 = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: texPiso(), color: 0xc084fc, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -3 }));
+    suelo2.rotation.x = -Math.PI / 2; suelo2.position.y = .038; suelo2.renderOrder = 3; grupo.add(suelo2);
     const zarc = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ vertexShader: VERT_PISO, fragmentShader: FRAG_PISO, transparent: true, depthWrite: false,
-      uniforms: { uT: { value: 0 }, uK: { value: 0 } }, polygonOffset: true, polygonOffsetFactor: -3 }));
-    zarc.rotation.x = -Math.PI / 2; zarc.position.y = .035; zarc.renderOrder = 2; grupo.add(zarc);
+      uniforms: { uT: { value: 0 }, uK: { value: 0 } }, polygonOffset: true, polygonOffsetFactor: -4 }));
+    zarc.rotation.x = -Math.PI / 2; zarc.position.y = .042; zarc.renderOrder = 2; grupo.add(zarc);
     const polvo = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: texPolvo(), transparent: true, depthWrite: false, opacity: 0 }));
     polvo.rotation.x = -Math.PI / 2; polvo.position.y = .05; polvo.renderOrder = 3; polvo.visible = false; grupo.add(polvo);
-    return { grupo, brasas, humo, piel, mats: [mPiel, mHalo], suelo, zarc, polvo, tPolvo: -1, accB: 0, accH: 0 };
+    // 2 espirales 3D de energia violeta subiendo alrededor del trono
+    const helices = [];
+    const mkHelix = (r0, r1, h, w) => {
+      const seg = 36, pos = [], idx = [];
+      for (let i = 0; i <= seg; i++) {
+        const u = i / seg, ang = u * Math.PI * 3.2, rr = r0 + (r1 - r0) * u, ww = w * Math.sin(u * Math.PI);
+        const cx = Math.cos(ang) * rr, cz = Math.sin(ang) * rr, cy = u * h;
+        pos.push(cx, cy - ww * .5, cz, cx, cy + ww * .5, cz);
+        if (i < seg) { const b = i * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+      }
+      const geo = new T.BufferGeometry();
+      geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+      geo.setIndex(idx);
+      const mat = new T.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending });
+      const mesh = new T.Mesh(geo, mat); mesh.renderOrder = 6; grupo.add(mesh);
+      return mesh;
+    };
+    helices.push(mkHelix(1.15, 1.95, 3.1, .22), mkHelix(1.55, .95, 2.7, .16));
+    // 8 fragmentos de piedra/obsidiana levitando por la presion espiritual del trono
+    const rocas = [];
+    const rGeo = new T.DodecahedronGeometry(.14, 0);
+    const rMat = new T.MeshLambertMaterial({ color: 0x1b122b, emissive: 0x581c87, emissiveIntensity: .65 });
+    for (let i = 0; i < 8; i++) {
+      const rm = new T.Mesh(rGeo, rMat);
+      rm.visible = false; rm.castShadow = false; grupo.add(rm);
+      rocas.push({ m: rm, a: (i / 8) * Math.PI * 2, r: 1.55 + (i % 3) * .42, h: .35 + (i % 4) * .42, sp: .35 + (i % 3) * .18, sc: .65 + (i % 3) * .35, ph: i * 1.1 });
+    }
+    return { grupo, brasas, humo, piel, mats: [mPiel, mHalo], suelo, suelo2, zarc, polvo, helices, rocas, rGeo, rMat, tPolvo: -1, accB: 0, accH: 0, accBolt: 0 };
   }
   function animarAura(A, f, t, dt) {
-    const k = Math.min(1, Math.max(0, (t - .4) / 1.8)), kk = k * k * (3 - 2 * k);     // crece despacio desde que te sentas
+    const k = Math.min(1, Math.max(0, (t - .4) / 1.6)), kk = k * k * (3 - 2 * k);     // crece despacio desde que te sentas
     A.grupo.position.set(f.pos.x, f.pos.y, f.pos.z); A.kk = kk;
-    const resp = 1 + .06 * Math.sin(t * 2.2) + .03 * Math.sin(t * 5.3);               // respira, no parpadea
+    const resp = 1 + .07 * Math.sin(t * 2.4) + .04 * Math.sin(t * 5.6);               // respira con fuerza
     for (const mt of A.mats) { mt.uniforms.uT.value = t; mt.uniforms.uK.value = kk * resp; }
-    // suelo: el charco se abre y el sello gira muy lento
-    A.suelo.scale.setScalar(.6 + 4.2 * kk); A.suelo.rotation.z = t * .12; A.suelo.material.opacity = kk * (.92 + .08 * Math.sin(t * 1.6));
-    A.zarc.scale.setScalar(7.5 * kk + .01); A.zarc.material.uniforms.uT.value = t; A.zarc.material.uniforms.uK.value = kk;
-    // una sola onda de polvo oscuro al sentarse
-    if (A.tPolvo < 0 && t >= .42) { A.tPolvo = 0; A.polvo.visible = true; }
+    // suelo: doble sello arcano girando en direcciones opuestas
+    A.suelo.scale.setScalar(.6 + 4.8 * kk); A.suelo.rotation.z = t * .15; A.suelo.material.opacity = kk * (.94 + .06 * Math.sin(t * 1.8));
+    A.suelo2.scale.setScalar(.4 + 3.4 * kk); A.suelo2.rotation.z = -t * .32; A.suelo2.material.opacity = kk * (.42 + .18 * Math.sin(t * 3.2));
+    A.zarc.scale.setScalar(8.4 * kk + .01); A.zarc.material.uniforms.uT.value = t; A.zarc.material.uniforms.uK.value = kk;
+    // helices 3D girando y respirando alrededor del trono
+    for (let i = 0; i < A.helices.length; i++) {
+      const hx = A.helices[i];
+      hx.rotation.y = (i === 0 ? 1 : -1.35) * t * 1.45 + i * 2.1;
+      hx.scale.set(kk, kk * (.85 + .18 * Math.sin(t * 2.6 + i)), kk);
+      hx.material.opacity = kk * (i === 0 ? .42 : .32);
+    }
+    // rocas levitando lentamente alrededor del sello
+    for (const rc of A.rocas) {
+      rc.m.visible = kk > .06;
+      if (!rc.m.visible) continue;
+      const ang = rc.a + t * rc.sp;
+      rc.m.position.set(Math.cos(ang) * rc.r, rc.h * kk + Math.sin(t * 2.2 + rc.ph) * .18, Math.sin(ang) * rc.r);
+      rc.m.rotation.set(t * .9 + rc.ph, t * 1.3, t * .7);
+      rc.m.scale.setScalar(rc.sc * kk);
+    }
+    // onda de impacto oscura + estallido de chispas al sentarse
+    if (A.tPolvo < 0 && t >= .42) {
+      A.tPolvo = 0; A.polvo.visible = true;
+      if (window.CF_RBX_EM) window.CF_RBX_EM.emit('emote_abyss', new THREE.Vector3(f.pos.x, f.pos.y + .45, f.pos.z), { scale: 1.35 });
+    }
     if (A.tPolvo >= 0 && A.polvo.visible) {
       A.tPolvo += dt; const u = A.tPolvo / 1.4;
       if (u >= 1) A.polvo.visible = false;
-      else { A.polvo.scale.setScalar(1 + 6.5 * (1 - Math.pow(1 - u, 3))); A.polvo.material.opacity = (1 - u) * (1 - u) * .9; }
+      else { A.polvo.scale.setScalar(1 + 7.5 * (1 - Math.pow(1 - u, 3))); A.polvo.material.opacity = (1 - u) * (1 - u) * .92; }
+    }
+    // rayos Sakuga violetas y chispas periodicas alrededor del trono (usan bolt.png y star.png HD)
+    A.accBolt += dt * kk;
+    if (A.accBolt >= .52 && window.CF_RBX_EM) {
+      A.accBolt = 0;
+      const ang = Math.random() * 6.283, rr = .85 + Math.random() * 1.35;
+      const bp = new THREE.Vector3(f.pos.x + Math.cos(ang) * rr, f.pos.y + .5 + Math.random() * 1.3, f.pos.z + Math.sin(ang) * rr);
+      window.CF_RBX_EM.emit('elec', bp, { scale: .38, tint: [.68, .25, 1] });
     }
     // hilos de humo finos que se desprenden de hombros y cabeza
     A.accH += dt * 11 * kk;
@@ -618,7 +691,11 @@ _curEmoteMeta = {"folder": "aura", "audio": "emotes/aura/assets/musica.ogg"};
     for (const t of A.piel) if (t.parent) t.parent.remove(t);
     for (const mt of A.mats) mt.dispose();
     for (const s of [...A.brasas, ...A.humo]) s.s.material.dispose();
-    A.suelo.geometry.dispose(); A.suelo.material.dispose(); A.zarc.geometry.dispose(); A.zarc.material.dispose(); A.polvo.geometry.dispose(); A.polvo.material.dispose();
+    A.suelo.geometry.dispose(); A.suelo.material.dispose();
+    if (A.suelo2) { A.suelo2.geometry.dispose(); A.suelo2.material.dispose(); }
+    if (A.helices) for (const hx of A.helices) { hx.geometry.dispose(); hx.material.dispose(); }
+    if (A.rGeo) A.rGeo.dispose(); if (A.rMat) A.rMat.dispose();
+    A.zarc.geometry.dispose(); A.zarc.material.dispose(); A.polvo.geometry.dispose(); A.polvo.material.dispose();
   }
   function construir(A) {
     const T = THREE, grupo = new T.Group(), interior = new T.Group(); grupo.add(interior);

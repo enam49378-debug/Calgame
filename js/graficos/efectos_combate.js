@@ -374,18 +374,46 @@ window.CF_GRAFICOS.crearEfectosCombate = function crearEfectosCombate(dep) {
       }, () => releaseUnitMesh(SPARK_MESH_POOL, m, 160), sc);
     }
   }
-  // grietas en el piso para golpes grandes
+  // grietas HD 512x512 en el piso para golpes grandes (ramificaciones + bisel de roca)
   const CRACK_TEX = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d', { willReadFrequently: true });
-    g.strokeStyle = 'rgba(20,14,8,.9)'; g.lineCap = 'round';
-    for (let i = 0; i < 11; i++) {
-      let a = i / 11 * TAU + rand(-.2, .2), r = 6, x = 64, y = 64; g.lineWidth = 4;
-      g.beginPath(); g.moveTo(x, y);
-      while (r < 60) { r += rand(6, 12); a += rand(-.35, .35); x = 64 + Math.cos(a) * r; y = 64 + Math.sin(a) * r; g.lineTo(x, y); g.lineWidth = Math.max(1, g.lineWidth - .4); }
+    const S = 512, C = S / 2;
+    const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true });
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    const gr = g.createRadialGradient(C, C, 6, C, C, 128);
+    gr.addColorStop(0, 'rgba(12,10,8,.88)'); gr.addColorStop(.55, 'rgba(22,18,14,.42)'); gr.addColorStop(1, 'rgba(22,18,14,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 14; i++) {
+      let a = (i / 14) * TAU + rand(-.18, .18), r = 18, x = C, y = C, lw = 11 + rand(0, 4);
+      const pts = [[x, y]];
+      while (r < 238) {
+        r += rand(20, 40); a += rand(-.34, .34);
+        x = C + Math.cos(a) * r; y = C + Math.sin(a) * r;
+        pts.push([x, y]);
+      }
+      // Bisel claro sutil para volumen 3D sobre el concreto
+      g.strokeStyle = 'rgba(215,222,232,.26)'; g.lineWidth = lw * .65;
+      g.beginPath(); g.moveTo(pts[0][0] + 2, pts[0][1] + 2);
+      for (let k = 1; k < pts.length; k++) g.lineTo(pts[k][0] + 2, pts[k][1] + 2);
       g.stroke();
+      // Grieta principal oscura
+      for (let k = 1; k < pts.length; k++) {
+        g.strokeStyle = 'rgba(14,12,10,.94)';
+        g.lineWidth = Math.max(1.8, lw * (1 - k / (pts.length + 1)));
+        g.beginPath(); g.moveTo(pts[k - 1][0], pts[k - 1][1]); g.lineTo(pts[k][0], pts[k][1]); g.stroke();
+        // Ramificación secundaria
+        if (k > 1 && k < pts.length - 1 && Math.random() < .55) {
+          const ba = a + (Math.random() < .5 ? 1 : -1) * rand(.45, .95), bl = rand(28, 68);
+          g.lineWidth = Math.max(1.2, lw * .35);
+          g.beginPath(); g.moveTo(pts[k][0], pts[k][1]);
+          g.lineTo(pts[k][0] + Math.cos(ba) * bl, pts[k][1] + Math.sin(ba) * bl);
+          g.stroke();
+        }
+      }
     }
-    const gr = g.createRadialGradient(64, 64, 2, 64, 64, 30); gr.addColorStop(0, 'rgba(25,18,10,.75)'); gr.addColorStop(1, 'rgba(25,18,10,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-    const t = new THREE.CanvasTexture(c); return t;
+    const t = new THREE.CanvasTexture(c);
+    t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+    t.generateMipmaps = true; t.anisotropy = 8;
+    return t;
   })();
   const makeCrackMat = () => new THREE.MeshBasicMaterial({ map: CRACK_TEX, transparent: true, opacity: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
   function crackDecal(p, r) {
@@ -394,15 +422,36 @@ window.CF_GRAFICOS.crearEfectosCombate = function crearEfectosCombate(dep) {
     m.rotation.x = -Math.PI / 2; m.rotation.z = rand(0, TAU); m.position.set(p.x, p.y + .03, p.z); m.scale.set(r * 2, r * 2, 1);
     addFx(m, 3, (o, k) => { mat.opacity = k < .75 ? 1 : 1 - (k - .75) / .25; }, () => releaseMat(CRACK_MAT_POOL, mat, 32));
   }
-  // aura de despertar estilo battlegrounds: llamas verticales del color del personaje
+  // aura HD 256x512 de despertar estilo anime/battlegrounds: lenguas de llama fluidas
   const AURA_TEX = (() => {
-    const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d', { willReadFrequently: true });
-    for (let x = 0; x < 64; x++) {
-      const h = 40 + Math.sin(x * .45) * 18 + Math.sin(x * 1.3) * 10 + Math.random() * 18;
-      const gr = g.createLinearGradient(0, 128, 0, 128 - h * 1.4); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.5, 'rgba(255,255,255,.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = gr; g.fillRect(x, 0, 1, 128);
+    const W = 256, H = 512;
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true });
+    for (let x = 0; x < W; x++) {
+      const u = (x / W) * TAU;
+      const h = 155 + Math.sin(u * 3) * 62 + Math.sin(u * 7 + 1.1) * 44 + Math.sin(u * 13 + 2.4) * 24;
+      const gr = g.createLinearGradient(0, H, 0, Math.max(0, H - h * 1.65));
+      gr.addColorStop(0, 'rgba(255,255,255,1)');
+      gr.addColorStop(.28, 'rgba(255,255,255,.82)');
+      gr.addColorStop(.62, 'rgba(255,255,255,.32)');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(x, 0, 1, H);
     }
-    const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; return t;
+    // Filamentos brillantes anime ascendentes
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 18; i++) {
+      const bx = (i / 18) * W + rand(-6, 6), bh = rand(180, 420);
+      const gr = g.createLinearGradient(bx, H, bx, H - bh);
+      gr.addColorStop(0, 'rgba(255,255,255,.65)'); gr.addColorStop(.6, 'rgba(255,255,255,.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.strokeStyle = gr; g.lineWidth = rand(2, 6); g.lineCap = 'round';
+      g.beginPath(); g.moveTo(bx, H);
+      g.bezierCurveTo(bx + rand(-18, 18), H - bh * .35, bx + rand(-18, 18), H - bh * .7, bx + rand(-10, 10), H - bh);
+      g.stroke();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = THREE.RepeatWrapping;
+    t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+    t.generateMipmaps = true; t.anisotropy = 4;
+    return t;
   })();
   const AURA_PLANE_GEO = markShared(new THREE.PlaneGeometry(1.5, 2.9));
   function updateAura(f, dt, T) {
@@ -661,6 +710,8 @@ window.CF_GRAFICOS.crearEfectosCombate = function crearEfectosCombate(dep) {
       t.wrapT = THREE.ClampToEdgeWrapping;
       t.minFilter = THREE.LinearMipmapLinearFilter;
       t.magFilter = THREE.LinearFilter;
+      t.generateMipmaps = true;
+      t.anisotropy = 4;
       return t;
     };
     // Seed determinista para trazos orgánicos pintados consistentes
@@ -887,6 +938,8 @@ window.CF_GRAFICOS.crearEfectosCombate = function crearEfectosCombate(dep) {
       t.wrapT = THREE.ClampToEdgeWrapping;
       t.minFilter = THREE.LinearMipmapLinearFilter;
       t.magFilter = THREE.LinearFilter;
+      t.generateMipmaps = true;
+      t.anisotropy = 4;
       return t;
     };
     let s2 = 4242;
@@ -1035,6 +1088,8 @@ window.CF_GRAFICOS.crearEfectosCombate = function crearEfectosCombate(dep) {
       t.wrapT = THREE.ClampToEdgeWrapping;
       t.minFilter = THREE.LinearMipmapLinearFilter;
       t.magFilter = THREE.LinearFilter;
+      t.generateMipmaps = true;
+      t.anisotropy = 4;
       return t;
     };
     const drawCycloneArc = (g, w, h, ink) => {
@@ -1122,6 +1177,8 @@ window.CF_GRAFICOS.crearEfectosCombate = function crearEfectosCombate(dep) {
       t.wrapT = THREE.ClampToEdgeWrapping;
       t.minFilter = THREE.LinearMipmapLinearFilter;
       t.magFilter = THREE.LinearFilter;
+      t.generateMipmaps = true;
+      t.anisotropy = 4;
       return t;
     };
 

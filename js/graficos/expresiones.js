@@ -168,7 +168,7 @@ const OJO_PARED_UV = [0, 14, 1, 15];
 const ojoCaras = (frente, pared) => [pared, pared, pared, pared, frente, pared];
 // ojos 3D: cubos del modelo player/eyes de BBS (x y z se invierten porque BBS mira a -Z y el juego a +Z)
 function bbsEyesAttach(f) {
-  const m = f.model; if (!m || !m.head || f.eyes3d) return;
+  const m = f.model; if (!m || !m.head || f.eyes3d || m.skinModelo) return;   // las skins con modelo traen su propia cara
   const cfg = OJOS_BBS[f.facePreset] || OJOS_BBS.javi, k = f.facePreset in OJOS_BBS ? f.facePreset : 'javi';
   if (!BBS_EYES_TEX[k]) { const tx = BBS_EYES_TEX[k] = new THREE.TextureLoader().load(cfg.tex || BBS_EYES.tex); tx.magFilter = tx.minFilter = THREE.NearestFilter; tx.generateMipmaps = false; }
   const mat = fighterToonMaterial(BBS_EYES_TEX[k], 0.5, THREE.FrontSide, { spec: 0.45, sinRim: true });
@@ -306,7 +306,7 @@ function ojosAjuste(n, s, alto) {
   return { sy: 1, dy: 0 };
 }
 function ojosAttach(f, o) {
-  const m = f.model; if (!m || !m.head) return;
+  const m = f.model; if (!m || !m.head || m.skinModelo) return;
   if (f.eyes3d) { f.eyes3d.grp.parent && f.eyes3d.grp.parent.remove(f.eyes3d.grp); try { for (const mt of f.eyes3d.mats) { const i = m.mats.indexOf(mt); if (i >= 0) m.mats.splice(i, 1); mt.dispose(); } f.eyes3d.tex.dispose(); } catch (e) { } f.eyes3d = null; }
   const atlas = ojosAtlas(o), tex = new THREE.CanvasTexture(atlas);
   tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
@@ -605,6 +605,7 @@ async function feGifFrames(file) {
 // pega (o esconde) la imagen en el frente de la cabeza; se centra en la fila de ojos de esa skin
 function setFaceDecal(f, img) {
   const m = f.model;
+  if (m && m.skinModelo) return;
   if (!img) { if (m.decal) m.decal.visible = false; return; }
   if (!m.decal) {
     const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });

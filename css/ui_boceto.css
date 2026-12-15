@@ -1344,3 +1344,13 @@ body.cf-reducir #acctdlg .bk-cl-editor :is(.pe-top, .pe-tabs, fieldset, .pe-stag
   html body.cf-beta #acctdlg .bk-cl-editor .pe-top { padding-right: 64px !important; }
 }
 html body.cf-beta #acctdlg .bk-cl-editor .pe-preview .public-identity { padding: 0 16px !important; }
+
+/* ---- SKINS DEL JUEGO (con modelo, estilo Fortnite) ---- */
+.skm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; margin: 6px 0 8px; }
+.skm-it { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 6px 9px; border: 2px solid rgba(255,255,255,.12); background: linear-gradient(180deg, rgba(120,90,255,.16), rgba(14,16,26,.92)); color: #fff; cursor: pointer; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%); transition: transform .12s, border-color .12s; }
+.skm-it:hover { transform: translateY(-2px); border-color: rgba(255,176,32,.6); }
+.skm-it.on { border-color: #ffb020; background: linear-gradient(180deg, rgba(255,176,32,.28), rgba(14,16,26,.92)); }
+.skm-it.on::after { content: '✓'; position: absolute; top: 4px; right: 6px; color: #ffb020; font-weight: 900; }
+.skm-fig { width: 84px; height: 104px; background: center/contain no-repeat; display: grid; place-items: center; font-size: 34px; color: rgba(255,255,255,.35); }
+.skm-it b { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; }
+.skm-it small { font-size: 9px; letter-spacing: .14em; color: rgba(255,255,255,.55); }

@@ -22,12 +22,15 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
   }
   const rng = rngOf(4207);
 
-  // Textura PBR suave estilo Roblox (LinearMipmapLinearFilter, nunca pixel-art NearestFilter)
+  // Textura PBR suave estilo Roblox (LinearMipmapLinearFilter + supersampling HD 2x en PCs normales/altas)
+  const HD_TEX = !(window.CF_PERF && window.CF_PERF.INFO && window.CF_PERF.INFO.nivel >= 2);
   function makeCanvasTex(w, h, draw, repX = 1, repY = 1, isColor = true) {
+    const ss = (HD_TEX && w <= 512 && h <= 512) ? 2 : 1;
     const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
+    c.width = w * ss;
+    c.height = h * ss;
     const g = c.getContext('2d');
+    if (ss > 1) g.scale(ss, ss);
     draw(g, w, h);
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
@@ -36,6 +39,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     tex.magFilter = THREE.LinearFilter;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.generateMipmaps = true;
+    tex.anisotropy = HD_TEX ? 8 : 2;
     if (isColor && 'colorSpace' in tex && THREE.SRGBColorSpace) {
       tex.colorSpace = THREE.SRGBColorSpace;
     }

@@ -49,15 +49,15 @@ window.CF_GRAFICOS.crearEmisorRbx = function (D) {
       gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       #endif
     }`;
-  const FS = `uniform sampler2D map; varying vec2 vUv; varying vec4 vCol;
-    void main(){ vec4 t = texture2D(map, vUv); gl_FragColor = vec4(t.rgb * vCol.rgb, t.a * vCol.a); gl_FragColor = linearToOutputTexel(gl_FragColor); }`;
+  const FS = `uniform sampler2D map; uniform float uBoost; varying vec2 vUv; varying vec4 vCol;
+    void main(){ vec4 t = texture2D(map, vUv); vec3 rgb = t.rgb * vCol.rgb * uBoost; gl_FragColor = vec4(rgb, t.a * vCol.a); gl_FragColor = linearToOutputTexel(gl_FragColor); }`;
   const BATCH = new Map();
   function batchFor(tex, add, ro) {
     const key = tex.uuid + (add ? 'a' : 'n') + ro;
     let b = BATCH.get(key);
     if (!b) {
       b = { tex, add, ro, cap: 0, mesh: null, list: [],
-        mat: new THREE.ShaderMaterial({ uniforms: { map: { value: tex } }, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false,
+        mat: new THREE.ShaderMaterial({ uniforms: { map: { value: tex }, uBoost: { value: add ? 1.28 : 1.0 } }, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false,
           side: THREE.DoubleSide, fog: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }) };
       BATCH.set(key, b);
     }
@@ -118,7 +118,10 @@ window.CF_GRAFICOS.crearEmisorRbx = function (D) {
     }
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace || t.colorSpace;
-    t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.anisotropy = 4;
     // Carga la versión anime de alta resolución de assets/vfx_dibujadas/<key>.png en cuanto esté lista
     const img = new Image();
     img.onload = () => { t.image = img; t.needsUpdate = true; };
@@ -128,9 +131,9 @@ window.CF_GRAFICOS.crearEmisorRbx = function (D) {
   let seed = 7; const sr = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const W = '#ffffff';
   const T = {
-    glow: () => canvasTex('glow', 128, 1, (x, S) => {
+    glow: () => canvasTex('glow', 256, 1, (x, S) => {
       const g = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
-      g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.25, 'rgba(255,255,255,.75)'); g.addColorStop(.6, 'rgba(255,255,255,.18)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.18, 'rgba(255,255,255,.92)'); g.addColorStop(.45, 'rgba(255,255,255,.35)'); g.addColorStop(.78, 'rgba(255,255,255,.06)'); g.addColorStop(1, 'rgba(255,255,255,0)');
       x.fillStyle = g; x.fillRect(0, 0, S, S);
     }),
     // anillo de choque nítido (borde duro afuera, se desvanece hacia adentro)
@@ -464,6 +467,29 @@ window.CF_GRAFICOS.crearEmisorRbx = function (D) {
     // destello de golpe negro/rojo (blackflashimpact): estrella enorme de un instante
     flash: [
       { tex: 'impact4', n: 2, life: [.05, .12], speed: 2, spread: [30, 30], o: 3, le: .35, rot: [0, 360], size: [[0, 2], [.32, 12.2, 1.4], [.79, 17.1, 1.7], [1, 17.9, 1.8]], tr: [[0, .4], [.5, .3], [.94, .6], [1, 1]], tint: 1 },
+    ],
+    // recetas HD de emotes (usan las nuevas texturas anime star, spark, bolt, ring, wind y fire4)
+    emote_gold: [
+      { tex: 'star', n: 5, life: [.45, .85], speed: [3, 8], spread: [160, 160], o: 0, le: 1, drag: 3, acc: [0, 4, 0], rs: [-90, 90], size: [[0, .1], [.3, 1.15], [1, 0]], tr: [[0, .1], [.7, .2], [1, 1]], col: [1, .86, .28] },
+      { tex: 'spark', n: 4, life: [.3, .55], speed: [5, 11], spread: [140, 140], o: 2, le: 1, drag: 4, size: [[0, .4], [1, 0]], tr: [[0, 0], [1, 1]], col: [1, .94, .62] },
+      { tex: 'ring', n: 1, life: .65, speed: .01, o: 3, le: 1, size: out(1.5, 5.2), tr: [[0, .25], [1, 1]], col: [1, .84, .31], flat: 1 },
+    ],
+    emote_fire: [
+      { tex: 'fire4', n: 5, life: [.4, .75], speed: [3, 9], spread: [120, 120], o: 0, le: 1, drag: 3, acc: [0, 7, 0], rot: [-180, 180], size: [[0, .6], [.4, 1.8], [1, .2]], tr: [[0, .15], [.7, .35], [1, 1]], col: [1, .45, .16] },
+      { tex: 'spark', n: 6, life: [.35, .65], speed: [6, 14], spread: [150, 150], o: 2, le: 1, drag: 3.5, acc: [0, 6, 0], size: [[0, .45], [1, 0]], tr: [[0, 0], [1, 1]], col: [1, .82, .25] },
+    ],
+    emote_abyss: [
+      { tex: 'bolt', n: 3, life: [.09, .18], speed: .15, spread: [360, 360], o: 2, le: 1, size: 3.2, tr: [[0, 0], [.7, .1], [1, 1]], col: [.22, .90, 1] },
+      { tex: 'wind', n: 1, life: .75, speed: .05, o: 3, le: 1, rs: [280, 420], size: out(1.8, 5.8), tr: [[0, .2], [1, 1]], col: [1, .31, .85], flat: 1 },
+      { tex: 'star', n: 4, life: [.4, .7], speed: [4, 9], spread: [160, 160], o: 0, le: 1, drag: 3, size: [[0, .2], [.35, 1.0], [1, 0]], tr: [[0, .1], [1, 1]], col: [.22, .90, 1] },
+    ],
+    emote_aura: [
+      { tex: 'wind', n: 2, life: .85, speed: .05, o: 3, le: 1, rs: [-320, 320], size: out(1.4, 4.8), tr: [[0, .25], [1, 1]], col: [.61, .91, 1], flat: 1 },
+      { tex: 'star', n: 4, life: [.5, .85], speed: [2, 6], spread: [150, 150], o: 0, le: 1, drag: 2.5, acc: [0, 5, 0], size: [[0, .15], [.4, .95], [1, 0]], tr: [[0, .1], [1, 1]], col: [.78, .96, 1] },
+    ],
+    emote_confetti: [
+      { tex: 'star', n: 5, life: [.55, .95], speed: [4, 10], spread: [160, 160], o: 0, le: 1, drag: 2.5, acc: [0, -4, 0], rs: [-180, 180], size: [[0, .2], [.3, .95], [1, 0]], tr: [[0, .05], [1, 1]], col: [1, .82, .25] },
+      { tex: 'spark', n: 4, life: [.45, .8], speed: [5, 11], spread: [160, 160], o: 2, le: 1, drag: 3, acc: [0, -3, 0], size: [[0, .4], [1, 0]], tr: [[0, 0], [1, 1]], col: [1, .37, .54] },
     ],
   };
 

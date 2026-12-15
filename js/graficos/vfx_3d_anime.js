@@ -128,8 +128,9 @@ window.CF_GRAFICOS.crearVfx3D = function (D) {
           float band = smoothstep(0.05, 0.55, 0.5 + 0.35 * w1 + 0.25 * w2);
           float rimCel = smoothstep(0.28, 0.72, fres);
           float edgeY = smoothstep(0.0, 0.14, vUv.y) * smoothstep(1.0, 0.74, vUv.y);
-          float energy = clamp(rimCel * 1.05 + band * 0.52, 0.0, 1.0) * edgeY;
-          vec3 rgb = mix(uColor, vec3(1.0), smoothstep(0.58, 0.92, fres * 0.85 + band * 0.38));
+          float energy = clamp(rimCel * 1.12 + band * 0.56, 0.0, 1.0) * edgeY;
+          float hotCore = smoothstep(0.55, 0.90, fres * 0.88 + band * 0.42);
+          vec3 rgb = mix(uColor * 1.15, vec3(1.28), hotCore);
           gl_FragColor = vec4(rgb, energy * uAlpha);
         }`,
       transparent: true,
@@ -157,7 +158,7 @@ window.CF_GRAFICOS.crearVfx3D = function (D) {
           float lead = smoothstep(0.58, 0.94, vUv.y);
           float streak = smoothstep(-0.2, 0.65, sin(vUv.x * 28.0 - uTime * 22.0 + vUv.y * 6.0));
           float mask = head * body * (0.62 + 0.38 * streak);
-          vec3 rgb = mix(uColor, vec3(1.0), lead * 0.92);
+          vec3 rgb = mix(uColor * 1.18, vec3(1.30), lead * 0.92);
           gl_FragColor = vec4(rgb, mask * uAlpha);
         }`,
       transparent: true,

@@ -28,7 +28,7 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
     if (THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass) {
       composer = new THREE.EffectComposer(renderer);
       renderPass = new THREE.RenderPass(scene, camera);
-      bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(Math.min(384, Math.floor(innerWidth / 3)), Math.min(256, Math.floor(innerHeight / 3))), .10, .18, .96);
+      bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(Math.min(640, Math.floor(innerWidth / 2)), Math.min(360, Math.floor(innerHeight / 2))), .14, .28, .86);
       composer.addPass(renderPass); composer.addPass(bloomPass);
       if (THREE.ShaderPass) {
         caPass = new THREE.ShaderPass({
@@ -63,7 +63,7 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
           uniforms: {
             tDiffuse: { value: null },
             uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
-            uSharp: { value: (() => { try { const v = parseFloat(localStorage.getItem('bsb_sharp')); return v >= 0 && v <= 2 ? v : 0.45; } catch (e) { return 0.45; } })() },
+            uSharp: { value: (() => { try { const v = parseFloat(localStorage.getItem('bsb_sharp')); return v >= 0 && v <= 2 ? v : 0.58; } catch (e) { return 0.58; } })() },
             uZzz: ZZZ_U.on,
             uBeta: ZZZ_U.beta,
             uImpact: ZZZ_U.impact,
@@ -241,8 +241,10 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
       composer.setPixelRatio && composer.setPixelRatio(pr);
       composer.setSize(GFX.post ? innerWidth : 16, GFX.post ? innerHeight : 16);
       if (bloomPass && bloomPass.setSize && GFX.post) {
-        const bDiv = drsFactor < 0.85 ? 4 : 3;
-        bloomPass.setSize(Math.min(384, Math.max(128, Math.floor(innerWidth / bDiv))), Math.min(256, Math.max(96, Math.floor(innerHeight / bDiv))));
+        const hiBloom = !WEAK_PC && !LOW_PC && drsFactor >= 0.85 && (GFX.ultra || GFX.level === 0 || GFX_CFG.preset === 'pcdx');
+        const bDiv = hiBloom ? 2 : (drsFactor < 0.85 ? 4 : 3);
+        const maxW = hiBloom ? 640 : 384, maxH = hiBloom ? 360 : 256;
+        bloomPass.setSize(Math.min(maxW, Math.max(128, Math.floor(innerWidth / bDiv))), Math.min(maxH, Math.max(96, Math.floor(innerHeight / bDiv))));
       }
     }
   }
@@ -294,9 +296,9 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
     if (bloomPass) {
       bloomPass.enabled = wantPost;
       if (GFX_CFG.bloom === 'anime') {
-        bloomPass.strength = zzz ? 0.24 : 0.14;
-        bloomPass.radius = zzz ? 0.34 : 0.20;
-        bloomPass.threshold = zzz ? 0.80 : 0.94;
+        bloomPass.strength = zzz ? 0.28 : 0.16;
+        bloomPass.radius = zzz ? 0.40 : 0.24;
+        bloomPass.threshold = zzz ? 0.76 : 0.90;
       } else if (GFX_CFG.bloom === 'subtle') {
         bloomPass.strength = zzz ? 0.11 : 0.08;
         bloomPass.radius = zzz ? 0.20 : 0.16;
@@ -326,12 +328,12 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
     }
     if (renderer.capabilities && renderer.capabilities.getMaxAnisotropy) {
       const cap = renderer.capabilities.getMaxAnisotropy() || 4;
-      const wantAniso = isPcDx ? Math.min(16, cap) : GFX.ultra ? Math.min(8, cap) : GFX.level === 0 ? Math.min(4, cap) : 1;
+      const wantAniso = (isPcDx || GFX.ultra) ? Math.min(16, cap) : GFX.level === 0 ? Math.min(8, cap) : GFX.level === 1 ? Math.min(4, cap) : 1;
       scene.traverse(o => {
         if (!o.isMesh || !o.material) return;
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         for (const m of mats) {
-          if (m && m.map && m.map.magFilter !== THREE.NearestFilter && m.map.anisotropy !== wantAniso) {
+          if (m && m.map && m.map.generateMipmaps && m.map.anisotropy !== wantAniso) {
             m.map.anisotropy = wantAniso;
             m.map.needsUpdate = true;
           }

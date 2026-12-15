@@ -7,6 +7,7 @@
 - **Documentación:** En `docs/` (`docs/ORDEN_DEL_PROYECTO.md`, `docs/GRAFICOS.md`, etc.).
 - **Accesorios con física** (bufandas, capas, pelo, plumas, colas): sistema en `js/accesorios.js`; cada accesorio en `personajes/<id>/Accesorios/<nombre>/accesorio.js`. Leer `docs/ACCESORIOS.md` antes de crear uno.
 - **Animaciones estilo anime:** antes de crear o retocar animaciones de personajes (`.bbmodel`), leer `docs/ANIMACION_ANIME.md` (ejes, estilo, generador `tools/autor_javi_ulti_anime.py`, solvers y sincronía con el código).
+- **Skins del juego con modelo (estilo Fortnite, ej. Ali):** `python tools/skin_modelo.py <modelo.bbmodel> <id> "<Nombre>"` (ver `skins_juego/LEEME.md`). Se montan sobre cualquier peleador.
 - **Emotes nuevos:** un solo comando `python tools/emote_rapido.py <Nombre|pelicula.dat> [--musica a.mid b.mid | audio]` (ver `emotes/LEEME.md`). No abrir el `.dat` ni el clip.
 - **Pruebas:** En JS con `node tests/...`.
 

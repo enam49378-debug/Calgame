@@ -7,6 +7,7 @@ window.CF_GRAFICOS.crearArmas = function crearArmas(D) {
   const { OUTLINE_MAT, PX, _c, addOutlineOffset, fighterToonMaterial } = D;
 
 function addEyes(model, col) {
+  if (model.skinModelo) return;   // las skins con modelo traen su propia cara
   const e = new THREE.Mesh(new THREE.BoxGeometry(6.4 * PX, 1.3 * PX, .6 * PX), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .4, depthWrite: false, blending: THREE.AdditiveBlending }));
   e.position.set(0, 3.5 * PX, 4.45 * PX); model.head.add(e); model.eyes = e;
 }

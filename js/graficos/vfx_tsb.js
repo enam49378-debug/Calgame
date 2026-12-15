@@ -22,6 +22,7 @@ window.CF_GRAFICOS.crearVfxTsb = function crearVfxTsb(D) {
   const HALOS = new Map();
   // emisor estilo Roblox (capas de ParticleEmitter con curvas, drag y flipbooks)
   const EM = (window.CF_GRAFICOS && CF_GRAFICOS.crearEmisorRbx) ? CF_GRAFICOS.crearEmisorRbx({ scene, camera }) : { emit() { }, update() { } };
+  window.CF_RBX_EM = EM;
 
   // ---------- paletas (bandas de color del cel-shading: borde, medio, núcleo) ----------
   const PAL = {

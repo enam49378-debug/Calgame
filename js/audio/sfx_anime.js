@@ -51,8 +51,9 @@ window.CF_AUDIO.crearSfxAnime = function crearSfxAnime(D) {
   function osc(oc, out, o) {
     const t = o.t || 0, dur = o.dur, s = oc.createOscillator();
     s.type = o.type || 'sine';
-    s.frequency.setValueAtTime(o.f0, t);
-    if (o.f1 && o.f1 !== o.f0) s.frequency.exponentialRampToValueAtTime(o.f1, t + (o.sweep || dur));
+    const nyq = oc.sampleRate / 2 - 50, fq = v => Math.min(nyq, Math.max(1, v));   // dentro del rango que acepta WebAudio (sin avisos en la consola)
+    s.frequency.setValueAtTime(fq(o.f0), t);
+    if (o.f1 && o.f1 !== o.f0) s.frequency.exponentialRampToValueAtTime(fq(o.f1), t + (o.sweep || dur));
     const g = envGain(oc, t, o.a != null ? o.a : .003, o.peak, dur);
     s.connect(g); g.connect(out);
     s.start(t); s.stop(t + dur + .05);

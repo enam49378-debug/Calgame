@@ -349,7 +349,7 @@ window.CF_ACCESORIO = window.CF_ACCESORIO || (def => window.CF_ACCESORIOS_DEFS.p
       if (S && S.model !== m) { S.items.forEach(quitar); S = f.acc = null; }   // el modelo cambió (morph)
       const show = visible();
       if (!S) {
-        const defs = DEFS.filter(d => d.personaje === f.ch.id);
+        const defs = m.skinModelo ? [] : DEFS.filter(d => d.personaje === f.ch.id);   // con una skin del juego (Ali...) no van el pelo ni la ropa del peleador
         if (!defs.length) { f.acc = { model: m, items: [] }; return; }
         if (!show) return;
         S = f.acc = { model: m, items: defs.map(d => construir(d, f, m)) };

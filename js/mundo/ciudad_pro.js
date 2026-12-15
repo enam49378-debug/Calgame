@@ -25,7 +25,8 @@ window.CF_MUNDO.crearCiudadPro = function crearCiudadPro(D) {
   function getMat(col, opts) {
     const key = col + '|' + (opts ? JSON.stringify(opts) : '');
     if (matCache.has(key)) return matCache.get(key);
-    const m = new THREE.MeshLambertMaterial(Object.assign({ color: col }, opts || {}));
+    const { shadow, noAnime, ...matOpts } = opts || {};   // 'shadow' y 'noAnime' son para el mesh, no para el material (THREE avisaba en la consola)
+    const m = new THREE.MeshLambertMaterial(Object.assign({ color: col }, matOpts));
     if (!opts || !opts.noAnime) cityAnimeMaterial(m);
     matCache.set(key, m);
     return m;

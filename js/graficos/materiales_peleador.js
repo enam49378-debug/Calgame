@@ -430,8 +430,54 @@ uniform float uZzzSinRim;`)
     m.cabezaG = G; m.boca = D.boca ? G[D.boca] : null;
     return m;
   }
+  // ---- SKINS DEL JUEGO CON MODELO (js/graficos/skins_modelo.js, hechas con tools/skin_modelo.py): estilo Fortnite.
+  // Se arma el cuerpo de caja de siempre (así TODAS las animaciones, armas y cosméticos siguen igual), se esconden sus cubos
+  // y de cada hueso (head, torso, armR, armL, legR, legL) se cuelgan las piezas del modelo con su propia textura.
+  const SKM_TEX = {};
+  function skmTextura(id, D) {
+    if (SKM_TEX[id]) return SKM_TEX[id];
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+    const tex = new THREE.CanvasTexture(cv); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
+    const img = new Image();
+    let intento = 0;
+    img.onload = () => { cv.width = img.naturalWidth; cv.height = img.naturalHeight; cv.getContext('2d').drawImage(img, 0, 0); tex.needsUpdate = true; tex.userData.ok = true; };
+    img.onerror = () => { if (++intento <= 4) setTimeout(() => { img.src = D.tex + '?r=' + Date.now(); }, 400 * intento); };
+    img.src = D.tex;
+    return (SKM_TEX[id] = tex);
+  }
+  const SKM_PIV = { head: [0, 24, 0], torso: [0, 12, 0], armR: [-6, 22, 0], armL: [6, 22, 0], legR: [-2, 12, 0], legL: [2, 12, 0] };   // en el juego (x ya girada)
+  function montarSkinModelo(m, id) {
+    const D = window.CF_SKINS_MODELO && CF_SKINS_MODELO[id]; if (!D) return m;
+    const tex = skmTextura(id, D);
+    const mat = fighterToonMaterial(tex, 'cutout', THREE.FrontSide, { spec: 0.3 });
+    const geo = (p, u) => {
+      const n = p.length / 12, pos = new Float32Array(p.length), idx = [];
+      for (let i = 0; i < p.length; i++) pos[i] = p[i] * PX;
+      for (let q = 0; q < n; q++) { const b = q * 4; idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(u), 2));
+      g.setIndex(idx); g.computeVertexNormals(); return g;
+    };
+    // altura del pivote de cada parte en el modelo de caja (desde los pies), para ubicar las piezas aunque el brazo sea fino
+    const base = { torso: [0, 12, 0], head: [0, 24, 0], armR: [m.bind.armR.x / PX, 22, 0], armL: [m.bind.armL.x / PX, 22, 0], legR: [m.bind.legR.x / PX, 12, 0], legL: [m.bind.legL.x / PX, 12, 0] };
+    for (const [parte, d] of Object.entries(D.partes)) {
+      const hueso = m[parte]; if (!hueso) continue;
+      for (const o of hueso.children) if (o.isMesh) o.visible = false;   // el cubo de caja (y su contorno, que cuelga de él)
+      const grp = new THREE.Group(); grp.name = 'skm_' + parte;
+      const P = SKM_PIV[parte], B = base[parte]; grp.position.set((P[0] - B[0]) * PX, (P[1] - B[1]) * PX, 0);
+      if (d.cuerpo.length) {
+        const g = addOutlineOffset(geo(d.cuerpo, d.uvc), .28 * PX), me = new THREE.Mesh(g, mat); me.castShadow = true; grp.add(me);
+        const ol = new THREE.Mesh(g, OUTLINE_MAT); m.outlines.push(ol); me.add(ol);
+      }
+      if (d.det.length) { const me = new THREE.Mesh(geo(d.det, d.uvd), mat); me.castShadow = true; grp.add(me); }
+      hueso.add(grp);
+    }
+    m.mats.push(mat); m.skinModelo = id; m.skmTex = tex;
+    return m;
+  }
   function buildFighterModel(ch, skin, custom, slim, parent, opts) {
-    if (ch.screenHead && (!custom || (opts && opts.glitch))) return buildJesulutoModel(skin, parent, opts);
+    const skm = opts && opts.skinModelo && window.CF_SKINS_MODELO && CF_SKINS_MODELO[opts.skinModelo] ? opts.skinModelo : null;
+    if (ch.screenHead && !skm && (!custom || (opts && opts.glitch))) return buildJesulutoModel(skin, parent, opts);
+    if (skm) return montarSkinModelo(buildModel(skin, slim, parent), skm);   // la skin con modelo va sobre el cuerpo de caja (tambien en Jesuluto)
     const m = buildModel(skin, slim, parent), cab = !custom && window.CF_CABEZAS && CF_CABEZAS[ch.id];
     return cab ? montarCabezaBBS(m, cab) : m;
   }
@@ -442,6 +488,6 @@ uniform float uZzzSinRim;`)
     JESULUTO_BBS, JL_CUBE_FACES,
     get jlEyesTexture() { return jlEyesTexture; },
     set jlEyesTexture(v) { jlEyesTexture = v; },
-    jlTextureFilter, jlCubeGeometry, buildJesulutoModel, buildFighterModel
+    jlTextureFilter, jlCubeGeometry, buildJesulutoModel, buildFighterModel, montarSkinModelo
   };
 };

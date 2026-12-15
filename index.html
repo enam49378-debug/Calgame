@@ -17,7 +17,7 @@
 <!-- Google AdSense: verificacion del sitio y anuncios para juegos (adBreak). Los anuncios automaticos quedan APAGADOS en AdSense: los lugares los decide js/ui/anuncios.js -->
 <script async data-ad-frequency-hint="60s" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3852843220372937" crossorigin="anonymous"></script>
 <script>window.adsbygoogle=window.adsbygoogle||[];window.adBreak=window.adConfig=function(o){adsbygoogle.push(o);};</script>
-<script>if(!/^(localhost|127\.|\[::1\])/.test(location.hostname)||/[?&]csp=1/.test(location.search))document.write("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com https://www.gstatic.com https://apis.google.com https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.google.com https://*.doubleclick.net https://*.googleadservices.com https://*.adtrafficquality.google https://fundingchoicesmessages.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: data: https:; connect-src 'self' https://playerdb.co https://163-176-41-73.sslip.io https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://www.gstatic.com https://*.googlesyndication.com https://*.google.com https://*.doubleclick.net https://*.adtrafficquality.google https://fundingchoicesmessages.google.com wss: ws: blob: data:; frame-src 'self' https://calgame.firebaseapp.com https://accounts.google.com https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://fundingchoicesmessages.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests\">");</script>
+<script>if(!/^(localhost|127\.|\[::1\])/.test(location.hostname)||/[?&]csp=1/.test(location.search))document.write("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com https://www.gstatic.com https://apis.google.com https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.google.com https://*.doubleclick.net https://*.googleadservices.com https://*.adtrafficquality.google https://fundingchoicesmessages.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: data: https:; connect-src 'self' https://playerdb.co https://163-176-41-73.sslip.io https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://www.gstatic.com https://*.googlesyndication.com https://*.google.com https://*.doubleclick.net https://*.adtrafficquality.google https://fundingchoicesmessages.google.com wss: ws: blob: data:; frame-src 'self' https://calgame.firebaseapp.com https://accounts.google.com https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://fundingchoicesmessages.google.com https://*.adtrafficquality.google; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests\">");</script>
 <meta name="referrer" content="no-referrer">
 <meta property="og:type" content="website"><meta property="og:site_name" content="CalFight"><meta property="og:title" content="CalFight — Juego de Peleas Anime 3D Online">
 <meta property="og:description" content="Peleas anime en una ciudad de bloques destructible. Elige tu peleador, rompe edificios y juega con tus amigos. Gratis, en el navegador.">
@@ -55,7 +55,7 @@
 <link rel="stylesheet" href="css/perfil.css?v=4">
 <link rel="stylesheet" href="css/zzz_menu.css?v=3">
 <link rel="stylesheet" href="css/tema_bg.css?v=9">
-<link rel="stylesheet" href="css/ui_boceto.css?v=35">
+<link rel="stylesheet" href="css/ui_boceto.css?v=36">
 <link rel="stylesheet" href="css/perfil_efectos.css?v=6">
 <link rel="stylesheet" href="css/opciones_boceto.css?v=1">
 <link rel="stylesheet" href="css/personajes_boceto.css?v=3">
@@ -246,11 +246,11 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
       <h2 id="tm-title">JUGAR</h2>
       <div id="tm-home" class="tm-view tm-mode-grid">
         <button type="button" class="tm-art-card" id="tm-solo">
-          <div class="tm-art-bg tm-art-solo"><img src="assets/ui/card_solo.png" alt="" onerror="this.style.display='none'"></div>
+          <div class="tm-art-bg tm-art-solo"></div>
           <div class="tm-art-info"><b>JUGAR SOLO</b><small>Peleá contra bots</small></div>
         </button>
         <button type="button" class="tm-art-card" id="tm-multi">
-          <div class="tm-art-bg tm-art-multi"><img src="assets/ui/card_multi.png" alt="" onerror="this.style.display='none'"></div>
+          <div class="tm-art-bg tm-art-multi"></div>
           <div class="tm-art-info"><b>MULTIJUGADOR</b><small>Sala global, públicas o con amigos</small></div>
         </button>
       </div>
@@ -392,6 +392,11 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
 
     <section class="mpanel hidden" id="tab-cfg">
       <p id="touchnote" class="hidden">En celular: usá el joystick y arrastrá la pantalla para mirar. Recomendamos jugar en horizontal.</p>
+      <div class="zzz-panel-card skm-card">
+        <div class="zzz-card-kicker"><span>SKINS DEL JUEGO</span><span id="skm-badge">ORIGINALES</span></div>
+        <div class="skm-grid" id="skm-grid" role="radiogroup" aria-label="Skins del juego"></div>
+        <small class="skn-hint" id="skm-msg">Aspectos con modelo propio: se ponen sobre cualquier peleador y usan todas sus animaciones. Los demás jugadores también la ven.</small>
+      </div>
       <div class="zzz-panel-card skn-card">
         <div class="zzz-card-kicker"><span>TU SKIN</span><span>MINECRAFT</span></div>
         <div class="skn-wrap">
@@ -862,7 +867,7 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
 <script type="module" src="lib/three_bridge.js?v=3"></script>
 <script defer src="js/ui/transiciones.js?v=20"></script>
 <script defer src="js/ui/opciones_rango.js?v=1"></script>
-<script defer src="js/ui/sonidos_ui.js?v=4"></script>
+<script defer src="js/ui/sonidos_ui.js?v=5"></script>
 <script defer src="js/texturas.js?v=1"></script>
 <script defer src="lib/mqtt.min.js?v=6.8"></script>
 
@@ -871,7 +876,8 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
 <!-- ==================================================================== -->
 <script defer src="js/graficos/motor_escena.js?v=10"></script>
 <script defer src="js/graficos/cabezas_bbs.js?v=1"></script>
-<script defer src="js/graficos/materiales_peleador.js?v=9"></script>
+<script defer src="js/graficos/skins_modelo.js?v=1"></script>
+<script defer src="js/graficos/materiales_peleador.js?v=10"></script>
 <script defer src="js/graficos/escenario_ulti.js?v=2"></script>
 <script defer src="js/graficos/efectos_combate.js?v=27"></script>
 <script defer src="js/graficos/rendimiento.js?v=11"></script>
@@ -906,7 +912,7 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
 <script defer src="js/mapas.js?v=6"></script>
 <script defer src="personajes/javi/Accesorios/capucha/capucha.js?v=1"></script>
 <script defer src="js/capucha.js?v=6"></script>
-<script defer src="js/accesorios.js?v=5"></script>
+<script defer src="js/accesorios.js?v=6"></script>
 <script defer src="personajes/javi/Accesorios/lentes/accesorio.js?v=4"></script>
 <script defer src="personajes/redbird/Accesorios/visor/accesorio.js?v=2"></script>
 <script defer src="personajes/redbird/Accesorios/chaqueta/accesorio.js?v=2"></script>
@@ -927,7 +933,7 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
 <script defer src="js/modos/voley.js?v=1"></script>
 <script defer src="js/editores/editor_animaciones.js?v=2"></script>
 <script defer src="js/editores/editor_expresiones.js?v=1"></script>
-<script defer src="js/graficos/armas.js?v=8"></script>
+<script defer src="js/graficos/armas.js?v=9"></script>
 <script defer src="js/graficos/manchas_anime.js?v=1"></script>
 <script defer src="js/graficos/vfx_rbx_datos.js?v=1"></script>
 <script defer src="js/graficos/emisor_rbx.js?v=6"></script>
@@ -938,25 +944,25 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
 <script defer src="js/graficos/despertar_fx.js?v=2"></script>
 <script defer src="js/graficos/aura_aaa.js?v=3"></script>
 <script defer src="js/graficos/vfx_3d_anime.js?v=2"></script>
-<script defer src="js/graficos/expresiones.js?v=15"></script>
+<script defer src="js/graficos/expresiones.js?v=16"></script>
 <script defer src="js/clima/atmosfera.js?v=10"></script>
 <script defer src="js/combate/destello_negro.js?v=3"></script>
 <script defer src="js/combate/secuencias.js?v=16"></script>
 <script defer src="js/combate/intro_entrada.js?v=3"></script>
 <script defer src="js/mundo/vida_marina.js?v=1"></script>
 <script defer src="js/mundo/cartel_mall.js?v=11"></script>
-<script defer src="js/mundo/ciudad_pro.js?v=11"></script>
+<script defer src="js/mundo/ciudad_pro.js?v=12"></script>
 <script defer src="js/mundo/ciudad_aurora_bg.js?v=21"></script>
 <script defer src="js/mundo/arena_pruebas.js?v=6"></script>
 <script defer src="js/mundo/cameos_playa.js?v=1"></script>
 <script defer src="js/red/cuentas_social.js?v=10"></script>
-<script defer src="js/ui/musica_ambiente.js?v=63"></script>
-<script defer src="js/ui/selector.js?v=7"></script>
+<script defer src="js/ui/musica_ambiente.js?v=64"></script>
+<script defer src="js/ui/selector.js?v=8"></script>
 <script defer src="js/ui/visor_cinematicas.js?v=3"></script>
 <script defer src="js/ui/libro_habilidades.js?v=1"></script>
-<script defer src="js/audio/sfx_anime.js?v=3"></script>
+<script defer src="js/audio/sfx_anime.js?v=4"></script>
 <script defer src="js/graficos/guante_loki.js?v=3"></script>
-<script defer src="js/game.js?v=15.54"></script>
+<script defer src="js/game.js?v=15.55"></script>
   <script defer src="js/ui/rango_especial.js?v=5"></script>
 
 <noscript><main style="padding:24px;max-width:720px;margin:auto;color:#f3f4f8;font-family:sans-serif"><h1>CalFight — Juego de Peleas Anime 3D Online</h1><p>Pelea en una ciudad de bloques destructible gratis desde tu navegador, en solitario contra bots o multijugador con amigos en <a href="https://calfight.vercel.app/">calfight.vercel.app</a>.</p></main></noscript>

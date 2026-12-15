@@ -38,7 +38,9 @@
     // parciales que decaen (síntesis modal): [relación, amplitud, caída en s]
     K.modal = (t, f, parciales, vol, pan = 0, rev = .12) => {
       const out = K.voz(pan, rev);
+      const nyq = o.sampleRate / 2 - 50;
       for (const [r, a, dec] of parciales) {
+        if (f * r >= nyq) continue;   // por encima de Nyquist no se oye y el navegador avisa en la consola
         const os = o.createOscillator(); os.frequency.value = f * r; const g = o.createGain();
         g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * a, t + .0008); g.gain.exponentialRampToValueAtTime(.0001, t + dec * 6);
         os.connect(g); g.connect(out); os.start(t); os.stop(t + dec * 6 + .01);
