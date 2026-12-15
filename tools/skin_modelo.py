@@ -26,6 +26,10 @@ SALIDA = RAIZ / 'js' / 'graficos' / 'skins_modelo.js'
 
 # hueso del .bbmodel → parte del juego. Pivote de la parte del juego en coordenadas de Blockbench (px), brazo normal de 4 px.
 PARTES = {'head': 'head', 'torso': 'torso', 'right_arm': 'armR', 'left_arm': 'armL', 'right_leg': 'legR', 'left_leg': 'legL'}
+# sub-huesos que quedan como piezas aparte (con su pivote) para la física y la cara; el resto se hornea en su parte
+MOVIBLES = {'hair_back_rig', 'hair_side_right', 'hair_side_left', 'bangs_rig', 'skirt_front', 'skirt_back', 'skirt_right', 'skirt_left',
+            'ribbon_bow', 'bow_tail_right', 'bow_tail_left', 'eye_right_rig', 'eye_left_rig', 'eyelid_upper_right', 'eyelid_upper_left',
+            'eyelid_lower_right', 'eyelid_lower_left', 'pupil_rig_right', 'pupil_rig_left', 'eyebrow_right', 'eyebrow_left', 'mouth_rig', 'glasses'}
 PIVOTE = {'head': (0, 24, 0), 'torso': (0, 12, 0), 'armR': (6, 22, 0), 'armL': (-6, 22, 0), 'legR': (2, 12, 0), 'legL': (-2, 12, 0)}
 
 
@@ -61,23 +65,23 @@ def main():
     E = {e['uuid']: e for e in d['elements']}
 
     carpeta = RAIZ / 'skins_juego' / sid; carpeta.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(src, carpeta / 'modelo.bbmodel')
+    if src.resolve() != (carpeta / 'modelo.bbmodel').resolve(): shutil.copyfile(src, carpeta / 'modelo.bbmodel')
     fuente = tex.get('source', '')
     if fuente.startswith('data:image/png;base64,'):
         (carpeta / 'textura.png').write_bytes(base64.b64decode(fuente.split(',', 1)[1]))
     elif not (carpeta / 'textura.png').exists():
         sys.exit('La textura no viene dentro del .bbmodel: poné skins_juego/%s/textura.png a mano' % sid)
 
-    partes = {p: {'cuerpo': [], 'uvc': [], 'det': [], 'uvd': []} for p in PIVOTE}
+    partes = {p: {'cuerpo': [], 'uvc': [], 'det': [], 'uvd': [], 'subs': []} for p in PIVOTE}
     usados = set()
 
-    def caras_de(e, cadena, parte):
+    def caras_de(e, cadena, parte, sub):
         """cadena: grupos desde el más interno al hueso de la parte (sus rotaciones se aplican en ese orden)."""
         if e.get('visibility') is False: return
         inf = e.get('inflate', 0) or 0
         f = [e['from'][i] - inf for i in range(3)]; t = [e['to'][i] + inf for i in range(3)]
         tam = min(t[i] - f[i] for i in range(3))
-        piv = PIVOTE[parte]; dst = partes[parte]
+        piv, dst = (sub['_w'], sub) if sub else (PIVOTE[parte], partes[parte])
         # piezas grandes llevan contorno; las finitas (pestañas, cejas, moño) no, porque el contorno las engorda
         k_p, k_u = ('cuerpo', 'uvc') if tam >= .9 else ('det', 'uvd')
         for cara, info in e['faces'].items():
@@ -95,14 +99,22 @@ def main():
             dst[k_p] += pts
             dst[k_u] += [c for (a, b) in uv for c in (round(a / TW, 5), round(1 - b / TH, 5))]
 
-    def recorrer(nodo, parte, cadena):
+    def recorrer(nodo, parte, cadena, sub=None):
         g = G[nodo['uuid']]; nom = g.get('name')
-        if nom in PARTES: parte, cadena = PARTES[nom], [g]; usados.add(nom)
-        elif parte: cadena = [g] + cadena
+        if nom in PARTES: parte, cadena, sub = PARTES[nom], [g], None; usados.add(nom)
+        elif parte:
+            if nom in MOVIBLES:   # pivote en el mundo de Blockbench, con los giros de los grupos de arriba
+                w = tuple(g.get('origin', [0, 0, 0]))
+                for q in cadena: w = girar(w, q.get('rotation'), q.get('origin', [0, 0, 0]))
+                pv = PIVOTE[parte]
+                sub = {'n': nom, 'piv': [round(-(w[0] - pv[0]), 4), round(w[1] - pv[1], 4), round(-(w[2] - pv[2]), 4)],
+                       'cuerpo': [], 'uvc': [], 'det': [], 'uvd': [], '_w': w}
+                partes[parte]['subs'].append(sub)
+            cadena = [g] + cadena
         for k in nodo.get('children', []):
-            if isinstance(k, dict): recorrer(k, parte, cadena)
+            if isinstance(k, dict): recorrer(k, parte, cadena, sub)
             elif k in E:
-                if parte: caras_de(E[k], cadena, parte)
+                if parte: caras_de(E[k], cadena, parte, sub)
                 else: print('AVISO: cubo fuera de las partes (no se usa):', E[k].get('name'))
 
     for n in d['outliner']:
@@ -110,6 +122,8 @@ def main():
     falta = [k for k in PARTES if k not in usados]
     if falta: sys.exit('Al modelo le faltan huesos: ' + ', '.join(falta))
 
+    for p in partes.values():
+        for sb in p['subs']: sb.pop('_w', None)
     datos = {'n': nombre, 'tex': 'skins_juego/%s/textura.png' % sid, 'partes': partes}
     txt = SALIDA.read_text(encoding='utf-8') if SALIDA.exists() else ''
     m = re.search(r'window\.CF_SKINS_MODELO = (\{.*\});', txt, re.S)
@@ -118,7 +132,7 @@ def main():
     SALIDA.write_text('// GENERADO por tools/skin_modelo.py · NO editar a mano\n'
                       '// Skins del juego con modelo propio (estilo Fortnite): las monta js/graficos/materiales_peleador.js\n'
                       'window.CF_SKINS_MODELO = ' + json.dumps(todas, ensure_ascii=False, separators=(',', ':')) + ';\n', encoding='utf-8')
-    caras = sum(len(p['cuerpo']) + len(p['det']) for p in partes.values()) // 12
+    caras = sum(len(p['cuerpo']) + len(p['det']) + sum(len(b['cuerpo']) + len(b['det']) for b in p['subs']) for p in partes.values()) // 12
     print('OK skin "%s" (%s): %d caras -> %s' % (sid, nombre, caras, SALIDA.relative_to(RAIZ)))
 
 

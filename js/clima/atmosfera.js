@@ -343,8 +343,10 @@ function updateCityWeather(dt,instant=false){
   // hora azul: justo después de que se esconde el sol (y antes del amanecer) el cielo queda violeta-azulado un buen rato
   const blueHour=THREE.MathUtils.smoothstep(height,-.32,-.08)*(1-THREE.MathUtils.smoothstep(height,-.02,.12))*(1-WX.cloud*.7);WX.blueHour=blueHour;
   if(CITY.cloudMat){const cm=CITY.cloudMat,cb=CITY.cloudBase;cm.color.set(0xffffff).lerp(_c.set(0xffc9b0),sunset*.8).lerp(_c.set(0x4a5578),night).lerp(_c.set(0x8d98a3),WX.cloud*.65*(1-night*.5));cb.color.copy(cm.color).multiplyScalar(.84);cm.opacity=cb.opacity=.9-night*.22;}
-  WX.skyTop.set(zzz?0x081330:0x0a1c42).lerp(_c.set(zzz?0x4d86c6:0x528bd0),day).lerp(_c.set(zzz?0x7b337f:0x6c3f82),sunset*.78);
-  WX.skyHorizon.set(zzz?0x151e3d:0x1e2c48).lerp(_c.set(zzz?0xbdd2e6:0xc4d7e8),day).lerp(_c.set(zzz?0xff7b4d:0xff9452),sunset*.88);
+  // viveza anime (Ajustes → Colores anime): de día cielo azul intenso, horizonte celeste (la niebla toma ese color), sombras azuladas y rebote cálido del piso
+  const vz=zzz?clamp(window.vivoValor?window.vivoValor():1,0,1):0;
+  WX.skyTop.set(zzz?0x081330:0x0a1c42).lerp(_c.set(zzz?0x4d86c6:0x528bd0).lerp(_cB.set(0x2a78e4),vz),day).lerp(_c.set(zzz?0x7b337f:0x6c3f82),sunset*.78);
+  WX.skyHorizon.set(zzz?0x151e3d:0x1e2c48).lerp(_c.set(zzz?0xbdd2e6:0xc4d7e8).lerp(_cB.set(0x95cdf4),vz),day).lerp(_c.set(zzz?0xff7b4d:0xff9452),sunset*.88);
   WX.skyTop.lerp(_c.set(0x526a80).lerp(_cB.set(zzz?0x111a34:0x152137),night),WX.cloud*.83);   // mezclas continuas (antes habia un salto de color al pasar de dia a noche)
   WX.skyHorizon.lerp(_c.set(0x8e9da7).lerp(_cB.set(zzz?0x1a2648:0x2b3c50),night),WX.cloud*.8);
   WX.skyHorizon.lerp(_c.set(0xc3d6db).lerp(_cB.set(zzz?0x28365c:0x65718b),night),WX.fogAmount*(.28-(zzz?.1*THREE.MathUtils.smoothstep(night,.3,.7):0)));
@@ -460,9 +462,9 @@ function updateCityWeather(dt,instant=false){
     scene.background.copy(WX.skyHorizon);scene.fog.color.copy(WX.skyHorizon);scene.fog.near=Math.max(12,(zzz?42:40)-WX.fogAmount*34*WX.fogStrength);scene.fog.far=Math.max(zzz?58:42,(zzz?185:175)-WX.fogAmount*125*WX.fogStrength);
     if(beta){
       const daySunFade=THREE.MathUtils.smoothstep(height,-0.02,0.14),moonCastFade=THREE.MathUtils.smoothstep(-height,0.08,0.24);
-      HEMI.color.set(zzz?0x5a78c8:0x7b92c1).lerp(_c.set(zzz?0xcad9e8:0xd2dfe9),day);HEMI.groundColor.set(zzz?0x1e2a52:0x26394d).lerp(_c.set(zzz?0x3b4048:0x4f5650),day);   // noche: luz de luna azul, el piso no queda negro
+      HEMI.color.set(zzz?0x5a78c8:0x7b92c1).lerp(_c.set(zzz?0xcad9e8:0xd2dfe9).lerp(_cB.set(0x9cc6f6),vz),day);HEMI.groundColor.set(zzz?0x1e2a52:0x26394d).lerp(_c.set(zzz?0x3b4048:0x4f5650).lerp(_cB.set(0x6a5646),vz),day);   // noche: luz de luna azul, el piso no queda negro
       HEMI.intensity=(zzz?(.46+day*.5):(.58+day*.34))+WX.flash*.25;   // noche anime: azul y legible, no negra
-      sun.color.set(zzz?0xfff5e0:0xfff2d6).lerp(_c.set(zzz?0xff9d66:0xffaf78),sunset*.78).lerp(_c.set(0x8ab4ff),moonCastFade);
+      sun.color.set(zzz?0xfff5e0:0xfff2d6).lerp(_cB.set(0xffe9c4),vz*.8).lerp(_c.set(zzz?0xff9d66:0xffaf78),sunset*.78).lerp(_c.set(0x8ab4ff),moonCastFade);
       const daySunI=Math.pow(Math.max(0,height),.4)*daySunFade*(zzz?1.38:1.2)*(1-WX.cloud*.52);   // con el sol bajo todavía ilumina (hora dorada)
       const moonShadowI=night*moonCastFade*(zzz?.23:.18)*(1-WX.cloud*.45);
       sun.intensity=daySunI+moonShadowI+WX.flash;
@@ -477,9 +479,9 @@ function updateCityWeather(dt,instant=false){
       updateSunShadowFocus(shX,shY,shZ,focus.x,focus.z);
       ZZZ_U.keyDir.value.copy(sun.position).sub(sun.target.position).normalize();
     }else{
-      HEMI.color.set(zzz?0x506cb8:0x7b92c1).lerp(_c.set(zzz?0xd4efff:0xe4f1ff),day);HEMI.groundColor.set(zzz?0x161c34:0x26394d).lerp(_c.set(zzz?0x454e68:0x657c54),day);
+      HEMI.color.set(zzz?0x506cb8:0x7b92c1).lerp(_c.set(zzz?0xd4efff:0xe4f1ff).lerp(_cB.set(0x9cc6f6),vz),day);HEMI.groundColor.set(zzz?0x161c34:0x26394d).lerp(_c.set(zzz?0x454e68:0x657c54).lerp(_cB.set(0x6a5646),vz),day);
       HEMI.intensity=(zzz?(.46+day*.46):(.58+day*.32))+WX.flash*.25;
-      sun.color.set(zzz?0xfff5e0:0xfff2d6).lerp(_c.set(zzz?0xff9d66:0xffaf78),sunset*.78);
+      sun.color.set(zzz?0xfff5e0:0xfff2d6).lerp(_cB.set(0xffe9c4),vz*.8).lerp(_c.set(zzz?0xff9d66:0xffaf78),sunset*.78);
       sun.intensity=Math.pow(Math.max(0,height),.4)*(zzz?1.38:1.22)*(1-WX.cloud*.54)+WX.flash;
       WX.moonLight.intensity=night*(zzz?.55:.44)*(1-WX.cloud*.45);
       WX.fillLight.intensity=night*(zzz?.32:.24);WX.fillLight.position.set(camera.position.x,camera.position.y+4,camera.position.z);WX.fillLight.target.position.copy(focus);

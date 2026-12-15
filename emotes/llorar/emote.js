@@ -1,2 +1,4 @@
 /* Emote: Llorar · id: 12 */
-CF_EMOTE.definir({ id: 12, n: 'Llorar', ico: '', k: 60, dur: 3.0, seq: [[.3, { ix: .15, tx: .3, hx: .8, by: -2, alx: -2.35, alz: .35, arx: -2.35, arz: -.35, llx: -.2, lrx: .1 }], ...kf(2.7, .12, i => ({ ix: .15, tx: i % 2 ? .36 : .26, hx: .8, by: i % 2 ? -2.5 : -1.7, alx: -2.35, alz: .35, arx: -2.35, arz: -.35, llx: -.2, lrx: .1 })), [3.0, REST]] });
+CF_EMOTE.definir({ id: 12, n: 'Llorar', ico: '', k: 60, dur: 3.0, seq: (() => { const B = { ix: .15, tx: .3, hx: .8, alx: -2.35, alz: .35, arx: -2.35, arz: -.35, llx: -.2, lrx: .12, llz: .08, lrz: -.08 }; const o = [[.12, { by: -.6, hx: -.2, alx: -.6, arx: -.6 }], [.34, Object.assign({}, B, { by: -2.3, hx: .9 })]];
+  const t = [.5, .62, .74, .98, 1.1, 1.22, 1.34, 1.66, 1.78, 2.0, 2.12, 2.24, 2.36, 2.6]; t.forEach((x, i) => { const big = i === 6 || i === 12, s = i % 2 ? 1 : -1; o.push([x, Object.assign({}, B, { tx: big ? .12 : .3 + .06 * s, hx: big ? .55 : .8 + .05 * s, by: big ? -1.2 : -2 - .35 * s, hy: .18 * Math.sin(i * .9), ix: big ? .05 : .15 })]); });
+  return o.concat([[2.8, Object.assign({}, B, { hx: .5, by: -1.4, alx: -1.2, arx: -1.2 })], [3.0, REST]]); })() });

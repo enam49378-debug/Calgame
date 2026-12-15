@@ -402,7 +402,10 @@ window.CF_UI.crearSelector = function crearSelector(D) {
       }
       const shD = bbSet(ch.id), shName = shD && (SH.kf ? (SH.kf === ch.intro ? 'entrada_menu' : 'lucimiento') : ('idle'));
       if (shD && shD[shName] && SH.kfT >= 0) {
-        f.anim.bbR6 = true; f.anim.play(javiBBTrack(shName, ch.id), SH.kf ? SH.kfT : SH.t % shD[shName].length, dt, true);
+        const skc = f.model.skinModelo && window.CF_SKM_COMPORT && CF_SKM_COMPORT[f.model.skinModelo], alt = skc && skc.clip ? skc.clip(shName, ch.id) : null;   // skin del juego: su propio idle, entrada y lucimiento
+        const altT = alt && (SH.kf ? Math.min(alt.clip.length, SH.kfT / (SH.kf[SH.kf.length - 1][0] + .7) * alt.clip.length) : SH.t % alt.clip.length);   // la entrada dura lo que dura la del personaje
+        if (alt && alt.clip.ojos) f.model.skmOjosAnim = { v: alt.clip.ojos(altT), at: performance.now() };
+        f.anim.bbR6 = true; if (alt) f.anim.play(alt.track, altT, dt, true); else f.anim.play(javiBBTrack(shName, ch.id), SH.kf ? SH.kfT : SH.t % shD[shName].length, dt, true);
         { const cl = shD[shName], tt = SH.kf ? SH.kfT : SH.t % cl.length; if (cl.boca && window.CF_BOCA_SAMPLE) f.bocaAnim = CF_BOCA_SAMPLE(cl.boca, tt);
           f.alasAnim = null; if (SH.kf && cl.alas) for (const k of cl.alas) if (tt >= k[0]) f.alasAnim = k[1]; }
       } else { f.anim.bbR6 = false; if (useTrack && SH.track) f.anim.play(SH.track, SH.kfT, dt); else f.anim.update(dt, pose, k, .62); }

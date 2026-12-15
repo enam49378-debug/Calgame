@@ -29,7 +29,7 @@
       const dur = def.dur != null ? def.dur : (clipName ? (loop ? len * Math.max(1, Math.ceil(6 / len)) : len + .25) : 3.0);
       const folderSound = meta && meta.audio ? meta.audio : undefined;
       const sound = def.sound || def.audio || def.music || folderSound || undefined;
-      const entry = Object.assign({}, def, { clip: clipName, len, loop, dur, sound });
+      const entry = Object.assign({}, def, { clip: clipName, len, loop, dur, sound, folder: meta && meta.folder });
       const idx = EM.findIndex(x => x.id === entry.id);
       if (idx >= 0) EM[idx] = entry; else EM.push(entry);
       return entry;
@@ -62,7 +62,7 @@
       if (window.CF_EMOTE_CLIPS) { cb && cb(); return; }
       if (cb) clipsWait.push(cb);
       if (clipsState) return; clipsState = 1;
-      const s = document.createElement('script'); s.src = 'js/emote_clips.js?v=9';
+      const s = document.createElement('script'); s.src = 'js/emote_clips.js?v=11';
       s.onload = () => { clipsState = 2; while (clipsWait.length) { try { clipsWait.shift()(); } catch (e) { console.warn(e); } } };
       s.onerror = () => { clipsState = 0; clipsWait.length = 0; };
       document.head.appendChild(s);
@@ -177,6 +177,7 @@
         anim: e.seq || undefined, emoteClip: e.clip || undefined,
         start: (a) => {
           f._jlEmote = null;
+          if (f.anim) f.anim.suelo = true;   // nada del cuerpo se mete en el suelo (Animator.apply en game.js)
           f.bbPrevState = f.bbState; f.bbState = 'emote:' + id; f.bbStateTime = 0;
           if (typeof stopEmoteMusic === 'function') stopEmoteMusic(f, true);
           const emSnd = e.sound || (clipInit && clipInit.sound);
@@ -191,6 +192,15 @@
           else if (f.remote) move = Math.hypot(f.vel.x, f.vel.z) > 2.2;
           if ((busy || move) && t > .15) { endAction(f); return; }
           if (e.onTick) e.onTick(f, a, t, dt, routeHelpers);
+          // ojos de los emotes que no los traen de BBS: expresiones por emote (js/emote_ojos.js), para todos los ojos 3D y las skins del juego
+          if (window.CF_EMOTE_OJOS && e.folder) {
+            const c3 = e.clip ? getClip(e.clip) : null;
+            if (!(c3 && c3.eyes)) {
+              const len = c3 ? c3.length : (e.len || e.dur || 3), tt = c3 ? clipTime(c3, t) : t;
+              const av = f.anim && f.anim.v, ea = CF_EMOTE_OJOS.muestra(e.folder, tt, len, av ? { by: av.by, hy: av.hy, hx: av.hx } : null);
+              if (ea) { f.eyeAnim = ea; f.eyeAnimT = G.time; }
+            }
+          }
           // Respaldo de ojos/cara en jugadores remotos usando Jesuluto cuando el tick corre sin playClip local
           if (f.remote && e.clip && f.ch && f.ch.id === 'jesuluto' && f.model && f.model.jlRig) {
             const c2 = getClip(e.clip);
@@ -225,6 +235,7 @@
           if (typeof stopEmoteMusic === 'function') stopEmoteMusic(f);
           if (e.onEnd) e.onEnd(f, a);
           if (f.model && f.model.jlBirdFace) f.model.jlBirdFace.visible = false;
+          if (f.anim) { f.anim.suelo = false; if (typeof emoteNormalizarGiros === 'function') emoteNormalizarGiros(f.anim.x); }
           f.vel.x *= .2; f.vel.z *= .2;
         },
       });

@@ -19,17 +19,102 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
   sizeLines();
   let linesDrawn = false;
   // render con brillo (bloom) y los impact frames
-  const _v2s = new THREE.Vector2();
+  const _v2s = new THREE.Vector2(), _aoSun = new THREE.Vector3(), _aoFwd = new THREE.Vector3(), _aoCol = new THREE.Color();
   // nitidez de la imagen: en la consola (F12)  nitidez(0.9)  la sube, nitidez(0)  la quita (ahora 0.45; se guarda en tu navegador)
   window.nitidez = v => { if (!gradePass) return 'sin post-proceso'; const q = Math.max(0, Math.min(2, +v || 0)); gradePass.uniforms.uSharp.value = q; try { localStorage.setItem('bsb_sharp', String(q)); } catch (e) { } return q; };
-  let composer = null, renderPass = null, bloomPass = null, caPass = null, gradePass = null;
+  // intensidad de la capa "anime vivo" (0 = como antes, 1 = normal, 1.5 = máximo); se guarda en bsb_vivo
+  const VIVO = ZZZ_U.vivo; VIVO.value = (() => { try { const v = parseFloat(localStorage.getItem('bsb_vivo')); return v >= 0 && v <= 1.5 ? v : 1; } catch (e) { return 1; } })();
+  window.vivoValor = () => VIVO.value;
+  window.vivo = v => { const q = Math.max(0, Math.min(1.5, +v || 0)); VIVO.value = q; try { localStorage.setItem('bsb_vivo', String(q)); } catch (e) { } const el = $('gfx-vivo'); if (el) el.value = String(q); return q; };
+  let composer = null, renderPass = null, bloomPass = null, caPass = null, gradePass = null, aoPass = null;
   function initPostProcessing(){if(composer)return;
   try {
     if (THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass) {
       composer = new THREE.EffectComposer(renderer);
       renderPass = new THREE.RenderPass(scene, camera);
       bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(Math.min(640, Math.floor(innerWidth / 2)), Math.min(360, Math.floor(innerHeight / 2))), .14, .28, .86);
-      composer.addPass(renderPass); composer.addPass(bloomPass);
+      composer.addPass(renderPass);
+      // oclusión ambiental + tinta en los bordes (necesita la profundidad de la escena: se la pegamos a los dos buffers del composer)
+      try {
+        if (THREE.ShaderPass && THREE.DepthTexture) {
+          for (const rt of [composer.renderTarget1, composer.renderTarget2]) { rt.depthTexture = new THREE.DepthTexture(rt.width, rt.height); rt.depthBuffer = true; }
+          aoPass = new THREE.ShaderPass({
+            uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 720) }, uNear: { value: .1 }, uFar: { value: 400 },
+              uProj: { value: new THREE.Vector2(1, 1) }, uVivo: ZZZ_U.vivo, uNight: ZZZ_U.night,
+              uSunUv: { value: new THREE.Vector2(.5, .9) }, uSunOn: { value: 0 }, uSunCol: { value: new THREE.Color(1, .9, .7) } },
+            vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+            fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform vec2 uTexel, uProj, uSunUv; uniform float uNear, uFar, uVivo, uNight, uSunOn; uniform vec3 uSunCol; varying vec2 vUv;
+              float lin(float d){ return 2. * uNear * uFar / (uFar + uNear - (d * 2. - 1.) * (uFar - uNear)); }
+              void main(){
+                vec3 c = texture2D(tDiffuse, vUv).rgb;
+                float d0 = texture2D(tDepth, vUv).r;
+                // rayos de sol: desde cada píxel se camina hacia el sol en pantalla contando cuánto cielo libre hay (luz que se cuela entre edificios)
+                vec3 rays = vec3(0.);
+                if (uSunOn > .01) {
+                  vec2 dir = uSunUv - vUv; float L = length(dir);
+                  vec2 stp = dir * (min(1., .75 / max(L, .001)) / 28.);
+                  vec2 q = vUv + stp * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+                  float il = 0., dec = 1.;
+                  for (int i = 0; i < 28; i++) { q += stp; il += step(.99999, texture2D(tDepth, q).r) * dec; dec *= .955; }
+                  il /= 28.;
+                  rays = uSunCol * il * (1. - smoothstep(.0, .95, L)) * uSunOn;
+                }
+                if (uVivo < .01 || d0 > .99999) { gl_FragColor = vec4(c + rays * .7, 1.); return; }
+                float z = lin(d0);
+                float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));   // ruido de pantalla: el patrón no se ve como rejilla
+                float ang0 = ign * 6.2831853, occ = 0., rw = 1.1;
+                // plano local (para que un piso o pared inclinados respecto a la cámara no se oscurezcan solos): pendiente de profundidad por píxel, la menor de los dos lados
+                float zl = lin(texture2D(tDepth, vUv - vec2(uTexel.x, 0.)).r), zr = lin(texture2D(tDepth, vUv + vec2(uTexel.x, 0.)).r);
+                float zu = lin(texture2D(tDepth, vUv + vec2(0., uTexel.y)).r), zd = lin(texture2D(tDepth, vUv - vec2(0., uTexel.y)).r);
+                vec2 grad = vec2(abs(zr - z) < abs(z - zl) ? zr - z : z - zl, abs(zu - z) < abs(z - zd) ? zu - z : z - zd);
+                vec2 rad = uProj * rw / z;                                                              // radio de 1,1 m en pantalla (UV)
+                rad = min(rad, vec2(.06));
+                for (int i = 0; i < 12; i++) {
+                  float fi = float(i), a = ang0 + fi * 2.399963, r = sqrt((fi + .5) / 12.);
+                  vec2 o = vec2(cos(a), sin(a)) * r * rad;
+                  float dz = (z + dot(grad, o / uTexel)) - lin(texture2D(tDepth, vUv + o).r);           // > 0: lo que hay ahí está más cerca de lo que diría el plano
+                  occ += smoothstep(.04 + z * .004, .18 + z * .01, dz) * (1. - smoothstep(rw * .8, rw * 2.2, dz));
+                }
+                occ /= 12.;
+                float far = 1. - smoothstep(60., 150., z);
+                float ao = clamp(occ * 1.9, 0., 1.) * far * clamp(uVivo, 0., 1.5) * .6;
+                c *= mix(vec3(1.), vec3(.58, .64, .88), ao);                                           // rincones y bases: sombra azulada, no gris
+                // tinta fina en el contorno de lo que está adelante (solo el lado cercano de un salto de profundidad)
+                float e = 0.;
+                vec2 t = uTexel * 1.2;
+                float dl = lin(texture2D(tDepth, vUv - vec2(t.x, 0.)).r), dr = lin(texture2D(tDepth, vUv + vec2(t.x, 0.)).r);
+                float du = lin(texture2D(tDepth, vUv + vec2(0., t.y)).r), dd = lin(texture2D(tDepth, vUv - vec2(0., t.y)).r);
+                float m = max(max(dl, dr), max(du, dd)), th = z * .035 + .08;
+                e = smoothstep(th, th * 2.5, m - z) * (1. - smoothstep(35., 110., z));
+                c = mix(c, c * vec3(.30, .34, .52), e * .55 * clamp(uVivo, 0., 1.));
+                // fondo pintado: lo lejano se suaviza un poco (como los fondos de anime) y los peleadores quedan nítidos; solo mezcla con muestras también lejanas
+                float lej = smoothstep(45., 120., z) * clamp(uVivo, 0., 1.);
+                if (lej > .02) {
+                  vec3 acc = c; float wt = 1.;
+                  for (int i = 0; i < 8; i++) {
+                    float a = ign * 6.2831853 + float(i) * .785398;
+                    vec2 o = vec2(cos(a), sin(a)) * uTexel * (1.2 + 1.6 * lej) * (1. + float(i / 4));
+                    float dz2 = texture2D(tDepth, vUv + o).r, zs = lin(dz2);
+                    float w = smoothstep(35., 55., zs) * step(dz2, .99999) + step(.99999, dz2) * .6;
+                    acc += texture2D(tDiffuse, vUv + o).rgb * w; wt += w;
+                  }
+                  c = mix(c, acc / wt, lej * .85);
+                }
+                c += rays * (1.15 - .4 * smoothstep(0., 30., z));   // los rayos pasan por delante de las cosas (más sobre lo cercano)
+                gl_FragColor = vec4(c, 1.);
+              }`,
+          });
+          const baseR = aoPass.render.bind(aoPass);
+          aoPass.render = function (r, w, rd, dt, m) {
+            const dtex = rd.depthTexture; if (!dtex) return; this.uniforms.tDepth.value = dtex;
+            if (dtex.image.width !== rd.width || dtex.image.height !== rd.height) { dtex.image.width = rd.width; dtex.image.height = rd.height; dtex.needsUpdate = true; }
+            baseR(r, w, rd, dt, m);
+          };
+          composer.addPass(aoPass);
+          window.aoEstado = () => aoPass ? { on: aoPass.enabled, sol: aoPass.uniforms.uSunOn.value, solUv: aoPass.uniforms.uSunUv.value.toArray() } : null;   // para revisar desde la consola
+        }
+      } catch (e) { aoPass = null; }
+      composer.addPass(bloomPass);
       if (THREE.ShaderPass) {
         caPass = new THREE.ShaderPass({
           // spd (0..1): velocidad del jugador. Desenfoque radial que deja el centro nítido y estira los bordes (sensación de velocidad).
@@ -70,9 +155,10 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
             uImpactCol: ZZZ_U.impactCol,
             uNight: ZZZ_U.night,
             uSunset: ZZZ_U.sunset,
+            uVivo: VIVO,
           },
           vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-          fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uTexel; uniform float uSharp, uZzz, uBeta, uImpact, uNight, uSunset; uniform vec3 uImpactCol; varying vec2 vUv;
+          fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uTexel; uniform float uSharp, uZzz, uBeta, uImpact, uNight, uSunset, uVivo; uniform vec3 uImpactCol; varying vec2 vUv;
             void main(){
               vec3 c = texture2D(tDiffuse, vUv).rgb;
               if (uSharp > .005) {
@@ -134,6 +220,19 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
                 float g = dot(c, vec3(.299, .587, .114));
                 c = mix(vec3(g), c, 1.12);
               }
+              // capa "anime vivo" (estilo Zenless): colores con más vida, sombras frías, luces cálidas y cielo más celeste
+              if (uVivo > .005 && uImpact < .3) {
+                vec3 v = c;
+                float lv = dot(v, vec3(.2126, .7152, .0722));
+                float mx = max(v.r, max(v.g, v.b)), mn = min(v.r, min(v.g, v.b)), s = mx - mn;
+                v = mix(vec3(lv), v, 1.18 + .30 * (1. - smoothstep(.05, .6, s)));            // vibrancia: lo apagado gana más color
+                float dia = 1. - uNight * .8, azul = smoothstep(.06, .22, c.b - max(c.r, c.g));   // azul = lo que ya era celeste (cielo, vidrios), no los grises
+                v = mix(v * mix(vec3(1.), vec3(.95, .98, 1.06), dia), v * mix(vec3(1.), vec3(1.07, 1.03, .95), dia), smoothstep(.10, .70, lv));   // sombras apenas frías, luces doradas
+                v = mix(v, v * vec3(.86, 1.03, 1.12), azul * .55);                             // cielo y vidrios más celestes
+                v = mix(v, v * v * (3. - 2. * v), .16);                                        // contraste anime
+                v = v * 1.05 + vec3(.010, .014, .032) * (1. - smoothstep(0., .28, lv));        // un poco más de luz y negros índigo (no grises)
+                c = mix(c, clamp(v, 0., 1.), uVivo);
+              }
               vec2 d = (vUv - .5) * vec2(1.12, 1.);
               c *= 1. - smoothstep(.46, .99, length(d)) * (uZzz > .5 ? .14 + uNight * .06 : .12);
               gl_FragColor = vec4(clamp(c, 0., 1.), 1.);
@@ -191,6 +290,7 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
         ' → recomendado: ' + rec + ' · ahora: ' + GFX.nombre() + (GFX.auto ? ' (auto)' : '') + ' · ' + Math.round(GFX.fps) + ' FPS';
     }
     const st = $('gfx-style'); if (st) st.value = GFX_CFG.style || 'zenless';
+    const vv = $('gfx-vivo'); if (vv) { vv.value = String(VIVO.value); if (!vv._ok) { vv._ok = 1; vv.addEventListener('input', () => window.vivo(vv.value)); } }
     const fl = $('gfx-fps-limit'); if (fl) fl.value = String(GFX_CFG.fpsLimit);
     const sh = $('gfx-shadows');
     if (sh) {
@@ -617,6 +717,24 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
           if (u.uImpactCol?.value?.copy) u.uImpactCol.value.copy(ZZZ_U.impactCol.value);
           if (u.uNight) u.uNight.value = ZZZ_U.night.value;
           if (u.uSunset) u.uSunset.value = ZZZ_U.sunset.value;
+          if (u.uVivo) u.uVivo.value = VIVO.value;   // ShaderPass copia los uniforms: hay que pasarle el valor cada cuadro
+        }
+        if (aoPass) {
+          const au = aoPass.uniforms, db2 = renderer.getDrawingBufferSize(_v2s);
+          aoPass.enabled = VIVO.value > .02 && ZZZ_U.on.value > .5 && !G.grade;
+          au.uTexel.value.set(1 / Math.max(1, db2.x), 1 / Math.max(1, db2.y));
+          au.uNear.value = cm.near; au.uFar.value = cm.far;
+          const asp = db2.x / Math.max(1, db2.y), py = .5 / Math.tan(cm.fov * Math.PI / 360);
+          au.uProj.value.set(py / asp, py);
+          au.uVivo.value = VIVO.value; au.uNight.value = ZZZ_U.night.value;
+          // sol en pantalla: solo de día, mirando hacia él y con poco nublado
+          const sd = ZZZ_U.sunDir.value, WXr = dep.getWX && dep.getWX();
+          _aoSun.copy(sd).multiplyScalar(300).add(cm.position).project(cm);
+          _aoFwd.set(0, 0, -1).applyQuaternion(cm.quaternion);
+          const facing = _aoFwd.dot(sd), nub = WXr && WXr.cloud != null ? WXr.cloud : 0;
+          au.uSunUv.value.set(_aoSun.x * .5 + .5, _aoSun.y * .5 + .5);
+          au.uSunOn.value = (facing > 0 ? Math.min(1, Math.max(0, (facing - .05) / .5)) : 0) * Math.max(0, Math.min(1, sd.y * 6)) * (1 - ZZZ_U.night.value) * (1 - Math.min(1, nub) * .85) * Math.min(1, VIVO.value) * .9;
+          au.uSunCol.value.setRGB(1, .88, .66).lerp(_aoCol.setRGB(1, .55, .32), ZZZ_U.sunset.value);
         }
         renderPass.scene = sc; renderPass.camera = cm;
         const prevAuto = renderer.info.autoReset;

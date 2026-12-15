@@ -211,6 +211,7 @@ window.CF_GRAFICOS.crearMotorEscena = function crearMotorEscena(dep = {}) {
     rimCol: { value: new THREE.Color(0x62d8ff) },
     rimWarm: { value: new THREE.Color(0xffc070) },
     shadowTint: { value: new THREE.Color(0x6a78a6) },
+    vivo: { value: 1 },   // viveza anime (Ajustes → Colores anime): la regula calidad_post.js
     impact: { value: 0 },
     impactCol: { value: new THREE.Color(0xffffff) },
   };
@@ -227,6 +228,8 @@ window.CF_GRAFICOS.crearMotorEscena = function crearMotorEscena(dep = {}) {
         uZzzShadow: ZZZ_U.shadowTint,
         uZzzRim: ZZZ_U.rimCol,
         uZzzWarm: ZZZ_U.rimWarm,
+        uZzzVivo: ZZZ_U.vivo,
+        uZzzSunDir: ZZZ_U.sunDir,
       });
       if(cut){
         shader.uniforms.uCutCam=CITY_CUT.cam;shader.uniforms.uCutPl=CITY_CUT.pl;shader.uniforms.uCutOn=CITY_CUT.on;
@@ -248,13 +251,30 @@ window.CF_GRAFICOS.crearMotorEscena = function crearMotorEscena(dep = {}) {
         .replace('#include <common>',`#include <common>
   varying vec3 vCutPos;varying vec3 vZzzWNorm;
   uniform float uZzz;uniform float uZzzBeta;uniform float uZzzWet;uniform float uZzzNight;uniform float uZzzSunset;
-  uniform vec3 uZzzSky;uniform vec3 uZzzShadow;uniform vec3 uZzzRim;uniform vec3 uZzzWarm;
+  uniform float uZzzVivo;uniform vec3 uZzzSunDir;uniform vec3 uZzzSky;uniform vec3 uZzzShadow;uniform vec3 uZzzRim;uniform vec3 uZzzWarm;
   ${cut?'uniform vec3 uCutCam;uniform vec3 uCutPl;uniform float uCutOn;':''}`);
       if(cut)shader.fragmentShader=shader.fragmentShader.replace('void main() {','void main() {\n'+CUT_GLSL);
       shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`
         float cityLuma=max(.001,dot(gl_FragColor.rgb,vec3(.299,.587,.114)));
         float cityBand=floor(cityLuma*4.0+.35)/4.0;
-        gl_FragColor.rgb*=mix(1.,max(.25,cityBand)/cityLuma,${toon?'.04':'.08'});
+        gl_FragColor.rgb*=mix(1.,max(.25,cityBand)/cityLuma,(${toon?'.04':'.08'})+uZzzVivo*uZzz*.16);   // bandas de luz más marcadas (cel anime)
+        {   // anime vivo: sombras frías, luces cálidas, caras de arriba bañadas por el sol y base de los edificios teñida de cielo
+          float aLit=smoothstep(.28,.78,cityLuma);
+          gl_FragColor.rgb*=mix(vec3(1.),mix(vec3(.92,.96,1.09),vec3(1.06,1.03,.93),aLit),uZzzVivo*uZzz*.7);
+          float aTop=smoothstep(.72,.98,vZzzWNorm.y);
+          gl_FragColor.rgb+=vec3(.075,.062,.028)*aTop*(1.-uZzzNight)*(1.-uZzzSunset*.4)*uZzzVivo*uZzz;
+          float aSide=1.-smoothstep(.55,.85,abs(vZzzWNorm.y));
+          float aBase=(1.-smoothstep(0.,7.,vCutPos.y))*aSide;
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,gl_FragColor.rgb*uZzzSky*1.25+uZzzSky*.04,aBase*.16*uZzzVivo*uZzz);
+          // piso satinado estilo Zenless: refleja el cielo al mirarlo de lejos y un brillo del sol que se mueve con la cámara
+          float aFloor=smoothstep(.9,.99,vZzzWNorm.y)*(1.-smoothstep(.6,2.5,vCutPos.y));
+          vec3 aV=normalize(cameraPosition-vCutPos);
+          float aFres=pow(1.-clamp(aV.y,0.,1.),3.);
+          vec3 aR=reflect(-aV,vec3(0.,1.,0.));
+          float aSpec=pow(max(dot(aR,normalize(uZzzSunDir)),0.),48.)*(1.-uZzzNight)*smoothstep(-.05,.15,uZzzSunDir.y);
+          vec3 aSun=mix(vec3(1.,.94,.82),vec3(1.,.66,.42),uZzzSunset);
+          gl_FragColor.rgb+=(uZzzSky*aFres*.22+aSun*aSpec*.35)*aFloor*uZzzVivo*uZzz;
+        }
         vec3 cShTint=mix(vec3(.46,.50,.58),uZzzShadow*mix(1.,.38,uZzzNight),uZzz*.65);
         gl_FragColor.rgb=max(gl_FragColor.rgb,diffuseColor.rgb*cShTint);   // sombras urbanas limpias sin saturar
         if(uZzz>.5){
@@ -303,7 +323,7 @@ window.CF_GRAFICOS.crearMotorEscena = function crearMotorEscena(dep = {}) {
         #include <fog_fragment>
       `);
     };
-    material.customProgramCacheKey=()=> 'zenless-city-v10'+(cut?'-cut':'')+(toon?'-t':phong?'-p':'');return material;
+    material.customProgramCacheKey=()=> 'zenless-city-v12'+(cut?'-cut':'')+(toon?'-t':phong?'-p':'');return material;
   }
 
   const HEMI = scene.children.find(o => o.isHemisphereLight);

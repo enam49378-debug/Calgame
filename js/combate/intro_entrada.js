@@ -227,7 +227,11 @@ window.CF_COMBATE.crearIntroEntrada = function crearIntroEntrada(D) {
   function introStart(f) {
     if (!f || !f.isPlayer || G.viewer) return;
     introStop();
-    const spec = INTROS[f.ch.id] || null;
+    // skin del juego con entrada propia (Ali): reemplaza la escena del personaje
+    const skc = f.model && f.model.skinModelo && window.CF_SKM_COMPORT && CF_SKM_COMPORT[f.model.skinModelo];
+    const skIntro = skc && skc.clip ? skc.clip('entrada_mundo', f.ch.id) : null;
+    const spec = skIntro ? null : (INTROS[f.ch.id] || null);
+    INTRO.skin = skIntro;
     INTRO.on = true;
     INTRO.f = f;
     INTRO.spec = spec;
@@ -268,6 +272,11 @@ window.CF_COMBATE.crearIntroEntrada = function crearIntroEntrada(D) {
         const a0 = spec.apos[0];
         localToWorld(a0[1], a0[2], a0[3], f.pos);
       }
+    } else if (skIntro) {
+      INTRO.dur = skIntro.clip.length;
+      f.choreTrack = skIntro.track;
+      f.choreTime = 0;
+      f.anim.bbR6 = true;
     } else {
       // Intro genérica para personajes sin animación BBS propia todavía
       const bb = bbSet(f.ch.id);
@@ -387,6 +396,7 @@ window.CF_COMBATE.crearIntroEntrada = function crearIntroEntrada(D) {
       const bb = spec && bbSet(f.ch.id);
       const clipLen = bb && bb[spec.clip] ? bb[spec.clip].length : INTRO.dur;
       f.choreTime = Math.min(INTRO.t, clipLen);
+      if (INTRO.skin && INTRO.skin.clip.ojos) f.skmOjosAnim = { v: INTRO.skin.clip.ojos(f.choreTime), at: performance.now() };
     }
 
     if (spec && spec.apos && spec.apos.length) {

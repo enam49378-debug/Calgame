@@ -646,6 +646,11 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
           <small class="set-note">Iluminación urbana de alto contraste, cel-shading neón en peleadores, reflejos satinados e impact frames.</small>
         </div>
         <div class="field">
+          <label for="gfx-vivo">Colores anime (viveza)</label>
+          <input type="range" id="gfx-vivo" min="0" max="1.5" step="0.05" value="1">
+          <small class="set-note">0 = colores como antes · 1 = anime vivo (normal) · 1.5 = al máximo.</small>
+        </div>
+        <div class="field">
           <label for="gfx-fps-limit">Límite de FPS / Tasa de refresco</label>
           <select id="gfx-fps-limit">
             <option value="0" selected>Sin límite (lo que dé tu pantalla: 60, 144, 200 Hz...)</option>
@@ -874,14 +879,15 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
 <!-- ==================================================================== -->
 <!-- Módulos de gráficos y renderizado 3D (js/graficos/)                  -->
 <!-- ==================================================================== -->
-<script defer src="js/graficos/motor_escena.js?v=10"></script>
+<script defer src="js/graficos/motor_escena.js?v=12"></script>
 <script defer src="js/graficos/cabezas_bbs.js?v=1"></script>
-<script defer src="js/graficos/skins_modelo.js?v=1"></script>
-<script defer src="js/graficos/materiales_peleador.js?v=10"></script>
+<script defer src="js/graficos/skins_modelo.js?v=3"></script>
+<script defer src="js/graficos/skins_ali.js?v=7"></script>
+<script defer src="js/graficos/materiales_peleador.js?v=18"></script>
 <script defer src="js/graficos/escenario_ulti.js?v=2"></script>
 <script defer src="js/graficos/efectos_combate.js?v=27"></script>
 <script defer src="js/graficos/rendimiento.js?v=11"></script>
-<script defer src="js/graficos/calidad_post.js?v=21"></script>
+<script defer src="js/graficos/calidad_post.js?v=35"></script>
 
 <!-- ==================================================================== -->
 <!-- Scripts modulares del juego                                          -->
@@ -897,9 +903,10 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
 <script defer src="personajes/frann/habilidades.js?v=4"></script>
 <script defer src="personajes/berpol/personaje.js?v=2"></script>
 <script defer src="personajes/berpol/habilidades.js?v=2"></script>
-<script defer src="js/emote_list.js?v=25"></script>
+<script defer src="js/emote_list.js?v=26"></script>
 <script defer src="js/roblox_emotes.js?v=4"></script>
-<script defer src="js/emotes.js?v=24"></script>
+<script defer src="js/emote_ojos.js?v=3"></script>
+<script defer src="js/emotes.js?v=27"></script>
 <script defer src="js/cosmetics.js?v=8"></script>
 <script defer src="js/bbmodelos.js?v=5"></script>
 <script defer src="js/sonidos.js?v=1"></script>
@@ -945,10 +952,10 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
 <script defer src="js/graficos/aura_aaa.js?v=3"></script>
 <script defer src="js/graficos/vfx_3d_anime.js?v=2"></script>
 <script defer src="js/graficos/expresiones.js?v=16"></script>
-<script defer src="js/clima/atmosfera.js?v=10"></script>
+<script defer src="js/clima/atmosfera.js?v=11"></script>
 <script defer src="js/combate/destello_negro.js?v=3"></script>
 <script defer src="js/combate/secuencias.js?v=16"></script>
-<script defer src="js/combate/intro_entrada.js?v=3"></script>
+<script defer src="js/combate/intro_entrada.js?v=4"></script>
 <script defer src="js/mundo/vida_marina.js?v=1"></script>
 <script defer src="js/mundo/cartel_mall.js?v=11"></script>
 <script defer src="js/mundo/ciudad_pro.js?v=12"></script>
@@ -957,12 +964,12 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
 <script defer src="js/mundo/cameos_playa.js?v=1"></script>
 <script defer src="js/red/cuentas_social.js?v=10"></script>
 <script defer src="js/ui/musica_ambiente.js?v=64"></script>
-<script defer src="js/ui/selector.js?v=8"></script>
+<script defer src="js/ui/selector.js?v=11"></script>
 <script defer src="js/ui/visor_cinematicas.js?v=3"></script>
 <script defer src="js/ui/libro_habilidades.js?v=1"></script>
 <script defer src="js/audio/sfx_anime.js?v=4"></script>
 <script defer src="js/graficos/guante_loki.js?v=3"></script>
-<script defer src="js/game.js?v=15.55"></script>
+<script defer src="js/game.js?v=15.61"></script>
   <script defer src="js/ui/rango_especial.js?v=5"></script>
 
 <noscript><main style="padding:24px;max-width:720px;margin:auto;color:#f3f4f8;font-family:sans-serif"><h1>CalFight — Juego de Peleas Anime 3D Online</h1><p>Pelea en una ciudad de bloques destructible gratis desde tu navegador, en solitario contra bots o multijugador con amigos en <a href="https://calfight.vercel.app/">calfight.vercel.app</a>.</p></main></noscript>

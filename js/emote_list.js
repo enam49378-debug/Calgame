@@ -8,7 +8,9 @@
 /* ===== emotes/saludo/emote.js ===== */
 _curEmoteMeta = {"folder": "saludo", "audio": null};
 /* Emote: Saludo · id: 0 */
-CF_EMOTE.definir({ id: 0, n: 'Saludo', ico: '', k: 0, dur: 2.6, seq: [[.25, { hy: .25, alx: -.3, alz: .3, arx: -2.55, arz: -.5, llx: -.1, lrx: .1, by: -.6 }], ...kf(2.3, .28, i => ({ hy: .25, alx: -.3, alz: .3, arx: -2.55, arz: i % 2 ? -.95 : -.15, llx: -.1, lrx: .1, by: -.6 })), [2.6, REST]] });
+CF_EMOTE.definir({ id: 0, n: 'Saludo', ico: '', k: 0, dur: 2.6, seq: (() => { const B = { hy: .28, hz: -.1, alx: -.15, alz: .28, arx: -2.75, llx: -.08, lrx: .1, tz: .06 }; const o = [[.16, { by: -.9, arx: -.35, arz: .12, hy: .08, tx: .06, alz: .12 }], [.4, Object.assign({}, B, { arx: -2.95, arz: -.75, by: .1 })], [.52, Object.assign({}, B, { arz: -.55, by: -.45 })]];
+  for (let i = 0; i < 8; i++) { const s = i % 2 ? 1 : -1; o.push([+(.68 + i * .19).toFixed(3), Object.assign({}, B, { arz: s > 0 ? -1.08 : -.22, hz: -.1 + .07 * s, ty: .07 * s, tz: .06 - .03 * s, by: i % 2 ? -.35 : -.6 })]); }
+  return o.concat([[2.2, { arx: -1.5, arz: -.35, hy: .12, by: -.4 }], [2.38, { arx: .18, arz: .06, alx: .05, by: -.75, hy: .04 }], [2.6, REST]]); })() });
 
 /* ===== emotes/baile/emote.js ===== */
 _curEmoteMeta = {"folder": "baile", "audio": null};
@@ -18,7 +20,11 @@ CF_EMOTE.definir({ id: 1, n: 'Baile', ico: '', k: 0, dur: 3.4, seq: kf(3.4, .4, 
 /* ===== emotes/risa/emote.js ===== */
 _curEmoteMeta = {"folder": "risa", "audio": null};
 /* Emote: Risa · id: 2 */
-CF_EMOTE.definir({ id: 2, n: 'Risa', ico: '', k: 0, dur: 2.4, seq: kf(2.2, .14, i => ({ ix: -.18, tx: -.28, hx: -.55, by: i % 2 ? -2.4 : -1, alx: -1.0, alz: -.5, arx: -1.0, arz: .5, llx: -.15, lrx: .15 })).concat([[2.4, REST]]) });
+CF_EMOTE.definir({ id: 2, n: 'Risa', ico: '', k: 0, dur: 2.4, seq: (() => { const o = [[.14, { by: -1.2, hx: .15, ix: .06 }], [.34, { ix: -.24, tx: -.32, hx: -.62, by: -.5, alx: -1.05, alz: -.55, arx: -1.05, arz: .55, llx: -.15, lrx: .18 }]];
+  for (let i = 0; i < 7; i++) o.push([+(.44 + i * .1).toFixed(3), { ix: -.22, tx: i % 2 ? -.34 : -.26, hx: i % 2 ? -.66 : -.5, by: i % 2 ? -1.3 : -.6, alx: -1.0, alz: -.5, arx: -1.0, arz: .5, hz: i % 3 ? .06 : -.06, llx: -.15, lrx: .18 }]);
+  o.push([1.25, { ix: .38, tx: .32, hx: .15, by: -2.4, alx: -.5, alz: .1, arx: -.2, arz: .15, llx: -.35, lrx: .25 }]);
+  for (let i = 0; i < 6; i++) o.push([+(1.38 + i * .13).toFixed(3), { ix: .36, tx: i % 2 ? .38 : .28, hx: i % 2 ? .25 : .05, hy: i % 2 ? .12 : -.08, by: i % 2 ? -2.7 : -2.1, alx: -.5, alz: .1, arx: i % 2 ? -.95 : -.12, arz: .2, llx: -.35, lrx: .25 }]);
+  return o.concat([[2.18, { ix: .05, tx: .05, hx: -.2, by: -.8, alx: -.2, arx: -.2 }], [2.4, REST]]); })() });
 
 /* ===== emotes/flexion_de_poder/emote.js ===== */
 _curEmoteMeta = {"folder": "flexion_de_poder", "audio": null};
@@ -28,17 +34,22 @@ CF_EMOTE.definir({ id: 3, n: 'Flexión de poder', ico: '', k: 3, dur: 2.8, seq: 
 /* ===== emotes/reverencia/emote.js ===== */
 _curEmoteMeta = {"folder": "reverencia", "audio": null};
 /* Emote: Reverencia · id: 4 */
-CF_EMOTE.definir({ id: 4, n: 'Reverencia', ico: '', k: 5, dur: 2.4, seq: [[.55, { ix: 1.15, tx: .5, hx: .25, by: -3, alx: .3, alz: .2, arx: .3, arz: -.2, llx: -.2, lrx: -.2 }], [1.7, { ix: 1.15, tx: .5, hx: .25, by: -3, alx: .3, alz: .2, arx: .3, arz: -.2, llx: -.2, lrx: -.2 }], [2.4, REST]] });
+CF_EMOTE.definir({ id: 4, n: 'Reverencia', ico: '', k: 5, dur: 2.4, seq: [[.3, { by: -.6, hy: .1, arx: -1.0, arz: .5, alx: .45, alz: .15, lrx: .35, llx: -.1 }], [.8, { ix: 1.05, tx: .45, hx: .25, by: -2.6, arx: -1.35, arz: .75, alx: .75, alz: .1, lrx: .55, llx: -.35 }], [1.6, { ix: 1.12, tx: .5, hx: .3, by: -2.8, arx: -1.35, arz: .75, alx: .75, alz: .1, lrx: .55, llx: -.35 }], [2.05, { ix: -.05, hx: -.12, by: -.3, arx: -.6, arz: .2, alx: .2, lrx: .1 }], [2.4, REST]] });
 
 /* ===== emotes/meditar/emote.js ===== */
 _curEmoteMeta = {"folder": "meditar", "audio": null};
 /* Emote: Meditar · id: 5 */
-CF_EMOTE.definir({ id: 5, n: 'Meditar', ico: '', k: 8, dur: 3.8, seq: [[.7, { by: -9, ix: .1, tx: .05, hx: .05, alx: -.9, alz: .95, arx: -.9, arz: -.95, llx: -1.5, lrx: -1.5, llz: .55, lrz: -.55 }], ...kf(3.4, .8, i => ({ by: i % 2 ? -9.6 : -9, ix: .1, tx: .05, hx: .05, alx: -.9, alz: .95, arx: -.9, arz: -.95, llx: -1.5, lrx: -1.5, llz: .55, lrz: -.55 })), [3.8, REST]], fx: 'aura' });
+CF_EMOTE.definir({ id: 5, n: 'Meditar', ico: '', k: 8, dur: 3.8, seq: (() => { const M = { ix: .1, tx: .05, hx: .05, alx: -.9, alz: .95, arx: -.9, arz: -.95, llx: -1.5, lrx: -1.5, llz: .55, lrz: -.55 }; const o = [[.35, Object.assign({}, M, { by: -5, ix: .25, alx: -.5, arx: -.5 })], [.75, Object.assign({}, M, { by: -9.2 })]];
+  for (let i = 0; i < 4; i++) { o.push([+(1.1 + i * .66).toFixed(3), Object.assign({}, M, { by: -8.8, hx: -.05, tx: 0, alz: 1.0, arz: -1.0 })]); o.push([+(1.43 + i * .66).toFixed(3), Object.assign({}, M, { by: -9.3, hx: .1, tx: .08 })]); }
+  return o.concat([[3.8, REST]]); })(), fx: 'aura' });
 
 /* ===== emotes/karate/emote.js ===== */
 _curEmoteMeta = {"folder": "karate", "audio": null};
 /* Emote: Karate · id: 6 */
-CF_EMOTE.definir({ id: 6, n: 'Karate', ico: '', k: 12, dur: 3.2, seq: kf(3.0, .3, i => ({ by: -4, ix: .1, tx: .15, ty: i % 2 ? .5 : -.5, hy: i % 2 ? -.4 : .4, alx: i % 2 ? -1.57 : -.9, alz: .1, arx: i % 2 ? -.9 : -1.57, arz: -.1, llx: -.7, lrx: .5, llz: .35, lrz: -.35 })).concat([[3.2, REST]]) });
+CF_EMOTE.definir({ id: 6, n: 'Karate', ico: '', k: 12, dur: 3.2, seq: (() => { const G0 = { by: -4, ix: .1, tx: .15, alx: -1.3, alz: .15, arx: -1.0, arz: -.15, llx: -.7, lrx: .5, llz: .35, lrz: -.35, hx: .05 }; const o = [[.25, Object.assign({}, G0, { by: -4.6 })]];
+  [[.5, 1], [.9, -1], [1.3, 1], [1.62, -1]].forEach(([t, s]) => { o.push([t, Object.assign({}, G0, { ty: .55 * s, hy: -.4 * s, alx: s > 0 ? -1.6 : -.7, alz: s > 0 ? .02 : .2, arx: s > 0 ? -.7 : -1.6, arz: s > 0 ? -.2 : -.02, by: -4.3 })]); o.push([+(t + .22).toFixed(3), Object.assign({}, G0, { ty: .2 * s })]); });
+  o.push([2.05, Object.assign({}, G0, { by: -2, ix: -.15, ty: -.3, lrx: -1.6, lrz: -.1, llx: .1, alx: -1.0, arx: -.5, hx: -.1 })], [2.3, Object.assign({}, G0, { by: -1.5, ix: -.2, ty: -.35, lrx: -1.75, llx: .15, alx: -1.1, arx: -.5 })], [2.55, G0]);
+  return o.concat([[2.85, { by: -.6, ix: .45, hx: .3, alx: -.15, alz: .1, arx: -.15, arz: -.1 }], [3.2, REST]]); })() });
 
 /* ===== emotes/sentadillas/emote.js ===== */
 _curEmoteMeta = {"folder": "sentadillas", "audio": null};
@@ -53,12 +64,16 @@ CF_EMOTE.definir({ id: 8, n: 'Breakdance', ico: '', k: 22, dur: 3.4, spin: 6, se
 /* ===== emotes/facepalm/emote.js ===== */
 _curEmoteMeta = {"folder": "facepalm", "audio": null};
 /* Emote: Facepalm · id: 9 */
-CF_EMOTE.definir({ id: 9, n: 'Facepalm', ico: '', k: 28, dur: 2.6, seq: [[.35, { ix: .08, tx: .1, hx: .55, by: -1, arx: -2.5, arz: -.1, alx: -.5, alz: .2, llx: -.1, lrx: .1 }], ...kf(2.2, .26, i => ({ ix: .08, tx: .1, hx: .55, hy: i % 2 ? .35 : -.35, by: -1, arx: -2.5, arz: -.1, alx: -.5, alz: .2, llx: -.1, lrx: .1 })), [2.6, REST]] });
+CF_EMOTE.definir({ id: 9, n: 'Facepalm', ico: '', k: 28, dur: 2.6, seq: (() => { const B = { ix: .1, tx: .12, hx: .55, by: -1, arx: -2.5, arz: -.12, alx: -.15, alz: .62, llx: -.1, lrx: .12 }; const o = [[.18, { arx: -1.1, arz: -.25, hx: -.12, by: -.4, alz: .35 }], [.3, Object.assign({}, B, { arx: -2.7, hx: .2, ix: -.04, by: -.5 })], [.42, Object.assign({}, B, { hx: .7, by: -1.4 })], [.6, B]];
+  for (let i = 0; i < 4; i++) { const s = i % 2 ? 1 : -1; o.push([+(.95 + i * .32).toFixed(3), Object.assign({}, B, { hy: .32 * s, hz: -.05 * s, ty: .08 * s })]); }
+  return o.concat([[2.15, Object.assign({}, B, { hx: .35, ix: .02, by: -1.6, tx: -.05 })], [2.38, { arx: -.4, arz: -.1, alz: .3, by: -.6, hx: .2 }], [2.6, REST]]); })() });
 
 /* ===== emotes/victoria/emote.js ===== */
 _curEmoteMeta = {"folder": "victoria", "audio": null};
 /* Emote: Victoria · id: 10 */
-CF_EMOTE.definir({ id: 10, n: 'Victoria', ico: '', k: 35, dur: 3.0, seq: kf(2.8, .3, i => ({ by: i % 2 ? -.5 : -3, hx: -.2, alx: -2.95, alz: .5, arx: -2.95, arz: -.5, llx: i % 2 ? -.1 : -.5, lrx: i % 2 ? -.1 : -.5 })).concat([[3.0, REST]]), fx: 'confetti' });
+CF_EMOTE.definir({ id: 10, n: 'Victoria', ico: '', k: 35, dur: 3.0, seq: [[.2, { by: -3.4, ix: .2, tx: .2, hx: .2, alx: .35, alz: .2, arx: .35, arz: -.2, llx: -.6, lrx: -.6 }], [.42, { by: 3.2, ix: -.1, hx: -.35, alx: -3.0, alz: .45, arx: -3.0, arz: -.45, llx: .25, lrx: -.35 }], [.6, { by: 2.0, hx: -.3, alx: -2.9, alz: .55, arx: -2.9, arz: -.55, llx: -.4, lrx: .2 }], [.76, { by: -2.6, ix: .12, hx: -.1, alx: -2.7, alz: .5, arx: -2.7, arz: -.5, llx: -.55, lrx: -.55 }],
+  ...[.95, 1.15, 1.35].map((t, i) => [t, { by: i % 2 ? -.4 : -1.6, hx: -.25, alx: i % 2 ? -2.95 : -2.55, alz: .5, arx: i % 2 ? -2.55 : -2.95, arz: -.5, ty: i % 2 ? .12 : -.12, llx: -.15, lrx: -.15 }]),
+  [1.6, { by: -1.0, ty: .3, hy: .25, hx: -.2, alx: -.2, alz: .9, arx: -2.9, arz: -.35, llx: -.2, lrx: .25, llz: .1 }], [1.8, { by: -.6, ty: .34, hy: .28, hx: -.24, alx: -.15, alz: .95, arx: -3.05, arz: -.3, llx: -.2, lrx: .25, llz: .1 }], [2.6, { by: -.8, ty: .3, hy: .25, hx: -.2, alx: -.15, alz: .9, arx: -2.95, arz: -.32, llx: -.2, lrx: .25, llz: .1 }], [3.0, REST]], fx: 'confetti' });
 
 /* ===== emotes/moonwalk/emote.js ===== */
 _curEmoteMeta = {"folder": "moonwalk", "audio": null};
@@ -68,12 +83,16 @@ CF_EMOTE.definir({ id: 11, n: 'Moonwalk', ico: '', k: 45, dur: 3.0, moon: true, 
 /* ===== emotes/llorar/emote.js ===== */
 _curEmoteMeta = {"folder": "llorar", "audio": null};
 /* Emote: Llorar · id: 12 */
-CF_EMOTE.definir({ id: 12, n: 'Llorar', ico: '', k: 60, dur: 3.0, seq: [[.3, { ix: .15, tx: .3, hx: .8, by: -2, alx: -2.35, alz: .35, arx: -2.35, arz: -.35, llx: -.2, lrx: .1 }], ...kf(2.7, .12, i => ({ ix: .15, tx: i % 2 ? .36 : .26, hx: .8, by: i % 2 ? -2.5 : -1.7, alx: -2.35, alz: .35, arx: -2.35, arz: -.35, llx: -.2, lrx: .1 })), [3.0, REST]] });
+CF_EMOTE.definir({ id: 12, n: 'Llorar', ico: '', k: 60, dur: 3.0, seq: (() => { const B = { ix: .15, tx: .3, hx: .8, alx: -2.35, alz: .35, arx: -2.35, arz: -.35, llx: -.2, lrx: .12, llz: .08, lrz: -.08 }; const o = [[.12, { by: -.6, hx: -.2, alx: -.6, arx: -.6 }], [.34, Object.assign({}, B, { by: -2.3, hx: .9 })]];
+  const t = [.5, .62, .74, .98, 1.1, 1.22, 1.34, 1.66, 1.78, 2.0, 2.12, 2.24, 2.36, 2.6]; t.forEach((x, i) => { const big = i === 6 || i === 12, s = i % 2 ? 1 : -1; o.push([x, Object.assign({}, B, { tx: big ? .12 : .3 + .06 * s, hx: big ? .55 : .8 + .05 * s, by: big ? -1.2 : -2 - .35 * s, hy: .18 * Math.sin(i * .9), ix: big ? .05 : .15 })]); });
+  return o.concat([[2.8, Object.assign({}, B, { hx: .5, by: -1.4, alx: -1.2, arx: -1.2 })], [3.0, REST]]); })() });
 
 /* ===== emotes/pose_final/emote.js ===== */
 _curEmoteMeta = {"folder": "pose_final", "audio": null};
 /* Emote: Pose final · id: 13 */
-CF_EMOTE.definir({ id: 13, n: 'Pose final', ico: '', k: 80, dur: 3.4, seq: [[.3, { ix: -.12, tx: -.25, hx: -.3, ty: .5, hy: -.5, by: -2, alx: -2.9, alz: .1, arx: .4, arz: -.9, llx: -.4, lrx: .3, llz: .3, lrz: -.1 }], [3.0, { ix: -.12, tx: -.25, hx: -.3, ty: .5, hy: -.5, by: -2.4, alx: -2.9, alz: .1, arx: .4, arz: -.9, llx: -.4, lrx: .3, llz: .3, lrz: -.1 }], [3.4, REST]], fx: 'fire' });
+CF_EMOTE.definir({ id: 13, n: 'Pose final', ico: '', k: 80, dur: 3.4, seq: (() => { const P = { ix: -.12, tx: -.25, hx: -.3, ty: .5, hy: -.5, by: -2, alx: -2.9, alz: .1, arx: .4, arz: -.9, llx: -.4, lrx: .3, llz: .3, lrz: -.1 }; const o = [[.15, { by: -1.2, ty: -.6, hy: .3, alx: -.5, arx: -.3, arz: -.3 }], [.38, Object.assign({}, P, { ty: .7, hy: -.7, by: -1.4, alx: -3.05 })], [.55, Object.assign({}, P, { by: -2.3 })]];
+  for (let i = 0; i < 5; i++) o.push([+(.95 + i * .42).toFixed(3), Object.assign({}, P, { by: i % 2 ? -2.0 : -2.35, hx: i % 2 ? -.3 : -.26, alz: i % 2 ? .1 : .14 })]);
+  return o.concat([[3.08, P], [3.4, REST]]); })(), fx: 'fire' });
 
 /* ===== emotes/leyenda/emote.js ===== */
 _curEmoteMeta = {"folder": "leyenda", "audio": null};

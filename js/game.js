@@ -2334,7 +2334,7 @@ function javiBBTrack(name, key = 'javi') {
   const ck = key + ':' + name;
   if(!JAVI_BB_CACHE[ck]) {
     const track=clip.samples.map(row=>({t:row[0],p:Object.fromEntries(clip.channels.map((k,i)=>[k,row[i+1]]))}));
-    track.cinematic=true;track.contacts=clip.contacts||[];track.loopLen=clip.loop?clip.length:0;JAVI_BB_CACHE[ck]=track;
+    track.cinematic=true;track.esBase=/^(idle|walk|run|caminar|correr)/.test(name);track.contacts=clip.contacts||[];track.loopLen=clip.loop?clip.length:0;JAVI_BB_CACHE[ck]=track;
   }
   return JAVI_BB_CACHE[ck];
 }
@@ -2523,13 +2523,18 @@ function playJaviBB(f, selection, dt) {
   const spMove = Math.hypot(f.vel.x, f.vel.z);
   const layerDraw = selection.name === 'sacar_lanza' && (spMove > 1.5 || !f.onGround);
   const baseSel = layerDraw ? (javiBBSelection(f, null, spMove) || selection) : selection;
-  const key = f.ch.id, clip = bbSet(key)[baseSel.name], track = javiBBTrack(baseSel.name, key);if(!clip||!track)return false;
+  // skins del juego con clips propios (Ali: idle, caminar, correr, dashes y M1); lo demás sigue con los del personaje
+  const skc = f.model && f.model.skinModelo && window.CF_SKM_COMPORT && CF_SKM_COMPORT[f.model.skinModelo], alt = skc && skc.clip ? skc.clip(baseSel.name, f.ch.id) : null;
+  const key = f.ch.id, clip = alt ? alt.clip : bbSet(key)[baseSel.name], track = alt ? alt.track : javiBBTrack(baseSel.name, key);if(!clip||!track)return false;
   const sk=(f.action && !layerDraw?f.action.name:'state')+':'+baseSel.name;
   if(f.bbState!==sk) {f.bbPrevState=f.bbState;f.bbState=sk;f.bbStateTime=0;f.bbFrom={...f.anim.x};}
   f.bbStateTime=(f.bbStateTime||0)+dt;
-  const time=clip.loop?baseSel.time%clip.length:Math.min(clip.length,baseSel.time);
+  let selT = baseSel.time;
+  if (alt) { const jc = bbSet(key)[baseSel.name]; selT = /^idle/.test(baseSel.name) ? G.time : jc && jc.length ? baseSel.time / jc.length * clip.length : baseSel.time; }   // el clip propio puede durar otra cosa
+  const time=clip.loop?selT%clip.length:Math.min(clip.length,selT);
   f.anim.bbR6=true;f.anim.play(track,time,dt,true);
   if(clip.eyes){f.eyeAnim=bbsEyeSample(clip.eyes,time);f.eyeAnimT=G.time;}
+  if(alt&&alt.clip.ojos)f.skmOjosAnim={v:alt.clip.ojos(time),at:performance.now()};   // la cara del clip propio de la skin
   if(clip.boca){f.bocaAnim=bbsBocaSample(clip.boca,time);f.bocaAnimT=G.time;}
   // Transiciones calibradas para M1, dashes, saltos, caidas y aterrizajes Battlegrounds
   const isDash = baseSel.name.startsWith('esquive');
@@ -2613,10 +2618,42 @@ function sampleTrack(keys, t, out, tens = TENS) {
   }
   return out;
 }
+// Emotes: punto más bajo del cuerpo (en píxeles del modelo) con la pose actual, para que nada se meta en el suelo
+const _suE = new THREE.Euler(), _suQ = new THREE.Quaternion(), _suP = new THREE.Vector3(), _suS = new THREE.Vector3(), _suV = new THREE.Vector3();
+const _suM = [0, 1, 2, 3].map(() => new THREE.Matrix4());
+function _suMat(m, px, py, pz, rx, ry, rz, sx = 1, sy = 1, sz = 1) { _suE.set(rx || 0, ry || 0, rz || 0); _suQ.setFromEuler(_suE); _suP.set(px, py, pz); _suS.set(sx, sy, sz); return m.compose(_suP, _suQ, _suS); }
+function _suCaja(M, w, h, d, offY, sy) {
+  let mn = 1e9;
+  for (let i = 0; i < 8; i++) { _suV.set(i & 1 ? w / 2 : -w / 2, (offY + (i & 2 ? h / 2 : -h / 2)) * sy, i & 4 ? d / 2 : -d / 2).applyMatrix4(M); if (_suV.y < mn) mn = _suV.y; }
+  return mn;
+}
+function emoteSueloMin(x, innerY, sc) {
+  const v = k => x[k] == null ? (JDEF[k] || 0) : x[k], [Mi, Mt, Mp, Mq] = _suM;
+  _suMat(Mi, v('bx'), innerY, v('bz'), v('ix'), v('iy'), v('iz'), sc.x, sc.y, sc.z);
+  Mt.multiplyMatrices(Mi, _suMat(Mq, v('tpx'), -4 + v('tpy'), v('tpz'), v('tx'), v('ty'), v('tz')));
+  let mn = _suCaja(Mt, 8, 12, 4, 6, 1);
+  Mp.multiplyMatrices(Mt, _suMat(Mq, v('hpx'), 12 + v('hpy'), v('hpz'), v('hx'), v('hy'), v('hz'))); mn = Math.min(mn, _suCaja(Mp, 8, 8, 8, 4, 1));
+  Mp.multiplyMatrices(Mt, _suMat(Mq, -6 + v('arpx'), 10 + v('arpy'), v('arpz'), v('arx'), v('ary'), v('arz'))); mn = Math.min(mn, _suCaja(Mp, 4, 12, 4, -4, v('ars') || 1));
+  Mp.multiplyMatrices(Mt, _suMat(Mq, 6 + v('alpx'), 10 + v('alpy'), v('alpz'), v('alx'), v('aly'), v('alz'))); mn = Math.min(mn, _suCaja(Mp, 4, 12, 4, -4, v('als') || 1));
+  Mp.multiplyMatrices(Mi, _suMat(Mq, -2 + v('lrpx'), -4 + v('lrpy'), v('lrpz'), v('lrx'), v('lry'), v('lrz'))); mn = Math.min(mn, _suCaja(Mp, 4, 12, 4, -6, v('lrs') || 1));
+  Mp.multiplyMatrices(Mi, _suMat(Mq, 2 + v('llpx'), -4 + v('llpy'), v('llpz'), v('llx'), v('lly'), v('llz'))); mn = Math.min(mn, _suCaja(Mp, 4, 12, 4, -6, v('lls') || 1));
+  return mn;
+}
+// Al terminar un emote: los giros que quedaron dados vuelta (una vuelta entera, o la otra forma del mismo giro) vuelven a su forma
+// normal, así el cuerpo no da la vuelta al revés al volver a la pose de pie
+function emoteNormalizarGiros(x) {
+  for (const p of ['i', 't', 'h', 'al', 'ar']) {
+    const kx = p + 'x', ky = p + 'y', kz = p + 'z'; if (x[kx] == null || x[ky] == null || x[kz] == null) continue;
+    if (Math.abs(wrapA(x[ky])) > Math.PI / 2) { x[kx] += Math.PI; x[ky] = Math.PI - x[ky]; x[kz] += Math.PI; }
+    x[kx] = wrapA(x[kx]); x[ky] = wrapA(x[ky]); x[kz] = wrapA(x[kz]);
+  }
+  for (const k of ['llx', 'llz', 'lrx', 'lrz']) if (x[k] != null) x[k] = wrapA(x[k]);
+}
 class Animator {
   constructor(model) { this.m = model; this.x = {}; this.v = {}; this.o = {}; this.follow = {}; this.reset(); }
   // reproduce una pista Hermite; deja la velocidad para que el resorte siga sin saltos al terminar
   play(keys, t, dt, fluid) {
+    if (!keys.esBase) this.m._pista = performance.now();   // (idle y caminar no cuentan) las skins del juego saben que suena una animación (no ponen su idle encima)
     const x = this.x, v = this.v; sampleTrack(keys, t, this.o, fluid ? 1 : TENS);
     if (fluid) {
       // Retraso por tiempo de pista: mismo gesto a 30, 60 o 144 Hz y al buscar.
@@ -2673,6 +2710,12 @@ class Animator {
     // aplastar y estirar el cuerpo según qué tan agachado está y qué tan rápido sube o baja
     const sq = this.bbR6 ? 0 : clamp(-x.by / 40 - v.by / 900, -.07, .11);
     m.inner.scale.set((1 + sq * .6) * (x.bsx ?? 1), (1 - sq) * (x.bsy ?? 1), (1 + sq * .6) * (x.bsz ?? 1));
+    if (m.skmEstilo) m.skmEstilo(m, x);   // skins del juego: su forma de moverse (Ali: femenina) sobre cualquier animación
+    // emotes: si alguna parte del cuerpo queda bajo el suelo (agacharse con las piernas rectas, giros), se sube todo el cuerpo
+    if (this.suelo) {
+      const mn = emoteSueloMin(x, m.inner.position.y / PX, m.inner.scale);
+      if (mn < -.25) m.inner.position.y += -mn * PX;
+    }
   }
 }
 
@@ -2992,6 +3035,7 @@ function resetCharacterVoice(f){
   f.characterVoiceCue=null;
 }
 function playCharacterClip(f,key,priority){
+  if(f.model&&f.model.skinModelo)return null;   // skins del juego (Ali y las que vengan): sin las voces del personaje (dicen su nombre)
   if(!AC||AC.state==='closed'||G.state!=='play'||!CHARACTER_VOICE_KEYS.has(key)||CHARACTER_VOICE_META[key].character!==f.ch.id)return null;
   const s=characterVoiceState(f);stopCharacterVoice(f);
   const duration=SND.buf[key]?.duration||CHARACTER_VOICE_DURATION[key]||3,h={key,priority,until:performance.now()+duration*1000};
@@ -3073,6 +3117,7 @@ function stopMenuVoice(){
 }
 function menuVoice(id){
   stopMenuVoice();
+  if(G.skinModelo)return;   // con una skin del juego (Ali...) no se oye la voz del personaje
   const d=VOICE_DEFS[id]?.menu;
   if(!d||!AC)return;
   const key=d.clips[Math.random()*d.clips.length|0];
@@ -3590,7 +3635,7 @@ function applyHit0(att, t, o) {
   if (t.ch === CHARS.javi && t.hp > 0 && t.spearOut && !t.spearLost && !t.remote && dmg > 0 && ((o.guardBreak && t.gbT === G.time && Math.random() < .5) || (dmg >= 14 && Math.random() < .35) || ((o.ragdoll || 0) >= 1.4 && dmg >= 9 && Math.random() < .25))) loseSpear(t);
   if(dmg>0){if(t.hp>0)javiSpeak(t,'hurt');if(t.hp>0&&t.hp<t.maxHp*.22)javiSpeak(att,'near');javiSpeak(att,'ev_hit_land');}
   if (att.clippy && t !== att && !o.noAssist && dmg >= .4) clippyAssist(att, t);
-  if (att.ch && att.ch.id === 'randi' && t !== att && t.hp > 0 && t.hp < t.maxHp * .22 && G.time - (att.voiceT || -9) > 7) { att.voiceT = G.time; playSnd('randi_voz1', 1.5, att.pos); }   // a punto de matar
+  if (att.ch && att.ch.id === 'randi' && t !== att && t.hp > 0 && t.hp < t.maxHp * .22 && G.time - (att.voiceT || -9) > 7 && !(att.model && att.model.skinModelo)) { att.voiceT = G.time; playSnd('randi_voz1', 1.5, att.pos); }   // a punto de matar
   if (att.pisco > 0 && t !== att && dmg >= .4) att.hp = Math.min(att.maxHp, att.hp + dmg * .3);   // el pisco sour cura un poco con cada golpe
   if (att.capRandi && t !== att && dmg >= .4) att.capT = Math.min(45, att.capT + .7);   // cada golpe de Capitán Perú le suma tiempo
   if (dmg >= .5 && t !== att && (att.fireT > 0 || (att.awak > 0 && att.ch.fireSword))) poisonOn(t, att, { dps: att.fireT > 0 ? 2.4 : 1.6, dur: 3.2, col: '#ff7a1a', label: 'ARDE' });   // Espada de Fénix y despertar de ItzUkyo: quema
@@ -3769,7 +3814,7 @@ function kill(v, k) {
   if (!v.alive) return;
   if (v.isBoss) { v.alive = false; v.hp = 0; if (window.CF_ABISMO) CF_ABISMO.bossDown(v, k); return; }
   if (v.capRandi) { capEnd(v); return; }   // Capitán Perú cae y ElRandi con él
-  if (k && k !== v && k.ch && (k.ch.id === 'randi' || k.capRandi) && G.time - (k.voiceT || -9) > 3) { k.voiceT = G.time; playSnd('randi_voz2', 1.5, k.pos); }   // mató a alguien
+  if (k && k !== v && k.ch && (k.ch.id === 'randi' || k.capRandi) && G.time - (k.voiceT || -9) > 3 && !(k.model && k.model.skinModelo)) { k.voiceT = G.time; playSnd('randi_voz2', 1.5, k.pos); }   // mató a alguien
   if (k && k !== v && k.capRandi) k.capT = Math.min(45, k.capT + 10);   // matar le suma tiempo a Capitán Perú
   v.alive = false; v.hp = 0; v.respawnT = v.dummy ? 2 : v.roomBot ? 3 : 4; v.deathT = 0; v.blocking = false; v.frozen = 0; v.grabbed = false;
   endAction(v); v.ragdoll = 3; v.deaths++;
@@ -3894,7 +3939,7 @@ function twirlAngle(o, dt) {
   if (k >= 1) { o.twirl = null; return 0; }
   return w.turns * TAU * (k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
 }
-const startTwirl = (o, turns, dur) => { if (o.spear) o.twirl = { t: 0, dur, turns }; };
+const startTwirl = (o, turns, dur) => { if (o.spear && !(o.model && o.model.skinModelo && window.CF_SKM_COMPORT && CF_SKM_COMPORT[o.model.skinModelo] && CF_SKM_COMPORT[o.model.skinModelo].sinGiroLanza)) o.twirl = { t: 0, dur, turns }; };   // Ali no hace girar la lanza
 function startFlourish(f) {
   const fl = f.ch.flourish;
   if (ownsMissingSpear(f) || fl.needWeapon && !f.spearOut) return;
@@ -5540,7 +5585,7 @@ function skillSound(f, s) {
   const files = M[fold], root = 'personajes/' + f.ch.id + '/Skills/Sound/' + fold + '/', pickOf = re => { const l = files.filter(x => re.test(x)); return l.length ? l[Math.floor(Math.random() * l.length)] : null; };
   const cast = pickOf(/^lanzar/i), voice = pickOf(/^voz/i);
   if (cast) playHtmlEffect(encodeURI(root + cast), .7, 'game');
-  if (voice) playHtmlEffect(encodeURI(root + voice), .85, 'voices');
+  if (voice && !(f.model && f.model.skinModelo)) playHtmlEffect(encodeURI(root + voice), .85, 'voices');   // con skin del juego: sin voz
 }
 function useSkill(f, i) {
   const s = skillsOf(f)[i]; if (!s || f.cd[i] > 0) return;
@@ -7013,7 +7058,7 @@ function tickTimers(f, dt) {
   if (f.pisco > 0) { f.pisco -= dt; if (Math.random() < dt * 20) emit(f.pos.x + rand(-.4, .4), f.pos.y + rand(.2, 1.8), f.pos.z + rand(-.4, .4), 0, rand(1, 3), 0, '#ffe9a0', .12, .5, -.1, 1); }
   if (f.tinku > 0) f.tinku -= dt;
   if (f.turbo > 0) f.turbo -= dt;
-  if (f.ch.id === 'randi' && f.alive && G.state === 'play') {   // ElRandi suelta su "waaa" al azar, nunca en combate
+  if (f.ch.id === 'randi' && f.alive && G.state === 'play' && !f.model.skinModelo) {   // ElRandi suelta su "waaa" al azar, nunca en combate
     f.waaT = (f.waaT == null ? rand(5, 12) : f.waaT) - dt;
     if (f.waaT <= 0) {
       const busy = G.time - (f.lastHurtT || -99) < 5 || G.time - (f.lastAtkT || -99) < 5 || f.action || f.stun > 0 || f.ragdoll > 0 || f.choreTrack;
@@ -7248,6 +7293,7 @@ function animate(f, dt) {
   updateVerity(f, m, dt, T);
   updateJesuluto(f, m, dt, T);
   updateCapitan(f, m, dt, T);
+  if (m.skmVida) m.skmVida(dt, camera, f);   // skins del juego: física del pelo y la falda, ojos que parpadean y miran
   if (CF_A.ACCESORIOS) CF_A.ACCESORIOS.update(f, m, dt, T);   // accesorios con física de cada personaje (js/accesorios.js; la capucha de Javi es uno)
   else if (CF_A.CAPUCHA) CF_A.CAPUCHA.update(f, m, dt, T);
 }
@@ -8276,6 +8322,7 @@ const CF_A = (() => {
     get fwd() { return fwd; },
     get rightOf() { return rightOf; },
     get wrapA() { return wrapA; },
+    get emoteNormalizarGiros() { return emoteNormalizarGiros; },
     get angLerp() { return angLerp; },
     get cam() { return cam; },
     get VFXTSB() { return VFXTSB; },
