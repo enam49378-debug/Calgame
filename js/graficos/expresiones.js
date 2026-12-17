@@ -345,7 +345,8 @@ function ojosAttach(f, o) {
     const lado = c.n !== 'anchor' && !c.n.startsWith('eyebrow');   // costados de ojo/pupila/párpados: un píxel de pared (color piel)
     face.forEach((k, i) => { const r = lado && i < 4 ? OJO_PARED_UV : c.uv[k] || [0, 0, 1, 1]; uv.setXY(i * 4, r[0] / 16, 1 - r[1] / 16); uv.setXY(i * 4 + 1, r[2] / 16, 1 - r[1] / 16); uv.setXY(i * 4 + 2, r[0] / 16, 1 - r[3] / 16); uv.setXY(i * 4 + 3, r[2] / 16, 1 - r[3] / 16); });
     const mesh = new THREE.Mesh(g, (mat === matIn || isLid) ? ojoCaras(mat, matPared) : mat); mesh.renderOrder = 7;
-    mesh.position.set(-(c.f[0] + c.s[0] / 2) * PX, (c.f[1] + c.s[1] / 2 - 1 + df + aj.dy + (bajo ? 1 : 0)) * PX, -(c.f[2] + c.s[2] / 2) * PX);
+    const zOff = /^eyelid_.b$/.test(c.n) ? -.015 : 0;   // evita z-fighting si el párpado de arriba y abajo se tocan
+    mesh.position.set(-(c.f[0] + c.s[0] / 2) * PX, (c.f[1] + c.s[1] / 2 - 1 + df + aj.dy + (bajo ? 1 : 0)) * PX, -(c.f[2] + c.s[2] / 2 + zOff) * PX);
     mesh.scale.y = aj.sy; mesh.userData.base = mesh.position.clone(); mesh.userData.sy0 = aj.sy;
     grp.add(mesh); (parts[c.n] = parts[c.n] || []).push(mesh);
   }
@@ -394,31 +395,34 @@ function ojosUpdate(f, dt) {
   const k = 1 - Math.exp(-dt * 26);
   E.s = E.s || { lid: 0, ceja: 0, gx: 0, gy: 0 };
   E.s.lid += (cerrar - E.s.lid) * k; E.s.ceja += (ceja - E.s.ceja) * k; E.s.gx += (gx - E.s.gx) * k; E.s.gy += (gy - E.s.gy) * k;
-  const lidMov = alto === 1 ? .55 : 1, ea = ojosAnim(f);
+  const lidMov = alto === 1 ? .42 : 1, ea = ojosAnim(f);
   for (const n in E.parts) E.parts[n].forEach(o => {
     const sy0 = o.userData.sy0 != null ? o.userData.sy0 : 1;
     let dx = 0, dy = 0, sy = sy0;
-    if (n === 'eyelid_rt' || n === 'eyelid_lt') { dy = -E.s.lid * lidMov; sy = sy0 * (1 + E.s.lid * .24); }
-    else if (n === 'eyelid_rb' || n === 'eyelid_lb') { dy = E.s.lid * lidMov; sy = sy0 * (1 + E.s.lid * .24); }
+    if (n === 'eyelid_rt' || n === 'eyelid_lt') { dy = -E.s.lid * lidMov; sy = alto === 1 ? sy0 : sy0 * (1 + E.s.lid * .2); }
+    else if (n === 'eyelid_rb' || n === 'eyelid_lb') { dy = E.s.lid * lidMov * (alto === 1 ? .75 : 1); sy = alto === 1 ? sy0 : sy0 * (1 + E.s.lid * .2); }
     else if (n === 'pupil_l' || n === 'pupil_r') { dx = E.s.gx; dy = E.s.gy; }
     else if (n.startsWith('eyebrow')) dy = E.s.ceja;
     const g = ea && n !== 'anchor' && ojosAnimDe(ea, n);
     if (g) {
       dx = g[0]; dy = g[1]; sy = sy0 * g[2];
       if (alto === 1) {
-        // Ojos Steve (1×): adapta el recorrido vertical y mantiene el tamaño base 0.5 para no salirse del hueco de 1 px
-        if (n.startsWith('eyelid_')) {
-          dy = Math.max(-.62, Math.min(.62, dy * .55));
-          sy = sy0 * (1 + Math.min(1, Math.abs(g[1])) * .14);
+        // Ojos Steve (1×): cierre más suave y recorrido adaptado para que los párpados nunca choquen ni se salgan del hueco de 1 px
+        if (n === 'eyelid_rt' || n === 'eyelid_lt') {
+          dy = Math.max(-.44, Math.min(.22, dy * .42));
+          sy = sy0;
+        } else if (n === 'eyelid_rb' || n === 'eyelid_lb') {
+          dy = Math.max(-.15, Math.min(.32, dy * .32));
+          sy = sy0;
         } else if (n === 'pupil_l' || n === 'pupil_r') {
-          dx = Math.max(-.55, Math.min(.55, dx));
-          dy = Math.max(-.25, Math.min(.25, dy * .4));
-          sy = sy0 * Math.max(.6, Math.min(1.1, g[2]));
+          dx = Math.max(-.45, Math.min(.45, dx));
+          dy = Math.max(-.2, Math.min(.2, dy * .35));
+          sy = sy0 * Math.max(.65, Math.min(1.05, g[2]));
         } else if (n === 'eye_l' || n === 'eye_r') {
-          dy = Math.max(-.2, Math.min(.2, dy * .4));
-          sy = sy0 * Math.max(.6, Math.min(1.1, g[2]));
+          dy = Math.max(-.15, Math.min(.15, dy * .35));
+          sy = sy0 * Math.max(.65, Math.min(1.05, g[2]));
         } else if (n.startsWith('eyebrow')) {
-          dy = Math.max(-.55, Math.min(.6, dy * .75));
+          dy = Math.max(-.4, Math.min(.45, dy * .65));
         }
       }
     }

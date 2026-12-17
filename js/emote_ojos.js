@@ -150,14 +150,21 @@
     }
     const out = {};
     for (const [lado, s] of [['_d', 'r'], ['_i', 'l']]) {
-      let a0 = get('arriba', lado); a0 = a0 + (Math.min(.3, a0 + .3) - a0) * abre * .7; a0 = a0 + (-.6 - a0) * aprieta * .6;
-      const arriba = a0 + (-1 - a0) * parp;
-      out['eyelid_' + s + 't'] = [0, Math.max(-1, Math.min(.3, arriba)), 1];
-      out['eyelid_' + s + 'b'] = [0, Math.max(0, Math.min(1, get('abajo', lado) + aprieta * .3)), 1];
-      out['pupil_' + s] = [Math.max(-.7, Math.min(.7, get('px', lado) + gx)), Math.max(-.7, Math.min(.7, get('py', lado) + gy)), get('pupila', lado, 1)];
-      const resp = SIN_MOVER[nom] ? Math.sin(t * 1.4 + (s === 'r' ? 0 : .5)) * .09 : 0;   // con los ojos cerrados las cejas respiran
-      out['eyebrow_' + s] = [0, get('ceja', lado) + abre * .25 - aprieta * .15 + resp, 1];
-      out['eyebrow_e' + s] = [0, get('punta', lado), 1];
+      let a0 = get('arriba', lado); a0 = a0 + (Math.min(.25, a0 + .25) - a0) * abre * .6; a0 = a0 + (-.5 - a0) * aprieta * .5;
+      const arriba = Math.max(-.92, Math.min(.25, a0 + (-.92 - a0) * parp));
+      // evita que el párpado superior y el inferior se choquen o se solapen (especialmente al parpadear o reír)
+      let abajo = Math.max(0, Math.min(.65, (get('abajo', lado) + aprieta * .2) * (1 - parp * .7)));
+      const cierreSup = Math.max(0, -arriba);
+      if (cierreSup + abajo > .92) abajo = Math.max(0, .92 - cierreSup);
+      out['eyelid_' + s + 't'] = [0, arriba, 1];
+      out['eyelid_' + s + 'b'] = [0, abajo, 1];
+      // pupilas contenidas dentro de la cuenca del ojo para que nunca se choquen ni se salgan
+      const px = Math.max(-.45, Math.min(.45, (get('px', lado) + gx * .65)));
+      const py = Math.max(-.32, Math.min(.32, (get('py', lado) + gy * .55)));
+      out['pupil_' + s] = [px, py, Math.max(.7, Math.min(1.05, get('pupila', lado, 1)))];
+      const resp = SIN_MOVER[nom] ? Math.sin(t * 1.4 + (s === 'r' ? 0 : .5)) * .07 : 0;   // con los ojos cerrados las cejas respiran
+      out['eyebrow_' + s] = [0, Math.max(-.45, Math.min(.45, get('ceja', lado) * .8 + abre * .2 - aprieta * .12 + resp)), 1];
+      out['eyebrow_e' + s] = [0, Math.max(-.42, Math.min(.42, get('punta', lado) * .55)), 1];
     }
     const b0 = BOCA_CARA[nom] || 0, bPrev = i > 0 ? (BOCA_CARA[lin[i - 1][1]] || 0) : b0;
     const bAc = acW ? (BOCA_CARA[ACENTO[nom]] || b0) : b0;
