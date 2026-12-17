@@ -273,7 +273,12 @@ function ojosEscribir(cv, o) {
 function ojosDesdeSkin(cv, alto, filaIn) {
   const fila = ojosFila({ alto, fila: filaIn });
   const g = cv.getContext('2d', { willReadFrequently: true }), base = g.getImageData(8, 8, 8, 8).data, hat = g.getImageData(40, 8, 8, 8).data;
-  const at = (x, y) => { const cy = Math.max(0, Math.min(7, y)), i = (cy * 8 + x) * 4; return hat[i + 3] > 128 ? [hat[i], hat[i + 1], hat[i + 2], 255] : [base[i], base[i + 1], base[i + 2], 255]; };
+  const at = (x, y) => {
+    const cy = Math.max(0, Math.min(7, y)), i = (cy * 8 + x) * 4, a = hat[i + 3] / 255;
+    if (a <= 0) return [base[i], base[i + 1], base[i + 2], 255];
+    if (a >= 1) return [hat[i], hat[i + 1], hat[i + 2], 255];
+    return [Math.round(hat[i] * a + base[i] * (1 - a)), Math.round(hat[i + 1] * a + base[i + 1] * (1 - a)), Math.round(hat[i + 2] * a + base[i + 2] * (1 - a)), 255];
+  };
   const cnt = {}; let piel = at(3, Math.min(7, fila + alto)), best = 0;
   // la piel se toma de entre los ojos y de debajo de ellos (casi siempre es piel; el resto de la cara puede ser pelo o barba)
   for (const [x, y, w] of [[3, fila, 3], [4, fila, 3], [3, fila + 1, 2], [4, fila + 1, 2], [3, fila - 1, 1], [4, fila - 1, 1], [0, fila + 1, 1], [7, fila + 1, 1], [1, fila + 2, 1], [6, fila + 2, 1]]) { const p = at(x, y), k = p.slice(0, 3).join(); cnt[k] = (cnt[k] || 0) + w; if (cnt[k] > best) { best = cnt[k]; piel = p; } }
@@ -324,7 +329,7 @@ function ojosAttach(f, o) {
   if (f.eyes3d) { f.eyes3d.grp.parent && f.eyes3d.grp.parent.remove(f.eyes3d.grp); try { for (const mt of f.eyes3d.mats) { const i = m.mats.indexOf(mt); if (i >= 0) m.mats.splice(i, 1); mt.dispose(); } f.eyes3d.tex.dispose(); } catch (e) { } f.eyes3d = null; }
   const f0 = ojosFila(o), df = OJOS_FILA - f0;
   const atlas = ojosAtlas(o), tex = new THREE.CanvasTexture(atlas);
-  tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;   // mismo espacio de color que la textura de la skin (sin oscurecimiento sRGB doble)
   // Ojos 3D con brillo completo (misma luz y reflejo anime que los ojos oficiales de Javi)
   const matIn = fighterToonMaterial(tex, 0.5, THREE.FrontSide, { spec: 0.45, sinRim: true });
   const matOut = fighterToonMaterial(tex, 0.5, THREE.FrontSide, { spec: 0.22, sinRim: true });
@@ -365,6 +370,7 @@ function ojosRepintar(f, o) {
   if (!f || !f.eyes3d) return;
   if (f.eyes3d.alto !== o.alto || f.eyes3d.fila !== ojosFila(o)) { f.ojosCF = o; ojosAttach(f, o); return; }
   f.ojosCF = o; ojosAtlas(o, f.eyes3d.atlas); f.eyes3d.tex.needsUpdate = true;
+  ojosHuecos(f, o);
 }
 // animación de los ojos según lo que pasa: parpadeo, mirada, cejas fruncidas al atacar, ojos entrecerrados al recibir golpes
 function ojosUpdate(f, dt) {
