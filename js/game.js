@@ -2887,6 +2887,8 @@ function reportFrameError(stage,error){
 // Playa fuera de la partida de Ciudad Aurora: se oculta, sin mar (SHORE enorme) y sus props dejan de chocar. En el titulo vuelve todo.
 function playaApply(off){
   BEACH.off=off;
+  if(BEACH.water)BEACH.water.visible=!off;
+  if(SEA.root)SEA.root.visible=!off;
   if(off){if(!BEACH.colStash){BEACH.colStash=COL.filter(c=>(c.prop&&c.prop.userData.beachA)||(!c.keep&&!c.prop&&!c.nocam&&c.z>64&&Math.abs(c.x)<200));const st=new Set(BEACH.colStash);let j=0;for(let i=0;i<COL.length;i++)if(!st.has(COL[i]))COL[j++]=COL[i];COL.length=j;}}
   else if(BEACH.colStash){for(const c of BEACH.colStash)COL.push(c);BEACH.colStash=null;}
   colMarkDirty();if(CITY.modelsReady&&typeof rebuildCityNav==='function')rebuildCityNav();CULL.dirty=true;
@@ -9759,7 +9761,7 @@ loadFaceLib(); feInit();
 // ================= Multijugador con amigos (sala en tiempo real) =================
 // Cada jugador simula solo a su personaje y publica su estado en su "presence";
 // los golpes viajan dentro de ese estado y cada víctima se aplica el daño a sí misma.
-const GAME_VERSION = '1.19.3';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
+const GAME_VERSION = '1.19.4';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
 window.CF_VERSION = GAME_VERSION;
 // SERVIDOR GLOBAL: si la pagina esta en un sitio y el servidor de salas en otro (por ejemplo la pagina en Vercel y el servidor en Oracle),
 // la direccion del servidor sale de config/servidor.js (window.CF_SERVIDOR) o de ?srv=https://... en el link. En localhost se usa el servidor local salvo que pongas ?srv=.
@@ -11993,8 +11995,8 @@ function _updateBotLod() {
     const dx = f.pos.x - cp.x, dy = (f.pos.y + 1.1) - cp.y, dz = f.pos.z - cp.z;
     const dSq = dx * dx + dy * dy + dz * dz;
     CULL.sp.center.set(f.pos.x, f.pos.y + 1.1, f.pos.z);
-    CULL.sp.radius = 2.8;
-    const inView = (dSq < 16) || !!f.cineLock || !!f.isBoss || CULL.fr.intersectsSphere(CULL.sp);
+    CULL.sp.radius = 4.5;
+    const inView = (dSq < 25) || !!f.cineLock || !!f.isBoss || CULL.fr.intersectsSphere(CULL.sp);
     f._inView = inView;
     f._lodFar = !inView || dSq > 1296; // > 36m o fuera de cámara
     // Frustum culling real en bots: si están detrás de la cámara, la GPU ni los dibuja
@@ -12331,7 +12333,7 @@ function loop(now){
   if(G.over&&G.winner&&G.winner.victory&&G.fighters.includes(G.winner))frameTask('victoria',()=>animate(G.winner,rdt));
   frameTask('camara:efectos',()=>updateCamFx(rdt));frameTask('camara',()=>{updateCamera(rdt);if(GS.on)guideCam(rdt);});if(TRAVEL.on&&CF_A.MAPAS)frameTask('mapas:camara',()=>CF_A.MAPAS.cam(rdt));frameTask('cielo',skyFollow);frameTask('rayos_sol',()=>updateGodRays());
   frameTask('clima',()=>updateCityWeather(G.paused&&!G.mp?0:rdt));frameTask('ambiente',()=>updateAmbience(rdt));frameTask('musica',()=>updateMusic(rawDt>.5?.05:rdt));
-  frameTask('culling',()=>cityCull());if(!IS_TEST_ARENA){frameTask('playa',()=>MR('playa',rdt,updateBeach));frameTask('mar',()=>MR('mar',rdt,updateSea));frameTask('cartel_mall',()=>MR('mall',rdt,updateMallBillboard));frameTask('ciudad_pro',()=>MR('cpro',G.paused&&!G.mp?0:rdt,updateCityPro));frameTask('bajoagua',()=>updateUnderwater(rdt));frameTask('voley',()=>updateVolley(rdt),()=>{if(VB.on)vbEnd('error');});}
+  frameTask('culling',()=>cityCull());if(!IS_TEST_ARENA){if(!BEACH.off){frameTask('playa',()=>MR('playa',rdt,updateBeach));frameTask('mar',()=>MR('mar',rdt,updateSea));frameTask('bajoagua',()=>updateUnderwater(rdt));frameTask('voley',()=>updateVolley(rdt),()=>{if(VB.on)vbEnd('error');});}frameTask('cartel_mall',()=>MR('mall',rdt,updateMallBillboard));frameTask('ciudad_pro',()=>MR('cpro',G.paused&&!G.mp?0:rdt,updateCityPro));}
   if(G.hitstop>0&&G.chore&&G.chore.tg.model){const m=G.chore.tg.model.root;m.position.copy(G.chore.tg.pos);const pulse=Math.min(1,G.hitstop/.06);m.position.x+=Math.sin(now*.14)*.035*pulse;m.position.y+=Math.sin(now*.18)*.018*pulse;}
   else if(G.hitstop>0&&ZZZ_U.beta.value>.5&&G.hitVictim&&G.hitVictim.model&&G.hitVictim.alive){const m=G.hitVictim.model.root;m.position.copy(G.hitVictim.pos);const pulse=Math.min(1,G.hitstop/.06);m.position.x+=Math.sin(now*.16)*.042*pulse;m.position.y+=Math.sin(now*.21)*.02*pulse;}
   else if(G.hitstop<=0&&G.hitVictim){if(G.hitVictim.model)G.hitVictim.model.root.position.copy(G.hitVictim.pos);G.hitVictim=null;}
