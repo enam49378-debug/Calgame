@@ -213,7 +213,7 @@ window.CF_PERF = (function () {
     const invRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
     const rel = new THREE.Matrix4();
     const buckets = new Map();
-    const CHUNK = 64;
+    const CHUNK = 96;
     const collect = (node, blocked) => {
       const stop = blocked || !!(node.userData && node.userData.noMerge);
       const list = node.children ? node.children.slice() : [];

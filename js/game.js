@@ -6456,10 +6456,13 @@ function cityCull0() {
   }
 
   const nearKeep = shMode === 'off' ? 4 : 10;
+  const cullShOn = shMode !== 'off';
   for (const mesh of CITY.cull) {
     const c = mesh.userData.cull; CULL.sp.center.copy(c.center); CULL.sp.radius = c.radius + 14;
     const dSq = cp.distanceToSquared(c.center);
-    mesh.visible = dSq < (c.radius + range) ** 2 && (CULL.fr.intersectsSphere(CULL.sp) || dSq < (c.radius + nearKeep) ** 2);
+    const vis = dSq < (c.radius + range) ** 2 && (CULL.fr.intersectsSphere(CULL.sp) || dSq < (c.radius + nearKeep) ** 2);
+    mesh.visible = vis;
+    mesh.castShadow = vis && cullShOn && dSq < (c.radius + 52) ** 2;
   }
   if (lod) lod.mesh.visible = !meOpen;
   let lodDirty = false;
@@ -9761,7 +9764,7 @@ loadFaceLib(); feInit();
 // ================= Multijugador con amigos (sala en tiempo real) =================
 // Cada jugador simula solo a su personaje y publica su estado en su "presence";
 // los golpes viajan dentro de ese estado y cada víctima se aplica el daño a sí misma.
-const GAME_VERSION = '1.19.5';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
+const GAME_VERSION = '1.19.6';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
 window.CF_VERSION = GAME_VERSION;
 // SERVIDOR GLOBAL: si la pagina esta en un sitio y el servidor de salas en otro (por ejemplo la pagina en Vercel y el servidor en Oracle),
 // la direccion del servidor sale de config/servidor.js (window.CF_SERVIDOR) o de ?srv=https://... en el link. En localhost se usa el servidor local salvo que pongas ?srv=.
@@ -11978,11 +11981,17 @@ try {
 
 // ================= Bucle principal =================
 let _botStepTick = 0;
-function _setBotShadow(f, on) {
-  if (f._shLod === on) return;
-  f._shLod = on;
+function _setBotLodMeshes(f, shOn, outOn) {
+  if (f._shLod === shOn && f._outLod === outOn) return;
+  f._shLod = shOn;
+  f._outLod = outOn;
   if (f.model && f.model.root) {
-    f.model.root.traverse(o => { if (o.isMesh && !o.userData.noShadow && !(o.material && o.material.side === THREE.BackSide)) o.castShadow = on; });
+    f.model.root.traverse(o => {
+      if (!o.isMesh) return;
+      const isOut = !!(o.material && o.material.side === THREE.BackSide);
+      if (isOut) { o.visible = outOn; }
+      else if (!o.userData.noShadow) { o.castShadow = shOn; }
+    });
   }
 }
 function _updateBotLod() {
@@ -12003,8 +12012,8 @@ function _updateBotLod() {
     if (!f.cineLock && !f.isBoss) {
       f.model.root.visible = inView;
       if (f.cShadow) f.cShadow.visible = inView && dSq < 1600;
-      // Shadow LOD: desactivar sombras en bots lejanos (> 26m) o fuera de cámara
-      _setBotShadow(f, inView && dSq < 676);
+      // Shadow LOD (< 26m) + Outline LOD (< 34m): corta a la mitad los draw calls de bots lejanos
+      _setBotLodMeshes(f, inView && dSq < 676, inView && dSq < 1156);
     }
     if (inView) vis++;
   }
