@@ -6396,7 +6396,7 @@ const CULL = {
   last: { x: 1e9, y: 1e9, z: 1e9, qx: 0, qy: 0, qz: 0, qw: 1, sx: 1e9, sz: 1e9, lvl: -1, sh: '', beta: -1, bbmN: -1, me: false, lod: false, outZ: -1 }
 };
 // no se dibuja lo que queda fuera de distancia o fuera de la cámara (frustum + zona + LOD instanciado + dirty-check)
-function cityCull() { if (window.CF_PERF && !CULL.perfMark && CITY.modelsReady) { CULL.perfMark = 1; window.CF_PERF.estatico(SEA.root, MALL_BB.root, CITY.edges, CITY.grassMesh, CITY.flowerMesh, BEACH.water, CITY.ground, CITY.sunDisc, CITY.bldgLod && CITY.bldgLod.mesh); } cityCull0(); if (CULL.fresh) { CULL.fresh = false; mapGate(); } }
+function cityCull() { if (window.CF_PERF && !CULL.perfMark && CITY.modelsReady) { CULL.perfMark = 1; window.CF_PERF.estatico(SEA.root, MALL_BB.root, CITY.edges, CITY.grassMesh, CITY.flowerMesh, BEACH.water, CITY.ground, CITY.sunDisc, CITY.auroraRoot, CITY.bldgLod && CITY.bldgLod.mesh); } cityCull0(); if (CULL.fresh) { CULL.fresh = false; mapGate(); } }
 // En el Valle Sakura todo lo de la ciudad, el mar profundo y el abismo desaparece (se vuelve a ver al regresar al otro mapa)
 function mapGate() {
   if (!worldBig() || MAPCUR.id === 'A') return;
@@ -9759,7 +9759,7 @@ loadFaceLib(); feInit();
 // ================= Multijugador con amigos (sala en tiempo real) =================
 // Cada jugador simula solo a su personaje y publica su estado en su "presence";
 // los golpes viajan dentro de ese estado y cada víctima se aplica el daño a sí misma.
-const GAME_VERSION = '1.19.2';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
+const GAME_VERSION = '1.19.3';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
 window.CF_VERSION = GAME_VERSION;
 // SERVIDOR GLOBAL: si la pagina esta en un sitio y el servidor de salas en otro (por ejemplo la pagina en Vercel y el servidor en Oracle),
 // la direccion del servidor sale de config/servidor.js (window.CF_SERVIDOR) o de ?srv=https://... en el link. En localhost se usa el servidor local salvo que pongas ?srv=.
@@ -11975,20 +11975,85 @@ try {
 } catch (e) { }
 
 // ================= Bucle principal =================
+let _botStepTick = 0;
+function _setBotShadow(f, on) {
+  if (f._shLod === on) return;
+  f._shLod = on;
+  if (f.model && f.model.root) {
+    f.model.root.traverse(o => { if (o.isMesh && !o.userData.noShadow && !(o.material && o.material.side === THREE.BackSide)) o.castShadow = on; });
+  }
+}
+function _updateBotLod() {
+  const cp = camera.position;
+  let vis = 0, tot = 0;
+  for (const f of G.fighters) {
+    if (f.isPlayer || !f.model || !f.model.root) continue;
+    tot++;
+    if (!f.alive) { f._lodFar = true; f._inView = false; continue; }
+    const dx = f.pos.x - cp.x, dy = (f.pos.y + 1.1) - cp.y, dz = f.pos.z - cp.z;
+    const dSq = dx * dx + dy * dy + dz * dz;
+    CULL.sp.center.set(f.pos.x, f.pos.y + 1.1, f.pos.z);
+    CULL.sp.radius = 2.8;
+    const inView = (dSq < 16) || !!f.cineLock || !!f.isBoss || CULL.fr.intersectsSphere(CULL.sp);
+    f._inView = inView;
+    f._lodFar = !inView || dSq > 1296; // > 36m o fuera de cámara
+    // Frustum culling real en bots: si están detrás de la cámara, la GPU ni los dibuja
+    if (!f.cineLock && !f.isBoss) {
+      f.model.root.visible = inView;
+      if (f.cShadow) f.cShadow.visible = inView && dSq < 1600;
+      // Shadow LOD: desactivar sombras en bots lejanos (> 26m) o fuera de cámara
+      _setBotShadow(f, inView && dSq < 676);
+    }
+    if (inView) vis++;
+  }
+  window.__CF_BOT_STATS = { vis, tot };
+}
 function step(dt) {
+  _botStepTick = (_botStepTick + 1) | 0;
   frameTask('escenario',()=>{destRestore();destUpdate(dt);holesUpdate();});
   G.time += dt;
   for(let i=TIMERS.length-1;i>=0;i--){const tm=TIMERS[i];if(!tm)continue;tm.t-=dt;if(tm.t<=0){TIMERS.splice(i,1);frameTask('evento',()=>tm.fn());}}
   frameTask('intro',()=>introTick(dt));
-  for (const f of G.fighters) {
+  _updateBotLod();
+  for (let fi = 0; fi < G.fighters.length; fi++) {
+    const f = G.fighters[fi];
     if (f.remote) continue;
-    if(f.alive)frameTask('accion:'+f.ch.id,()=>{const c=f.guideCtl?f.guideCtl(f,dt):f.isPlayer?(introActive()?VB_NEUTRAL():VB.on?vbPlayerCtl(f,playerCtl()):playerCtl()):f.vbBot?vbBotCtl(f,dt):f.isBoss?VB_NEUTRAL():f.dummy?dummyCtl(f,dt):VB.on?VB_NEUTRAL():aiCtl(f,dt);applyCtl(f,c,dt);updateAction(f,dt);},()=>cancelFailedAction(f));
+    if(f.alive)frameTask('accion:'+f.ch.id,()=>{
+      let c;
+      if (f.guideCtl) c = f.guideCtl(f, dt);
+      else if (f.isPlayer) c = introActive() ? VB_NEUTRAL() : VB.on ? vbPlayerCtl(f, playerCtl()) : playerCtl();
+      else if (f.vbBot) c = vbBotCtl(f, dt);
+      else if (f.isBoss) c = VB_NEUTRAL();
+      else if (f.dummy) c = dummyCtl(f, dt);
+      else if (VB.on) c = VB_NEUTRAL();
+      else if (f._lodFar && !f.action && !f.stun && ((_botStepTick + fi) & 1) && f._lastAiCtl) {
+        c = f._lastAiCtl;
+      } else {
+        c = aiCtl(f, dt);
+        f._lastAiCtl = c;
+      }
+      applyCtl(f,c,dt);updateAction(f,dt);
+    },()=>cancelFailedAction(f));
     if (G.cine) break;
   }
-  for(const f of G.fighters){
-    updateContactShadow(f);
-    updateAwakeningAura(f, dt);
-    if(f.remote)continue;frameTask('fisica:'+f.ch.id,()=>physics(f,dt));frameTask('tiempos:'+f.ch.id,()=>tickTimers(f,dt));frameTask('pose:'+f.ch.id,()=>animate(f,dt),()=>{cancelFailedAction(f);f.anim.reset();f.model.root.position.copy(f.pos);});}
+  for(let fi = 0; fi < G.fighters.length; fi++){
+    const f = G.fighters[fi];
+    if (f.isPlayer || f._inView) {
+      updateContactShadow(f);
+      updateAwakeningAura(f, dt);
+    }
+    if(f.remote)continue;
+    frameTask('fisica:'+f.ch.id,()=>physics(f,dt));
+    frameTask('tiempos:'+f.ch.id,()=>tickTimers(f,dt));
+    // Animación LOD: bots detrás de la cámara solo actualizan posición raíz (ahorra todo el cálculo de huesos)
+    if (!f.isPlayer && !f._inView && !f.action && !f.ragdoll && !f.isBoss) {
+      if (f.model && f.model.root) { f.model.root.position.copy(f.pos); f.model.root.rotation.y = f.yaw; }
+    } else if (!f.isPlayer && f._lodFar && !f.action && !f.ragdoll && ((_botStepTick + fi) % 3 !== 0)) {
+      if (f.model && f.model.root) { f.model.root.position.copy(f.pos); f.model.root.rotation.y = f.yaw; }
+    } else {
+      frameTask('pose:'+f.ch.id,()=>animate(f,dt),()=>{cancelFailedAction(f);f.anim.reset();f.model.root.position.copy(f.pos);});
+    }
+  }
   for(const f of G.fighters){if(!f.remote&&f.action&&f.action.postPose)frameTask('enlace:'+f.ch.id,()=>f.action.postPose(f.action,f.action.t,dt));}
   frameTask('manchas',()=>SMEARS.update(dt,G.fighters));
   frameTask('vfx_tsb',()=>VFXTSB.update(dt,G.fighters));   // smears anime de todos (también remotos: así otros ven el efecto)

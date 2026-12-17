@@ -39,7 +39,9 @@ window.CF_PERF = (function () {
   const RE_STRONG = /rtx|gtx 10[78]0|gtx 1660|gtx 980|rx ?5[67]00|rx ?[67]\d{3}|radeon pro|arc a[57]|apple m[1-4]/i;
   const INFO = { gpu: '', movil: false, nucleos: (typeof window !== 'undefined' && window.__CF_PC_APP && window.__CF_PC_APP.cores) || nav.hardwareConcurrency || 0, ram: (typeof window !== 'undefined' && window.__CF_PC_APP && window.__CF_PC_APP.ramGb) || nav.deviceMemory || 0, dpr: (typeof devicePixelRatio !== 'undefined' && devicePixelRatio) || 1, puntaje: 0, nivel: 0, soft: false, debil: false, integrada: false, fuerte: false, motivo: [] };
   let detectado = false;
+  let _ren = null;
   function detectar(renderer) {
+    if (renderer) _ren = renderer;
     if (detectado) return INFO;
     detectado = true;
     try {
@@ -290,5 +292,51 @@ window.CF_PERF = (function () {
     return saved;
   }
 
-  return { PRESETS, INFO, STATE, detectar, distancia, medioRitmo, estatico, marcarCiudad, fusionarEstaticos };
+  // ------------------------------------------------------------------ monitor F3 en vivo (FPS, Draw Calls, Triángulos, Bots en cámara)
+  let _f3El = null, _f3On = false, _f3Timer = 0, _f3Frames = 0, _f3Last = 0, _f3Fps = 0;
+  function _f3Raf(now) {
+    if (!_f3On) return;
+    _f3Frames++;
+    if (!_f3Last) _f3Last = now;
+    if (now - _f3Last >= 500) {
+      _f3Fps = Math.round((_f3Frames * 1000) / (now - _f3Last));
+      _f3Frames = 0; _f3Last = now;
+      if (_f3El) {
+        const ri = _ren && _ren.info ? _ren.info : null;
+        const calls = ri ? ri.render.calls : '—';
+        const tris = ri ? (ri.render.triangles >= 1000 ? (ri.render.triangles / 1000).toFixed(1) + 'k' : ri.render.triangles) : '—';
+        const geos = ri ? ri.memory.geometries : '—';
+        const bs = window.__CF_BOT_STATS || null;
+        const botsTxt = bs ? `${bs.vis} / ${bs.tot} en cámara` : '—';
+        _f3El.innerHTML =
+          `<b>F3 · RENDIMIENTO EN VIVO</b><br>` +
+          `FPS: <b>${_f3Fps}</b> · Draw Calls: <b>${calls}</b><br>` +
+          `Triángulos: <b>${tris}</b> · Geometrías: <b>${geos}</b><br>` +
+          `Bots visibles: <b>${botsTxt}</b>`;
+      }
+    }
+    _f3Timer = requestAnimationFrame(_f3Raf);
+  }
+  function toggleF3() {
+    _f3On = !_f3On;
+    if (_f3On) {
+      if (!_f3El) {
+        _f3El = document.createElement('div');
+        _f3El.id = 'cf-f3-hud';
+        _f3El.style.cssText = 'position:fixed;top:54px;left:14px;z-index:99990;padding:8px 12px;border-radius:8px;background:rgba(8,12,22,.82);border:1px solid rgba(56,189,248,.45);color:#cbd5e1;font:600 11.5px/1.45 ui-monospace,Consolas,monospace;pointer-events:none;backdrop-filter:blur(6px)';
+        document.body.appendChild(_f3El);
+      }
+      _f3El.style.display = 'block';
+      _f3Frames = 0; _f3Last = 0;
+      _f3Timer = requestAnimationFrame(_f3Raf);
+    } else {
+      if (_f3Timer) cancelAnimationFrame(_f3Timer);
+      if (_f3El) _f3El.style.display = 'none';
+    }
+  }
+  if (typeof addEventListener !== 'undefined') {
+    addEventListener('keydown', e => { if (e.code === 'F3') { e.preventDefault(); toggleF3(); } });
+  }
+
+  return { PRESETS, INFO, STATE, detectar, distancia, medioRitmo, estatico, marcarCiudad, fusionarEstaticos, toggleF3 };
 })();
