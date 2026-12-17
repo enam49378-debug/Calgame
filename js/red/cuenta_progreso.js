@@ -111,22 +111,22 @@ window.CF_PROGRESO = (function () {
     return { xp, level, curFloor, nextFloor, inLevel: xp - curFloor, need: nextFloor - curFloor, pct, rank, missions: state.missions, readyClaims, cloudStatus, stats: state };
   }
 
-  // ---- Toast flotante anime (+XP / Subida de nivel) ----
-  function toast(title, sub, color = '#5ff0ff') {
+  // ---- Toast flotante estilo CalFight (+XP / Subida de nivel) ----
+  function toast(title, sub, color = '#ffd400') {
     if (typeof document === 'undefined' || !document.body) return;
     let wrap = document.getElementById('cf-xp-toasts');
     if (!wrap) {
       wrap = document.createElement('div');
       wrap.id = 'cf-xp-toasts';
-      wrap.style.cssText = 'position:fixed;right:16px;top:64px;z-index:99980;display:flex;flex-direction:column;gap:6px;pointer-events:none;font-family:"Chakra Petch",system-ui,sans-serif';
+      wrap.style.cssText = 'position:fixed;right:16px;top:64px;z-index:99980;display:flex;flex-direction:column;gap:8px;pointer-events:none;font-family:var(--body,"Chakra Petch",system-ui,sans-serif)';
       document.body.appendChild(wrap);
     }
     const el = document.createElement('div');
-    el.style.cssText = `background:rgba(10,14,26,.92);border:1.5px solid ${color};border-left-width:4px;border-radius:8px;padding:7px 12px;color:#f1f5f9;box-shadow:0 8px 24px rgba(0,0,0,.5);transition:opacity .35s,transform .35s;transform:translateX(14px);opacity:0`;
-    el.innerHTML = `<div style="font-size:12px;font-weight:800;color:${color};letter-spacing:.06em">${title}</div>` + (sub ? `<div style="font-size:10.5px;color:#cbd5e1;margin-top:1px">${sub}</div>` : '');
+    el.style.cssText = `background:#12141d;border:2px solid #050608;border-left:5px solid ${color};border-radius:0;padding:8px 13px;color:#f3f1ec;box-shadow:4px 4px 0 #000;transition:opacity .3s,transform .3s;transform:skewX(-6deg) translateX(16px);opacity:0`;
+    el.innerHTML = `<div style="font-size:12.5px;font-weight:900;font-style:italic;color:${color};letter-spacing:.08em;text-transform:uppercase;text-shadow:2px 2px 0 #000">${title}</div>` + (sub ? `<div style="font-size:10.5px;font-weight:700;color:#9aa2b8;margin-top:2px">${sub}</div>` : '');
     wrap.appendChild(el);
-    requestAnimationFrame(() => { el.style.opacity = '1'; el.style.transform = 'translateX(0)'; });
-    setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateX(18px)'; setTimeout(() => el.remove(), 380); }, 2800);
+    requestAnimationFrame(() => { el.style.opacity = '1'; el.style.transform = 'skewX(-6deg) translateX(0)'; });
+    setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'skewX(-6deg) translateX(18px)'; setTimeout(() => el.remove(), 340); }, 2800);
   }
 
   function addXp(amount, reason = '') {

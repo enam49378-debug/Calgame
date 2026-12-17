@@ -925,17 +925,18 @@ function socialRenderMessages(){
   if(!SOC.open||!$('dm-messages'))return;const box=$('dm-messages'),nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<80,first=!box.children.length;box.replaceChildren();
   const friend=SOC.profiles.get(SOC.chatUid);$('dm-head').replaceChildren();$('dm-head').appendChild(document.createTextNode(SOC.thread?(friend?.n||'Amigo'):'Elegí un amigo para conversar'));
   if(SOC.thread){
-    if(G.mp&&NET.code){const inv=document.createElement('button');inv.className='dm-invite-btn';inv.textContent='📨 Invitar a sala';inv.onclick=()=>socialSend(`[[CALFIGHT_INVITE:${NET.code}]]`);$('dm-head').append(inv);}
+    if(G.mp&&NET.code){const cleanRoom=String(NET.code).replace(/^bs-/i,'');const inv=document.createElement('button');inv.className='dm-invite-btn';inv.textContent='📨 Invitar a sala';inv.onclick=()=>socialSend(`[[CALFIGHT_INVITE:${cleanRoom}]]`);$('dm-head').append(inv);}
     const profile=document.createElement('button');profile.textContent='Ver perfil';profile.onclick=()=>socialViewAccount(SOC.chatUid);const block=document.createElement('button');block.textContent='Bloquear';block.onclick=()=>socialBlock(SOC.chatUid);$('dm-head').append(profile,block);
   }
   $('dm-text').disabled=$('dm-send').disabled=!SOC.ready||!SOC.thread;
   let lastDay='';for(const m of SOC.messages){const date=m.at?.toDate?.(),day=date?date.toLocaleDateString('es',{day:'numeric',month:'long',year:'numeric'}):'';if(day&&day!==lastDay){const sep=document.createElement('div');sep.className='dm-day';sep.textContent=day;box.appendChild(sep);lastDay=day;}const row=document.createElement('div');row.className='dm-message'+(m.from===SOC.uid?' mine':'');
-    const invM=/^\[\[CALFIGHT_INVITE:([A-Za-z0-9_-]{3,20})\]\]$/.exec((m.text||'').trim());
+    const invM=/^\[\[CALFIGHT_INVITE:([A-Za-z0-9_.-]{2,44})\]\]$/.exec((m.text||'').trim());
     if(invM){
+      const roomCode=invM[1].replace(/^bs-/i,'');
       const card=document.createElement('div');card.className='dm-invite-card';
-      card.innerHTML=`<b>⚔️ INVITACIÓN A SALA</b><small>Código: <code>${invM[1]}</code></small>`;
+      card.innerHTML=`<b>⚔️ INVITACIÓN A SALA</b><small>Código: <code>${roomCode}</code></small>`;
       const jb=document.createElement('button');jb.type='button';jb.textContent='▶ UNIRSE A LA SALA';
-      jb.onclick=()=>{location.hash='sala='+encodeURIComponent(invM[1]);location.reload();};
+      jb.onclick=()=>{if(typeof window.CF_JOIN_INVITE==='function')window.CF_JOIN_INVITE(roomCode,jb);else{location.hash='sala-'+encodeURIComponent(roomCode);location.reload();}};
       card.appendChild(jb);row.append(card);
     }else{const text=document.createElement('p');text.textContent=m.text;row.append(text);}
     const t=document.createElement('time');t.textContent=date?date.toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'}):'Enviando…';row.append(t);box.appendChild(row);}

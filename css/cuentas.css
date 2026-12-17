@@ -84,37 +84,46 @@ body.cf-reducir{#acctdlg .box:has(.cardp),#acctdlg .box:has(.profile-editor),#ac
 #acctdlg label:has(#acct-rem){display:flex!important;flex-wrap:wrap;gap:4px 8px;text-transform:none;letter-spacing:0}
 .pe-workspace>.pe-tabs{grid-column:1/-1;margin:0}   /* la barra de pestañas ahora va fuera de .pe-controls (js/red/cuentas_social.js) */
 
-/* ---- Nivel, XP, Rango, Misiones Diarias, Ojo de contraseña e Invitaciones a Sala ---- */
-.acct-xp-box{margin:10px 14px 4px;padding:10px 12px;border-radius:10px;background:rgba(12,17,30,.72);border:1px solid rgba(95,240,255,.25)}
-.acct-xp-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font:700 12px var(--body,system-ui);color:#eef4ff;margin-bottom:6px}
-.acct-rank-pill{padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid var(--rc,#5ff0ff);color:var(--rc,#5ff0ff);font-size:11px;letter-spacing:.04em}
-.acct-xp-top small{color:#9fb2cc;font-weight:600}
-.acct-cloud{margin-left:auto;font-size:10.5px;padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.07);color:#9fb2cc}
-.acct-cloud.synced{background:rgba(34,197,94,.16);color:#86efac;border:1px solid rgba(34,197,94,.35)}
-.acct-xp-bar{height:7px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
-.acct-xp-bar i{display:block;height:100%;border-radius:99px;transition:width .35s ease}
-.acct-missions{margin:8px 14px 10px;padding:10px 12px;border-radius:10px;background:rgba(12,17,30,.62);border:1px solid rgba(255,255,255,.12);display:grid;gap:7px}
-.acct-missions h4{margin:0;font:800 11px var(--body,system-ui);letter-spacing:.14em;color:#9fb2cc;display:flex;align-items:center;justify-content:space-between}
-.acct-m-badge{background:#facc15;color:#111;padding:1px 7px;border-radius:99px;font-size:10px;letter-spacing:.04em}
-.acct-m-row{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)}
-.acct-m-row.ready{border-color:rgba(250,204,21,.55);background:rgba(250,204,21,.08)}
-.acct-m-row.claimed{opacity:.58}
+/* ---- Nivel, XP, Rango, Misiones Diarias, Ojo de contraseña e Invitaciones a Sala (estilo Ficha / Boceto CalFight) ---- */
+.acct-xp-box{margin:14px 22px 0;padding:11px 14px;border-radius:0;background:#07080c;border:2px solid #050608;border-left:5px solid var(--profile-accent,#ffd400);box-shadow:4px 4px 0 #000}
+.acct-xp-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font:800 12px var(--body,system-ui);color:#f3f1ec;margin-bottom:8px;letter-spacing:.04em}
+.acct-xp-top b{font:italic 900 15px var(--display);letter-spacing:.06em;text-transform:uppercase;color:#ffd400;text-shadow:2px 2px 0 #000}
+.acct-rank-pill{padding:3px 9px;border-radius:0;background:var(--rc,#ffd400);border:2px solid #050608;color:#0b0c10;font:italic 900 11px var(--display);letter-spacing:.08em;text-transform:uppercase;transform:skewX(-8deg);box-shadow:2px 2px 0 #000}
+.acct-xp-top small{color:#9aa2b8;font:700 11px var(--body,system-ui);letter-spacing:.04em}
+.acct-cloud{margin-left:auto;font:700 10px var(--body,system-ui);letter-spacing:.06em;text-transform:uppercase;padding:3px 7px;border-radius:0;background:#1a1d2b;border:1px solid #ffffff22;color:#9aa2b8}
+.acct-cloud.synced{background:#122a1b;color:#7ee08a;border:1px solid #7ee08a66}
+.acct-xp-bar{height:8px;border-radius:0;background:#1a1d2b;border:1px solid #000;overflow:hidden;box-shadow:inset 0 1px 0 #000}
+.acct-xp-bar i{display:block;height:100%;border-radius:0;transition:width .35s cubic-bezier(.2,.9,.2,1)}
+
+.acct-missions{margin:14px 22px 0;padding:11px 14px;border-radius:0;background:#0b0d14;border:2px solid #050608;box-shadow:4px 4px 0 #000;display:grid;gap:7px}
+.acct-missions h4{margin:0 0 2px;padding-bottom:6px;border-bottom:1px dashed #ffffff26;font:italic 900 13px var(--display);letter-spacing:.12em;text-transform:uppercase;color:#f3f1ec;display:flex;align-items:center;justify-content:space-between}
+.acct-m-badge{background:#ffd400;color:#0b0c10;padding:2px 8px;border-radius:0;border:2px solid #000;font:italic 900 10px var(--display);letter-spacing:.06em;transform:skewX(-8deg);box-shadow:2px 2px 0 #000}
+.acct-m-row{display:flex;align-items:center;gap:10px;padding:7px 9px;border-radius:0;background:#141722;border:2px solid #050608;box-shadow:2px 2px 0 #000}
+.acct-m-row.ready{border-color:#050608;border-left:4px solid #ffd400;background:#1f1d14}
+.acct-m-row.claimed{opacity:.52}
 .acct-m-info{flex:1;min-width:0;display:grid;gap:2px}
-.acct-m-info b{font-size:12px;color:#eef4ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.acct-m-info small{font-size:10.5px;color:#9fb2cc}
-.acct-m-bar{height:4px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:2px}
-.acct-m-bar i{display:block;height:100%;background:linear-gradient(90deg,#38bdf8,#5ff0ff)}
-.acct-m-claim{background:linear-gradient(135deg,#f59e0b,#facc15);color:#111;border:0;border-radius:6px;padding:5px 10px;font:800 11px var(--body,system-ui);cursor:pointer;white-space:nowrap}
-.acct-m-done{font:700 11px var(--body,system-ui);color:#86efac;white-space:nowrap}
-.acct-m-pct{font:700 11px var(--body,system-ui);color:#9fb2cc;white-space:nowrap}
+.acct-m-info b{font:700 12px var(--body,system-ui);color:#f3f1ec;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acct-m-info small{font:700 10.5px var(--body,system-ui);color:#9aa2b8;letter-spacing:.04em}
+.acct-m-bar{height:5px;border-radius:0;background:#07080c;border:1px solid #000;overflow:hidden;margin-top:3px}
+.acct-m-bar i{display:block;height:100%;background:#ffd400}
+.acct-m-claim{background:#ffd400;color:#0b0c10;border:2px solid #050608;border-radius:0;padding:5px 11px;font:italic 900 11.5px var(--display);letter-spacing:.06em;text-transform:uppercase;cursor:pointer;white-space:nowrap;transform:skewX(-8deg);box-shadow:3px 3px 0 #000;transition:transform .14s,box-shadow .14s}
+.acct-m-claim:hover{transform:skewX(-8deg) translate(-1px,-1px);box-shadow:4px 4px 0 #000}
+.acct-m-done{font:italic 800 11px var(--display);letter-spacing:.06em;text-transform:uppercase;color:#7ee08a;white-space:nowrap}
+.acct-m-pct{font:800 11px var(--body,system-ui);color:#ffd400;white-space:nowrap}
+
 .acct-pw-wrap{position:relative;display:flex;align-items:center}
 .acct-pw-wrap input{width:100%;padding-right:40px !important}
-.acct-pw-eye{position:absolute;right:6px;background:transparent;border:0;color:#9fb2cc;font-size:16px;cursor:pointer;padding:4px 6px;min-height:0 !important}
-.acct-pw-eye.on{color:#5ff0ff}
-.acct-pw-meter{height:4px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;margin:-2px 0 4px}
+.acct-pw-eye{position:absolute;right:6px;background:transparent;border:0;color:#9aa2b8;font-size:15px;cursor:pointer;padding:4px 6px;min-height:0 !important}
+.acct-pw-eye.on{color:#ffd400}
+.acct-pw-meter{height:4px;border-radius:0;background:#07080c;border:1px solid #000;overflow:hidden;margin:-2px 0 4px}
 .acct-pw-meter i{display:block;height:100%;width:0;transition:width .2s ease,background .2s ease}
-.dm-invite-btn{background:linear-gradient(135deg,#0284c7,#38bdf8)!important;color:#04111e!important;font-weight:800!important;border:0!important}
-.dm-invite-card{display:grid;gap:5px;padding:9px 12px;border-radius:9px;background:linear-gradient(135deg,rgba(14,32,58,.95),rgba(18,24,42,.95));border:1.5px solid rgba(95,240,255,.55);color:#eef6ff}
-.dm-invite-card b{font-size:12px;letter-spacing:.08em;color:#5ff0ff}
-.dm-invite-card small{font-size:11px;color:#cbd5e1}
-.dm-invite-card button{margin-top:3px;padding:6px 12px;border-radius:6px;border:0;background:linear-gradient(135deg,#2bb8ff,#5ff0ff);color:#061220;font:800 11.5px var(--body,system-ui);cursor:pointer;letter-spacing:.06em}
+
+.dm-invite-btn{background:#ffd400!important;color:#0b0c10!important;font:italic 900 12px var(--display)!important;letter-spacing:.06em!important;text-transform:uppercase!important;border:2px solid #050608!important;border-radius:0!important;transform:skewX(-8deg);box-shadow:3px 3px 0 #000!important}
+.dm-invite-btn:hover{transform:skewX(-8deg) translate(-1px,-1px);box-shadow:4px 4px 0 #000!important}
+.dm-invite-card{display:grid;gap:6px;padding:10px 12px;border-radius:0;background:#12141d;border:2px solid #050608;border-left:5px solid #ffd400;box-shadow:4px 4px 0 #000;color:#f3f1ec}
+.dm-invite-card b{font:italic 900 13px var(--display);letter-spacing:.1em;text-transform:uppercase;color:#ffd400;text-shadow:2px 2px 0 #000}
+.dm-invite-card small{font:700 11px var(--body,system-ui);color:#9aa2b8}
+.dm-invite-card code{color:#fff;background:#07080c;padding:2px 6px;border:1px solid #ffffff22}
+.dm-invite-card button{margin-top:4px;padding:7px 14px;border-radius:0;border:2px solid #050608;background:#ffd400;color:#0b0c10;font:italic 900 12.5px var(--display);cursor:pointer;letter-spacing:.08em;text-transform:uppercase;transform:skewX(-8deg);box-shadow:3px 3px 0 #000;transition:transform .14s,box-shadow .14s}
+.dm-invite-card button:hover:not(:disabled){transform:skewX(-8deg) translate(-1px,-1px);box-shadow:4px 4px 0 #000}
+.dm-invite-card button:disabled{opacity:.65;cursor:wait}

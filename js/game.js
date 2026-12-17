@@ -10371,6 +10371,42 @@ async function tmEnter(code, pub, btn, creator = true) {
   if (pub && creator) pubStart(); tmGo();
 }
 const tmJoin = (code, btn) => tmEnter(code, true, btn, false);
+// Unirse directamente a una sala desde una invitación de chat (privada o pública, sin recargar ni caer en solitario)
+async function joinInvitedRoom(rawCode, btn) {
+  const code = cleanCode(String(rawCode || '').replace(/^bs-/i, ''));
+  if (!code) return false;
+  if (btn) { btn.disabled = true; btn.textContent = 'CONECTANDO…'; }
+  try {
+    let pub = false;
+    if (NET.local) {
+      const info = await fetch(SRV_BASE + '/bs-info?room=' + encodeURIComponent(code), { cache: 'no-store' }).then(r => r.json()).catch(() => null);
+      if (info && info.exists) {
+        if (info.full) { if (btn) { btn.disabled = false; btn.textContent = 'SALA LLENA'; } return false; }
+        pub = info.mode === 'public';
+      }
+    }
+    if (G.state === 'play') toMenu();
+    $('roomcode').value = code;
+    setMode('mp');
+    NET.public = pub;
+    NET.roomOpts = null;
+    NET.rcOut = null;
+    const ok = await joinRoom();
+    if (!ok) {
+      NET.public = false;
+      if (btn) { btn.disabled = false; btn.textContent = 'REINTENTAR'; }
+      return false;
+    }
+    if (typeof socialClose === 'function') socialClose();
+    if (TITLE.on) titleLeave();
+    else startMatch();
+    return true;
+  } catch (e) {
+    if (btn) { btn.disabled = false; btn.textContent = '▶ UNIRSE A LA SALA'; }
+    return false;
+  }
+}
+window.CF_JOIN_INVITE = joinInvitedRoom;
 // SALA GLOBAL: un boton que te mete en una partida en linea con lugar libre. Son copias de la misma sala (global-1, global-2...) con hasta 10 jugadores cada una:
 // entra a la que ya tiene mas gente y todavia no esta llena; si todas estan llenas (o no hay ninguna) abre la siguiente. Siempre con bots que rellenan los lugares.
 async function tmGlobal(btn) {
