@@ -9773,7 +9773,7 @@ loadFaceLib(); feInit();
 // ================= Multijugador con amigos (sala en tiempo real) =================
 // Cada jugador simula solo a su personaje y publica su estado en su "presence";
 // los golpes viajan dentro de ese estado y cada víctima se aplica el daño a sí misma.
-const GAME_VERSION = '1.19.12';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
+const GAME_VERSION = '1.19.13';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
 window.CF_VERSION = GAME_VERSION;
 // SERVIDOR GLOBAL: si la pagina esta en un sitio y el servidor de salas en otro (por ejemplo la pagina en Vercel y el servidor en Oracle),
 // la direccion del servidor sale de config/servidor.js (window.CF_SERVIDOR) o de ?srv=https://... en el link. En localhost se usa el servidor local salvo que pongas ?srv=.
@@ -10812,10 +10812,14 @@ function spawnRoomBot() {
 }
 let roomBotT = 0;
 function roomBotsSync(dt) {
-  const on = G.mp && NET.named && NET.cfg && NET.cfg.bots && amCoord() && NET.named.pubAs && NET.named.dropAs && G.state === 'play' && G.player;
+  const isPub = NETPUB();
+  const on = G.mp && NET.named && NET.cfg && (isPub || NET.cfg.bots) && amCoord() && NET.named.pubAs && NET.named.dropAs && G.state === 'play' && G.player;
   if (!on) { for (const b of roomBots()) dropRoomBot(b); return; }
   roomBotT -= dt; if (roomBotT > 0) return; roomBotT = 1;
-  const humans = 1 + [...NET.proxies.keys()].filter(id => !/-[db]\d+$/.test(id)).length, want = clamp((NET.cfg.max || 10) - humans, 0, 9), have = roomBots();
+  // Bots dinámicos: 2 bots solo si hay 1 jugador humano solo; al entrar una 2.ª persona desaparecen todos los bots automáticamente
+  const humans = 1 + [...NET.proxies.keys()].filter(id => !/-[db]\d+$/.test(id)).length;
+  const want = humans <= 1 ? 2 : 0;
+  const have = roomBots();
   for (let i = have.length; i < want; i++) spawnRoomBot();
   for (let i = have.length - 1; i >= want; i--) dropRoomBot(have[i]);
 }
@@ -11109,7 +11113,7 @@ function pubStart() {
   PUB.pt = setInterval(put, 6000);
 }
 addEventListener('pagehide', () => { try { pubStop(); } catch (e) { } });
-const TM = { vis: 'private', busy: false, bots: true, found: null, view: 'home' };
+const TM = { vis: 'private', busy: false, bots: false, found: null, view: 'home' };
 const tmMsg = (t, ok) => { const m = $('tm-msg'); m.textContent = t || ''; m.classList.toggle('ok', !!ok); };
 function tmView(v) {
   TM.view = v;
