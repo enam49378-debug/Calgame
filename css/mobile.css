@@ -24,6 +24,7 @@
 /* ---- 2. Pantalla de inicio (#title) en teléfono ------------------------- */
 @media (pointer: coarse) and (max-height: 540px), (max-width: 920px) and (max-height: 500px) {
   /* Teléfono en HORIZONTAL (landscape) — alta especificidad para ganarle a ui_boceto.css */
+  html body.cf-beta #title::before,
   html body.cf-beta #disco,
   html body.cf-beta #title #tnews {
     display: none !important;
@@ -67,9 +68,9 @@
     left: max(16px, env(safe-area-inset-left)) !important;
     bottom: auto !important;
     width: min(210px, 32vw) !important;
-    min-width: 150px !important;
+    min-width: 160px !important;
     font-size: 11px !important;
-    padding: 6px 10px !important;
+    padding: 6px 10px 6px 34px !important;
     min-height: 30px !important;
     height: 30px !important;
     line-height: 1 !important;
@@ -105,8 +106,10 @@
     right: max(12px, env(safe-area-inset-right)) !important;
     top: max(8px, env(safe-area-inset-top)) !important;
     left: auto !important;
+    min-width: 196px !important;
     width: auto !important;
-    max-width: 230px !important;
+    max-width: 240px !important;
+    padding-right: 14px !important;
     transform: scale(0.84);
     transform-origin: top right;
   }
@@ -120,6 +123,7 @@
 
 @media (max-width: 680px) and (orientation: portrait) {
   /* Teléfono en VERTICAL (portrait) */
+  html body.cf-beta #title::before,
   html body.cf-beta #disco,
   html body.cf-beta #title #tnews {
     display: none !important;
@@ -229,18 +233,20 @@
     overflow-x: auto !important;
     overflow-y: hidden !important;
     gap: 10px !important;
-    padding: 6px 4px 10px !important;
+    padding: 4px 16px 8px 18px !important;
+    margin: 0 !important;
     scroll-snap-type: x proximity;
     -webkit-overflow-scrolling: touch;
     touch-action: pan-x !important;
     width: 100% !important;
+    box-sizing: border-box !important;
   }
   html body.cf-beta #menu #roster .rc,
   html body.cf-beta #menu[data-view='roster'] #roster .rc {
     flex: 0 0 92px !important;
     min-width: 92px !important;
     width: 92px !important;
-    height: 82px !important;
+    height: 76px !important;
     transform: skewX(-4deg) !important;
     scroll-snap-align: start;
   }
