@@ -2883,6 +2883,7 @@ function reportFrameError(stage,error){
 // Playa fuera de la partida de Ciudad Aurora: se oculta, sin mar (SHORE enorme) y sus props dejan de chocar. En el titulo vuelve todo.
 function playaApply(off){
   BEACH.off=off;
+  if(!off&&!SEA.root&&typeof buildSeaWorld==='function')buildSeaWorld();
   if(BEACH.water)BEACH.water.visible=!off;
   if(SEA.root)SEA.root.visible=!off;
   if(off){if(!BEACH.colStash){BEACH.colStash=COL.filter(c=>(c.prop&&c.prop.userData.beachA)||(!c.keep&&!c.prop&&!c.nocam&&c.z>64&&Math.abs(c.x)<200));const st=new Set(BEACH.colStash);let j=0;for(let i=0;i<COL.length;i++)if(!st.has(COL[i]))COL[j++]=COL[i];COL.length=j;}}
@@ -6547,7 +6548,7 @@ function cityCull0() {
     }
   }
   if (CITY.ground) CITY.ground.visible = CULL.fr.intersectsBox(CULL.groundBox);
-  if (CITY.edges) CITY.edges.visible = cp.z < 120 + range && CULL.fr.intersectsBox(CULL.cityEdgesBox);
+  if (CITY.edges) CITY.edges.visible = MAPCUR.id !== 'A' && cp.z < 120 + range && CULL.fr.intersectsBox(CULL.cityEdgesBox);
   const inGrassBox = cp.z < 68 + range * 0.7 && CULL.fr.intersectsBox(CULL.cityArenaBox);
   if (CITY.grassMesh) CITY.grassMesh.visible = (CITY.grassMesh.count || 0) > 0 && inGrassBox;
   if (CITY.flowerMesh) CITY.flowerMesh.visible = (CITY.flowerMesh.count || 0) > 0 && inGrassBox;
@@ -9760,7 +9761,7 @@ loadFaceLib(); feInit();
 // ================= Multijugador con amigos (sala en tiempo real) =================
 // Cada jugador simula solo a su personaje y publica su estado en su "presence";
 // los golpes viajan dentro de ese estado y cada víctima se aplica el daño a sí misma.
-const GAME_VERSION = '1.19.10';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
+const GAME_VERSION = '1.19.11';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
 window.CF_VERSION = GAME_VERSION;
 // SERVIDOR GLOBAL: si la pagina esta en un sitio y el servidor de salas en otro (por ejemplo la pagina en Vercel y el servidor en Oracle),
 // la direccion del servidor sale de config/servidor.js (window.CF_SERVIDOR) o de ?srv=https://... en el link. En localhost se usa el servidor local salvo que pongas ?srv=.
@@ -12338,7 +12339,7 @@ function loop(now){
   if(G.over&&G.winner&&G.winner.victory&&G.fighters.includes(G.winner))frameTask('victoria',()=>animate(G.winner,rdt));
   frameTask('camara:efectos',()=>updateCamFx(rdt));frameTask('camara',()=>{updateCamera(rdt);if(GS.on)guideCam(rdt);});if(TRAVEL.on&&CF_A.MAPAS)frameTask('mapas:camara',()=>CF_A.MAPAS.cam(rdt));frameTask('cielo',skyFollow);frameTask('rayos_sol',()=>updateGodRays());
   frameTask('clima',()=>updateCityWeather(G.paused&&!G.mp?0:rdt));frameTask('ambiente',()=>updateAmbience(rdt));frameTask('musica',()=>updateMusic(rawDt>.5?.05:rdt));
-  frameTask('culling',()=>cityCull());if(!IS_TEST_ARENA){if(!BEACH.off){frameTask('playa',()=>MR('playa',rdt,updateBeach));frameTask('mar',()=>MR('mar',rdt,updateSea));frameTask('bajoagua',()=>updateUnderwater(rdt));frameTask('voley',()=>updateVolley(rdt),()=>{if(VB.on)vbEnd('error');});}frameTask('cartel_mall',()=>MR('mall',rdt,updateMallBillboard));frameTask('ciudad_pro',()=>MR('cpro',G.paused&&!G.mp?0:rdt,updateCityPro));}
+  frameTask('culling',()=>cityCull());if(!IS_TEST_ARENA){if(!BEACH.off){frameTask('playa',()=>MR('playa',rdt,updateBeach));frameTask('mar',()=>MR('mar',rdt,updateSea));frameTask('bajoagua',()=>updateUnderwater(rdt));frameTask('voley',()=>updateVolley(rdt),()=>{if(VB.on)vbEnd('error');});}if(MALL_BB.root&&MALL_BB.root.visible&&camera.position.distanceToSquared(MALL_BB.root.position)<6400)frameTask('cartel_mall',()=>MR('mall',rdt,updateMallBillboard));frameTask('ciudad_pro',()=>MR('cpro',G.paused&&!G.mp?0:rdt,updateCityPro));}
   if(G.hitstop>0&&G.chore&&G.chore.tg.model){const m=G.chore.tg.model.root;m.position.copy(G.chore.tg.pos);const pulse=Math.min(1,G.hitstop/.06);m.position.x+=Math.sin(now*.14)*.035*pulse;m.position.y+=Math.sin(now*.18)*.018*pulse;}
   else if(G.hitstop>0&&ZZZ_U.beta.value>.5&&G.hitVictim&&G.hitVictim.model&&G.hitVictim.alive){const m=G.hitVictim.model.root;m.position.copy(G.hitVictim.pos);const pulse=Math.min(1,G.hitstop/.06);m.position.x+=Math.sin(now*.16)*.042*pulse;m.position.y+=Math.sin(now*.21)*.02*pulse;}
   else if(G.hitstop<=0&&G.hitVictim){if(G.hitVictim.model)G.hitVictim.model.root.position.copy(G.hitVictim.pos);G.hitVictim=null;}
@@ -12355,8 +12356,8 @@ function construirMundo() {
   if (construirMundo.hecho) return; construirMundo.hecho = true;
   LOADER.setProgress(22, 'Iniciando ciudad y motores...');
   if (!IS_TEST_ARENA) {
-    buildSeaWorld();
     initMallBillboard();
+    if (MALL_BB.root && window.CF_PERF && window.CF_PERF.fusionarEstaticos) window.CF_PERF.fusionarEstaticos(MALL_BB.root, false);
     initCiudadPro();
   }
   LOADER.setProgress(28, 'Generando texturas anime...');
