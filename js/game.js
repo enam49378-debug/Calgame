@@ -9815,62 +9815,8 @@ async function netInit() {
 // Tiene la misma forma que la sala de claude.ai: peers(), presence(), onPeers(), leave().
 // medido desde una conexión real: HiveMQ 0 % de pérdida (236 ms); EMQX perdía el 57 % de los paquetes, por eso va de respaldo
 const RELAYS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
-// ===== Estadísticas anónimas para el dueño del juego =====
-// Cada navegador guarda un resumen propio (código al azar, sin nombre ni IP) como mensaje retenido en los relays MQTT
-// y avisa cada 30 s que está conectado. El panel del dueño se suscribe a todos y los suma. Sin servidor propio:
-// si un relay borra lo retenido, se vuelve a llenar con los que entren después.
-const ST_BASE = 'calfight/st1/', ST_OWNER_H = '';
-const ST = { id: '', d: null, on: true, owner: false, cl: [], push: 0 };
-const stDay = () => Math.floor(Date.now() / 864e5);
-function stLoad() {
-  let o = null; try { o = JSON.parse(localStorage.getItem('bsb_st') || 'null'); ST.owner = localStorage.getItem('bsb_owner') === '1'; ST.on = localStorage.getItem('bsb_st_off') !== '1'; } catch (e) { }
-  ST.id = o && /^s[a-z0-9]{8,}$/.test(o.id) ? o.id : 's' + Math.random().toString(36).slice(2, 12);
-  ST.d = o && o.d && o.d.v === 1 ? o.d : { v: 1, f: stDay(), l: 0, s: 0, w: 0, dy: {}, c: {}, mo: [0, 0] };
-}
-function stSave() { try { localStorage.setItem('bsb_st', JSON.stringify({ id: ST.id, d: ST.d })); } catch (e) { } }
-function stDy() {
-  const t = stDay(), dy = ST.d.dy; if (!dy[t]) dy[t] = [0, 0, 0];
-  for (const k in dy) if (+k < t - 120) delete dy[k];
-  return dy[t];
-}
-function stC(id) { if (!CHARS[id]) return null; return ST.d.c[id] || (ST.d.c[id] = [0, 0, 0, 0, 0]); }   // elegido, ganadas, K.O., ultis, minutos
-const stCount = () => ST.on && !ST.owner && !G.guide && !IS_GUIDE && !/[?&]nostats/.test(location.search);
-function stClients(will) {
-  if (ST.cl.length || !window.mqtt) return ST.cl;
-  RELAYS.forEach((url, i) => {
-    try {
-      const o = { clientId: 'cfs_' + ST.id + '_' + i + '_' + Math.random().toString(36).slice(2, 6), clean: true, keepalive: 30, reconnectPeriod: 6000, connectTimeout: 8000 };
-      if (will) o.will = { topic: ST_BASE + 'on/' + ST.id, payload: '', qos: 0, retain: true };   // al cerrar la pestaña se borra el "en línea"
-      const c = mqtt.connect(url, o); c.on('error', () => { }); ST.cl.push(c);
-    } catch (e) { }
-  });
-  return ST.cl;
-}
-function stPub(t, v) { for (const c of stClients(true)) { try { c.publish(ST_BASE + t + '/' + ST.id, v, { qos: 0, retain: true }); } catch (e) { } } }
-function stPush(full) {
-  if (!stCount()) return;
-  ST.d.l = Date.now();
-  stPub('on', JSON.stringify({ c: CHARS[G.charId] ? G.charId : '', s: G.state === 'play' ? 1 : 0, m: G.mp ? 1 : 0, t: Date.now() }));
-  if (full !== false) stPub('u', JSON.stringify(ST.d));
-}
-function stForget() { stPub('u', ''); stPub('on', ''); }
-function statsMatch(id, mp) { if (!stCount()) return; stDy()[1]++; const c = stC(id); if (c) c[0]++; ST.d.mo[mp ? 1 : 0]++; stSave(); stPush(); }
-function statsEnd(won) { if (!stCount() || !G.player) return; if (won) { ST.d.w++; const c = stC(G.player.ch.id); if (c) c[1]++; } stSave(); stPush(); }
-function statsKill() { if (!stCount() || !G.player) return; const c = stC(G.player.ch.id); if (c) c[2]++; }
-function statsUlt(f) { if (!stCount()) return; const c = stC(f.ch.id); if (c) c[3]++; }
-stLoad();
-if (stCount()) { ST.d.s++; stDy()[0]++; stSave(); setTimeout(() => stPush(), 4000); }
-setInterval(() => {
-  if (!stCount()) return;
-  if (G.state === 'play' && !G.paused && !G.viewer && !G.guide && !document.hidden) { stDy()[2] += .5; const c = G.player && stC(G.player.ch.id); if (c) c[4] += .5; stSave(); }
-  if (document.hidden) return;
-  stPush(++ST.push % 4 === 0);   // "en línea" cada 30 s, el resumen cada 2 min
-}, 30000);
-addEventListener('visibilitychange', () => { if (document.hidden && stCount()) { stSave(); stPush(); } });
-
-// ---- panel del dueño ----
-const OW = { u: new Map(), on: new Map(), cl: [], el: null, tm: 0 };
-async function stHash(k) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(k)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+// ===== Estadísticas anónimas para el dueño del juego: vive en js/red/estadisticas.js =====
+const { ST_BASE, ST_OWNER_H, ST, OW, stDay, stLoad, stSave, stDy, stC, stCount, stClients, stPub, stPush, stForget, statsMatch, statsEnd, statsKill, statsUlt, stHash } = CF_RED.crearEstadisticas({ CHARS, G, IS_GUIDE, RELAYS });
 // ===== Editor de mapa (modo desarrollador): mover, rotar, duplicar y borrar modelos: vive en js/editores/editor_mapa.js =====
 const { ME, PROP_DIMS, meBuild, meBuildGizmo, meClose, meDelete, meDraw, meDup, meExportJSON, meFit, meFocus, meHit, meInitMeshes, meList, meMsg, meOpen, meProps, mePush, meRect, meRedo, meReset, meRestore, meRotate, meS2W, meSave, meSelect, meSnap, meSrv, meUndo, meUpdateCam, meUpdateGizmo, meW2S } = CF_EDITORES.crearEditorMapa({ $, CITY, G, MAP_ITEMS, roadItem, SHORE, TAU, camera, clamp, scene, sfx, get uiConfirm() { return uiConfirm; }, get DEV() { return DEV; } });
 // ===== Ventanitas propias (alert / confirm / prompt): algunos navegadores no las tienen: vive en js/ui/ventanitas.js =====
@@ -12139,132 +12085,9 @@ let showSettingsCat = () => {};
   showSettingsCat(['snd', 'gfx', 'ctl', 'hud', 'misc'].includes(c0) ? c0 : 'snd');
 }
 
-// ===== Controles personalizables + Visibilidad HUD + Eventos Marinos =====
-let BIND_WAIT = null;
-function saveBinds() {
-  try { localStorage.setItem('bsb_binds_v1', JSON.stringify(BINDS)); } catch (e) { }
-  bindsSyncUI();
-}
-function bindsSyncUI() {
-  const list = $('binds-list');
-  if (list) {
-    list.innerHTML = '';
-    for (const k of Object.keys(BINDS_DEF)) {
-      const row = document.createElement('div');
-      row.className = 'bind-row';
-      const lbl = document.createElement('span');
-      lbl.textContent = (BINDS_LABELS.find(x => x[0] === k) || [])[1] || k;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'bind-btn' + (BIND_WAIT === k ? ' wait' : '');
-      btn.textContent = BIND_WAIT === k ? 'Presiona tecla…' : bindKeyLabel(BINDS[k]);
-      btn.addEventListener('click', e => {
-        e.stopPropagation();
-        BIND_WAIT = BIND_WAIT === k ? null : k;
-        bindsSyncUI();
-      });
-      row.append(lbl, btn);
-      list.appendChild(row);
-    }
-  }
-  if ($('bookkbd')) $('bookkbd').textContent = bindKeyLabel(BINDS.guide);
-  document.querySelectorAll('[data-bind-lbl]').forEach(el => {
-    const id = el.dataset.bindLbl;
-    if (id === 'move') el.textContent = `${bindKeyLabel(BINDS.fwd)} ${bindKeyLabel(BINDS.left)} ${bindKeyLabel(BINDS.back)} ${bindKeyLabel(BINDS.right)}`;
-    else if (id === 'skills') el.textContent = `${bindKeyLabel(BINDS.s1)} ${bindKeyLabel(BINDS.s2)} ${bindKeyLabel(BINDS.s3)} ${bindKeyLabel(BINDS.s4)}`;
-    else if (BINDS[id]) el.textContent = bindKeyLabel(BINDS[id]);
-  });
-  if ($('cam-sens')) {
-    $('cam-sens').value = String(G.camSens || 1);
-    if ($('cam-sens-o')) $('cam-sens-o').textContent = (G.camSens || 1).toFixed(1) + '×';
-    if (!$('cam-sens')._boundCtl) {
-      $('cam-sens')._boundCtl = true;
-      $('cam-sens').addEventListener('input', e => {
-        G.camSens = clamp(parseFloat(e.target.value) || 1, 0.3, 2.5);
-        if ($('cam-sens-o')) $('cam-sens-o').textContent = G.camSens.toFixed(1) + '×';
-        try { localStorage.setItem('bsb_cam_sens', String(G.camSens)); } catch (err) { }
-      });
-    }
-  }
-  if ($('opt-autorun')) {
-    $('opt-autorun').checked = G.autoRun !== false;
-    if (!$('opt-autorun')._boundCtl) {
-      $('opt-autorun')._boundCtl = true;
-      $('opt-autorun').addEventListener('change', e => {
-        G.autoRun = !!e.target.checked;
-        try { localStorage.setItem('bsb_autorun', G.autoRun ? '1' : '0'); } catch (err) { }
-      });
-    }
-  }
-  if (G.player) buildSkillBar(G.player);
-}
-addEventListener('keydown', e => {
-  if (!BIND_WAIT) return;
-  e.preventDefault(); e.stopImmediatePropagation();
-  if (e.code !== 'Escape') BINDS[BIND_WAIT] = e.code;
-  BIND_WAIT = null;
-  saveBinds();
-}, true);
-if ($('binds-reset')) $('binds-reset').addEventListener('click', () => { BIND_WAIT = null; Object.assign(BINDS, BINDS_DEF); saveBinds(); });
-if ($('cfg-open-binds')) $('cfg-open-binds').addEventListener('click', () => { openSettings(); showSettingsCat('ctl'); bindsSyncUI(); });
-
-const HUD_CFG = { all: false, vitals: true, skills: true, combo: true, nums: true, feed: true, topl: true, plates: true };
-try {
-  const savedHud = JSON.parse(localStorage.getItem('bsb_hud_cfg_v1') || 'null');
-  if (savedHud && typeof savedHud === 'object') Object.assign(HUD_CFG, savedHud);
-} catch (e) { }
-function applyHudCfg() {
-  document.body.classList.toggle('hide-hud-all', !!HUD_CFG.all);
-  document.body.classList.toggle('hide-hud-vitals', !HUD_CFG.vitals);
-  document.body.classList.toggle('hide-hud-skills', !HUD_CFG.skills);
-  document.body.classList.toggle('hide-hud-combo', !HUD_CFG.combo);
-  document.body.classList.toggle('hide-hud-nums', !HUD_CFG.nums);
-  document.body.classList.toggle('hide-hud-feed', !HUD_CFG.feed);
-  document.body.classList.toggle('hide-hud-topl', !HUD_CFG.topl);
-  document.body.classList.toggle('hide-hud-plates', !HUD_CFG.plates);
-  try { localStorage.setItem('bsb_hud_cfg_v1', JSON.stringify(HUD_CFG)); } catch (e) { }
-}
-function hudSyncUI() {
-  const bindChk = (id, key) => {
-    const el = $(id); if (!el) return;
-    el.checked = !!HUD_CFG[key];
-    if (!el._boundHud) {
-      el._boundHud = true;
-      el.addEventListener('change', () => { HUD_CFG[key] = el.checked; applyHudCfg(); });
-    }
-  };
-  bindChk('hud-hide-all', 'all');
-  bindChk('hud-vitals', 'vitals');
-  bindChk('hud-skills', 'skills');
-  bindChk('hud-combo', 'combo');
-  bindChk('hud-nums', 'nums');
-  bindChk('hud-feed', 'feed');
-  bindChk('hud-topl', 'topl');
-  bindChk('hud-plates', 'plates');
-  const sh = $('opt-sharks');
-  if (sh) {
-    sh.checked = SEA.sharksOn !== false;
-    if (!sh._bound) { sh._bound = true; sh.addEventListener('change', () => { SEA.sharksOn = sh.checked; try { localStorage.setItem('bsb_sea_sharks', sh.checked ? '1' : '0'); } catch (e) { } }); }
-  }
-  seaEventsUi();
-  const wh = $('opt-whale');
-  if (wh) {
-    wh.checked = SEA.whaleAuto !== false;
-    if (!wh._bound) { wh._bound = true; wh.addEventListener('change', () => { SEA.whaleAuto = wh.checked; try { localStorage.setItem('bsb_sea_whale', wh.checked ? '1' : '0'); } catch (e) { } }); }
-  }
-  const mz = $('mm-zoom'), mzv = $('mm-zoom-o');
-  if (mz) {
-    mz.value = MM.zoom;
-    if (mzv) mzv.textContent = MM.zoom.toFixed(1) + '×';
-  }
-}
-applyHudCfg();
-bindsSyncUI();
-
-if ($('btn-whale-now')) $('btn-whale-now').addEventListener('click', () => {
-  triggerWhaleEvent(true);
-  if (G.paused) setPause(false);
-});
+// ===== Controles personalizables + Visibilidad HUD: vive en js/ui/controles.js =====
+const _ctlHud = CF_UI.crearControlesHud({ $, G, SEA, BINDS, BINDS_DEF, BINDS_LABELS, bindKeyLabel, clamp, buildSkillBar, openSettings, showSettingsCat, seaEventsUi, triggerWhaleEvent, setPause, getMM: () => typeof MM !== 'undefined' ? MM : null });
+const { HUD_CFG, saveBinds, bindsSyncUI, applyHudCfg, hudSyncUI } = _ctlHud;
 
 // ===== Minimapa: la ciudad desde arriba con zoom centrado en el jugador: vive en js/ui/minimapa.js =====
 const { CFG_CINE, MM, mmApply, mmBackground, mmDraw, mmX, mmZ } = CF_UI.crearMinimapa({ $, CITY, FPS, G, HUD_CFG, MAPCUR, SEA, SHORE, STAGE, TAU, cam, cineGrade, clamp, endCamScript, fwd, hudSyncUI, mapNow, worldBig });
@@ -12312,7 +12135,7 @@ const CB_BASIC = [
     ctl(t, c) { c.mx = when(t, .4, 1.9) ? 1 : when(t, 2, 3.5) ? -1 : 0; c.mz = when(t, 3.6, 4.5) ? -.6 : 0; } },
 ];
 // ===== Libro de habilidades: vive en js/ui/libro_habilidades.js =====
-const { GS_Y, SKB, SK_REST, SK_TAG, SK_TIPS, SK_ULT_TAGS, bookBasic, bookClose, bookOpen, bookTab, cbSelect, curChar, guideBlit, guideBuild, guideCam, guideEnter, guideFit, guideFrame, guideLeave, guideNet, guideNums, guidePost, guideStage, guideTick, guideWipe, n1, skEntry, skFacts, skGrid, skGroups, skPickChar, skRender, skSelect } = CF_UI.crearLibroHabilidades({ $, BINDS, CAMFX, CB, CB_BASIC, CHARS, CHAR_IDS, CHORE, DN, DUMMY_CH, FX, Fighter, G, GFX, GS, IMPACT, IS_GUIDE, NEUTRAL, PROJ, PS, TIMERS, ZONES, aiParams, cam, camera, charSkin, choreEnd, cineGrade, clamp, clearSkillObjs, destRestore, endCamScript, headPortrait, keys, mouse, netTick, renderer, requestLock, runUlt, scene, seqHud, unlock, vReset, get GUIDE_Y() { return GUIDE_Y; }, set GUIDE_Y(v) { GUIDE_Y = v; }, get BIND_WAIT() { return BIND_WAIT; } });
+const { GS_Y, SKB, SK_REST, SK_TAG, SK_TIPS, SK_ULT_TAGS, bookBasic, bookClose, bookOpen, bookTab, cbSelect, curChar, guideBlit, guideBuild, guideCam, guideEnter, guideFit, guideFrame, guideLeave, guideNet, guideNums, guidePost, guideStage, guideTick, guideWipe, n1, skEntry, skFacts, skGrid, skGroups, skPickChar, skRender, skSelect } = CF_UI.crearLibroHabilidades({ $, BINDS, CAMFX, CB, CB_BASIC, CHARS, CHAR_IDS, CHORE, DN, DUMMY_CH, FX, Fighter, G, GFX, GS, IMPACT, IS_GUIDE, NEUTRAL, PROJ, PS, TIMERS, ZONES, aiParams, cam, camera, charSkin, choreEnd, cineGrade, clamp, clearSkillObjs, destRestore, endCamScript, headPortrait, keys, mouse, netTick, renderer, requestLock, runUlt, scene, seqHud, unlock, vReset, get GUIDE_Y() { return GUIDE_Y; }, set GUIDE_Y(v) { GUIDE_Y = v; }, get BIND_WAIT() { return _ctlHud.BIND_WAIT; } });
 function loop(now){
   requestAnimationFrame(loop);
   if(IS_GUIDE&&GUIDE_OFF){last=Number.isFinite(now)?now:performance.now();return;}
@@ -12452,104 +12275,6 @@ delete window.CF_HABILIDADES;
 // solo en tu equipo (localhost) queda una puerta para probar: __ev('código')
 if (/^(localhost|127\.|\[::1\])/.test(location.hostname)) {
   window.__ev = s => eval(s);
-  // Puente MCP local (tools/calfight_mcp.cjs en 127.0.0.1:47719): solo activo en localhost/PC local
-  (function initCalFightMcpBridge() {
-    const MCP_URL = 'http://127.0.0.1:47719';
-    const logs = [];
-    const pushLog = (lvl, args) => {
-      try { logs.push({ t: new Date().toISOString().slice(11, 23), lvl, msg: args.map(a => typeof a === 'string' ? a : JSON.stringify(a)).join(' ').slice(0, 400) }); if (logs.length > 50) logs.shift(); } catch (_) {}
-    };
-    const _ce = console.error.bind(console), _cw = console.warn.bind(console);
-    console.error = (...a) => { pushLog('error', a); _ce(...a); };
-    console.warn = (...a) => { pushLog('warn', a); _cw(...a); };
-    addEventListener('error', e => pushLog('uncaught', [e.message || String(e)]));
-
-    function handleCmd(cmd) {
-      if (cmd.type === 'status') {
-        const p = G.player, ri = renderer && renderer.info && renderer.info.render;
-        return {
-          state: G.state, version: GAME_VERSION, isPcApp: !!window.__CF_PC_APP,
-          fps: Math.round((typeof PERF_FRAME !== 'undefined' && PERF_FRAME.fps) || 0),
-          calls: ri ? ri.calls : 0, tris: ri ? ri.triangles : 0,
-          map: mapNow ? mapNow().id : 'A', weather: WX ? WX.mode : '', hour: WX ? Math.round(WX.hour * 100) / 100 : 12,
-          charId: G.charId, player: p ? { name: p.name, hp: Math.round(p.hp), maxHp: p.maxHp, ult: Math.round(p.ult), awak: Math.round(p.awak || 0), kills: p.kills || 0, streak: p.streak || 0 } : null,
-          fighters: G.fighters ? G.fighters.length : 0, errors: logs.filter(l => l.lvl !== 'warn').length,
-        };
-      }
-      if (cmd.type === 'fighters') {
-        return (G.fighters || []).map(f => ({
-          name: f.name, charId: f.ch && f.ch.id, isPlayer: !!f.isPlayer, dummy: f.dummy || false,
-          alive: !!f.alive, hp: Math.round(f.hp), maxHp: f.maxHp, ult: Math.round(f.ult),
-          streak: f.streak || 0, blocking: !!f.blocking, stun: +(f.stun || 0).toFixed(2), ragdoll: +(f.ragdoll || 0).toFixed(2),
-          pos: [+(f.pos.x).toFixed(2), +(f.pos.y).toFixed(2), +(f.pos.z).toFixed(2)],
-        }));
-      }
-      if (cmd.type === 'ui_audit') {
-        const sels = ['#title button', '#title a', '#hud button', '#hud > div', '#bg-cd-hud', '#mus-hud', '#mus-dock', '#tpc-banner', '#acctbtn', '#tad'];
-        const els = [];
-        const seen = new Set();
-        for (const s of sels) for (const el of document.querySelectorAll(s)) {
-          if (seen.has(el)) continue; seen.add(el);
-          const cs = getComputedStyle(el);
-          if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05) continue;
-          const r = el.getBoundingClientRect();
-          if (r.width < 12 || r.height < 12 || r.right <= 0 || r.bottom <= 0 || r.left >= innerWidth || r.top >= innerHeight) continue;
-          els.push({ id: el.id || el.className || el.tagName, rect: { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }, _el: el });
-        }
-        const overlaps = [];
-        for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
-          const a = els[i], b = els[j];
-          if (a._el.contains(b._el) || b._el.contains(a._el)) continue;
-          const ox = Math.max(0, Math.min(a.rect.x + a.rect.w, b.rect.x + b.rect.w) - Math.max(a.rect.x, b.rect.x));
-          const oy = Math.max(0, Math.min(a.rect.y + a.rect.h, b.rect.y + b.rect.h) - Math.max(a.rect.y, b.rect.y));
-          if (ox > 8 && oy > 8) overlaps.push({ a: a.id, b: b.id, overlapPx: [ox, oy] });
-        }
-        return { viewport: [innerWidth, innerHeight], visibleCount: els.length, overlaps };
-      }
-      if (cmd.type === 'console') return logs.slice(-40);
-      if (cmd.type === 'eval') {
-        const val = window.__ev(cmd.payload && cmd.payload.code || '');
-        if (val === undefined) return 'undefined';
-        try { return JSON.parse(JSON.stringify(val)); } catch (_) { return String(val); }
-      }
-      if (cmd.type === 'screenshot') {
-        const cv = renderer && renderer.domElement;
-        if (!cv) throw new Error('Canvas 3D no disponible');
-        if (typeof renderMain === 'function') { try { renderMain(); } catch (_) {} }
-        const maxW = Math.min(1280, Math.max(320, (cmd.payload && cmd.payload.maxWidth) || 960));
-        const sc = Math.min(1, maxW / Math.max(1, cv.width));
-        const out = document.createElement('canvas');
-        out.width = Math.max(1, Math.round(cv.width * sc));
-        out.height = Math.max(1, Math.round(cv.height * sc));
-        out.getContext('2d').drawImage(cv, 0, 0, out.width, out.height);
-        const b64 = out.toDataURL('image/png').replace(/^data:image\/png;base64,/, '');
-        return { width: out.width, height: out.height, state: G.state, base64: b64 };
-      }
-      throw new Error('Comando MCP desconocido: ' + cmd.type);
-    }
-
-    let delay = 800;
-    async function tick() {
-      try {
-        const r = await fetch(MCP_URL + '/poll', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ state: G.state, version: GAME_VERSION, pc: !!window.__CF_PC_APP }),
-        });
-        if (!r.ok) throw new Error('offline');
-        delay = 350;
-        const j = await r.json();
-        for (const cmd of (j.cmds || [])) {
-          let payload;
-          try { payload = { id: cmd.id, result: handleCmd(cmd) }; }
-          catch (err) { payload = { id: cmd.id, error: String(err && err.message || err) }; }
-          fetch(MCP_URL + '/reply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).catch(() => {});
-        }
-      } catch (_) {
-        delay = 2500;
-      }
-      setTimeout(tick, delay);
-    }
-    setTimeout(tick, 1200);
-  })();
+  if (window.CF_UI && CF_UI.iniciarPuenteMcp) CF_UI.iniciarPuenteMcp({ G, GAME_VERSION, renderer, mapNow, WX, getPerfFrame: () => (typeof PERF_FRAME !== 'undefined' ? PERF_FRAME : null), renderMain });
 }
 })();
