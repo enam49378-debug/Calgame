@@ -48,6 +48,14 @@ try {
     }
   }
 
+  # Incluir solo las 6 capturas que usan launcher.html y descargar.html (sin los 150 MB extra)
+  $promoDir = Join-Path $pkgDir 'itch_promo'
+  New-Item -ItemType Directory -Path $promoDir -Force | Out-Null
+  foreach ($img in @('test_plaza.png','berpol_ult_2.png','mapa_B_0.png','fb_2.png','soru_mace_4.png','mapa_J_0.png')) {
+    $srcImg = Join-Path (Join-Path $root 'itch_promo') $img
+    if (Test-Path $srcImg) { Copy-Item -Path $srcImg -Destination (Join-Path $promoDir $img) -Force }
+  }
+
   # Seguridad: borrar cualquier archivo sensible o temporal si se coló
   Get-ChildItem -Path $pkgDir -Recurse -File -Include 'CLAVE_DUENO.txt','*.bak','*.tmp','Thumbs.db','.DS_Store' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
 
@@ -59,12 +67,12 @@ try {
 
 COMO JUGAR:
 1. Extrae toda esta carpeta en tu PC.
-2. Abre CalFight_Rust.exe.
+2. Abre CalFight_Launcher.exe (o CalFight_Rust.exe directo).
 3. Pulsa F11 o Alt + Enter para pantalla completa.
 
 Discord Rich Presence se conecta automaticamente si tienes Discord abierto.
 Web oficial: https://calfight.vercel.app/
-itch.io: https://calfightoficia.itch.io/calfight
+Descargas oficiales: https://github.com/enam49378-debug/Calgame/releases/latest
 "@
   Set-Content -Path (Join-Path $pkgDir 'LEEME.txt') -Value $readme -Encoding UTF8
 
