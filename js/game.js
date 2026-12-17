@@ -8060,7 +8060,7 @@ const CF_A = (() => {
     get MAPED() { return MAPED; },
     get SPAWN_POINTS() { return SPAWN_POINTS; },
     get MAPS() { return MAPS; }, get MAPCUR() { return MAPCUR; }, get TRAVEL() { return TRAVEL; }, get LAKES() { return LAKES; },
-    mapNow, setMapNow, spawnsNow, worldBig, outLand, get mmApply() { return mmApply; }, endAction, addOutlineOffset, fighterToonMaterial, amCoord, get buildVoxelWeapon() { return buildVoxelWeapon; },
+    mapNow, setMapNow, spawnsNow, worldBig, outLand, get mmApply() { return mmApply; }, endAction, addOutlineOffset, fighterToonMaterial, get amCoord() { return amCoord; }, get buildVoxelWeapon() { return buildVoxelWeapon; },
     cityGrassAt,
     get ROOM_ATMOSPHERE() { return ROOM_ATMOSPHERE; },
     get WX() { return WX; },
