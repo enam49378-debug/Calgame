@@ -75,6 +75,115 @@
     'Cancelar': ['Cancel', 'Cancelar'],
     'Abandonar': ['Leave', 'Sair'],
 
+    // ---- Skin, Ojos Animados y Outfits (#tab-cfg) ----
+    'SKINS DEL JUEGO': ['GAME SKINS', 'SKINS DO JOGO'],
+    'ORIGINALES': ['ORIGINALS', 'ORIGINAIS'],
+    'Aspectos con modelo propio: se ponen sobre cualquier peleador y usan todas sus animaciones. Los demás jugadores también la ven.': ['Custom 3D model skins: wear them on any fighter with all their animations. Other players see them too.', 'Skins com modelo 3D próprio: funcionam em qualquer lutador com todas as animações. Outros jogadores também veem.'],
+    'TU SKIN': ['YOUR SKIN', 'SUA SKIN'],
+    'SKIN DEL PELEADOR': ['FIGHTER SKIN', 'SKIN DO LUTADOR'],
+    'Usuario de Minecraft': ['Minecraft Username', 'Usuário do Minecraft'],
+    'Ej: Notch': ['e.g. Notch', 'Ex.: Notch'],
+    'Escribe tu nombre de Minecraft (Java) o pega el enlace de tu perfil de NameMC.': ['Type your Minecraft (Java) username or paste your NameMC profile link.', 'Digite seu nome do Minecraft (Java) ou cole o link do seu perfil NameMC.'],
+    'Ver en NameMC ↗': ['View on NameMC ↗', 'Ver no NameMC ↗'],
+    'Subir PNG': ['Upload PNG', 'Enviar PNG'],
+    'Quitar': ['Remove', 'Remover'],
+    'La skin se pone sobre el peleador que elijas.': ['The skin applies to whichever fighter you pick.', 'A skin é aplicada em qualquer lutador escolhido.'],
+    'Tu nombre en la partida': ['Your in-game name', 'Seu nome na partida'],
+    'OJOS ANIMADOS': ['ANIMATED EYES', 'OLHOS ANIMADOS'],
+    'SIN OJOS': ['NO EYES', 'SEM OLHOS'],
+    'NECESITA TU SKIN': ['NEEDS YOUR SKIN', 'PRECISA DA SUA SKIN'],
+    'Elige el tamaño de los ojos de tu skin: Steve tiene ojos de 1 píxel de alto y Alex de 2.': ['Choose your skin eye size: Steve is 1 pixel tall and Alex is 2.', 'Escolha o tamanho dos olhos da sua skin: Steve tem 1 pixel de altura e Alex tem 2.'],
+    'Primero pon tu skin (con tu usuario de Minecraft o subiendo el PNG) y luego elige sus ojos.': ['First load your skin (via Minecraft username or PNG upload), then choose its eyes.', 'Primeiro coloque sua skin (por nome do Minecraft ou PNG) e depois escolha os olhos.'],
+    'Cejas': ['Eyebrows', 'Sobrancelhas'],
+    'Blanco del ojo': ['Eye white', 'Branco do olho'],
+    'Pupila': ['Pupil', 'Pupila'],
+    'Color del pincel': ['Brush color', 'Cor do pincel'],
+    'Goma': ['Eraser', 'Borracha'],
+    'Color del párpado (piel)': ['Eyelid color (skin)', 'Cor da pálpebra (pele)'],
+    'Altura de los ojos': ['Eye height', 'Altura dos olhos'],
+    '▲ Subir': ['▲ Move Up', '▲ Subir'],
+    '▼ Bajar': ['▼ Move Down', '▼ Descer'],
+    'Simetría (pinta los dos ojos a la vez)': ['Symmetry (paints both eyes at once)', 'Simetria (pinta os dois olhos juntos)'],
+    'Borrar ojos de la textura': ['Erase texture eyes', 'Apagar olhos da textura'],
+    'Copiar de la skin': ['Copy from skin', 'Copiar da skin'],
+    'Los cuadros marcados son los ojos 3D; el resto pinta la textura de la cara (úsalo para borrar los ojos viejos de tu skin). Al pasar el ratón por aquí, la cámara se acerca a la cara para que veas cómo queda.': ['Marked squares are the 3D eyes; the rest paints the face texture (use it to erase old eyes). Hover here to zoom in on the face.', 'Os quadros marcados são os olhos 3D; o resto pinta a textura do rosto. Passe o mouse aqui para dar zoom no rosto.'],
+    'MIS OUTFITS': ['MY OUTFITS', 'MEUS OUTFITS'],
+    'Nombre del outfit': ['Outfit name', 'Nome do outfit'],
+    'Guardar outfit': ['Save outfit', 'Salvar outfit'],
+    'Guarda tu skin actual (con sus ojos) para ponértela con un clic.': ['Save your current skin (with its eyes) to equip in one click.', 'Salve sua skin atual (com os olhos) para equipar com um clique.'],
+    'Skin ▸': ['Skin ▸', 'Skin ▸'],
+    'Fuerza': ['Power', 'Força'],
+    'Velocidad': ['Speed', 'Velocidade'],
+    'Alcance': ['Range', 'Alcance'],
+    'Defensa': ['Defense', 'Defesa'],
+    'Habilidad': ['Skill', 'Habilidade'],
+    'Daño': ['Damage', 'Dano'],
+    'Enfriamiento': ['Cooldown', 'Recarga'],
+
+    // ---- Opciones avanzadas de Gráficos, Controles, HUD y Misc ----
+    'Sin límite (lo que dé tu pantalla: 60, 144, 200 Hz...)': ['Unlimited (matches your monitor: 60, 144, 200 Hz...)', 'Sem limite (taxa do monitor: 60, 144, 200 Hz...)'],
+    '30 FPS (ahorro de batería)': ['30 FPS (battery saver)', '30 FPS (economia de bateria)'],
+    'Ultra (Suaves 2048)': ['Ultra (Soft 2048)', 'Ultra (Suaves 2048)'],
+    'Altas (Suaves HD)': ['High (Soft HD)', 'Altas (Suaves HD)'],
+    'Medias (Rápidas 1024)': ['Medium (Fast 1024)', 'Médias (Rápidas 1024)'],
+    'Desactivadas (+60 FPS extra)': ['Off (+60 extra FPS)', 'Desativadas (+60 FPS extra)'],
+    'Anime Vibrante (Auras y destellos)': ['Vibrant Anime (Auras & flashes)', 'Anime Vibrante (Auras e brilhos)'],
+    'Sutil (Ligero)': ['Subtle (Light)', 'Sutil (Leve)'],
+    'Desactivado (Render directo ultra rápido)': ['Off (Ultra-fast direct render)', 'Desativado (Render direto ultra rápido)'],
+    '100% Nativa (Nítida)': ['100% Native (Sharp)', '100% Nativa (Nítida)'],
+    '85% Equilibrada': ['85% Balanced', '85% Equilibrada'],
+    '75% Rendimiento Competitivo': ['75% Competitive Performance', '75% Desempenho Competitivo'],
+    '60% Muy rápida': ['60% Very fast', '60% Muito rápida'],
+    '50% Teléfono o PC antigua': ['50% Phone or old PC', '50% Celular ou PC antigo'],
+    'Distancia de dibujado': ['Draw distance', 'Distância de renderização'],
+    'Máxima (400 m)': ['Max (400 m)', 'Máxima (400 m)'],
+    'Lejana (280 m)': ['Far (280 m)', 'Longe (280 m)'],
+    'Media (200 m)': ['Medium (200 m)', 'Média (200 m)'],
+    'Corta (150 m)': ['Short (150 m)', 'Curta (150 m)'],
+    'Muy corta (115 m)': ['Very short (115 m)', 'Muito curta (115 m)'],
+    'Partículas y efectos': ['Particles & VFX', 'Partículas e efeitos'],
+    'Ultra (más chispas, humo y escombros)': ['Ultra (extra sparks, smoke & debris)', 'Ultra (mais faíscas, fumaça e detritos)'],
+    'Altos': ['High', 'Altos'],
+    'Medios': ['Medium', 'Médios'],
+    'Bajos': ['Low', 'Baixos'],
+    'Mínimos': ['Minimal', 'Mínimos'],
+    'Esenciales': ['Essential', 'Essenciais'],
+    'Resolución dinámica': ['Dynamic resolution', 'Resolução dinâmica'],
+    'Contornos de Cómic / Manga': ['Comic / Manga Outlines', 'Contornos de HQ / Mangá'],
+    'Líneas de velocidad de anime': ['Anime speed lines', 'Linhas de velocidade anime'],
+    'Rayos de Sol Volumétricos (God Rays)': ['Volumetric Sun Rays (God Rays)', 'Raios de Sol Volumétricos (God Rays)'],
+    'Auras de Despertar (Awakening FX)': ['Awakening Auras (Awakening FX)', 'Auras de Despertar (Awakening FX)'],
+    'Polvo y Viento Anime (Dashes y Caídas)': ['Anime Dust & Wind (Dashes & Landings)', 'Poeira e Vento Anime (Dashes e Quedas)'],
+    'Sombras de Contacto Suave (Ground AO)': ['Soft Contact Shadows (Ground AO)', 'Sombras de Contato Suave (Ground AO)'],
+    'Restablecer gráficos recomendados': ['Reset recommended graphics', 'Redefinir gráficos recomendados'],
+    'CÁMARA Y CONTROLES ESTILO ROBLOX': ['CAMERA & ROBLOX-STYLE CONTROLS', 'CÂMERA E CONTROLES ESTILO ROBLOX'],
+    'Sensibilidad de cámara': ['Camera sensitivity', 'Sensibilidade da câmera'],
+    'Auto-Run al avanzar (estilo Battlegrounds)': ['Auto-Run forward (Battlegrounds style)', 'Auto-Run ao avançar (estilo Battlegrounds)'],
+    'Hacé clic en una acción y presioná la nueva tecla que quieras usar (Esc para cancelar).': ['Click an action and press the new key you want to bind (Esc to cancel).', 'Clique em uma ação e pressione a nova tecla desejada (Esc para cancelar).'],
+    'Zoom del minimapa': ['Minimap zoom', 'Zoom do minimapa'],
+    '🐋 Evento marino: ¡Salto de Ballena!': ['🐋 Ocean event: Whale Jump!', '🐋 Evento marinho: Salto da Baleia!'],
+    'Tiburones en mar profundo': ['Deep-sea sharks', 'Tubarões em mar profundo'],
+    'Evento de ballena saltando en el mar': ['Ocean whale jump event', 'Evento de baleia saltando no mar'],
+
+    // ---- Cuentas, Login, Registro, Cosméticos y Emotes ----
+    'Iniciar sesión': ['Sign in', 'Entrar'],
+    'Crear cuenta': ['Create account', 'Criar conta'],
+    'Correo': ['Email', 'E-mail'],
+    'Contraseña': ['Password', 'Senha'],
+    'Recordarme': ['Remember me', 'Lembrar de mim'],
+    'Entrar': ['Sign in', 'Entrar'],
+    'Bajas': ['K.O.s', 'Abates'],
+    'Muertes': ['Deaths', 'Mortes'],
+    'Favorito': ['Main', 'Favorito'],
+    'Partidas': ['Matches', 'Partidas'],
+    'Racha': ['Streak', 'Sequência'],
+    'Guardar cambios': ['Save changes', 'Salvar alterações'],
+    'Cosméticos': ['Cosmetics', 'Cosméticos'],
+    'Equipar': ['Equip', 'Equipar'],
+    'Equipado': ['Equipped', 'Equipado'],
+    'Bloqueado': ['Locked', 'Bloqueado'],
+    'Rueda de emotes': ['Emote wheel', 'Roda de emotes'],
+
     // ---- Selector de personajes (#menu) ----
     'AGENTES': ['FIGHTERS', 'AGENTES'],
     'SKIN': ['SKIN', 'SKIN'],
@@ -241,10 +350,17 @@
     'Restablecer': ['Reset', 'Redefinir'],
   };
 
+  // Índice insensible a mayúsculas/minúsculas para que "Buscar" y "BUSCAR" siempre traduzcan
+  const DICT_LOW = {};
+  for (const k in DICT) DICT_LOW[k.toLowerCase()] = DICT[k];
+
   // Patrones dinámicos con variables (números, nombres, códigos)
   const PATTERNS = [
     [/^(\d+)\s+AGENTES$/i, (m, l) => l === 'en' ? `${m[1]} FIGHTERS` : `${m[1]} AGENTES`],
     [/^Nivel\s+(\d+)$/i, (m, l) => l === 'en' ? `Level ${m[1]}` : `Nível ${m[1]}`],
+    [/^Fila\s+(\d+)$/i, (m, l) => l === 'en' ? `Row ${m[1]}` : `Linha ${m[1]}`],
+    [/^Contra Bots\s*·\s*(\d+)\s+rivales\s*·\s*Meta\s+(\d+)\s+K\.O\.$/i, (m, l) => l === 'en' ? `Vs Bots · ${m[1]} rivals · Goal ${m[2]} K.O.` : `Contra Bots · ${m[1]} rivais · Meta ${m[2]} K.O.`],
+    [/^Con Amigos\s*·\s*Sala\s*«(.+)»$/i, (m, l) => l === 'en' ? `With Friends · Room «${m[1]}»` : `Com Amigos · Sala «${m[1]}»`],
     [/^Hace\s+(\d+)m$/i, (m, l) => l === 'en' ? `${m[1]}m ago` : `Há ${m[1]}m`],
     [/^Hace\s+(\d+)h$/i, (m, l) => l === 'en' ? `${m[1]}h ago` : `Há ${m[1]}h`],
     [/^⚔️\s*INVITACIÓN DE\s+(.+)$/i, (m, l) => l === 'en' ? `⚔️ INVITE FROM ${m[1]}` : `⚔️ CONVITE DE ${m[1]}`],
@@ -253,6 +369,7 @@
     [/^(\d+)\s+lista(s)?$/i, (m, l) => l === 'en' ? `${m[1]} ready` : `${m[1]} pronta${m[1] === '1' ? '' : 's'}`],
     [/^(\d+)\s+DAÑO$/i, (m, l) => l === 'en' ? `${m[1]} DMG` : `${m[1]} DANO`],
     [/^Código:\s*(.+)$/i, (m, l) => l === 'en' ? `Code: ${m[1]}` : `Código: ${m[1]}`],
+    [/^Altura de los ojos\s*\((.+)\)$/i, (m, l) => l === 'en' ? `Eye height (${tr(m[1], l)})` : `Altura dos olhos (${tr(m[1], l)})`],
   ];
 
   function detectLang() {
@@ -278,7 +395,8 @@
     const trimmed = text.trim();
     if (!trimmed) return text;
     const idx = lang === 'en' ? 0 : 1;
-    let out = DICT[trimmed] ? DICT[trimmed][idx] : null;
+    const hit = DICT[trimmed] || DICT_LOW[trimmed.toLowerCase()];
+    let out = hit ? hit[idx] : null;
     if (!out) {
       for (const [re, fn] of PATTERNS) {
         const m = re.exec(trimmed);
@@ -292,7 +410,7 @@
   }
 
   // Zonas seguras de UI a traducir (nunca toca scripts, canvas ni contadores FPS)
-  const ROOTS = ['#title', '#tmodal', '#leavedlg', '#menu', '#pause', '#dpanel', '#book', '#over', '#acctdlg', '#socialdlg', '#cf-notif-stack', '#touch-drawer', '#friendsbtn', '#hud'];
+  const ROOTS = ['#title', '#tmodal', '#leavedlg', '#menu', '#pause', '#dpanel', '#book', '#over', '#acctdlg', '#socialdlg', '#cf-notif-stack', '#touch-drawer', '#friendsbtn', '#hud', '#emw', '#cosdlg', '#roomboard'];
   const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'CODE', 'PRE', 'TEXTAREA', 'SVG']);
 
   function translateNode(root) {
@@ -398,12 +516,12 @@
           const t = m.target;
           if (!t || t.nodeType !== 1) continue;
           if (t.id === 'fps' || t.id === 'netdbg' || t.id === 'combon' || t.id === 'hptxt' || t.id === 'ulttxt') continue;
-          if (t.closest && t.closest('#acctdlg,#socialdlg,#cf-notif-stack,#tmodal,#pause,#menu,#dpanel,#book,#touch-drawer')) {
+          if (t.closest && t.closest('#acctdlg,#socialdlg,#cf-notif-stack,#tmodal,#pause,#menu,#dpanel,#book,#touch-drawer,#emw,#cosdlg,#roomboard')) {
             scheduleApply();
             return;
           }
           for (const n of m.addedNodes) {
-            if (n.nodeType === 1 && /^(acctdlg|socialdlg|cf-notif-stack|touch-drawer|friendsbtn)$/.test(n.id || '')) {
+            if (n.nodeType === 1 && /^(acctdlg|socialdlg|cf-notif-stack|touch-drawer|friendsbtn|emw|cosdlg|roomboard)$/.test(n.id || '')) {
               scheduleApply();
               return;
             }
