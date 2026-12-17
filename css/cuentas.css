@@ -127,3 +127,21 @@ body.cf-reducir{#acctdlg .box:has(.cardp),#acctdlg .box:has(.profile-editor),#ac
 .dm-invite-card button{margin-top:4px;padding:7px 14px;border-radius:0;border:2px solid #050608;background:#ffd400;color:#0b0c10;font:italic 900 12.5px var(--display);cursor:pointer;letter-spacing:.08em;text-transform:uppercase;transform:skewX(-8deg);box-shadow:3px 3px 0 #000;transition:transform .14s,box-shadow .14s}
 .dm-invite-card button:hover:not(:disabled){transform:skewX(-8deg) translate(-1px,-1px);box-shadow:4px 4px 0 #000}
 .dm-invite-card button:disabled{opacity:.65;cursor:wait}
+
+/* ---- Sistema de Notificaciones en vivo (mensajes, solicitudes e invitaciones a sala) ---- */
+#cf-notif-stack{position:fixed;top:14px;right:14px;z-index:99990;display:flex;flex-direction:column;gap:10px;width:min(340px,calc(100vw - 28px));pointer-events:none;font-family:var(--body,'Chakra Petch',system-ui,sans-serif)}
+.cf-notif{pointer-events:auto;position:relative;display:grid;gap:7px;padding:11px 14px 12px;background:#12141d;border:2px solid #050608;border-left:5px solid var(--n-acc,#ffd400);border-radius:0;box-shadow:5px 5px 0 #000,0 14px 36px rgba(0,0,0,.65);color:#f3f1ec;transform:translateX(24px);opacity:0;transition:transform .24s cubic-bezier(.2,.9,.2,1),opacity .22s ease}
+.cf-notif.in{transform:translateX(0);opacity:1}
+.cf-notif.out{transform:translateX(28px);opacity:0}
+.cf-notif-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cf-notif-top b{font:italic 900 13.5px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--n-acc,#ffd400);text-shadow:2px 2px 0 #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cf-notif-x{background:transparent;border:0;color:#9aa2b8;font:800 14px var(--body,system-ui);cursor:pointer;padding:0 4px;line-height:1;min-height:0!important}
+.cf-notif-x:hover{color:#fff}
+.cf-notif-body{font:600 12px/1.35 var(--body,system-ui);color:#d7dce8;word-break:break-word}
+.cf-notif-body code{background:#07080c;color:#ffd400;padding:1px 6px;border:1px solid #ffffff22;font-weight:800}
+.cf-notif-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+.cf-notif-btn{padding:6px 12px;border-radius:0;border:2px solid #050608;background:#232838;color:#f3f1ec;font:italic 800 12px var(--display);letter-spacing:.07em;text-transform:uppercase;cursor:pointer;transform:skewX(-8deg);box-shadow:3px 3px 0 #000;transition:transform .14s,box-shadow .14s}
+.cf-notif-btn:hover:not(:disabled){transform:skewX(-8deg) translate(-1px,-1px);box-shadow:4px 4px 0 #000}
+.cf-notif-btn.pri{background:var(--n-acc,#ffd400);color:#0b0c10}
+.cf-notif-btn:disabled{opacity:.65;cursor:wait}
+@media (max-width:650px){#cf-notif-stack{top:8px;right:8px;width:min(300px,calc(100vw - 16px))}}

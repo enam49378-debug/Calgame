@@ -93,6 +93,10 @@
       if (Array.isArray(f.j)) f.j = f.j.slice(0, 80).map(v => num(v, -120, 120));
       if (f.em !== undefined) { const em = Math.floor(+f.em); if (Number.isFinite(em) && em >= 0 && em < 10000) f.em = em; else delete f.em; }
       if (f.emt !== undefined) f.emt = num(f.emt, 0, 3600);
+      if (f.fc !== undefined) f.fc = text(f.fc, 16);
+      if (f.ba !== undefined) f.ba = num(f.ba, 0, 2);
+      if (Array.isArray(f.ey)) f.ey = f.ey.slice(0, 4).map(v => num(v, -2, 2)); else if (f.ey !== undefined) delete f.ey;
+      if (Array.isArray(f.skf)) f.skf = [text(f.skf[0], 16), num(f.skf[1], 0, 60)]; else if (f.skf !== undefined) delete f.skf;
       return f;
     }
 

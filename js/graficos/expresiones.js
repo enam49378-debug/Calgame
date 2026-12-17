@@ -125,31 +125,36 @@ function paintFacePreset(f, id) {
 }
 // situación del juego → nombre de estado (después el editor decide qué expresión usa cada estado)
 function faceState(f, dt) {
+  if (f.remote && f.net && typeof f.net.fc === 'string' && f.net.fc) return (f._faceSt = f.net.fc);
   const a = f.action;
-  if (f.alive === false) return 'ko';
-  if (f.hurtT > 0 || f.flashT > .04) return 'hurt';
-  if (f.grabbed || f.forcePose) return 'grabbed';
-  if (f.ragdoll > 0) return 'ragdoll';
-  if (f.stun > 0 || f.frozen > 0) return 'stun';
-  if (a && a.name === 'awaken') return 'awaken';
-  if (a && a.name === 'flourish') return a.t > .55 ? 'flourish' : 'happy';
-  if (a && !['stow', 'draw'].includes(a.name)) return f.awak > 0 ? 'glow' : (a.t < .35 ? 'attackShout' : 'attack');
-  if (f.blocking) return 'block';
-  if (f.victory) return 'victory';
-  // mirada que se pasea: mira hacia el rival más cercano o, si no hay, hacia un lado, arriba o abajo
-  f.glanceT = (f.glanceT == null ? rand(2, 5) : f.glanceT) - dt;
-  if (f.glance) { f.glanceLeft -= dt; if (f.glanceLeft <= 0) f.glance = null; }
-  else if (f.glanceT <= 0) {
-    f.glanceT = rand(2.5, 6); f.glanceLeft = rand(.6, 1);
-    let tg = null, bd = 14;
-    if (f.pos && f.alive) for (const g of D.enemiesOf(f)) { const d = dist2d(f, g); if (d < bd) { bd = d; tg = g; } }
-    f.glance = tg ? (wrapA(yawTo(f, tg) - f.yaw) > 0 ? 'glanceR' : 'glanceL') : ['glanceL', 'glanceR', 'glanceU', 'glanceD'][Math.random() * 4 | 0];
+  let st = 'idle';
+  if (f.alive === false) st = 'ko';
+  else if (f.hurtT > 0 || f.flashT > .04) st = 'hurt';
+  else if (f.grabbed || f.forcePose) st = 'grabbed';
+  else if (f.ragdoll > 0) st = 'ragdoll';
+  else if (f.stun > 0 || f.frozen > 0) st = 'stun';
+  else if (a && a.name === 'awaken') st = 'awaken';
+  else if (a && a.name === 'flourish') st = a.t > .55 ? 'flourish' : 'happy';
+  else if (a && !['stow', 'draw'].includes(a.name)) st = f.awak > 0 ? 'glow' : (a.t < .35 ? 'attackShout' : 'attack');
+  else if (f.blocking) st = 'block';
+  else if (f.victory) st = 'victory';
+  else {
+    // mirada que se pasea: mira hacia el rival más cercano o, si no hay, hacia un lado, arriba o abajo
+    f.glanceT = (f.glanceT == null ? rand(2, 5) : f.glanceT) - dt;
+    if (f.glance) { f.glanceLeft -= dt; if (f.glanceLeft <= 0) f.glance = null; }
+    else if (f.glanceT <= 0) {
+      f.glanceT = rand(2.5, 6); f.glanceLeft = rand(.6, 1);
+      let tg = null, bd = 14;
+      if (f.pos && f.alive) for (const g of D.enemiesOf(f)) { const d = dist2d(f, g); if (d < bd) { bd = d; tg = g; } }
+      f.glance = tg ? (wrapA(yawTo(f, tg) - f.yaw) > 0 ? 'glanceR' : 'glanceL') : ['glanceL', 'glanceR', 'glanceU', 'glanceD'][Math.random() * 4 | 0];
+    }
+    if (f.blinkT < 0) st = 'blink';
+    else if (f.glance) st = f.glance;
+    else if (f.awak > 0) st = 'glow';
+    else if (f.hp < f.maxHp * .25) st = 'lowhp';
   }
-  if (f.blinkT < 0) return 'blink';
-  if (f.glance) return f.glance;
-  if (f.awak > 0) return 'glow';
-  if (f.hp < f.maxHp * .25) return 'lowhp';
-  return 'idle';
+  f._faceSt = st;
+  return st;
 }
 /* FACE_DATA_BEGIN */
 const FACE_VER = 6;
@@ -215,6 +220,7 @@ function bocaUpdate(f, dt) {
   // el clip deja f.bocaAnim cada cuadro; se consume acá (no depende del reloj: en el menú G.time no corre)
   if (f.bocaAnim != null) { f._bocaV = f.bocaAnim; f._bocaHold = .12; f.bocaAnim = null; } else f._bocaHold = (f._bocaHold || 0) - dt;
   let obj = f._bocaHold > 0 ? f._bocaV : 0;
+  if (f.remote && f.net && Number.isFinite(+f.net.ba)) obj = Math.max(obj, +f.net.ba);
   if (f.bocaHasta && T < f.bocaHasta) obj = Math.max(obj, f.bocaAbre == null ? .9 : f.bocaAbre);
   else if (f.voiceUntil && T < f.voiceUntil) obj = Math.max(obj, (Math.sin(T * 22) * .5 + .5) * .35);   // habla
   f.bocaA = (f.bocaA || 0) + (obj - (f.bocaA || 0)) * (1 - Math.exp(-dt * 28));

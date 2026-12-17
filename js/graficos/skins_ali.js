@@ -241,7 +241,7 @@
       // --- golpes: cierra los ojos al empezar, tiembla, y al terminar se tambalea (y a veces la lanza se le escapa) ---
       if (act && !S.era) { S.actT = 0; if (m1) S.cierre = .85; if (S.fum && S.fum.k === 'caida' && S.fum.t > .15) { quitarClon(S); S.fum = null; } }
       if (act) S.actT += dt;
-      if (!act && S.era && S.eraM1 && f) {
+      if (!act && S.era && S.eraM1 && f && !f.remote) {
         S.rec = .75;
         if (f.spear && f.spearOut && !S.fum && S.t - S.ultFum > 3.5) {
           const r = Math.random();
@@ -252,8 +252,8 @@
       S.era = act; S.eraEmote = emote; S.eraM1 = m1; S.m1 = m1;
       S.rec = Math.max(0, S.rec - dt);
       S.cierre = Math.max(0, S.cierre - dt * 2.2);
-      // --- se tropieza corriendo ---
-      if (f && !act && !S.trip && !S.fum && S.vel > 4 && f.onGround !== false && Math.random() < dt * .045) S.trip = { t: 0, dur: .85 };
+      // --- se tropieza corriendo (solo local; los remotos copian skf) ---
+      if (f && !f.remote && !act && !S.trip && !S.fum && S.vel > 4 && f.onGround !== false && Math.random() < dt * .045) S.trip = { t: 0, dur: .85 };
       if (S.trip && (S.trip.t += dt) > S.trip.dur) S.trip = null;
       // --- lanza: malabares o caída al piso ---
       S.abiertos = false; S.pupY = 0;
@@ -273,9 +273,31 @@
         if (F.t > F.dur || (f && !f.spearOut)) { quitarClon(S); S.fum = null; }
       }
       if (f && !f.alive) { quitarClon(S); S.fum = null; S.trip = null; }
-      // --- idle: tics ---
-      if (S.idleW > .85 && !S.fid) { S.sigFid -= dt; if (S.sigFid <= 0) { const k = elegir(S.ultFid); S.fid = { k: k.k, t: 0, dur: k.dur }; S.ultFid = k.k; S.sigFid = rnd(3.5, 7.5); } }
-      if (S.fid) { S.fid.t += dt; if (S.fid.t > S.fid.dur || S.idleW < .5) S.fid = null; }
+      // --- idle: tics (en jugadores remotos se sincroniza 1:1 desde f.net.skf) ---
+      if (f && f.remote) {
+        const skf = f.net && Array.isArray(f.net.skf) ? f.net.skf : null;
+        if (skf && typeof skf[0] === 'string') {
+          const k = skf[0], nt = +skf[1] || 0;
+          if (k === 'trip') { if (!S.trip) S.trip = { t: nt, dur: .85 }; else S.trip.t = nt; S.fid = null; }
+          else if (k === 'malabar') { if (!S.fum || S.fum.k !== 'malabar') S.fum = { k: 'malabar', t: nt, dur: .95 }; else S.fum.t = nt; S.fid = null; }
+          else if (k === 'caida') { if (!S.fum || S.fum.k !== 'caida') soltarLanza(m, f, S); S.fid = null; }
+          else {
+            const fi = FIDGETS.find(x => x.k === k);
+            if (fi) { if (!S.fid || S.fid.k !== k) S.fid = { k, t: nt, dur: fi.dur }; else S.fid.t = nt; }
+          }
+        } else {
+          S.fid = null;
+        }
+      } else {
+        if (S.idleW > .85 && !S.fid) { S.sigFid -= dt; if (S.sigFid <= 0) { const k = elegir(S.ultFid); S.fid = { k: k.k, t: 0, dur: k.dur }; S.ultFid = k.k; S.sigFid = rnd(3.5, 7.5); } }
+        if (S.fid) { S.fid.t += dt; if (S.fid.t > S.fid.dur || S.idleW < .5) S.fid = null; }
+        if (f) {
+          if (S.trip) f._skmFid = ['trip', Math.round(S.trip.t * 100) / 100];
+          else if (S.fum) f._skmFid = [S.fum.k, Math.round(S.fum.t * 100) / 100];
+          else if (S.fid) f._skmFid = [S.fid.k, Math.round(S.fid.t * 100) / 100];
+          else f._skmFid = null;
+        }
+      }
       // los lentes se le van bajando solos; al acomodárselos vuelven arriba
       const fi = S.fid, u = fi ? fi.t / fi.dur : 0;
       if (fi && fi.k === 'lentes' && u > .42) S.gafas = Math.max(0, S.gafas - dt * 3);

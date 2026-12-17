@@ -708,7 +708,36 @@ async function socialAuthChanged(){
       await SOC.db.collection('cf_roles').doc(u.uid).set({role:'owner',by:u.uid,updated:socialStamp()});
       SOC.off.push(SOC.db.collection('cf_roles').onSnapshot(s=>{if(epoch!==SOC.epoch)return;s.forEach(d=>{const r=d.data()?.role||'';SOC.roles.set(d.id,['owner','calsito'].includes(r)?r:'');});ROOM_UI.signature='';socialRefreshVisible();if(SOC.open)socialRender();},()=>{}));
     }
-    SOC.off.push(SOC.db.collection('cf_links').where('members','array-contains',u.uid).limit(100).onSnapshot(s=>{if(epoch!==SOC.epoch)return;SOC.links.clear();s.forEach(d=>{SOC.links.set(d.id,{id:d.id,...d.data()});});if(SOC.thread&&SOC.links.get(SOC.thread)?.status!=='accepted')socialChatStop();socialRender();socialBadge();},socialError));
+    let linksFirst=true;
+    SOC.off.push(SOC.db.collection('cf_links').where('members','array-contains',u.uid).limit(100).onSnapshot(s=>{
+      if(epoch!==SOC.epoch)return;
+      const prevIds=new Set(SOC.links.keys());
+      SOC.links.clear();
+      s.forEach(d=>{SOC.links.set(d.id,{id:d.id,...d.data()});});
+      if(!linksFirst){
+        for(const l of SOC.links.values()){
+          if(!prevIds.has(l.id)&&l.status==='pending'&&l.by!==SOC.uid){
+            const fromUid=l.by;
+            socialGetProfile(fromUid).catch(()=>null).then(p=>{
+              cfNotifShow({
+                title:'👋 SOLICITUD DE AMISTAD',
+                body:`${p?.n||'Un jugador'} quiere ser tu amigo.`,
+                accent:'#7ee08a',
+                dur:12000,
+                actions:[
+                  {label:'✓ ACEPTAR',pri:true,fn:()=>socialLinkAction(l.id,'accepted')},
+                  {label:'VER',fn:()=>socialOpen()},
+                ],
+              });
+            });
+          }
+        }
+      }
+      linksFirst=false;
+      socialWatchNotifications(epoch);
+      if(SOC.thread&&SOC.links.get(SOC.thread)?.status!=='accepted')socialChatStop();
+      socialRender();socialBadge();
+    },socialError));
     await socialPublishSession();netShareProfile();socialRender();
   }catch(e){if(epoch===SOC.epoch){SOC.ready=false;socialError(e);socialRender();}}
 }
@@ -825,6 +854,94 @@ async function socialRequest(raw){
 async function socialLinkAction(id,status){if(!SOC.ready||!SOC.links.has(id))return;try{await SOC.db.collection('cf_links').doc(id).update({status,updated:socialStamp()});SOC.error='';socialStatus(status==='accepted'?'¡Ahora son amigos!':status==='removed'?'Amigo quitado.':'Solicitud descartada.');}catch(e){socialError(e);}}
 async function socialBlock(uid){if(!SOC.ready)return;const yes=await uiDialog({title:'BLOQUEAR JUGADOR',msg:'No podrá enviarte solicitudes ni mensajes. Podés desbloquearlo desde Amigos.',ok:'Bloquear',cancel:'Cancelar'});if(!yes)return;try{const b=SOC.db.batch();b.set(SOC.db.collection('cf_blocks').doc(SOC.uid).collection('users').doc(uid),{at:socialStamp()});const link=SOC.links.get(socialPair(uid,SOC.uid));if(link?.status==='accepted')b.update(SOC.db.collection('cf_links').doc(link.id),{status:'removed',updated:socialStamp()});else if(link?.status==='pending')b.update(SOC.db.collection('cf_links').doc(link.id),{status:'declined',updated:socialStamp()});await b.commit();socialChatStop();socialRender();}catch(e){socialError(e);}}
 const dmDrafts=new Map();
+// ---- Sistema global de notificaciones en vivo (mensajes, invitaciones a sala y solicitudes) ----
+function cfNotifShow({title='AVISO',body='',html='',accent='#ffd400',dur=9000,actions=[]}={}){
+  if(typeof document==='undefined'||!document.body)return null;
+  let stack=document.getElementById('cf-notif-stack');
+  if(!stack){stack=document.createElement('div');stack.id='cf-notif-stack';document.body.appendChild(stack);}
+  while(stack.children.length>=4)stack.firstElementChild.remove();
+  const card=document.createElement('div');card.className='cf-notif';card.style.setProperty('--n-acc',accent);
+  const top=document.createElement('div');top.className='cf-notif-top';
+  const b=document.createElement('b');b.textContent=title;
+  const x=document.createElement('button');x.type='button';x.className='cf-notif-x';x.textContent='✕';x.setAttribute('aria-label','Cerrar notificación');
+  top.append(b,x);card.appendChild(top);
+  const bd=document.createElement('div');bd.className='cf-notif-body';
+  if(html)bd.innerHTML=html;else bd.textContent=body;
+  card.appendChild(bd);
+  let closed=false,tmr=null;
+  const close=()=>{if(closed)return;closed=true;clearTimeout(tmr);card.classList.remove('in');card.classList.add('out');setTimeout(()=>card.remove(),240);};
+  x.onclick=close;
+  if(actions&&actions.length){
+    const row=document.createElement('div');row.className='cf-notif-acts';
+    for(const act of actions){
+      const bt=document.createElement('button');bt.type='button';bt.className='cf-notif-btn'+(act.pri?' pri':'');bt.textContent=act.label;
+      bt.onclick=async()=>{const res=await act.fn?.(bt);if(act.keepOpen!==true&&res!==false)close();};
+      row.appendChild(bt);
+    }
+    card.appendChild(row);
+  }
+  stack.appendChild(card);
+  try{if(typeof sfx==='function')sfx('select',null,.45);}catch(e){}
+  requestAnimationFrame(()=>card.classList.add('in'));
+  if(dur>0)tmr=setTimeout(close,dur);
+  return {close,el:card};
+}
+window.CF_NOTIF={show:cfNotifShow};
+const notifWatchers=new Map(), notifSeenMsg=new Map();
+function socialWatchNotifications(epoch){
+  if(!SOC.db||!SOC.uid)return;
+  const active=new Set();
+  const accepted=[...SOC.links.values()].filter(l=>l.status==='accepted').slice(0,25);
+  for(const l of accepted){
+    active.add(l.id);
+    if(notifWatchers.has(l.id))continue;
+    let first=true;
+    const off=SOC.db.collection('cf_links').doc(l.id).collection('messages').orderBy('at','desc').limit(1).onSnapshot(snap=>{
+      if(epoch!==SOC.epoch)return;
+      const doc=snap.docs[0];
+      if(!doc){first=false;return;}
+      const m=doc.data()||{};
+      if(first){notifSeenMsg.set(l.id,doc.id);first=false;return;}
+      if(notifSeenMsg.get(l.id)===doc.id)return;
+      notifSeenMsg.set(l.id,doc.id);
+      if(!m.from||m.from===SOC.uid)return;
+      if(SOC.open&&SOC.thread===l.id)return;   // ya tiene ese chat abierto
+      const fromUid=m.from;
+      const txt=String(m.text||'').trim();
+      socialGetProfile(fromUid).catch(()=>null).then(p=>{
+        const nombre=p?.n||'Amigo';
+        const invM=/^\[\[CALFIGHT_INVITE:([A-Za-z0-9_.-]{2,44})\]\]$/.exec(txt);
+        if(invM){
+          const roomCode=invM[1].replace(/^bs-/i,'');
+          cfNotifShow({
+            title:`⚔️ INVITACIÓN DE ${nombre}`,
+            html:`Te invitó a jugar en la sala <code>${roomCode}</code>`,
+            accent:'#ffd400',
+            dur:18000,
+            actions:[
+              {label:'▶ UNIRSE A LA SALA',pri:true,fn:bt=>typeof window.CF_JOIN_INVITE==='function'?window.CF_JOIN_INVITE(roomCode,bt):false},
+              {label:'CHAT',fn:()=>socialOpen(fromUid)},
+            ],
+          });
+        }else{
+          const preview=txt.length>90?txt.slice(0,87)+'…':txt;
+          cfNotifShow({
+            title:`💬 ${nombre}`,
+            body:preview||'Nuevo mensaje',
+            accent:'#5ff0ff',
+            dur:8500,
+            actions:[
+              {label:'RESPONDER',pri:true,fn:()=>socialOpen(fromUid)},
+            ],
+          });
+        }
+      });
+    },()=>{});
+    notifWatchers.set(l.id,off);
+    SOC.off.push(()=>{try{off();}catch(e){}notifWatchers.delete(l.id);});
+  }
+  for(const [id,off] of [...notifWatchers]){if(!active.has(id)){try{off();}catch(e){}notifWatchers.delete(id);}}
+}
 function dmDraftKey(){return SOC.uid&&SOC.thread?SOC.uid+':'+SOC.thread:'';}
 function dmSaveDraft(){const key=dmDraftKey(),input=$('dm-text');if(key&&input)dmDrafts.set(key,input.value);}
 function dmCount(){const c=$('dm-count'),input=$('dm-text');if(c&&input)c.textContent=input.value.length+' / 1000';}

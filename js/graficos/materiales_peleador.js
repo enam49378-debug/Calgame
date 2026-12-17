@@ -560,22 +560,32 @@ uniform float uZzzVivo;`)
       const o = ojo; o.t += dt;
       o.dolor = Math.max(0, o.dolor - dt);
       if (f && f.flashT > 0) o.dolor = .5;
-      let cierre = 0;
-      if (o.t > o.prox) { const u = (o.t - o.prox) / o.dur; cierre = u < .5 ? u * 2 : 2 - u * 2; if (u >= 1) { o.t = 0; o.prox = o.doble ? .12 : 1.8 + Math.random() * 3.2; o.doble = !o.doble && Math.random() < .25; } }
-      if (f && f.alive === false) cierre = 1;
-      cierre = Math.max(skmCl(cierre, 0, 1), o.dolor > 0 ? .55 : 0, sk ? sk.cierre || 0 : 0);
-      if (sk && sk.abiertos) cierre = 0;
-      o.cierre += (cierre - o.cierre) * (1 - Math.exp(-dt * 70));
-      // la mirada: a ratos a la cámara, a ratos de reojo
-      o.sac -= dt;
-      if (o.sac <= 0) { o.sac = .6 + Math.random() * 2; o.mira = Math.random() < .55 ? 1 : 0; o.tx = (Math.random() * 2 - 1) * .38; o.ty = (Math.random() * 2 - 1) * .14; }
-      let tx = o.tx, ty = o.ty;
-      if (o.mira && cam && m.head) {
-        m.head.updateWorldMatrix(true, false); _c.setFromMatrixPosition(cam.matrixWorld); m.head.worldToLocal(_c);
-        if (_c.z > 0) { tx = skmCl(_c.x / Math.max(.5, _c.z) * .9, -.4, .4); ty = skmCl((_c.y - 3 * PX) / Math.max(.5, _c.z) * .6, -.18, .18); }
+      const netEye = f && f.remote && f.net && Array.isArray(f.net.ey) && f.net.ey.length >= 3 ? f.net.ey : null;
+      if (netEye) {
+        // jugador remoto: copia exactamente la mirada y parpadeo del otro jugador (1:1)
+        const kEye = 1 - Math.exp(-dt * 28);
+        o.px += (skmCl(+netEye[0] || 0, -.45, .45) - o.px) * kEye;
+        o.py += (skmCl(+netEye[1] || 0, -.25, .25) - o.py) * kEye;
+        o.cierre += (skmCl(+netEye[2] || 0, 0, 1) - o.cierre) * (1 - Math.exp(-dt * 45));
+      } else {
+        let cierre = 0;
+        if (o.t > o.prox) { const u = (o.t - o.prox) / o.dur; cierre = u < .5 ? u * 2 : 2 - u * 2; if (u >= 1) { o.t = 0; o.prox = o.doble ? .12 : 1.8 + Math.random() * 3.2; o.doble = !o.doble && Math.random() < .25; } }
+        if (f && f.alive === false) cierre = 1;
+        cierre = Math.max(skmCl(cierre, 0, 1), o.dolor > 0 ? .55 : 0, sk ? sk.cierre || 0 : 0);
+        if (sk && sk.abiertos) cierre = 0;
+        o.cierre += (cierre - o.cierre) * (1 - Math.exp(-dt * 70));
+        // la mirada: a ratos a la cámara, a ratos de reojo
+        o.sac -= dt;
+        if (o.sac <= 0) { o.sac = .6 + Math.random() * 2; o.mira = Math.random() < .55 ? 1 : 0; o.tx = (Math.random() * 2 - 1) * .38; o.ty = (Math.random() * 2 - 1) * .14; }
+        let tx = o.tx, ty = o.ty;
+        if (o.mira && cam && m.head) {
+          m.head.updateWorldMatrix(true, false); _c.setFromMatrixPosition(cam.matrixWorld); m.head.worldToLocal(_c);
+          if (_c.z > 0) { tx = skmCl(_c.x / Math.max(.5, _c.z) * .9, -.4, .4); ty = skmCl((_c.y - 3 * PX) / Math.max(.5, _c.z) * .6, -.18, .18); }
+        }
+        if (sk) { tx = skmCl(tx + (sk.pupX || 0), -.42, .42); ty = skmCl(ty + (sk.pupY || 0), -.2, .2); }
+        o.px += (tx - o.px) * (1 - Math.exp(-dt * 22)); o.py += (ty - o.py) * (1 - Math.exp(-dt * 22));
+        if (f && !f.remote) f._skmEye = [Math.round(o.px * 100) / 100, Math.round(o.py * 100) / 100, Math.round(o.cierre * 100) / 100, sk ? Math.round((sk.gafas || 0) * 100) / 100 : 0];
       }
-      if (sk) { tx = skmCl(tx + (sk.pupX || 0), -.42, .42); ty = skmCl(ty + (sk.pupY || 0), -.2, .2); }
-      o.px += (tx - o.px) * (1 - Math.exp(-dt * 22)); o.py += (ty - o.py) * (1 - Math.exp(-dt * 22));
       // expresión: la de la animación en curso (emotes y clips con ojos) o, si no hay, la de lo que está haciendo
       const X = skmExpresion(f, o, dt, m), kx = 1 - Math.exp(-dt * 24);
       for (const L of ['right', 'left']) {
@@ -590,7 +600,10 @@ uniform float uZzzVivo;`)
         if (br) { br.position.y = br.userData.p0.y + (o.dolor > 0 ? -.18 : o.py * .4 - ce * .1 + q.by) * PX; br.rotation.z = s * (o.dolor > 0 ? .28 : q.br); }   // br > 0 preocupada, < 0 enojada
       }
       if (P.mouth_rig) { P.mouth_rig.scale.x = o.dolor > 0 ? .7 : 1 + (X.boca || 0) * .25; P.mouth_rig.scale.y = (sk ? sk.boca || 1 : 1) * (1 + (X.boca || 0) * .5); }
-      if (P.glasses && sk) P.glasses.position.y = P.glasses.userData.p0.y - (sk.gafas || 0) * PX;   // los lentes se le resbalan
+      if (P.glasses) {
+        const gaf = netEye && netEye.length >= 4 ? (+netEye[3] || 0) : (sk ? sk.gafas || 0 : 0);
+        P.glasses.position.y = P.glasses.userData.p0.y - gaf * PX;   // los lentes se le resbalan
+      }
     }
     const vida = (dt, cam, f) => paso(dt, cam, f);
     vida.ultimo = 0; vida.ojo = ojo; let fbT = 0;
