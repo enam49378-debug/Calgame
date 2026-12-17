@@ -385,12 +385,32 @@ function ojosUpdate(f, dt) {
   E.s.lid += (cerrar - E.s.lid) * k; E.s.ceja += (ceja - E.s.ceja) * k; E.s.gx += (gx - E.s.gx) * k; E.s.gy += (gy - E.s.gy) * k;
   const lidMov = alto === 1 ? .55 : 1, ea = ojosAnim(f);
   for (const n in E.parts) E.parts[n].forEach(o => {
-    let dx = 0, dy = 0, sy = o.userData.sy0 != null ? o.userData.sy0 : 1;
-    if (n === 'eyelid_rt' || n === 'eyelid_lt') { dy = -E.s.lid * lidMov; sy *= 1 + E.s.lid * .24; }
-    else if (n === 'eyelid_rb' || n === 'eyelid_lb') { dy = E.s.lid * lidMov; sy *= 1 + E.s.lid * .24; }
+    const sy0 = o.userData.sy0 != null ? o.userData.sy0 : 1;
+    let dx = 0, dy = 0, sy = sy0;
+    if (n === 'eyelid_rt' || n === 'eyelid_lt') { dy = -E.s.lid * lidMov; sy = sy0 * (1 + E.s.lid * .24); }
+    else if (n === 'eyelid_rb' || n === 'eyelid_lb') { dy = E.s.lid * lidMov; sy = sy0 * (1 + E.s.lid * .24); }
     else if (n === 'pupil_l' || n === 'pupil_r') { dx = E.s.gx; dy = E.s.gy; }
     else if (n.startsWith('eyebrow')) dy = E.s.ceja;
-    const g = ea && n !== 'anchor' && ojosAnimDe(ea, n); if (g) { dx = g[0]; dy = g[1]; sy = g[2]; }
+    const g = ea && n !== 'anchor' && ojosAnimDe(ea, n);
+    if (g) {
+      dx = g[0]; dy = g[1]; sy = sy0 * g[2];
+      if (alto === 1) {
+        // Ojos Steve (1×): adapta el recorrido vertical y mantiene el tamaño base 0.5 para no salirse del hueco de 1 px
+        if (n.startsWith('eyelid_')) {
+          dy = Math.max(-.62, Math.min(.62, dy * .55));
+          sy = sy0 * (1 + Math.min(1, Math.abs(g[1])) * .14);
+        } else if (n === 'pupil_l' || n === 'pupil_r') {
+          dx = Math.max(-.55, Math.min(.55, dx));
+          dy = Math.max(-.25, Math.min(.25, dy * .4));
+          sy = sy0 * Math.max(.6, Math.min(1.1, g[2]));
+        } else if (n === 'eye_l' || n === 'eye_r') {
+          dy = Math.max(-.2, Math.min(.2, dy * .4));
+          sy = sy0 * Math.max(.6, Math.min(1.1, g[2]));
+        } else if (n.startsWith('eyebrow')) {
+          dy = Math.max(-.55, Math.min(.6, dy * .75));
+        }
+      }
+    }
     o.position.set(o.userData.base.x + dx * PX, o.userData.base.y + dy * PX, o.userData.base.z); o.scale.y = sy;
   });
   E.grp.visible = true;

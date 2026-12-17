@@ -206,12 +206,12 @@
           if (f.isPlayer && !f.remote) { const c = playerCtl(); move = !!(c.mx || c.mz || c.jump || c.dash || c.m1 || c.block || c.skill >= 0 || c.ult); }
           if ((busy || move) && t > .15) { endAction(f); return; }
           if (e.onTick) e.onTick(f, a, t, dt, routeHelpers);
-          // ojos de los emotes que no los traen de BBS: expresiones por emote (js/emote_ojos.js), para todos los ojos 3D y las skins del juego
-          if (window.CF_EMOTE_OJOS && e.folder) {
+          // ojos de los emotes que no los traen de BBS: expresiones por emote (js/emote_ojos.js), para todos los ojos 3D y las skins del juego (incluida Ali)
+          if (window.CF_EMOTE_OJOS) {
             const c3 = e.clip ? getClip(e.clip) : null;
             if (!(c3 && c3.eyes)) {
               const len = c3 ? c3.length : (e.len || e.dur || 3), tt = c3 ? clipTime(c3, t) : t;
-              const av = f.anim && f.anim.v, ea = CF_EMOTE_OJOS.muestra(e.folder, tt, len, av ? { by: av.by, hy: av.hy, hx: av.hx } : null);
+              const av = f.anim && f.anim.v, ea = CF_EMOTE_OJOS.muestra(e.folder || 'baile', tt, len, av ? { by: av.by, hy: av.hy, hx: av.hx } : null);
               if (ea) { f.eyeAnim = ea; f.eyeAnimT = G.time; }
             }
           }

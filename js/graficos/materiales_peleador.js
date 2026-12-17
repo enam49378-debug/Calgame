@@ -478,7 +478,7 @@ uniform float uZzzVivo;`)
           return { ce: skmCl(-g('eyelid_' + c + 't', 1), 0, 1), cb: skmCl(g('eyelid_' + c + 'b', 1), 0, 1), by: ceja * .6, br: skmCl(-punta * .35, -.45, .45),
             px: skmCl(g('pupil_' + c, 0) * .4, -.45, .45), py: skmCl(g('pupil_' + c, 1) * .25, -.25, .25) };
         };
-        return { right: lado('r'), left: lado('l') };
+        return { right: lado('r'), left: lado('l'), boca: ea.boca || 0 };
       }
     }
     const a = f.action, an = a && a.name;

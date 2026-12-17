@@ -95,7 +95,12 @@
     verguenza: { l: L([0, 'verguenza']) },
     victoria: { l: L([0, 'feliz'], [.5, 'risa']) },
     vuelta_con_pose: { l: L([0, 'feliz'], [.7, 'guino']) },
+    aura: { l: L([0, 'cerrados'], [.18, 'presumido'], [.48, 'malvado'], [.78, 'presumido']) },
+    wait: { l: L([0, 'duda'], [.32, 'abajo'], [.62, 'presumido'], [.84, 'guino']), baile: 1 },
+    teto_birdbrain: { l: L([0, 'feliz'], [.4, 'guino'], [.7, 'risa']), baile: 1 },
   };
+  const FALLBACK = { l: L([0, 'sonrisa'], [.5, 'feliz']), baile: 1 };
+  const BOCA_CARA = { risa: .75, furia: .8, susto: .85, susto2: .95, feliz: .35, sonrisa: .2, malvado: .4, llanto: .55, enojado: .35, burla: .25 };
   // gesto de acento: cada tanto la cara exagera su expresión un momento (feliz → risa, enojado → furia...)
   const ACENTO = { normal: 'arriba', sonrisa: 'feliz', feliz: 'risa', risa: 'feliz', enojado: 'furia', furia: 'enojado', triste: 'llanto', llanto: 'cerrados',
     susto: 'susto2', burla: 'guino', duda: 'duda2', guino: 'feliz', concentrado: 'enojado', verguenza: 'cerrados', abajo: 'sonrisa', malvado: 'risa',
@@ -109,8 +114,9 @@
   const mezcla = (A, B, w, k, lado, def) => v(A, k, lado, def) + (v(B, k, lado, def) - v(A, k, lado, def)) * w;
   // mov (opcional): velocidades del cuerpo { by, hy, hx } para que los ojos reaccionen a saltos, caídas y giros de cabeza
   function muestra(carpeta, t, len, mov) {
-    const D = LINEAS[carpeta]; if (!D) return null;
-    const lin = D.l, u = len > 0 ? (t % len) / len : 0, tr = Math.min(.08, 0.25 / Math.max(.5, len)), sem = carpeta.length * 1.37 + carpeta.charCodeAt(0);
+    const D = LINEAS[carpeta] || FALLBACK;
+    const key = typeof carpeta === 'string' && carpeta ? carpeta : 'baile';
+    const lin = D.l, u = len > 0 ? (t % len) / len : 0, tr = Math.min(.08, 0.25 / Math.max(.5, len)), sem = key.length * 1.37 + key.charCodeAt(0);
     let i = 0; while (i < lin.length - 1 && lin[i + 1][0] <= u) i++;
     const nom = lin[i][1], A0 = CARAS[nom] || {}, prev = i > 0 ? CARAS[lin[i - 1][1]] || {} : A0, w = i > 0 ? suave((u - lin[i][0]) / tr) : 1;
     // acentos: duran ~0,45 s y aparecen cada 1,1–2,3 s (en los bailes, a tiempo con el ritmo)
@@ -153,6 +159,9 @@
       out['eyebrow_' + s] = [0, get('ceja', lado) + abre * .25 - aprieta * .15 + resp, 1];
       out['eyebrow_e' + s] = [0, get('punta', lado), 1];
     }
+    const b0 = BOCA_CARA[nom] || 0, bPrev = i > 0 ? (BOCA_CARA[lin[i - 1][1]] || 0) : b0;
+    const bAc = acW ? (BOCA_CARA[ACENTO[nom]] || b0) : b0;
+    out.boca = (bPrev + (b0 - bPrev) * w) * (1 - acW) + bAc * acW;
     return out;
   }
   window.CF_EMOTE_OJOS = { muestra, CARAS, LINEAS };
