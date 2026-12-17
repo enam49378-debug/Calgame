@@ -23,73 +23,94 @@
 
 /* ---- 2. Pantalla de inicio (#title) en teléfono ------------------------- */
 @media (pointer: coarse) and (max-height: 540px), (max-width: 920px) and (max-height: 500px) {
-  /* Teléfono en HORIZONTAL (landscape) */
-  #title .tlogo {
-    left: max(18px, env(safe-area-inset-left)) !important;
-    top: max(10px, env(safe-area-inset-top)) !important;
+  /* Teléfono en HORIZONTAL (landscape) — alta especificidad para ganarle a ui_boceto.css */
+  html body.cf-beta #disco,
+  html body.cf-beta #title #tnews {
+    display: none !important;
+  }
+  html body.cf-beta #title .tlogo {
+    left: max(16px, env(safe-area-inset-left)) !important;
+    top: max(8px, env(safe-area-inset-top)) !important;
+    bottom: auto !important;
     transform: none !important;
     width: auto !important;
-    max-width: 42vw !important;
+    max-width: 46vw !important;
     text-align: left !important;
   }
-  #title .tlogo img {
-    height: clamp(46px, 16vh, 78px) !important;
+  html body.cf-beta #title .tlogo img {
+    height: clamp(38px, 13vh, 56px) !important;
     width: auto !important;
     max-width: 38vw !important;
     object-fit: contain !important;
   }
-  #title #tchar {
-    font-size: 10px !important;
+  html body.cf-beta #title #tchar {
+    font-size: 9.5px !important;
     letter-spacing: .12em !important;
-    margin-top: 2px !important;
+    margin: 2px 0 0 !important;
   }
-  #title #tplay {
-    left: max(18px, env(safe-area-inset-left)) !important;
-    top: auto !important;
-    bottom: max(92px, calc(env(safe-area-inset-bottom) + 86px)) !important;
+  html body.cf-beta #title #tplay {
+    left: max(16px, env(safe-area-inset-left)) !important;
+    top: clamp(90px, 27vh, 114px) !important;
+    bottom: auto !important;
+    width: min(230px, 34vw) !important;
     min-width: 170px !important;
-    padding: 10px 22px !important;
-    font-size: clamp(18px, 5.2vh, 24px) !important;
-    min-height: 44px !important;
+    height: auto !important;
+    padding: 9px 18px !important;
+    font-size: clamp(16px, 4.8vh, 21px) !important;
+    letter-spacing: .22em !important;
+    min-height: 40px !important;
+    z-index: 26 !important;
   }
-  #title #tscene,
-  #title #tset,
-  #title #tamigos {
-    left: max(18px, env(safe-area-inset-left)) !important;
+  html body.cf-beta #title #tset,
+  html body.cf-beta #title #tscene,
+  html body.cf-beta #title #tamigos {
+    left: max(16px, env(safe-area-inset-left)) !important;
+    bottom: auto !important;
+    width: min(210px, 32vw) !important;
+    min-width: 150px !important;
     font-size: 11px !important;
-    padding: 6px 12px !important;
-    min-height: 32px !important;
-    width: auto !important;
+    padding: 6px 10px !important;
+    min-height: 30px !important;
+    height: 30px !important;
+    line-height: 1 !important;
+    z-index: 26 !important;
   }
-  #title #tset { bottom: max(56px, calc(env(safe-area-inset-bottom) + 52px)) !important; top: auto !important; }
-  #title #tscene { bottom: max(22px, calc(env(safe-area-inset-bottom) + 18px)) !important; top: auto !important; }
-  #title #tamigos {
-    left: auto !important;
-    right: max(14px, env(safe-area-inset-right)) !important;
-    top: auto !important;
-    bottom: max(56px, calc(env(safe-area-inset-bottom) + 52px)) !important;
+  html body.cf-beta #title #tset    { top: clamp(142px, 43vh, 168px) !important; }
+  html body.cf-beta #title #tscene  { top: clamp(178px, 54vh, 206px) !important; }
+  html body.cf-beta #title #tamigos { top: clamp(214px, 65vh, 244px) !important; }
+  html body.cf-beta #dclink {
+    left: max(16px, env(safe-area-inset-left)) !important;
+    top: clamp(256px, 76vh, 286px) !important;
+    bottom: auto !important;
+    right: auto !important;
+    padding: 5px 12px !important;
+    font-size: 10.5px !important;
+    min-height: 28px !important;
+    z-index: 26 !important;
   }
-  #title #title-fullscreen {
+  html body.cf-beta #title #title-fullscreen {
     display: inline-flex !important;
     align-items: center;
     position: absolute !important;
     right: max(14px, env(safe-area-inset-right)) !important;
-    bottom: max(18px, calc(env(safe-area-inset-bottom) + 14px)) !important;
+    bottom: max(22px, calc(env(safe-area-inset-bottom) + 18px)) !important;
     top: auto !important;
     left: auto !important;
     padding: 6px 12px !important;
     font-size: 11px !important;
     min-height: 32px !important;
-    z-index: 26 !important;
+    z-index: 27 !important;
   }
-  #title #acctbtn {
-    right: max(14px, env(safe-area-inset-right)) !important;
-    top: max(10px, env(safe-area-inset-top)) !important;
+  html body.cf-beta #title #acctbtn {
+    right: max(12px, env(safe-area-inset-right)) !important;
+    top: max(8px, env(safe-area-inset-top)) !important;
     left: auto !important;
-    transform: scale(0.88);
+    width: auto !important;
+    max-width: 230px !important;
+    transform: scale(0.84);
     transform-origin: top right;
   }
-  #title #cf-legal {
+  html body.cf-beta #title #cf-legal {
     bottom: 4px !important;
     font-size: 9px !important;
     gap: 8px !important;
@@ -99,50 +120,67 @@
 
 @media (max-width: 680px) and (orientation: portrait) {
   /* Teléfono en VERTICAL (portrait) */
-  #title .tlogo {
+  html body.cf-beta #disco,
+  html body.cf-beta #title #tnews {
+    display: none !important;
+  }
+  html body.cf-beta #title .tlogo {
     left: 50% !important;
     top: max(68px, calc(env(safe-area-inset-top) + 58px)) !important;
+    bottom: auto !important;
     transform: translateX(-50%) !important;
     text-align: center !important;
     width: 88vw !important;
   }
-  #title .tlogo img {
+  html body.cf-beta #title .tlogo img {
     height: auto !important;
-    width: min(260px, 68vw) !important;
+    width: min(240px, 64vw) !important;
   }
-  #title #acctbtn {
+  html body.cf-beta #title #acctbtn {
     top: max(10px, env(safe-area-inset-top)) !important;
     right: max(10px, env(safe-area-inset-right)) !important;
     left: auto !important;
-    transform: scale(0.9);
+    width: auto !important;
+    max-width: 230px !important;
+    transform: scale(0.88);
     transform-origin: top right;
   }
-  #title #tplay {
+  html body.cf-beta #title #tplay {
     left: 50% !important;
     transform: translateX(-50%) !important;
     top: auto !important;
-    bottom: max(168px, calc(env(safe-area-inset-bottom) + 160px)) !important;
+    bottom: max(172px, calc(env(safe-area-inset-bottom) + 164px)) !important;
     width: min(280px, 78vw) !important;
+    min-width: 0 !important;
     padding: 13px 24px !important;
-    font-size: 22px !important;
+    font-size: 21px !important;
     text-align: center !important;
   }
-  #title #tset,
-  #title #tscene,
-  #title #tamigos {
+  html body.cf-beta #title #tset,
+  html body.cf-beta #title #tscene,
+  html body.cf-beta #title #tamigos {
     left: 50% !important;
     transform: translateX(-50%) !important;
     top: auto !important;
     width: min(240px, 70vw) !important;
+    min-width: 0 !important;
     text-align: center !important;
     justify-content: center !important;
     min-height: 36px !important;
     font-size: 12px !important;
   }
-  #title #tset { bottom: max(124px, calc(env(safe-area-inset-bottom) + 116px)) !important; }
-  #title #tscene { bottom: max(82px, calc(env(safe-area-inset-bottom) + 74px)) !important; }
-  #title #tamigos { bottom: max(40px, calc(env(safe-area-inset-bottom) + 32px)) !important; }
-  #title #cf-legal {
+  html body.cf-beta #title #tset    { bottom: max(126px, calc(env(safe-area-inset-bottom) + 118px)) !important; }
+  html body.cf-beta #title #tscene  { bottom: max(84px, calc(env(safe-area-inset-bottom) + 76px)) !important; }
+  html body.cf-beta #title #tamigos { bottom: max(42px, calc(env(safe-area-inset-bottom) + 34px)) !important; }
+  html body.cf-beta #dclink {
+    top: max(12px, env(safe-area-inset-top)) !important;
+    left: max(10px, env(safe-area-inset-left)) !important;
+    bottom: auto !important;
+    right: auto !important;
+    padding: 6px 10px !important;
+    font-size: 11px !important;
+  }
+  html body.cf-beta #title #cf-legal {
     bottom: 6px !important;
     font-size: 9.5px !important;
     gap: 8px !important;
@@ -153,52 +191,72 @@
 }
 
 /* ---- 3. Selector de personajes (#menu) en teléfono ---------------------- */
-@media (pointer: coarse), (max-width: 900px) {
-  html body #menu {
+@media (pointer: coarse), (max-width: 920px) {
+  html body.cf-beta #menu {
     padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)) !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
     -webkit-overflow-scrolling: touch;
   }
-  html body #menu .mtop {
+  html body.cf-beta #menu .mtop {
     padding: 4px 0 !important;
     gap: 6px !important;
     flex-wrap: wrap !important;
   }
-  html body #menu .tab {
+  html body.cf-beta #menu .tab {
     padding: 6px 12px !important;
     font-size: 12px !important;
     min-height: 36px !important;
   }
-  html body #menu #touchnote {
+  html body.cf-beta #menu #touchnote {
     display: none !important;
   }
-  /* Fila de peleadores deslizable con el dedo */
-  html body #menu #roster {
+  /* Tarjetas del roster siempre legibles y deslizables con el dedo (nunca aplastadas) */
+  html body.cf-beta #menu[data-view='roster'] #zzz-right {
+    padding-bottom: 90px !important;
+    gap: 8px !important;
+  }
+  html body.cf-beta #menu[data-view='roster'] #zzz-roster-head {
+    padding-top: 6px !important;
+  }
+  html body.cf-beta #menu[data-view='roster'] #zzz-roster-head::before {
+    display: none !important;
+  }
+  html body.cf-beta #menu #roster,
+  html body.cf-beta #menu[data-view='roster'] #roster {
     display: flex !important;
     flex-wrap: nowrap !important;
     overflow-x: auto !important;
     overflow-y: hidden !important;
-    gap: 8px !important;
-    padding: 6px 2px 10px !important;
+    gap: 10px !important;
+    padding: 6px 4px 10px !important;
     scroll-snap-type: x proximity;
     -webkit-overflow-scrolling: touch;
     touch-action: pan-x !important;
+    width: 100% !important;
   }
-  html body #menu #roster > * {
-    flex: 0 0 auto !important;
+  html body.cf-beta #menu #roster .rc,
+  html body.cf-beta #menu[data-view='roster'] #roster .rc {
+    flex: 0 0 92px !important;
+    min-width: 92px !important;
+    width: 92px !important;
+    height: 82px !important;
+    transform: skewX(-4deg) !important;
     scroll-snap-align: start;
   }
-  /* Botón principal PELEAR siempre bien visible y tocable */
-  html body #menu #play {
-    min-height: 46px !important;
-    padding: 10px 24px !important;
-    font-size: 18px !important;
-    position: sticky !important;
-    bottom: max(6px, env(safe-area-inset-bottom)) !important;
-    z-index: 20 !important;
-  }
   body:has(#menu:not(.hidden)) #friendsbtn { display: none !important; }
+}
+
+/* HUD compacto en pantallas angostas aunque no sean touch-play */
+@media (max-width: 960px) {
+  body.cf-beta:not(.touch-play) #vitals {
+    width: min(200px, 24vw) !important;
+    left: 12px !important;
+    bottom: 12px !important;
+    gap: 8px !important;
+  }
+  body.cf-beta:not(.touch-play) #vitals #pname small { display: none !important; }
+  body.cf-beta:not(.touch-play) #bg-dock { width: min(300px, 40vw) !important; }
 }
 
 @media (pointer: coarse) and (max-height: 520px), (max-width: 920px) and (max-height: 500px) {
