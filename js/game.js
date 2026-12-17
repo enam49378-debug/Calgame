@@ -9773,7 +9773,7 @@ loadFaceLib(); feInit();
 // ================= Multijugador con amigos (sala en tiempo real) =================
 // Cada jugador simula solo a su personaje y publica su estado en su "presence";
 // los golpes viajan dentro de ese estado y cada víctima se aplica el daño a sí misma.
-const GAME_VERSION = '1.19.13';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
+const GAME_VERSION = '1.19.14';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
 window.CF_VERSION = GAME_VERSION;
 // SERVIDOR GLOBAL: si la pagina esta en un sitio y el servidor de salas en otro (por ejemplo la pagina en Vercel y el servidor en Oracle),
 // la direccion del servidor sale de config/servidor.js (window.CF_SERVIDOR) o de ?srv=https://... en el link. En localhost se usa el servidor local salvo que pongas ?srv=.
@@ -10600,20 +10600,26 @@ function proxyUpdate(px, dt) {
     if (!abChanged && ck.ab === ab && ck.lx != null && px.alive && !px.sceneLock && nowMs - ck.lt < 600 && Math.hypot(nx - ck.lx, nz - ck.lz) > 46) cheatStrike(px, 'teletransporte');
     ck.lx = nx; ck.lz = nz; ck.lt = nowMs; ck.ab = ab; }
   if (px.sceneLock) { px.flashT -= dt; return; }   // una escena lo está moviendo
+  const isRemoteEmoteClip = !!(px.action && px.action.isEmote && px.action.emoteClip && window.CF_EMOTES && CF_EMOTES.playClip);
   if (NET_OLD) {
     _tp.set(+pr.x || 0, +pr.y || 0, +pr.z || 0);
     if (px.pos.distanceTo(_tp) > 6) px.pos.copy(_tp); else px.pos.lerp(_tp, Math.min(1, dt * 14));
     px.yaw = angLerp(px.yaw, +pr.yw || 0, Math.min(1, dt * 14));
-    if (Array.isArray(pr.j)) JOINTS.forEach((k, i) => { const v = +pr.j[i]; if (isFinite(v)) px.anim.x[k] += (v - px.anim.x[k]) * Math.min(1, dt * 18); });
+    if (!isRemoteEmoteClip && Array.isArray(pr.j)) JOINTS.forEach((k, i) => { const v = +pr.j[i]; if (isFinite(v)) px.anim.x[k] += (v - px.anim.x[k]) * Math.min(1, dt * 18); });
   } else {
     px.pos.set(st.x, st.y, st.z);
     px.yaw = st.yw;
-    if (st.j) JOINTS.forEach((k, i) => { const v = st.j[i]; if (isFinite(v)) px.anim.x[k] = v; });
+    if (!isRemoteEmoteClip && st.j) JOINTS.forEach((k, i) => { const v = st.j[i]; if (isFinite(v)) px.anim.x[k] = v; });
   }
   px.onGround = pr.og !== undefined ? !!pr.og : (px.pos.y <= groundAt(px.pos.x, px.pos.z) + .22);
   px.anim.bbR6 = !!(pr.b6 || px.choreTrack || (px.action && px.action.bbClip));
-  px.anim.apply();
   const m = px.model;
+  if (px.action) updateAction(px, dt);
+  let playedRemoteClip = false;
+  if (px.action && px.action.isEmote && px.action.emoteClip && window.CF_EMOTES && CF_EMOTES.playClip) {
+    playedRemoteClip = !!CF_EMOTES.playClip(px, px.action, dt);
+  }
+  if (!playedRemoteClip) px.anim.apply();
   if (m.gripRot && isFinite(+pr.tw)) m.gripRot.rotation.x += +pr.tw;
   m.root.position.copy(px.pos);
   m.root.rotation.y = st ? st.ry : (isFinite(+pr.ry) ? angLerp(m.root.rotation.y, +pr.ry, Math.min(1, dt * 14)) : px.yaw);
@@ -10623,13 +10629,12 @@ function proxyUpdate(px, dt) {
   px.rFlightT=clamp(+pr.rft||0,0,6);
   const fl = Math.max(0, px.flashT) / .12;
   m.mats.forEach(x => { if (fl > 0) x.emissive.setRGB(fl * .9, fl * .9, fl * .9); else if (px.awak) x.emissive.set(px.ch.color).multiplyScalar(.15); else x.emissive.setRGB(0, 0, 0); });
-  if (px.action) updateAction(px, dt);
   if (px.action && !px.choreTrack) {
     const bbSel = javiBBSelection(px, px.action, 0);
     if (bbSel) playJaviBB(px, bbSel, dt);
     if (m.gripRot && isFinite(+pr.tw)) m.gripRot.rotation.x += +pr.tw;
     m.root.position.copy(px.pos);
-    m.root.rotation.y = px.yaw + (px.action.spin ? px.action.t * px.action.spin : 0);
+    if (!playedRemoteClip) m.root.rotation.y = px.yaw + (px.action.spin ? px.action.t * px.action.spin : 0);
     m.root.updateMatrixWorld(true);
     if (px.spear && px.action._hideSpear) px.spear.visible = false;
   }
@@ -10672,25 +10677,37 @@ function netTick(dt) {
     seen.add(pe.peer);
     let px = NET.proxies.get(pe.peer);
     const smR = typeof pr.sm === 'string' && window.CF_SKINS_MODELO && CF_SKINS_MODELO[pr.sm] ? pr.sm : null;   // skin del juego que lleva el otro jugador
-    if (px && (px.ch !== chDef || (px.skinModelo || null) !== smR)) { removeProxy(pe.peer); px = null; }
+    const bbmN = window.CF_BBM && CF_BBM.loaded ? CF_BBM.loaded().length : 0;
+    const needBbmRebuild = px && px._bbmN != null && px._bbmN !== bbmN && (smR || px.ch.bbModel || px.ch.id === 'jesuluto' || px.ch.id === 'gato');
+    if (px && (px.ch !== chDef || (px.skinModelo || null) !== smR || needBbmRebuild)) { removeProxy(pe.peer); px = null; }
     if (!px) {
       const sk = NET.skins[pe.peer];
       px = new Fighter({ name: String(pr.nm || 'Amigo').slice(0, 16), ch: chDef, remote: true, peer: pe.peer, skin: sk ? sk.c : null, slim: sk ? sk.slim : false, skinModelo: smR });
+      px._bbmN = bbmN;
       px.pos.set(+pr.x || 0, +pr.y || 0, +pr.z || 0); NET.proxies.set(pe.peer, px); G.fighters.push(px);
       NET.lastHit[pe.peer] = Math.max(0, ...(Array.isArray(pr.hits) ? pr.hits.map(h => +h.s || 0) : [0]));
       NET.lastAct[pe.peer] = pr.act ? pr.act.s : 0;
       px.actSeen = new Set((Array.isArray(pr.acts) ? pr.acts : []).concat(pr.act ? [pr.act] : []).map(a => (a.ss || '') + ':' + a.s));   // lo que ya venia en curso al entrar no se repite
       NET.lastKo[pe.peer] = pr.ko ? pr.ko.n : 0;
       px.characterVoiceSeen=pr.vc?.k!=="clippy/hola"&&Number.isSafeInteger(pr.vc?.s)?pr.vc.s:0;
-      if (!NET.known.has(pe.peer)) { NET.known.add(pe.peer); if (!/-b\d+$/.test(pe.peer)) addFeedText(`${px.name} entró a la arena`, px.ch.color); }
+      if (!NET.known.has(pe.peer)) { NET.known.add(pe.peer); if (!/-b\d+$/.test(pe.peer)) { addFeedText(`${px.name} entró a la arena`, px.ch.color); netShareSkin(); } }
     }
     px.net = pr;
     if (!px.verWarned && !/-b\d+$/.test(pe.peer)) {   // otro jugador con otra version (o con cache vieja): se avisa una vez, es la causa mas comun de modelos o habilidades que no se ven
       if (pr.gv !== GAME_VERSION) { px.verWarned = true; addFeedText(`${px.name} tiene ${pr.gv ? 'la versión ' + String(pr.gv).slice(0, 12) : 'una versión antigua'} (tú ${GAME_VERSION}): recarguen con Ctrl+F5`, '#ffb020'); }
       else if (pr.ch !== 'dummy' && !CHARS[pr.ch]) { px.verWarned = true; addFeedText(`${px.name} usa un personaje que tu versión no tiene: recarga con Ctrl+F5`, '#ffb020'); }
     }
-    if (window.CF_EMOTES) {   // respaldo del emote: si el aviso de la accion se perdio por la red, el estado de presencia lo reproduce igual
-      if (Number.isInteger(pr.em)) { if (px._emLast !== pr.em) { px._emLast = pr.em; if (!px.action && px.alive) CF_EMOTES.play(px, pr.em, true); } } else px._emLast = null;
+    if (window.CF_EMOTES) {   // sincronización fiable de emotes: inicia aunque una acción anterior estuviera terminando y detiene el emote al instante al cancelarlo
+      if (Number.isInteger(pr.em) && px.alive) {
+        const playingSame = !!(px.action && px.action.isEmote && px.action.emote === pr.em);
+        if (!playingSame && (!px.action || px.action.isEmote)) {
+          if (px.action && px.action.isEmote) endAction(px);
+          if (CF_EMOTES.play(px, pr.em, true)) px._emLast = pr.em;
+        }
+      } else {
+        if (px.action && px.action.isEmote) endAction(px);
+        px._emLast = null;
+      }
     }
     { const pm = ['A', 'J', 'B'].includes(pr.mp) ? pr.mp : 'A'; if (px.mapId !== pm) { px.mapId = pm; px.cheat = null; px.netBuf = null; px.netOff = null; }   // cambió de mapa: se reinician sus datos de red (no es un teletransporte)
       px.otherMap = pm !== MAPCUR.id || !!pr.tr; }
@@ -10707,7 +10724,7 @@ function netTick(dt) {
       for (const a of list.slice().sort((x, y) => (x.s || 0) - (y.s || 0))) {
         const key = (a.ss || '') + ':' + a.s; if (seenA.has(key)) continue;
         seenA.add(key); if (seenA.size > 80) seenA.delete(seenA.values().next().value);
-        NET.lastAct[pe.peer] = a.s; { const dl = clamp(((px.netIv || 40) * 1.8 + (px.netJit || 0) * 2.2) / 1000, .05, .16), pxx = px, aa = a; later(dl, () => { if (!pxx._disposed && NET.proxies.get(pxx.peer) === pxx) replayAct(pxx, aa); }); }   // los ataques de otros se ven con el mismo retraso que su cuerpo (antes salian adelantados)
+        NET.lastAct[pe.peer] = a.s; { const dl = clamp(((px.netIv || 40) * 1.8 + (px.netJit || 0) * 2.2) / 1000, .05, .16), pxx = px, aa = a; later(dl, () => { if (!pxx._disposed && NET.proxies.get(pxx.peer) === pxx) { if (pxx.net && Number.isFinite(+pxx.net.yw)) pxx.yaw = +pxx.net.yw; replayAct(pxx, aa); } }); }   // los ataques de otros se ven con el mismo retraso que su cuerpo y con su orientación exacta
       } }
     if (pr.ko && pr.ko.n !== NET.lastKo[pe.peer]) {
       NET.lastKo[pe.peer] = pr.ko.n;
@@ -12023,7 +12040,7 @@ function _updateBotLod() {
     f._inView = inView;
     f._lodFar = !inView || dSq > 900; // > 30m o fuera de cámara
     if (!f.cineLock && !f.isBoss) {
-      f.model.root.visible = inView;
+      if (!f.remote) f.model.root.visible = inView;
       if (f.cShadow) f.cShadow.visible = inView && dSq < 1400;
       if (inView) visBots.push({ f, dSq });
       else _setBotLodMeshes(f, false, false);
