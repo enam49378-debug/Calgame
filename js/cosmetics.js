@@ -43,6 +43,8 @@
       { id: 25, n: 'Bufanda roja', slot: 'shoulders', k: 20, mk: 'bufanda', bb: 'cos_bufanda' },
       { id: 26, n: 'Aura carmesí', slot: 'aura', k: 100, mk: 'aura', col: '#ff3b5c' },
       { id: 27, n: 'Aura violeta', slot: 'aura', k: 140, mk: 'aura', col: '#b388ff', ring: true },
+      { id: 28, n: 'Audífonos Cyber PC', slot: 'head', pc: 1, mk: 'pcheadset' },
+      { id: 29, n: 'Alas Cyber PC', slot: 'back', pc: 1, mk: 'pcwings' },
     ];
     const byId = id => CAT.find(c => c.id === id);
 
@@ -80,6 +82,75 @@
       kwings(c) { const g = new T.Group(), m = lm('#a8325a'), m2 = bm(0x39e6ff, .8, true), arms = []; for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const root = new T.Group(); root.position.set(s * .1, .62 - k * .12, -.16); root.rotation.y = s * (-1.2 - k * .3); g.add(root); let par = root; const segs = []; for (let i = 0; i < 5; i++) { const sgm = new T.Group(); sgm.position.z = i ? -.3 : 0; par.add(sgm); mk(sgm, .09 - i * .012, .09 - i * .012, .32, i === 4 ? m2 : m, 0, 0, -.14); segs.push(sgm); par = sgm; } arms.push([segs, k, s]); }
         g.userData.anim = (t) => { for (const [segs, k, s] of arms) segs.forEach((q, i) => { q.rotation.x = Math.sin(t * 2.2 + k + i * .6) * .22; q.rotation.y = s * Math.sin(t * 1.6 + i * .5 + k) * .18; }); }; return g; },
       shoulders(c) { const g = new T.Group(), a = lm(c.col2 || c.col || '#8a1620'), b = bm(c.trim ? new T.Color(c.trim).getHex() : 0xd4a73a, 1); for (const s of [-1, 1]) { const p = new T.Group(); p.position.set(s * .36, .78, 0); p.rotation.z = -s * .3; g.add(p); for (let i = 0; i < 3; i++) mk(p, .3 - i * .02, .05, .3, a, 0, -i * .06, 0); mk(p, .32, .02, .32, b, 0, .03, 0); mk(p, .06, .12, .06, b, s * .12, .1, 0, 0, 0, 0); } return g; },
+      pcheadset(c) {
+        const g = new T.Group(), dark = lm('#131926'), metal = lm('#263248'), neon = bm(0x38bdf8, .98, true), glow = bm(0x67e8f9, .45, true);
+        // Diadema superior + tira LED cian
+        mk(g, .56, .065, .13, dark, 0, .545, 0);
+        mk(g, .44, .025, .05, neon, 0, .585, 0);
+        for (const s of [-1, 1]) {
+          // Brazos laterales de la diadema
+          mk(g, .055, .28, .10, metal, s * .275, .41, 0);
+          // Copa del audífono
+          mk(g, .09, .23, .22, dark, s * .295, .26, 0);
+          mk(g, .03, .17, .16, metal, s * .34, .26, 0);
+          // Anillo LED RGB/cian brillante
+          const ring = new T.Mesh(new T.TorusGeometry(.065, .013, 8, 20), neon);
+          ring.rotation.y = Math.PI / 2; ring.position.set(s * .358, .26, 0); g.add(ring);
+          const halo = mk(g, .012, .15, .15, glow, s * .364, .26, 0);
+          halo.userData.pulse = 1;
+        }
+        // Micrófono gamer corto en el lado izquierdo
+        mk(g, .024, .024, .18, metal, -.29, .17, .12, .18, .28, 0);
+        mk(g, .038, .032, .048, neon, -.22, .15, .22);
+        g.userData.anim = (t) => {
+          const p = .72 + .28 * Math.sin(t * 4.2);
+          neon.opacity = .82 + .18 * Math.sin(t * 4.2);
+          glow.opacity = .25 + .3 * p;
+        };
+        return g;
+      },
+      pcwings(c) {
+        const g = new T.Group(), dark = lm('#111827'), metal = lm('#22304a'), blade = bm(0x38bdf8, .78, true), edge = bm(0x67e8f9, .95, true);
+        // Núcleo propulsor central en la espalda
+        mk(g, .26, .34, .10, dark, 0, .48, -.16);
+        mk(g, .14, .18, .04, metal, 0, .48, -.21);
+        const core = new T.Mesh(new T.OctahedronGeometry(.065, 0), edge);
+        core.position.set(0, .48, -.235); g.add(core);
+        const sides = [];
+        for (const s of [-1, 1]) {
+          const piv = new T.Group();
+          piv.position.set(s * .13, .54, -.19);
+          g.add(piv);
+          // 3 cuchillas holográficas mecha por lado
+          const specs = [
+            { len: .86, h: .14, y: .16, z: -.04, rz: -s * .34, ry: -s * .28 },
+            { len: .72, h: .12, y: -.02, z: -.06, rz: -s * .14, ry: -s * .22 },
+            { len: .54, h: .10, y: -.19, z: -.08, rz: s * .08, ry: -s * .16 },
+          ];
+          for (const sp of specs) {
+            const w = new T.Group();
+            w.position.set(s * .06, sp.y, sp.z);
+            w.rotation.set(0, sp.ry, sp.rz);
+            mk(w, sp.len * .34, sp.h * .55, .036, metal, s * sp.len * .17, 0, 0);
+            mk(w, sp.len, sp.h, .016, blade, s * sp.len * .52, 0, 0);
+            mk(w, sp.len * .96, .022, .024, edge, s * sp.len * .52, sp.h * .52, 0);
+            piv.add(w);
+          }
+          sides.push([piv, s]);
+        }
+        g.userData.anim = (t, f) => {
+          const sp = f && f.vel ? Math.min(1, Math.hypot(f.vel.x, f.vel.z) / 14) : 0;
+          const flap = Math.sin(t * (2.6 + sp * 3.5)) * (.11 + sp * .08);
+          for (const [piv, s] of sides) {
+            piv.rotation.y = s * (.36 - sp * .22) + s * flap;
+            piv.rotation.z = s * (.06 + sp * .12);
+          }
+          core.rotation.y = t * 2.2;
+          core.rotation.z = t * 1.4;
+          blade.opacity = .64 + .22 * Math.sin(t * 4.5);
+        };
+        return g;
+      },
     };
     function bbObj(c) {   // cosmético hecho en Blockbench (modelos/cosmeticos/*.bbmodel)
       const inst = CF_BBM.make(c.bb, 1 / 16), g = new T.Group(); g.add(inst.root);
@@ -176,7 +247,7 @@
     const TABS = [['all', 'Todos'], ['head', 'Cabeza'], ['face', 'Cara'], ['back', 'Espalda'], ['shoulders', 'Hombros'], ['aura', 'Aura']], SLOT_COL = { head: '#ffd54f', face: '#ff8fb0', back: '#7df9ff', shoulders: '#b388ff', aura: '#7dffb0' }; let tab = 'all';
     const SLOT_NAME = Object.fromEntries(SLOTS), ICO_SLOT = { head: 'corona', face: 'mascara', back: 'capa', shoulders: 'hombrera', aura: 'aura' };
     const icoSlot = sl => { try { return window.CF_BOCETO ? window.CF_BOCETO.svgIcono(ICO_SLOT[sl] || 'chispa') : ''; } catch (e) { return ''; } };
-    const how = c => owned(c) ? (eq[c.slot] === c.id ? 'Equipado' : (isOwner() ? 'Dueño: desbloqueado' : 'Desbloqueado')) : c.boss ? 'Derrota al Kraken (' + c.boss + (c.boss > 1 ? ' veces' : ' vez') + ')' : 'Premio al azar cada 50 kills';
+    const how = c => owned(c) ? (eq[c.slot] === c.id ? 'Equipado' : (isOwner() ? 'Dueño: desbloqueado' : 'Desbloqueado')) : c.pc ? 'Exclusivo de CalFight Edición PC' : c.boss ? 'Derrota al Kraken (' + c.boss + (c.boss > 1 ? ' veces' : ' vez') + ')' : 'Premio al azar cada 50 kills';
     function build() {
       D.innerHTML = '<div class="box"><div class="pv"><canvas></canvas><div class="an"></div><div class="info"></div></div><div class="lst"><div class="hd"><h2>COSMÉTICOS</h2><span class="cnt"></span><button class="b" id="cosx" type="button">Listo</button></div><div class="tabs"></div><div class="gr"></div></div></div>';
       D.querySelector('#cosx').onclick = closePanel;
@@ -225,7 +296,7 @@
     }
 
     // premios por kills (los reparte js/emotes.js): lista de cosméticos que aún no tienes y desbloqueo
-    const lockedPool = () => CAT.filter(c => !c.boss && !c.free && !loot().c.includes(c.id)).map(c => ({ t: 'c', id: c.id }));
+    const lockedPool = () => CAT.filter(c => !c.boss && !c.free && !c.pc && !loot().c.includes(c.id)).map(c => ({ t: 'c', id: c.id }));
     function unlock(id) { const c = byId(id); if (!c) return ''; if (window.CF_LOOT && !CF_LOOT.c.includes(id)) { CF_LOOT.c.push(id); if (window.CF_LOOT_SAVE) CF_LOOT_SAVE(); } return c.n; }
 
     // ---- visor 3D suelto (lo usa el cartel de premios, js/ui/rango_especial.js): el luchador elegido en un canvas cualquiera.
@@ -277,6 +348,6 @@
       V.raf = requestAnimationFrame(frame);
       return { stop: () => { unmount(fl); visorParar(V); } };
     }
-    window.CF_COS = { previewTo, lockedPool, unlock, remote, grantBoss, equippedIds: () => { sane(); return idsOf(); }, open: openPanel, list: () => CAT.map(c => ({ id: c.id, n: c.n, slot: c.slot, free: !!c.free, boss: c.boss || 0, k: c.k || 0 })) };
+    window.CF_COS = { previewTo, lockedPool, unlock, remote, grantBoss, equippedIds: () => { sane(); return idsOf(); }, open: openPanel, list: () => CAT.map(c => ({ id: c.id, n: c.n, slot: c.slot, free: !!c.free, boss: c.boss || 0, pc: !!c.pc, k: c.k || 0 })) };
   }
 });

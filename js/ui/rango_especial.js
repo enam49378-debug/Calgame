@@ -21,23 +21,30 @@
     legendario: { n: 'LEGENDARIO', c: '#ffb020', c2: '#ff5a1f' },
     epico: { n: 'ÉPICO', c: '#b06bff', c2: '#5a2bd6' },
     raro: { n: 'RARO', c: '#3ec5ff', c2: '#1f62ff' },
+    pc: { n: 'EXCLUSIVO PC', c: '#38bdf8', c2: '#0284c7' },
   };
-  const rarezaDe = o => o.boss ? 'mitico' : (o.k >= 80 ? 'legendario' : o.k >= 30 ? 'epico' : 'raro');
+  const rarezaDe = o => o.pc ? 'pc' : o.boss ? 'mitico' : (o.k >= 80 ? 'legendario' : o.k >= 30 ? 'epico' : 'raro');
   const prueba = /[?&]calsito=1\b/.test(location.search) && /^(localhost|127\.|\[::1\])/.test(location.hostname);
+  const pruebaPc = /[?&]pcreward=1\b/.test(location.search) && /^(localhost|127\.|\[::1\])/.test(location.hostname);
   const esCalsito = () => window.CF_MI_ROL === 'calsito' || prueba;
-  let visto = false, el = null, boton = null, rev = null;
+  const esPcApp = () => !!window.__CF_PC_APP || pruebaPc;
+  let visto = false, vistoPc = false, el = null, boton = null, botonPc = null, rev = null;
 
   const listo = () => !!(window.CF_LOOT && window.CF_LOOT_SAVE && window.CF_EMOTES && window.CF_COS);
   const items = () => {
     const em = new Map(CF_EMOTES.list().map(e => [e.id, e])), co = new Map(CF_COS.list().map(c => [c.id, c]));
     const idsE = PAQUETE.emotes === 'todos' ? [...em.values()].filter(e => e.k > 0 || e.boss).map(e => e.id) : PAQUETE.emotes;
-    const idsC = PAQUETE.cosmeticos === 'todos' ? [...co.values()].filter(c => !c.free).map(c => c.id) : PAQUETE.cosmeticos;
+    const idsC = PAQUETE.cosmeticos === 'todos' ? [...co.values()].filter(c => !c.free && !c.pc).map(c => c.id) : PAQUETE.cosmeticos;
     return [
       ...idsE.filter(id => em.has(id)).map(id => { const e = em.get(id); return { t: 'e', id, n: e.n, tipo: 'EMOTE', r: rarezaDe(e), hecho: CF_LOOT.e.includes(id) }; }),
       ...idsC.filter(id => co.has(id)).map(id => { const c = co.get(id); return { t: 'c', id, n: c.n, tipo: 'COSMÉTICO · ' + (SLOT_ES[c.slot] || '').toUpperCase(), r: rarezaDe(c), hecho: CF_LOOT.c.includes(id) }; }),
     ];
   };
+  const itemsPc = () => CF_COS.list().filter(c => c.pc).map(c => ({
+    t: 'c', id: c.id, n: c.n, tipo: 'COSMÉTICO · ' + (SLOT_ES[c.slot] || '').toUpperCase(), r: 'pc', hecho: CF_LOOT.c.includes(c.id),
+  }));
   const pendientes = () => items().filter(x => !x.hecho).length;
+  const pendientesPc = () => itemsPc().filter(x => !x.hecho).length;
   function canjear(x) {
     if (x.t === 'e') { if (!CF_LOOT.e.includes(x.id)) { CF_LOOT.e.push(x.id); CF_LOOT_SAVE(); } }
     else CF_COS.unlock(x.id);
@@ -71,7 +78,10 @@
 #cf-rango .cfr-todo{background:#ffb020;color:#14151b;font-size:13px;padding:10px 20px}
 #cf-rango .cfr-x{background:rgba(255,255,255,.08);color:#d9dbe4}
 #cf-rango-btn{position:fixed;left:14px;bottom:14px;z-index:60;cursor:pointer;border:0;padding:9px 16px;background:#ffb020;color:#14151b;font:800 11px var(--body,system-ui);letter-spacing:.14em;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);animation:cfrLate 1.6s ease-in-out infinite}
-body.has-match #cf-rango-btn{display:none}
+#cf-rango-pc-btn{position:fixed;left:14px;bottom:56px;z-index:60;cursor:pointer;border:0;padding:9px 16px;background:#38bdf8;color:#04121f;font:800 11px var(--body,system-ui);letter-spacing:.14em;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);animation:cfrLate 1.6s ease-in-out infinite}
+body.has-match #cf-rango-btn,body.has-match #cf-rango-pc-btn{display:none}
+#cf-rango.pc .cfr-head,#cf-rango.pc .cfr-box::after,#cf-rango.pc li button,#cf-rango.pc .cfr-todo{background:#38bdf8;color:#04121f}
+#cf-rango.pc p b{color:#67e8f9}
 /* ---- presentación de cada premio */
 #cf-rev{position:fixed;inset:0;z-index:9100;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,var(--rc2) 0%,rgba(10,11,18,0) 62%),#0a0b12;font-family:var(--body,system-ui);color:#fff;animation:cfrIn .2s ease-out}
 #cf-rev .rays{position:absolute;left:50%;top:44%;width:220vmax;height:220vmax;margin:-110vmax 0 0 -110vmax;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.10) 0deg 6deg,transparent 6deg 18deg);mask:radial-gradient(circle,#000 0,transparent 42%);-webkit-mask:radial-gradient(circle,#000 0,transparent 42%);animation:cfrGira 24s linear infinite}
@@ -106,10 +116,20 @@ body.has-match #cf-rango-btn{display:none}
 
   function pintarBoton() {
     const n = esCalsito() && listo() ? pendientes() : 0;
-    if (!n) { if (boton) { boton.remove(); boton = null; } return; }
-    estilos();
-    if (!boton) { boton = document.createElement('button'); boton.id = 'cf-rango-btn'; boton.type = 'button'; boton.onclick = abrir; document.body.appendChild(boton); }
-    boton.textContent = `🎁 CALSITO · ${n} PARA CANJEAR`;
+    if (!n) { if (boton) { boton.remove(); boton = null; } }
+    else {
+      estilos();
+      if (!boton) { boton = document.createElement('button'); boton.id = 'cf-rango-btn'; boton.type = 'button'; boton.onclick = abrir; document.body.appendChild(boton); }
+      boton.textContent = `🎁 CALSITO · ${n} PARA CANJEAR`;
+    }
+    const npc = esPcApp() && listo() ? pendientesPc() : 0;
+    if (!npc) { if (botonPc) { botonPc.remove(); botonPc = null; } }
+    else {
+      estilos();
+      if (!botonPc) { botonPc = document.createElement('button'); botonPc.id = 'cf-rango-pc-btn'; botonPc.type = 'button'; botonPc.onclick = abrirPc; document.body.appendChild(botonPc); }
+      botonPc.textContent = `🎁 EDICIÓN PC · ${npc} PARA CANJEAR`;
+      botonPc.style.bottom = n ? '56px' : '14px';
+    }
   }
 
   // ---------------------------------------------------------------- presentación (uno o varios seguidos)
@@ -181,18 +201,55 @@ body.has-match #cf-rango-btn{display:none}
     document.body.appendChild(el);
   }
 
+  function abrirPc() {
+    if (!listo()) return;
+    estilos(); if (el) el.remove();
+    el = document.createElement('div'); el.id = 'cf-rango'; el.className = 'pc';
+    el.innerHTML = `<div class="cfr-box" role="dialog" aria-label="Recompensa Edición PC">
+      <div class="cfr-head"><img src="assets/calfight_icon.png" alt=""><div><div class="cfr-k">RECOMPENSA EXCLUSIVA</div><h2>EDICIÓN PC</h2></div></div>
+      <div class="cfr-body">
+        <p>¡Gracias por pasarte a <b>CalFight Edición PC</b>! Por jugar desde el launcher nativo de Windows desbloqueaste cosméticos <b>exclusivos de Pionero PC</b>.</p>
+        <p>Canjéalos ahora y equípalos en <b>Cosméticos</b>: los demás jugadores también los verán en vivo en las salas.</p>
+        <ul></ul>
+      </div>
+      <div class="cfr-pie"><button type="button" class="cfr-x">CERRAR</button><button type="button" class="cfr-todo">CANJEAR TODO</button></div></div>`;
+    const ul = el.querySelector('ul');
+    const lista = () => {
+      ul.innerHTML = '';
+      for (const x of itemsPc()) {
+        const ra = RAREZA[x.r] || RAREZA.pc;
+        const li = document.createElement('li'); li.className = x.hecho ? 'ok' : ''; li.style.setProperty('--rc', ra.c);
+        const n = document.createElement('span'); n.className = 'cfr-n'; n.textContent = x.n;
+        const t = document.createElement('span'); t.className = 'cfr-t'; t.textContent = ra.n + ' · ' + x.tipo; n.appendChild(t);
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = x.hecho ? '✓' : 'CANJEAR';
+        if (!x.hecho) b.onclick = () => { canjear(x); lista(); presentar([x]); };
+        li.append(n, b); ul.appendChild(li);
+      }
+      el.querySelector('.cfr-todo').hidden = !pendientesPc();
+      pintarBoton();
+    };
+    el.querySelector('.cfr-todo').onclick = () => { const cola = itemsPc().filter(x => !x.hecho); for (const x of cola) canjear(x); lista(); presentar(cola); };
+    el.querySelector('.cfr-x').onclick = cerrar;
+    el.addEventListener('click', e => { if (e.target === el) cerrar(); });
+    lista();
+    document.body.appendChild(el);
+  }
+
   function revisar() {
-    if (!esCalsito()) { pintarBoton(); return; }
+    if (!esCalsito() && !esPcApp()) { pintarBoton(); return; }
     if (!listo()) { setTimeout(revisar, 800); return; }
     pintarBoton();
-    if (!visto && pendientes() && !document.body.classList.contains('has-match')) {
-      // espera a que se vaya la pantalla de carga (si no, el cartel queda debajo)
-      const carga = document.getElementById('loading-screen');
-      if (carga && carga.offsetParent !== null && getComputedStyle(carga).display !== 'none' && getComputedStyle(carga).visibility !== 'hidden' && +getComputedStyle(carga).opacity > .05) { setTimeout(revisar, 700); return; }
+    const carga = document.getElementById('loading-screen');
+    const cargando = carga && carga.offsetParent !== null && getComputedStyle(carga).display !== 'none' && getComputedStyle(carga).visibility !== 'hidden' && +getComputedStyle(carga).opacity > .05;
+    if (cargando) { setTimeout(revisar, 700); return; }
+    if (esPcApp() && !vistoPc && pendientesPc() && !document.body.classList.contains('has-match')) {
+      vistoPc = true; setTimeout(abrirPc, 900); return;
+    }
+    if (esCalsito() && !visto && pendientes() && !document.body.classList.contains('has-match')) {
       visto = true; setTimeout(abrir, 900);
     }
   }
   window.addEventListener('cf-mi-rol', revisar);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', revisar); else revisar();
-  window.CF_RANGO = { abrir, presentar, PAQUETE };
+  window.CF_RANGO = { abrir, abrirPc, presentar, PAQUETE };
 })();
