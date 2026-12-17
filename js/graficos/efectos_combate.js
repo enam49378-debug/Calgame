@@ -82,7 +82,33 @@ window.CF_GRAFICOS.crearEfectosCombate = function crearEfectosCombate(dep) {
     const f={obj,t:0,dur,upd,dispose,sc};sc.add(obj);FX.push(f);
     dep.frameTask('efecto:inicio',()=>upd(obj,0),()=>removeFx(f));
   }
+  // Pool fijo de 2 luces puntuales dinámicas (rápido en cualquier GPU, 0 recompilaciones de shader)
+  const HIT_LIGHTS = [];
+  const HL_COUNT = 2;
+  for (let i = 0; i < HL_COUNT; i++) {
+    const l = new THREE.PointLight(0xffffff, 0, 12, 1.8);
+    l.position.set(0, -999, 0);
+    scene.add(l);
+    HIT_LIGHTS.push({ l, t: 0, dur: 0, maxI: 0 });
+  }
+  let _hlIdx = 0;
+  function hitLight(p, col, intensity = 3.2, dist = 10, dur = .22) {
+    if (!p || (dep.getGFX && dep.getGFX().level >= 2)) return;
+    const slot = HIT_LIGHTS[_hlIdx++ % HIT_LIGHTS.length];
+    slot.l.color.set(col || '#ffffff');
+    slot.l.position.set(p.x, p.y + .25, p.z);
+    slot.l.distance = dist;
+    slot.l.intensity = intensity;
+    slot.maxI = intensity; slot.t = 0; slot.dur = Math.max(.08, dur);
+  }
   function updateFx(dt) {
+    for (let i = 0; i < HIT_LIGHTS.length; i++) {
+      const h = HIT_LIGHTS[i];
+      if (h.dur <= 0) continue;
+      h.t += dt;
+      if (h.t >= h.dur) { h.dur = 0; h.l.intensity = 0; }
+      else { const q = 1 - h.t / h.dur; h.l.intensity = h.maxI * q * q; }
+    }
     for(let i=FX.length-1;i>=0;i--){
       const f=FX[i];if(!f)continue;f.t+=dt;const k=f.t/f.dur;
       if(k>=1||!Number.isFinite(k)){removeFx(f);continue;}
@@ -214,6 +240,7 @@ window.CF_GRAFICOS.crearEfectosCombate = function crearEfectosCombate(dep) {
   function sphereFlash(p, col, r, dur = .35) {
     const m = acquireUnitMesh(SPHERE_MESH_POOL, ICO_UNIT_GEO, col, .7);
     m.position.copy(p);
+    if (r >= 1.0) hitLight(p, col, Math.min(5.5, 1.8 + r * .85), Math.min(18, 7 + r * 2.4), Math.min(.38, dur * .85));
     addFx(m, dur, (m, k) => { const s = r * easeOut(k) + .1; m.scale.set(s, s, s); m.material.opacity = .7 * (1 - k); }, () => releaseUnitMesh(SPHERE_MESH_POOL, m, 48));
   }
   function slashLine(a, b, col, dur = .35, thick = .12, sc = scene) {
@@ -226,6 +253,7 @@ window.CF_GRAFICOS.crearEfectosCombate = function crearEfectosCombate(dep) {
   const STAR_GEO = markShared((() => { const s = new THREE.Shape(); s.moveTo(-1, 0); s.lineTo(0, .07); s.lineTo(1, 0); s.lineTo(0, -.07); s.closePath(); return new THREE.ShapeGeometry(s); })());
   const STAR_DIAMOND_GEO = markShared((() => { const s = new THREE.Shape(); s.moveTo(0, .42); s.lineTo(.42, 0); s.lineTo(0, -.42); s.lineTo(-.42, 0); s.closePath(); return new THREE.ShapeGeometry(s); })());
   function impactStar(p, col, size = 1.6, dur = .2, sc = scene) {
+    if (sc === scene && size >= 1.7) hitLight(p, col, Math.min(4.2, size * 1.4), 9.5, Math.min(.26, dur));
     const grp = new THREE.Group(), mat = glowMat(col), mw = glowMat('#ffffff'), zzz = ZZZ_U.on.value > .5, beta = zzz && ZZZ_U.beta.value > .5;
     if (beta) {
       const spin0 = rand(-.45, .45);
@@ -1633,6 +1661,7 @@ window.CF_GRAFICOS.crearEfectosCombate = function crearEfectosCombate(dep) {
   function animeHitFlare(p, dir, col, o = {}) {
     const pal = animePalette(col);
     const heavy = !!o.heavy, size = o.size || (heavy ? 2.65 : 1.7), dur = o.dur || (heavy ? .26 : .19), sc = o.sc || scene;
+    if (sc === scene && heavy) hitLight(p, pal.bright, 4.0, 11.5, Math.min(.28, dur));
 
     // 1. Flipbook Billboard estilo Genshin/Roblox (tinta + starburst multi-tono + slit dorado + anillo + estrellas ✦)
     const mInkB = rbxSpriteMat(RBX_TEX.impactFlip[0], pal.ink, .66, false);
@@ -1763,6 +1792,7 @@ window.CF_GRAFICOS.crearEfectosCombate = function crearEfectosCombate(dep) {
   function animeSlam(p, col, o = {}) {
     const pal = animePalette(col);
     const r = o.r || 4.0, dur = o.dur || .48, sc = o.sc || scene;
+    if (sc === scene) hitLight(p, pal.bright, Math.min(5.2, 2.6 + r * .55), Math.min(17, 8 + r * 2), Math.min(.36, dur * .75));
     const gy = dep.groundAt(p.x, p.z, p.y + .5);
     const gp = new V3(p.x, gy + .06, p.z);
 

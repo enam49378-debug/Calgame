@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CalFight Launcher</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --side: rgba(8, 11, 20, 0.94);
+      --glass: rgba(11, 15, 27, 0.76);
+      --line: rgba(255, 255, 255, 0.13);
+      --yellow: #ffd426;
+      --yellow-hi: #ffe366;
+      --cyan: #38bdf8;
+      --txt: #f8fafc;
+      --mut: #94a3b8;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #060911; color: var(--txt); font-family: 'Inter', system-ui, sans-serif; }
+
+    .app { position: relative; width: 100vw; height: 100vh; display: flex; overflow: hidden; border: 1px solid rgba(255,255,255,.08); }
+
+    /* LEFT SIDEBAR */
+    .sidebar {
+      width: 62px; height: 100%; z-index: 20;
+      background: var(--side); backdrop-filter: blur(20px);
+      border-right: 1px solid rgba(255,255,255,.07);
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      padding: 14px 0 18px;
+    }
+    .side-top {
+      width: 38px; height: 38px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1);
+    }
+    .side-top img { width: 26px; height: 26px; border-radius: 5px; }
+    .side-games { display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%; }
+    .game-wrap { position: relative; width: 100%; display: flex; justify-content: center; }
+    .game-wrap.active::before {
+      content: ''; position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+      width: 3px; height: 22px; border-radius: 0 3px 3px 0; background: var(--yellow);
+    }
+    .game-ico {
+      width: 42px; height: 42px; border-radius: 11px; overflow: hidden;
+      border: 2px solid rgba(255,255,255,.1); cursor: pointer; background: #101625;
+      transition: transform .16s, border-color .16s, box-shadow .16s, color .16s;
+      display: flex; align-items: center; justify-content: center; color: #94a3b8;
+    }
+    .game-ico img { width: 100%; height: 100%; object-fit: cover; }
+    .game-wrap.active .game-ico { border-color: var(--yellow); box-shadow: 0 0 18px rgba(255, 212, 38, 0.3); }
+    .game-ico:hover { transform: scale(1.06); color: #fff; border-color: rgba(255,255,255,.35); }
+
+    /* MAIN STAGE */
+    .stage { position: relative; flex: 1; height: 100%; overflow: hidden; }
+
+    /* ANIMATED HERO BACKDROP */
+    .bg-layer {
+      position: absolute; inset: 0; background-size: cover; background-position: center;
+      opacity: 0; transform: scale(1.07);
+      transition: opacity 1.15s ease, transform 9.5s ease-out;
+    }
+    .bg-layer.on { opacity: 1; transform: scale(1.0); }
+    .bg-layer.paused { transition: opacity 1.15s ease; }
+    .bg-vignette {
+      position: absolute; inset: 0; pointer-events: none;
+      background:
+        linear-gradient(96deg, rgba(6, 9, 18, 0.88) 0%, rgba(6, 9, 18, 0.42) 44%, rgba(6, 9, 18, 0.18) 72%, rgba(6, 9, 18, 0.62) 100%),
+        linear-gradient(to top, rgba(6, 9, 18, 0.94) 0%, rgba(6, 9, 18, 0.18) 38%, rgba(6, 9, 18, 0.46) 100%);
+    }
+
+    /* TOP DRAG & WINDOW CONTROLS */
+    .topbar {
+      position: absolute; top: 0; left: 0; right: 0; height: 48px; z-index: 30;
+      display: flex; align-items: center; justify-content: flex-end; padding: 0 14px; gap: 4px;
+    }
+    .drag-zone { position: absolute; inset: 0 130px 0 0; cursor: grab; }
+    .drag-zone:active { cursor: grabbing; }
+    .win-btn {
+      position: relative; z-index: 2; width: 32px; height: 32px; border-radius: 8px;
+      border: none; background: transparent; color: rgba(241, 245, 249, 0.82);
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+      transition: background .15s, color .15s;
+    }
+    .win-btn:hover { background: rgba(255,255,255,.14); color: #fff; }
+    .win-btn.close:hover { background: #dc2626; color: #fff; }
+
+    /* TOP-LEFT LOGO + VERSION INFO */
+    .hero-head {
+      position: absolute; top: 38px; left: 40px; z-index: 10; max-width: 500px;
+    }
+    .brand-lockup { display: flex; align-items: center; gap: 11px; margin-bottom: 8px; }
+    .brand-lockup img { height: 42px; filter: drop-shadow(0 4px 14px rgba(0,0,0,.6)); }
+    .brand-tag {
+      display: flex; flex-direction: column; line-height: 1.1;
+    }
+    .brand-tag b {
+      font-family: 'Chakra Petch', sans-serif; font-size: 16px; letter-spacing: .16em; color: #fff;
+    }
+    .brand-tag span {
+      font-size: 10px; letter-spacing: .22em; text-transform: uppercase; color: rgba(226, 232, 240, 0.65); margin-top: 2px;
+    }
+    .hero-title {
+      font-family: 'Chakra Petch', sans-serif; font-style: italic; font-size: 38px; font-weight: 700;
+      line-height: 1.02; letter-spacing: .01em; color: #ffffff;
+      text-shadow: 0 6px 26px rgba(0, 0, 0, 0.72), 0 0 28px rgba(56, 189, 248, 0.28);
+      margin-bottom: 12px;
+    }
+    .hero-title em {
+      font-style: italic;
+      background: linear-gradient(90deg, #7dd3fc 0%, #ffffff 55%, #ffd426 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .notice-pill {
+      display: inline-flex; align-items: center; gap: 9px;
+      padding: 7px 14px 7px 10px; border-radius: 999px;
+      background: linear-gradient(90deg, rgba(14, 116, 214, 0.86), rgba(30, 64, 175, 0.56));
+      border: 1px solid rgba(125, 211, 252, 0.36);
+      font-size: 11.5px; font-weight: 500; color: #f0f9ff;
+      backdrop-filter: blur(10px); margin-bottom: 14px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+    .notice-ico {
+      width: 20px; height: 20px; border-radius: 50%; background: rgba(255,255,255,.18);
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .pill-row { display: flex; align-items: center; gap: 10px; }
+    .pill-btn {
+      height: 32px; padding: 0 15px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.32); background: rgba(9, 13, 24, 0.48);
+      color: #f1f5f9; backdrop-filter: blur(10px);
+      font-size: 12px; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s;
+    }
+    .pill-btn:hover { background: rgba(255,255,255,.15); border-color: #fff; }
+    .pill-ico {
+      width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(255,255,255,.32);
+      background: rgba(9, 13, 24, 0.48); color: #fff; cursor: pointer; backdrop-filter: blur(10px);
+      display: flex; align-items: center; justify-content: center; transition: background .15s, border-color .15s;
+    }
+    .pill-ico:hover { background: rgba(255,255,255,.16); border-color: #fff; }
+
+    /* BOTTOM-LEFT NEWS/EVENTS GLASS CARD */
+    .news-card {
+      position: absolute; left: 40px; bottom: 26px; width: 352px; z-index: 15;
+      border-radius: 13px; overflow: hidden;
+      background: var(--glass); backdrop-filter: blur(18px);
+      border: 1px solid rgba(255,255,255,.12);
+      box-shadow: 0 20px 50px rgba(0,0,0,.58), inset 0 1px 0 rgba(255,255,255,.08);
+    }
+    .promo-wrap { position: relative; height: 146px; overflow: hidden; cursor: pointer; }
+    .promo-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .45s ease; }
+    .promo-wrap:hover img { transform: scale(1.04); }
+    .promo-cap {
+      position: absolute; inset: auto 0 0 0; padding: 26px 14px 10px;
+      background: linear-gradient(to top, rgba(6, 9, 18, .94), transparent);
+      font-size: 12px; font-weight: 600; color: #f1f5f9;
+    }
+    .promo-dots { position: absolute; right: 12px; bottom: 11px; display: flex; gap: 5px; }
+    .promo-dots i { width: 5px; height: 5px; border-radius: 99px; background: rgba(255,255,255,.35); transition: width .2s, background .2s; }
+    .promo-dots i.on { width: 16px; background: var(--yellow); }
+
+    .news-body { padding: 10px 15px 13px; }
+    .news-tabs { display: flex; gap: 20px; border-bottom: 1px solid rgba(255,255,255,.09); padding-bottom: 7px; margin-bottom: 9px; }
+    .ntab {
+      background: none; border: none; color: rgba(203, 213, 225, 0.65); font-size: 12.5px; font-weight: 700;
+      cursor: pointer; position: relative; padding-bottom: 2px; transition: color .15s;
+    }
+    .ntab:hover { color: #fff; }
+    .ntab.on { color: #fff; }
+    .ntab.on::after {
+      content: ''; position: absolute; left: 0; right: 0; bottom: -8px; height: 2.5px; background: var(--yellow); border-radius: 2px;
+    }
+    .news-list { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+    .news-list li {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      font-size: 12px; color: #cbd5e1; cursor: pointer; transition: color .15s;
+    }
+    .news-list li:hover { color: #fff; }
+    .news-list li span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .news-list li em { font-style: normal; color: rgba(148, 163, 184, 0.72); font-size: 11px; flex-shrink: 0; }
+
+    /* RIGHT SOCIAL RAIL (clean floating icons like HoYoPlay) */
+    .social-rail {
+      position: absolute; right: 18px; top: 50%; transform: translateY(-50%); z-index: 20;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .soc-btn {
+      width: 34px; height: 34px; border-radius: 50%; border: none;
+      background: transparent; color: rgba(241, 245, 249, 0.82);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: transform .16s, color .16s, background .16s;
+      filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.65));
+    }
+    .soc-btn:hover { transform: scale(1.14); color: #fff; background: rgba(255,255,255,.12); }
+
+    /* BOTTOM-RIGHT CTA + PROGRESS (HoYoPlay yellow pill with dark circle icon) */
+    .cta-dock {
+      position: absolute; right: 34px; bottom: 26px; z-index: 20;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+    }
+    .prog-box {
+      display: none; width: 274px; padding: 10px 14px; border-radius: 12px;
+      background: var(--glass); backdrop-filter: blur(16px); border: 1px solid var(--line);
+    }
+    .prog-box.on { display: block; }
+    .prog-top { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 600; margin-bottom: 6px; color: #e2e8f0; }
+    .prog-bar { height: 5px; border-radius: 99px; background: rgba(255,255,255,.14); overflow: hidden; }
+    .prog-bar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), var(--yellow)); transition: width .2s linear; }
+
+    .cta-row { display: flex; align-items: center; gap: 12px; }
+    .play-btn {
+      min-width: 214px; height: 52px; padding: 0 24px 0 10px; border-radius: 999px; border: none;
+      background: linear-gradient(135deg, var(--yellow), var(--yellow-hi));
+      color: #14120a; font-family: 'Inter', sans-serif; font-size: 15.5px; font-weight: 800;
+      display: inline-flex; align-items: center; justify-content: center; gap: 12px;
+      cursor: pointer; box-shadow: 0 10px 28px rgba(255, 212, 38, 0.28);
+      transition: transform .15s, box-shadow .15s, filter .15s;
+    }
+    .play-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(255, 212, 38, 0.44); filter: brightness(1.03); }
+    .play-btn:disabled { opacity: .7; cursor: wait; }
+    .play-ico {
+      width: 32px; height: 32px; border-radius: 50%; background: #16140c; color: var(--yellow);
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .menu-btn {
+      width: 52px; height: 52px; border-radius: 50%;
+      border: 1px solid rgba(255,255,255,.2); background: rgba(14, 19, 32, 0.72);
+      backdrop-filter: blur(14px); color: #f1f5f9; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; transition: background .15s, border-color .15s;
+    }
+    .menu-btn:hover { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.4); }
+
+    /* POPOVER MENU */
+    .pop-menu {
+      position: absolute; right: 34px; bottom: 88px; z-index: 40; width: 226px;
+      background: rgba(12, 16, 28, 0.96); backdrop-filter: blur(18px);
+      border: 1px solid rgba(255,255,255,.14); border-radius: 12px; padding: 6px;
+      box-shadow: 0 18px 46px rgba(0,0,0,.65); display: none; flex-direction: column; gap: 2px;
+    }
+    .pop-menu.on { display: flex; }
+    .pop-menu button {
+      display: flex; align-items: center; gap: 10px;
+      text-align: left; padding: 10px 12px; border: none; border-radius: 8px;
+      background: transparent; color: #dbe5f4; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    }
+    .pop-menu button:hover { background: rgba(255,255,255,.09); color: var(--yellow); }
+
+    /* MODAL */
+    .modal {
+      position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center;
+      background: rgba(4, 7, 14, 0.78); backdrop-filter: blur(8px);
+    }
+    .modal.on { display: flex; }
+    .modal-box {
+      width: min(470px, 90vw); background: #0f1524; border: 1px solid rgba(255,255,255,.14);
+      border-radius: 16px; padding: 24px 26px; box-shadow: 0 24px 64px rgba(0,0,0,.7);
+      position: relative;
+    }
+    .modal-box h3 { font-family: 'Chakra Petch', sans-serif; font-size: 19px; margin-bottom: 10px; color: var(--yellow); }
+    .modal-box p, .modal-box li { font-size: 13px; line-height: 1.6; color: #cbd5e1; }
+    .modal-box ul { padding-left: 18px; margin: 10px 0 4px; }
+    .modal-x {
+      position: absolute; top: 14px; right: 14px; width: 28px; height: 28px; border-radius: 8px;
+      background: transparent; border: none; color: var(--mut); cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .modal-x:hover { background: rgba(255,255,255,.1); color: #fff; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- SIDEBAR IZQUIERDA -->
+    <aside class="sidebar">
+      <div class="side-top" title="CalFight Launcher">
+        <img src="assets/calfight_icon_512.png" alt="CalFight">
+      </div>
+      <div class="side-games">
+        <div class="game-wrap active">
+          <div class="game-ico" title="CalFight · Edición PC">
+            <img src="assets/calfight_icon_512.png" alt="CalFight">
+          </div>
+        </div>
+        <div class="game-wrap">
+          <div class="game-ico" id="side-web" title="Abrir CalFight Web">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ESCENARIO PRINCIPAL -->
+    <main class="stage">
+      <div class="bg-layer on" id="bg0" style="background-image:url('itch_promo/berpol_ult_2.png')"></div>
+      <div class="bg-layer" id="bg1" style="background-image:url('itch_promo/fb_2.png')"></div>
+      <div class="bg-layer" id="bg2" style="background-image:url('itch_promo/mapa_B_0.png')"></div>
+      <div class="bg-vignette"></div>
+
+      <!-- BARRA SUPERIOR ARRASTRABLE + CONTROLES VENTANA -->
+      <div class="topbar">
+        <div class="drag-zone" id="drag-zone"></div>
+        <button class="win-btn" id="btn-settings" title="Ajustes">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button class="win-btn" id="btn-min" title="Minimizar">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+        <button class="win-btn close" id="btn-close" title="Cerrar">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+        </button>
+      </div>
+
+      <!-- CABECERA IZQUIERDA -->
+      <section class="hero-head">
+        <div class="brand-lockup">
+          <img src="assets/calfight_logo.png" alt="CalFight">
+          <div class="brand-tag">
+            <b>CALFIGHT</b>
+            <span>Battlegrounds Edition</span>
+          </div>
+        </div>
+        <div class="hero-title">Edición <em>Battlegrounds</em></div>
+        <div class="notice-pill">
+          <span class="notice-ico">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.8 8.6L22 9.3L16.5 14L18.2 21L12 17.3L5.8 21L7.5 14L2 9.3L9.2 8.6L12 2Z"/></svg>
+          </span>
+          <span id="ver-pill">Versión v1.17.1 · Combate TSB, Discord Rich Presence y FXAA</span>
+        </div>
+        <div class="pill-row">
+          <button class="pill-btn" id="btn-notes">Información de la versión</button>
+          <button class="pill-ico" id="btn-pause" title="Pausar fondo">
+            <svg id="ico-pause" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- TARJETA INFERIOR IZQUIERDA -->
+      <section class="news-card">
+        <div class="promo-wrap" id="promo-click">
+          <img id="promo-img" src="assets/banner_calfight_discord.png" alt="Novedad">
+          <div class="promo-cap" id="promo-cap">Edición PC con Discord Rich Presence</div>
+          <div class="promo-dots" id="promo-dots"><i class="on"></i><i></i><i></i></div>
+        </div>
+        <div class="news-body">
+          <div class="news-tabs">
+            <button class="ntab on" data-ntab="eventos">Eventos</button>
+            <button class="ntab" data-ntab="anuncios">Anuncios</button>
+            <button class="ntab" data-ntab="noticias">Noticias</button>
+          </div>
+          <ul class="news-list" id="news-list"></ul>
+        </div>
+      </section>
+
+      <!-- BARRA SOCIAL DERECHA (SVGs limpios sin emojis) -->
+      <aside class="social-rail">
+        <button class="soc-btn" data-url="https://www.youtube.com/@jesuluto" title="YouTube">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>
+        </button>
+        <button class="soc-btn" data-url="https://www.tiktok.com/@jesulutoxd" title="TikTok">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19.6 6.7a4.8 4.8 0 0 1-3.8-4.3V2h-3.4v13.7a2.9 2.9 0 1 1-2.1-2.8V9.4a6.3 6.3 0 1 0 5.5 6.3V8.7a8.2 8.2 0 0 0 4.8 1.5V6.8a4.9 4.9 0 0 1-1-.1z"/></svg>
+        </button>
+        <button class="soc-btn" data-url="https://calfightoficia.itch.io/calfight" title="itch.io">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="4"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15.5" cy="11" r="1" fill="currentColor"/><circle cx="17.5" cy="13" r="1" fill="currentColor"/></svg>
+        </button>
+        <button class="soc-btn" data-url="https://github.com/enam49378-debug/Calgame/releases/latest" title="GitHub Releases">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.6.5.5 5.7.5 12.1c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2.1c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.2-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a11.3 11.3 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.6.2 2.8.1 3.1.8.9 1.2 1.9 1.2 3.2 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.7 18.4.5 12 .5z"/></svg>
+        </button>
+        <button class="soc-btn" data-url="https://calfight.vercel.app/" title="Sitio Web Oficial">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        </button>
+      </aside>
+
+      <!-- BOTÓN AMARILLO PRINCIPAL + PROGRESO -->
+      <div class="cta-dock">
+        <div class="prog-box" id="prog-box">
+          <div class="prog-top"><span id="prog-lbl">Descargando actualización...</span><span id="prog-pct">0%</span></div>
+          <div class="prog-bar"><i id="prog-fill"></i></div>
+        </div>
+        <div class="cta-row">
+          <button class="play-btn" id="btn-play">
+            <span class="play-ico" id="play-ico">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
+            </span>
+            <span id="play-lbl">Jugar</span>
+          </button>
+          <button class="menu-btn" id="btn-menu" title="Opciones del juego">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- MENÚ DESPLEGABLE DEL BOTÓN ☰ -->
+      <div class="pop-menu" id="pop-menu">
+        <button id="m-update">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          Buscar actualizaciones
+        </button>
+        <button id="m-folder">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          Abrir carpeta del juego
+        </button>
+        <button id="m-web">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          Abrir versión Web
+        </button>
+        <button id="m-itch">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="4"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/></svg>
+          Página de itch.io
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <!-- MODAL -->
+  <div class="modal" id="modal">
+    <div class="modal-box">
+      <button class="modal-x" id="modal-x">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+      </button>
+      <h3 id="modal-title">Información de la versión</h3>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const api = p => fetch('/__launcher/' + p).then(r => r.json()).catch(() => ({ ok: false }));
+      const openUrl = u => api('open_url?u=' + encodeURIComponent(u));
+
+      const SVG_PLAY = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>';
+      const SVG_DL = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><line x1="5" y1="20" x2="19" y2="20"/></svg>';
+      const SVG_PAUSE = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
+      const SVG_RESUME = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>';
+
+      document.getElementById('btn-min').onclick = () => api('win?act=min');
+      document.getElementById('btn-close').onclick = () => api('win?act=close');
+      document.getElementById('drag-zone').addEventListener('mousedown', e => { if (e.button === 0) api('win?act=drag'); });
+
+      document.querySelectorAll('.soc-btn').forEach(b => b.onclick = () => openUrl(b.dataset.url));
+      document.getElementById('side-web').onclick = () => openUrl('https://calfight.vercel.app/');
+
+      const bgs = [document.getElementById('bg0'), document.getElementById('bg1'), document.getElementById('bg2')];
+      let bgIdx = 0, bgPaused = false;
+      setInterval(() => {
+        if (bgPaused) return;
+        bgs[bgIdx].classList.remove('on');
+        bgIdx = (bgIdx + 1) % bgs.length;
+        bgs[bgIdx].classList.add('on');
+      }, 6500);
+      const pauseBtn = document.getElementById('btn-pause');
+      pauseBtn.onclick = () => {
+        bgPaused = !bgPaused;
+        pauseBtn.innerHTML = bgPaused ? SVG_RESUME : SVG_PAUSE;
+        bgs.forEach(b => b.classList.toggle('paused', bgPaused));
+      };
+
+      const promos = [
+        { img: 'assets/banner_calfight_discord.png', cap: 'Edición PC con Discord Rich Presence' },
+        { img: 'itch_promo/soru_mace_4.png', cap: 'Combate calibrado estilo Battlegrounds' },
+        { img: 'itch_promo/mapa_J_0.png', cap: 'Iluminación Future, nubes y FXAA' }
+      ];
+      let pIdx = 0;
+      const pImg = document.getElementById('promo-img'), pCap = document.getElementById('promo-cap');
+      const pDots = document.querySelectorAll('#promo-dots i');
+      function showPromo(i) {
+        pIdx = i % promos.length;
+        pImg.src = promos[pIdx].img;
+        pCap.textContent = promos[pIdx].cap;
+        pDots.forEach((d, k) => d.classList.toggle('on', k === pIdx));
+      }
+      setInterval(() => showPromo(pIdx + 1), 5000);
+      document.getElementById('promo-click').onclick = () => showPromo(pIdx + 1);
+
+      const NEWS = {
+        eventos: [
+          ['Edición PC oficial con estado en vivo de Discord', '17/12'],
+          ['Torneo libre en Sala Global · Crossplay Web + PC', '17/12']
+        ],
+        anuncios: [
+          ['Combate estilo TSB: bloqueo 180°, Uppercut y Downslam', '17/12'],
+          ['Sistema Anti-Teaming Burst y Rachas de K.O. activos', '17/12']
+        ],
+        noticias: [
+          ['Optimización PC DirectX y FXAA sin caída de FPS', '17/12'],
+          ['Pantalla completa sin bordes con F11 y Alt + Enter', '17/12']
+        ]
+      };
+      const nList = document.getElementById('news-list');
+      function renderNews(k) {
+        nList.innerHTML = (NEWS[k] || []).map(([t, d]) => `<li><span>${t}</span><em>${d}</em></li>`).join('');
+        nList.querySelectorAll('li').forEach(li => li.onclick = openNotes);
+      }
+      document.querySelectorAll('.ntab').forEach(b => {
+        b.onclick = () => {
+          document.querySelectorAll('.ntab').forEach(x => x.classList.remove('on'));
+          b.classList.add('on');
+          renderNews(b.dataset.ntab);
+        };
+      });
+      renderNews('eventos');
+
+      const modal = document.getElementById('modal'), mTitle = document.getElementById('modal-title'), mBody = document.getElementById('modal-body');
+      function showModal(title, html) { mTitle.textContent = title; mBody.innerHTML = html; modal.classList.add('on'); }
+      document.getElementById('modal-x').onclick = () => modal.classList.remove('on');
+      modal.onclick = e => { if (e.target === modal) modal.classList.remove('on'); };
+
+      function openNotes() {
+        showModal('CalFight v1.17.1 · Edición PC', `
+          <p>Mejoras incluidas en la versión actual:</p>
+          <ul>
+            <li><b>Combate Battlegrounds (TSB):</b> cadencia M1 calibrada, bloqueo 180° sin desgaste por M1, apuntado manual, Burst Anti-Teaming y Rachas.</li>
+            <li><b>Gráficos Future y FXAA:</b> bordes nítidos, sombras largas, nubes en días despejados y luces dinámicas de combate.</li>
+            <li><b>Discord Rich Presence:</b> se conecta automáticamente al iniciar el juego.</li>
+            <li><b>Pantalla completa real:</b> pulsa <b>F11</b> o <b>Alt + Enter</b> dentro del juego.</li>
+          </ul>
+        `);
+      }
+      document.getElementById('btn-notes').onclick = openNotes;
+      document.getElementById('btn-settings').onclick = () => {
+        showModal('Ajustes del Lanzador', `
+          <p>El lanzador comprueba actualizaciones oficiales en <b>GitHub Releases</b> y ejecuta <code>CalFight_Rust.exe</code> con tu GPU dedicada.</p>
+          <ul>
+            <li>Crossplay completo con la versión Web en las mismas salas.</li>
+            <li>Carpeta local detectada automáticamente.</li>
+          </ul>
+        `);
+      };
+
+      const pop = document.getElementById('pop-menu');
+      document.getElementById('btn-menu').onclick = e => { e.stopPropagation(); pop.classList.toggle('on'); };
+      document.addEventListener('click', () => pop.classList.remove('on'));
+      document.getElementById('m-folder').onclick = () => api('open_dir');
+      document.getElementById('m-web').onclick = () => openUrl('https://calfight.vercel.app/');
+      document.getElementById('m-itch').onclick = () => openUrl('https://calfightoficia.itch.io/calfight');
+
+      const playBtn = document.getElementById('btn-play'), playIco = document.getElementById('play-ico'), playLbl = document.getElementById('play-lbl');
+      const progBox = document.getElementById('prog-box'), progLbl = document.getElementById('prog-lbl'), progPct = document.getElementById('prog-pct'), progFill = document.getElementById('prog-fill');
+      let state = { installed: true, updateAvail: false, busy: false, localVer: '1.17.1', remoteVer: '' };
+
+      function syncBtn() {
+        if (state.busy) {
+          playBtn.disabled = true;
+          playIco.innerHTML = SVG_DL;
+          playLbl.textContent = 'Actualizando...';
+        } else if (!state.installed) {
+          playBtn.disabled = false;
+          playIco.innerHTML = SVG_DL;
+          playLbl.textContent = 'Descargar juego';
+        } else if (state.updateAvail) {
+          playBtn.disabled = false;
+          playIco.innerHTML = SVG_DL;
+          playLbl.textContent = 'Actualizar (' + state.remoteVer + ')';
+        } else {
+          playBtn.disabled = false;
+          playIco.innerHTML = SVG_PLAY;
+          playLbl.textContent = 'Jugar';
+        }
+      }
+
+      async function checkStatus(showMsg) {
+        const s = await api('status');
+        if (s && s.ok) {
+          state.installed = !!s.installed;
+          state.updateAvail = !!s.updateAvail;
+          state.localVer = s.localVer || '1.17.1';
+          state.remoteVer = s.remoteVer || '';
+          document.getElementById('ver-pill').textContent = 'Versión v' + state.localVer + ' · Combate TSB, Discord Rich Presence y FXAA';
+          syncBtn();
+          if (showMsg && !state.updateAvail) {
+            showModal('Todo al día', `<p>Ya tienes la última versión oficial de CalFight (<b>v${state.localVer}</b>).</p>`);
+          }
+        }
+      }
+      document.getElementById('m-update').onclick = () => checkStatus(true);
+
+      async function pollProgress() {
+        const p = await api('progress');
+        if (!p || !p.ok) return;
+        if (p.busy) {
+          state.busy = true; syncBtn();
+          progBox.classList.add('on');
+          progLbl.textContent = p.msg || 'Descargando...';
+          progPct.textContent = (p.pct || 0) + '%';
+          progFill.style.width = (p.pct || 0) + '%';
+          setTimeout(pollProgress, 350);
+        } else {
+          state.busy = false;
+          progBox.classList.remove('on');
+          if (p.err) showModal('Aviso de actualización', `<p>${p.err}</p><p style="margin-top:8px">También puedes descargarlo desde itch.io o GitHub Releases.</p>`);
+          checkStatus(false);
+        }
+      }
+
+      playBtn.onclick = async () => {
+        if (state.busy) return;
+        if (!state.installed || state.updateAvail) {
+          state.busy = true; syncBtn();
+          progBox.classList.add('on');
+          progLbl.textContent = 'Conectando con GitHub Releases...';
+          progPct.textContent = '5%'; progFill.style.width = '5%';
+          await api('download');
+          setTimeout(pollProgress, 350);
+        } else {
+          playBtn.disabled = true;
+          playLbl.textContent = 'Iniciando...';
+          await api('launch');
+          setTimeout(() => { playBtn.disabled = false; syncBtn(); }, 2000);
+        }
+      };
+
+      checkStatus(false);
+    })();
+  </script>
+</body>
+</html>

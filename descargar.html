@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CalFight — Edición PC Oficial (Windows)</title>
+  <meta name="description" content="Descarga oficial de CalFight Edición PC para Windows: peleas anime 3D estilo Battlegrounds con GPU dedicada, pantalla completa F11 y Discord Rich Presence.">
+  <link rel="icon" type="image/png" href="assets/calfight_icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #07090f;
+      --bg2: #0c101b;
+      --card: rgba(16, 22, 36, 0.78);
+      --card-solid: #101624;
+      --line: rgba(148, 179, 225, 0.14);
+      --line-hi: rgba(56, 189, 248, 0.45);
+      --cyan: #38bdf8;
+      --cyan2: #67e8f9;
+      --gold: #fbbf24;
+      --rose: #fb7185;
+      --ok: #34d399;
+      --txt: #f1f5f9;
+      --mut: #94a3b8;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--txt);
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+      line-height: 1.6;
+    }
+
+    /* NAV */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px clamp(20px, 5vw, 64px);
+      background: rgba(7, 9, 15, 0.72);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--line);
+    }
+    .brand {
+      display: flex; align-items: center; gap: 11px; text-decoration: none; color: var(--txt);
+      font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 1.25rem; letter-spacing: .06em;
+    }
+    .brand img { height: 34px; width: 34px; border-radius: 7px; }
+    .brand span { color: var(--cyan); }
+    .nav-links { display: flex; align-items: center; gap: 28px; list-style: none; }
+    .nav-links a {
+      color: var(--mut); text-decoration: none; font-size: 0.88rem; font-weight: 600;
+      transition: color .2s;
+    }
+    .nav-links a:hover { color: var(--txt); }
+    .nav-cta {
+      padding: 9px 18px; border-radius: 8px; font-weight: 700; font-size: 0.85rem;
+      background: linear-gradient(135deg, var(--cyan), var(--cyan2));
+      color: #04121f !important; text-decoration: none;
+      box-shadow: 0 6px 20px rgba(56, 189, 248, 0.28);
+      transition: transform .15s, box-shadow .15s;
+    }
+    .nav-cta:hover { transform: translateY(-1px); box-shadow: 0 8px 26px rgba(56, 189, 248, 0.42); }
+
+    .nav-burger {
+      display: none; flex-direction: column; gap: 5px; background: none; border: none; cursor: pointer; padding: 6px;
+    }
+    .nav-burger span { width: 22px; height: 2px; background: var(--txt); transition: .25s; }
+    .drawer {
+      display: none; position: fixed; inset: 0; z-index: 99;
+      background: rgba(7, 9, 15, 0.96); backdrop-filter: blur(20px);
+      flex-direction: column; align-items: center; justify-content: center; gap: 28px;
+    }
+    .drawer.open { display: flex; }
+    .drawer a { color: var(--txt); font-family: 'Chakra Petch', sans-serif; font-size: 1.4rem; font-weight: 700; text-decoration: none; }
+
+    /* HERO FULL-BLEED CINEMATIC */
+    .hero {
+      position: relative;
+      min-height: 92vh;
+      display: flex; align-items: center;
+      padding: 120px clamp(20px, 6vw, 80px) 84px;
+      overflow: hidden;
+    }
+    .hero-bg {
+      position: absolute; inset: 0; z-index: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 70% 30%, rgba(56, 189, 248, 0.22), transparent 65%),
+        radial-gradient(ellipse 60% 50% at 15% 80%, rgba(244, 63, 94, 0.14), transparent 65%),
+        linear-gradient(to bottom, rgba(7, 9, 15, 0.35) 0%, rgba(7, 9, 15, 0.82) 72%, #07090f 100%),
+        url('itch_promo/test_plaza.png') center/cover no-repeat;
+      transform: scale(1.03);
+    }
+    .hero-inner {
+      position: relative; z-index: 1;
+      max-width: 1180px; width: 100%; margin: 0 auto;
+      display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 48px; align-items: center;
+    }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--cyan2); font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; font-weight: 700;
+      letter-spacing: .08em; margin-bottom: 18px;
+    }
+    .eyebrow .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+    .hero h1 {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: clamp(2.6rem, 5.4vw, 4.4rem);
+      font-weight: 700; line-height: 1.03; letter-spacing: .01em; margin-bottom: 18px;
+    }
+    .hero h1 .grad {
+      background: linear-gradient(135deg, #ffffff 10%, var(--cyan2) 60%, var(--cyan) 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .hero-sub {
+      font-size: 1.08rem; color: #cbd5e1; max-width: 560px; margin-bottom: 30px;
+    }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 26px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+      padding: 15px 26px; border-radius: 10px; font-weight: 700; font-size: 0.95rem;
+      text-decoration: none; border: 1px solid transparent; cursor: pointer;
+      transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease, background .16s ease;
+    }
+    .btn:hover { transform: translateY(-2px); }
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #38bdf8, #67e8f9);
+      color: #03111c; box-shadow: 0 10px 30px rgba(56, 189, 248, 0.35);
+    }
+    .btn-primary:hover { box-shadow: 0 14px 36px rgba(56, 189, 248, 0.5); }
+    .btn-itch {
+      background: rgba(251, 113, 133, 0.14); border-color: rgba(251, 113, 133, 0.48); color: #ffe4e6;
+    }
+    .btn-itch:hover { background: rgba(251, 113, 133, 0.24); border-color: var(--rose); }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.06); border-color: var(--line); color: var(--txt);
+    }
+    .btn-ghost:hover { border-color: var(--cyan); color: var(--cyan2); }
+
+    .hero-stats {
+      display: flex; flex-wrap: wrap; gap: 22px;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; color: var(--mut);
+    }
+    .hero-stats b { color: var(--txt); }
+
+    .hero-card {
+      border-radius: 16px; overflow: hidden;
+      background: rgba(12, 17, 29, 0.85);
+      border: 1px solid rgba(148, 179, 225, 0.22);
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(12px);
+    }
+    .hero-card img { width: 100%; display: block; aspect-ratio: 16/9; object-fit: cover; }
+    .hero-card-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 18px; border-top: 1px solid var(--line);
+      font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; color: var(--mut);
+    }
+    .hero-card-bar .ok { color: var(--ok); font-weight: 700; }
+
+    /* SECTIONS WITH BREATHING ROOM */
+    section.block {
+      max-width: 1180px; margin: 0 auto;
+      padding: 96px clamp(20px, 5vw, 48px);
+    }
+    .sec-head { margin-bottom: 44px; max-width: 680px; }
+    .sec-tag {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; font-weight: 700;
+      letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); margin-bottom: 10px;
+    }
+    .sec-head h2 {
+      font-family: 'Chakra Petch', sans-serif; font-size: clamp(1.9rem, 3.4vw, 2.8rem);
+      font-weight: 700; line-height: 1.12; margin-bottom: 12px;
+    }
+    .sec-head p { color: var(--mut); font-size: 1.02rem; }
+
+    /* GALLERY */
+    .gallery {
+      display: grid; grid-template-columns: repeat(12, 1fr); gap: 18px;
+    }
+    .shot {
+      position: relative; border-radius: 14px; overflow: hidden;
+      border: 1px solid var(--line); background: var(--bg2); cursor: pointer;
+      transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
+    }
+    .shot:hover { transform: translateY(-4px); border-color: var(--line-hi); box-shadow: 0 20px 44px rgba(0, 0, 0, 0.5); }
+    .shot.wide { grid-column: span 7; }
+    .shot.side { grid-column: span 5; }
+    .shot.third { grid-column: span 4; }
+    .shot img { width: 100%; height: 100%; min-height: 230px; max-height: 340px; object-fit: cover; display: block; transition: transform .35s ease; }
+    .shot:hover img { transform: scale(1.04); }
+    .shot figcaption {
+      position: absolute; left: 0; right: 0; bottom: 0;
+      padding: 28px 18px 14px;
+      background: linear-gradient(to top, rgba(7, 9, 15, 0.9), transparent);
+      font-family: 'Chakra Petch', sans-serif; font-size: 0.95rem; font-weight: 700; letter-spacing: .03em;
+    }
+    .shot figcaption small { display: block; font-family: 'Inter', sans-serif; font-size: 0.78rem; font-weight: 500; color: #cbd5e1; margin-top: 2px; }
+
+    /* FEATURES */
+    .feat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 22px; }
+    .feat {
+      padding: 28px; border-radius: 16px; background: var(--card);
+      border: 1px solid var(--line); backdrop-filter: blur(8px);
+      transition: border-color .2s, transform .2s;
+    }
+    .feat:hover { border-color: var(--line-hi); transform: translateY(-3px); }
+    .feat-ico {
+      width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+      font-size: 1.25rem; margin-bottom: 16px;
+      background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    .feat h3 { font-family: 'Chakra Petch', sans-serif; font-size: 1.2rem; margin-bottom: 8px; }
+    .feat p { color: var(--mut); font-size: 0.93rem; }
+
+    /* DOWNLOAD HUB WITH TABS */
+    .hub {
+      border-radius: 20px; background: linear-gradient(180deg, rgba(16, 22, 36, 0.92), rgba(10, 14, 24, 0.96));
+      border: 1px solid var(--line); padding: clamp(24px, 4vw, 44px);
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.45);
+    }
+    .tabs {
+      display: flex; flex-wrap: wrap; gap: 10px;
+      border-bottom: 1px solid var(--line); padding-bottom: 18px; margin-bottom: 30px;
+    }
+    .tab-btn {
+      padding: 11px 20px; border-radius: 10px; border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.03); color: var(--mut);
+      font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 0.92rem; letter-spacing: .04em;
+      cursor: pointer; transition: all .18s;
+    }
+    .tab-btn:hover { color: var(--txt); border-color: rgba(148, 179, 225, 0.35); }
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(56, 189, 248, 0.08));
+      border-color: var(--cyan); color: var(--cyan2);
+      box-shadow: 0 4px 18px rgba(56, 189, 248, 0.18);
+    }
+    .panel { display: none; animation: fadeIn .25s ease; }
+    .panel.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    .dl-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 22px; margin-bottom: 30px; }
+    .dl-card {
+      padding: 28px; border-radius: 14px; background: rgba(7, 10, 18, 0.65);
+      border: 1px solid var(--line); display: flex; flex-direction: column; justify-content: space-between; gap: 18px;
+    }
+    .dl-card.featured { border-color: rgba(56, 189, 248, 0.45); background: linear-gradient(155deg, rgba(14, 34, 58, 0.55), rgba(7, 10, 18, 0.75)); }
+    .dl-card h3 { font-family: 'Chakra Petch', sans-serif; font-size: 1.35rem; margin-bottom: 6px; display: flex; align-items: center; gap: 10px; }
+    .chip { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; padding: 3px 9px; border-radius: 999px; background: rgba(56, 189, 248, 0.16); color: var(--cyan2); }
+    .chip.rose { background: rgba(251, 113, 133, 0.16); color: #fda4af; }
+    .dl-card p { color: var(--mut); font-size: 0.92rem; }
+
+    /* TABLE */
+    .cmp { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    .cmp th, .cmp td { padding: 14px 12px; border-bottom: 1px solid var(--line); text-align: left; }
+    .cmp th { font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; text-transform: uppercase; color: var(--mut); }
+    .cmp td.hi { color: var(--cyan2); font-weight: 600; }
+
+    /* SECURITY */
+    .vt-card {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px;
+      padding: 22px 24px; border-radius: 14px; background: rgba(52, 211, 153, 0.08);
+      border: 1px solid rgba(52, 211, 153, 0.35); margin-bottom: 20px;
+    }
+    .vt-left { display: flex; align-items: center; gap: 16px; }
+    .vt-badge {
+      width: 64px; height: 64px; border-radius: 50%; border: 3px solid var(--ok);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-family: 'JetBrains Mono', monospace; font-weight: 700; color: var(--ok);
+    }
+    .vt-badge small { font-size: 0.62rem; color: #a7f3d0; }
+    .hash-box {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+      padding: 14px 16px; border-radius: 10px; background: #06080e; border: 1px solid var(--line);
+      font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; color: var(--cyan2);
+      word-break: break-all; margin: 14px 0 20px;
+    }
+    .copy-btn {
+      margin-left: auto; padding: 7px 13px; border-radius: 7px;
+      background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.38);
+      color: var(--txt); font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; cursor: pointer;
+    }
+    .note {
+      padding: 16px 20px; border-radius: 12px; background: rgba(251, 191, 36, 0.08);
+      border: 1px solid rgba(251, 191, 36, 0.28); color: #fef3c7; font-size: 0.9rem;
+    }
+
+    /* STEPS & KEYS */
+    .steps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin-bottom: 28px; }
+    .step { padding: 22px; border-radius: 14px; background: rgba(7, 10, 18, 0.65); border: 1px solid var(--line); }
+    .step b { display: inline-block; font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; color: var(--cyan); margin-bottom: 8px; }
+    .step h4 { font-family: 'Chakra Petch', sans-serif; font-size: 1.05rem; margin-bottom: 6px; }
+    .step p { color: var(--mut); font-size: 0.88rem; }
+
+    .kbd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    .kbd-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 14px; border-radius: 10px; background: rgba(7, 10, 18, 0.65); border: 1px solid var(--line);
+      font-size: 0.88rem;
+    }
+    kbd {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; font-weight: 700;
+      padding: 4px 9px; border-radius: 6px; background: #141c2e; border: 1px solid rgba(56, 189, 248, 0.35); color: var(--cyan2);
+    }
+
+    /* LIGHTBOX */
+    .lightbox {
+      position: fixed; inset: 0; z-index: 999; display: none; align-items: center; justify-content: center;
+      background: rgba(4, 6, 12, 0.92); backdrop-filter: blur(10px); padding: 24px; cursor: zoom-out;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img { max-width: min(1100px, 94vw); max-height: 86vh; border-radius: 12px; border: 1px solid var(--line-hi); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.8); }
+
+    footer {
+      border-top: 1px solid var(--line); padding: 36px clamp(20px, 5vw, 64px);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
+      color: var(--mut); font-size: 0.86rem; background: #05070c;
+    }
+    footer a { color: var(--cyan2); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    @media (max-width: 900px) {
+      .hero-inner { grid-template-columns: 1fr; gap: 32px; }
+      .shot.wide, .shot.side, .shot.third { grid-column: span 12; }
+      .nav-links { display: none; }
+      .nav-burger { display: flex; }
+    }
+  </style>
+</head>
+<body>
+
+  <nav>
+    <a class="brand" href="index.html">
+      <img src="assets/calfight_icon_512.png" alt="CalFight">
+      CAL<span>FIGHT</span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="#galeria">Capturas</a></li>
+      <li><a href="#caracteristicas">Características</a></li>
+      <li><a href="#descarga" data-open-tab="mirrors">Descargar PC</a></li>
+      <li><a href="#descarga" data-open-tab="seguridad">Seguridad</a></li>
+      <li><a class="nav-cta" href="index.html">Jugar en Web ↗</a></li>
+    </ul>
+    <button class="nav-burger" id="navBurger" aria-label="Menú">
+      <span></span><span></span><span></span>
+    </button>
+  </nav>
+
+  <div class="drawer" id="navDrawer">
+    <a href="#galeria">Capturas</a>
+    <a href="#caracteristicas">Características</a>
+    <a href="#descarga" data-open-tab="mirrors">Descargar PC</a>
+    <a href="#descarga" data-open-tab="seguridad">Seguridad</a>
+    <a href="index.html" style="color:var(--cyan2)">Jugar en Web ↗</a>
+  </div>
+
+  <!-- HERO CINEMÁTICO -->
+  <header class="hero">
+    <div class="hero-bg"></div>
+    <div class="hero-inner">
+      <div>
+        <div class="eyebrow"><span class="dot"></span> EDICIÓN PC · WINDOWS 10 / 11 (64-BIT) · v1.17.1</div>
+        <h1>Peleas Anime 3D.<br><span class="grad">Ahora nativo en PC.</span></h1>
+        <p class="hero-sub">Descarga <strong>CalFight Edición PC</strong> y disfruta el combate estilo Battlegrounds con GPU dedicada, pantalla completa real (<strong>F11</strong>), carga instantánea y estado automático en <strong>Discord</strong>.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#descarga">⬇ Descargar Gratis (PC)</a>
+          <a class="btn btn-itch" id="itch-hero" href="https://calfightoficia.itch.io/calfight" target="_blank" rel="noopener noreferrer">🎮 Ver en itch.io</a>
+          <a class="btn btn-ghost" href="index.html">Jugar en Navegador</a>
+        </div>
+        <div class="hero-stats">
+          <span><b>Gratis</b> · Sin anuncios en PC</span>
+          <span><b>Crossplay</b> con versión Web</span>
+          <span><b>68/69</b> limpio en VirusTotal</span>
+        </div>
+      </div>
+
+      <div class="hero-card">
+        <img src="assets/banner_calfight_discord.png" alt="CalFight Banner Oficial">
+        <div class="hero-card-bar">
+          <span>CalFight_Rust.exe · 1.01 MB</span>
+          <span class="ok">● OFICIAL VERIFICADO</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- GALERÍA DE CAPTURAS REALES DEL JUEGO -->
+  <section class="block" id="galeria">
+    <div class="sec-head">
+      <div class="sec-tag">Capturas in-game</div>
+      <h2>Combate rápido, destrucción y escenarios 3D</h2>
+      <p>Pelea solo contra bots o con tus amigos en salas online, con efectos anime, escenarios destructibles y clima dinámico. Haz clic en cualquier imagen para verla en grande.</p>
+    </div>
+
+    <div class="gallery">
+      <figure class="shot wide">
+        <img src="itch_promo/berpol_ult_2.png" alt="Habilidades definitivas y efectos anime">
+        <figcaption>Despertar & Habilidades Definitivas<small>Cinemáticas, impactos anime y cambio completo de moveset</small></figcaption>
+      </figure>
+      <figure class="shot side">
+        <img src="itch_promo/mapa_B_0.png" alt="Mapas variados en 3D">
+        <figcaption>Escenarios Destructibles<small>Ciudad Aurora, Valle y arenas con clima y ciclo día/noche</small></figcaption>
+      </figure>
+      <figure class="shot third">
+        <img src="itch_promo/fb_2.png" alt="Combos y peleas 3D">
+        <figcaption>Combate estilo Battlegrounds<small>M1, Uppercut, Downslam, Wall Combo y Evasive</small></figcaption>
+      </figure>
+      <figure class="shot third">
+        <img src="itch_promo/soru_mace_4.png" alt="Armas y personajes únicos">
+        <figcaption>Roster con estilos propios<small>Cada peleador con armas, animaciones y combos únicos</small></figcaption>
+      </figure>
+      <figure class="shot third">
+        <img src="itch_promo/mapa_J_0.png" alt="Exploración y mapas grandes">
+        <figcaption>Gráficos Future + FXAA<small>Sombras nítidas, nubes y luces dinámicas en cada impacto</small></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- CARACTERÍSTICAS PC -->
+  <section class="block" id="caracteristicas">
+    <div class="sec-head">
+      <div class="sec-tag">Por qué usar la Edición PC</div>
+      <h2>Hecho para rendir mejor que una pestaña del navegador</h2>
+      <p>El mismo CalFight que conoces (con crossplay total con la web), pero empaquetado en un motor de escritorio en Rust sin las limitaciones de Chrome.</p>
+    </div>
+
+    <div class="feat-grid">
+      <article class="feat">
+        <div class="feat-ico">⚡</div>
+        <h3>GPU Dedicada y Más FPS</h3>
+        <p>Fuerza automáticamente tu tarjeta gráfica NVIDIA/AMD y usa prioridad alta de CPU con caché en RAM para evitar tirones.</p>
+      </article>
+      <article class="feat">
+        <div class="feat-ico">🎮</div>
+        <h3>Discord Rich Presence</h3>
+        <p>Muestra automáticamente en tu perfil de Discord qué personaje usas, si estás en Despertar, el mapa, tus K.O. y tu racha.</p>
+      </article>
+      <article class="feat">
+        <div class="feat-ico">🖥️</div>
+        <h3>Pantalla Completa Real</h3>
+        <p>Alterna pantalla completa sin bordes en cualquier instante con <strong>F11</strong> o <strong>Alt + Enter</strong>, sin barras ni zoom accidental.</p>
+      </article>
+      <article class="feat">
+        <div class="feat-ico">🌐</div>
+        <h3>Crossplay Total con Web</h3>
+        <p>Juega en las mismas salas públicas y privadas con amigos que estén en navegador, sin cuentas separadas.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- CENTRO DE DESCARGA CON PESTAÑAS -->
+  <section class="block" id="descarga">
+    <div class="sec-head">
+      <div class="sec-tag">Descarga oficial</div>
+      <h2>Elige tu plataforma y verifica el archivo</h2>
+      <p>Sube y descarga siempre desde los espejos oficiales. Todos los detalles de instalación, controles y seguridad están aquí abajo.</p>
+    </div>
+
+    <div class="hub">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="mirrors" role="tab">Descargar PC</button>
+        <button type="button" class="tab-btn" data-tab="comparativa" role="tab">Web vs. PC</button>
+        <button type="button" class="tab-btn" data-tab="seguridad" role="tab">Seguridad & VirusTotal</button>
+        <button type="button" class="tab-btn" data-tab="guia" role="tab">Instalación & Controles</button>
+      </div>
+
+      <!-- TAB 1: MIRRORS -->
+      <div class="panel active" id="panel-mirrors">
+        <div class="dl-cards">
+          <div class="dl-card featured">
+            <div>
+              <h3>GitHub Releases <span class="chip">Oficial</span></h3>
+              <p>Descarga directa y sin publicidad de <code>CalFight-PC.zip</code> desde el repositorio oficial de CalFight. Siempre apunta a la última versión publicada.</p>
+            </div>
+            <a class="btn btn-primary" href="https://github.com/enam49378-debug/Calgame/releases/latest" target="_blank" rel="noopener noreferrer">⬇ Descargar desde GitHub</a>
+          </div>
+
+          <div class="dl-card">
+            <div>
+              <h3>itch.io <span class="chip rose">Espejo oficial</span></h3>
+              <p>Descárgalo desde la página de itch.io o desde la app oficial de escritorio de itch.io para recibir actualizaciones de forma cómoda.</p>
+            </div>
+            <a class="btn btn-itch" id="itch-link" href="https://calfightoficia.itch.io/calfight" target="_blank" rel="noopener noreferrer">🎮 Descargar en itch.io</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: COMPARATIVA -->
+      <div class="panel" id="panel-comparativa">
+        <table class="cmp">
+          <thead>
+            <tr><th>Característica</th><th>Versión Web</th><th>Edición PC (.exe)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Crossplay y salas multijugador</td><td>Sí</td><td class="hi">Sí (mismas salas)</td></tr>
+            <tr><td>GPU dedicada (NVIDIA / AMD)</td><td>Depende del navegador</td><td class="hi">Automática</td></tr>
+            <tr><td>Pantalla completa sin bordes</td><td>Con aviso del navegador</td><td class="hi">F11 / Alt + Enter nativa</td></tr>
+            <tr><td>Discord Rich Presence</td><td>No disponible</td><td class="hi">Automático en vivo</td></tr>
+            <tr><td>Carga de modelos y sonidos</td><td>Por internet</td><td class="hi">Instantánea desde disco + RAM</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- TAB 3: SEGURIDAD -->
+      <div class="panel" id="panel-seguridad">
+        <div class="vt-card">
+          <div class="vt-left">
+            <div class="vt-badge">68/69<small>LIMPIO</small></div>
+            <div>
+              <strong>Verificado en VirusTotal</strong>
+              <p style="color:#cbd5e1;font-size:.88rem;margin-top:2px">Microsoft Defender, Avast, BitDefender, ESET, Kaspersky y Google: <b>0 amenazas</b>.</p>
+            </div>
+          </div>
+          <a class="btn btn-ghost" href="https://www.virustotal.com/gui/file/d47003c3f623e171623019eef7fd43762190fa19df111efb59cd679757b28483" target="_blank" rel="noopener noreferrer">Ver análisis completo ↗</a>
+        </div>
+
+        <p style="font-size:.9rem;color:#cbd5e1">Huella <strong>SHA-256</strong> oficial de <code>CalFight_Rust.exe</code>:</p>
+        <div class="hash-box">
+          <span id="sha-val">d47003c3f623e171623019eef7fd43762190fa19df111efb59cd679757b28483</span>
+          <button type="button" class="copy-btn" id="copy-sha">Copiar SHA-256</button>
+        </div>
+
+        <div class="note">
+          <strong>Nota sobre Windows SmartScreen y 1/69 en VirusTotal:</strong> Al ser un juego indie compilado en Rust sin certificado comercial de pago de Microsoft, Windows puede mostrar la primera vez <em>"Windows protegió su PC"</em> (clic en <strong>Más información → Ejecutar de todas formas</strong>) y un motor heurístico (CrowdStrike ML) marca ejecutables nuevos sin firma. Descarga siempre únicamente desde GitHub Releases o itch.io.
+        </div>
+      </div>
+
+      <!-- TAB 4: INSTALACIÓN & CONTROLES -->
+      <div class="panel" id="panel-guia">
+        <div class="steps-grid">
+          <div class="step"><b>PASO 01</b><h4>Descarga el ZIP</h4><p>Baja <code>CalFight-PC.zip</code> desde GitHub Releases o itch.io.</p></div>
+          <div class="step"><b>PASO 02</b><h4>Extrae la carpeta</h4><p>Clic derecho → <em>Extraer todo</em> en tu PC (no lo abras dentro del ZIP).</p></div>
+          <div class="step"><b>PASO 03</b><h4>Abre CalFight_Rust.exe</h4><p>Conecta Discord automáticamente y usa tu GPU dedicada.</p></div>
+          <div class="step"><b>PASO 04</b><h4>Pantalla completa</h4><p>Presiona <strong>F11</strong> o <strong>Alt + Enter</strong> cuando quieras.</p></div>
+        </div>
+
+        <div class="kbd-grid">
+          <div class="kbd-row"><span>Golpe / Combo M1</span><kbd>Click Izq</kbd></div>
+          <div class="kbd-row"><span>Bloqueo (180°)</span><kbd>F</kbd></div>
+          <div class="kbd-row"><span>Dash / Evasive / Wall</span><kbd>Q</kbd></div>
+          <div class="kbd-row"><span>Habilidades</span><kbd>1 2 3 4</kbd></div>
+          <div class="kbd-row"><span>Despertar / Ulti</span><kbd>G</kbd></div>
+          <div class="kbd-row"><span>Shift Lock</span><kbd>Shift / Alt</kbd></div>
+          <div class="kbd-row"><span>Pantalla completa (PC)</span><kbd>F11</kbd></div>
+          <div class="kbd-row"><span>Emotes</span><kbd>B</kbd></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LIGHTBOX -->
+  <div class="lightbox" id="lightbox"><img id="lb-img" alt="Vista previa"></div>
+
+  <footer>
+    <span><strong>CalFight</strong> · Desarrollado por <a href="https://github.com/enam49378-debug" target="_blank" rel="noopener">JesulutoXD</a></span>
+    <span><a href="index.html">Jugar en Web</a> · <a href="https://github.com/enam49378-debug/Calgame/releases/latest" target="_blank" rel="noopener">GitHub Releases</a></span>
+  </footer>
+
+  <script>
+    (function () {
+      const btns = document.querySelectorAll('.tab-btn');
+      const panels = document.querySelectorAll('.panel');
+      function openTab(id) {
+        btns.forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+        panels.forEach(p => p.classList.toggle('active', p.id === 'panel-' + id));
+      }
+      btns.forEach(b => b.addEventListener('click', () => openTab(b.dataset.tab)));
+      document.querySelectorAll('[data-open-tab]').forEach(a => {
+        a.addEventListener('click', () => {
+          openTab(a.dataset.openTab);
+          drawer.classList.remove('open');
+        });
+      });
+
+      const burger = document.getElementById('navBurger');
+      const drawer = document.getElementById('navDrawer');
+      if (burger && drawer) {
+        burger.addEventListener('click', () => drawer.classList.toggle('open'));
+        drawer.querySelectorAll('a').forEach(a => a.addEventListener('click', () => drawer.classList.remove('open')));
+      }
+
+      const lb = document.getElementById('lightbox'), lbImg = document.getElementById('lb-img');
+      document.querySelectorAll('.shot img').forEach(img => {
+        img.addEventListener('click', () => { lbImg.src = img.src; lb.classList.add('open'); });
+      });
+      if (lb) lb.addEventListener('click', () => lb.classList.remove('open'));
+
+      const copyBtn = document.getElementById('copy-sha'), sha = document.getElementById('sha-val');
+      if (copyBtn && sha) {
+        copyBtn.addEventListener('click', () => {
+          navigator.clipboard && navigator.clipboard.writeText(sha.textContent.trim());
+          copyBtn.textContent = '¡Copiado!';
+          setTimeout(() => { copyBtn.textContent = 'Copiar SHA-256'; }, 1800);
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

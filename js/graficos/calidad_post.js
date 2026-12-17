@@ -160,11 +160,31 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
           vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
           fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uTexel; uniform float uSharp, uZzz, uBeta, uImpact, uNight, uSunset, uVivo; uniform vec3 uImpactCol; varying vec2 vUv;
             void main(){
-              vec3 c = texture2D(tDiffuse, vUv).rgb;
+              // FXAA rápido integrado: suaviza bordes serrados del EffectComposer sin tocar DepthTexture ni perder FPS
+              vec3 cM = texture2D(tDiffuse, vUv).rgb;
+              vec3 cNW = texture2D(tDiffuse, vUv + vec2(-uTexel.x, -uTexel.y)).rgb;
+              vec3 cNE = texture2D(tDiffuse, vUv + vec2( uTexel.x, -uTexel.y)).rgb;
+              vec3 cSW = texture2D(tDiffuse, vUv + vec2(-uTexel.x,  uTexel.y)).rgb;
+              vec3 cSE = texture2D(tDiffuse, vUv + vec2( uTexel.x,  uTexel.y)).rgb;
+              vec3 lumW = vec3(.299, .587, .114);
+              float lM = dot(cM, lumW), lNW = dot(cNW, lumW), lNE = dot(cNE, lumW), lSW = dot(cSW, lumW), lSE = dot(cSE, lumW);
+              float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE)));
+              float lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+              vec3 c = cM;
+              if (lMax - lMin > max(.045, lMax * .11)) {
+                vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE));
+                float dirR = max((lNW + lNE + lSW + lSE) * .03125, .0078125);
+                float rcp = 1. / (min(abs(dir.x), abs(dir.y)) + dirR);
+                dir = clamp(dir * rcp, vec2(-4.), vec2(4.)) * uTexel;
+                vec3 rA = .5 * (texture2D(tDiffuse, vUv + dir * (1./3. - .5)).rgb + texture2D(tDiffuse, vUv + dir * (2./3. - .5)).rgb);
+                vec3 rB = rA * .5 + .25 * (texture2D(tDiffuse, vUv + dir * -.5).rgb + texture2D(tDiffuse, vUv + dir * .5).rgb);
+                float lB = dot(rB, lumW);
+                c = (lB < lMin || lB > lMax) ? rA : rB;
+              }
               if (uSharp > .005) {
                 vec3 nb = texture2D(tDiffuse, vUv + vec2(uTexel.x, 0.)).rgb + texture2D(tDiffuse, vUv - vec2(uTexel.x, 0.)).rgb + texture2D(tDiffuse, vUv + vec2(0., uTexel.y)).rgb + texture2D(tDiffuse, vUv - vec2(0., uTexel.y)).rgb;
-                vec3 sharpD = (c - nb * .25) * uSharp;
-                if (uBeta > .5) sharpD = clamp(sharpD, vec3(-.14), vec3(.14));
+                vec3 sharpD = (c - nb * .25) * (uSharp * .65);
+                if (uBeta > .5) sharpD = clamp(sharpD, vec3(-.09), vec3(.09));
                 c = clamp(c + sharpD, 0., 1.);
               }
               float l = dot(c, vec3(.299, .587, .114));
@@ -220,21 +240,20 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
                 float g = dot(c, vec3(.299, .587, .114));
                 c = mix(vec3(g), c, 1.12);
               }
-              // capa "anime vivo" (estilo Zenless): colores con más vida, sombras frías, luces cálidas y cielo más celeste
+              // capa de color limpio estilo Roblox Future / TSB: luz diurna viva, contraste nítido y sin apagar bordes
               if (uVivo > .005 && uImpact < .3) {
                 vec3 v = c;
                 float lv = dot(v, vec3(.2126, .7152, .0722));
                 float mx = max(v.r, max(v.g, v.b)), mn = min(v.r, min(v.g, v.b)), s = mx - mn;
-                v = mix(vec3(lv), v, 1.18 + .30 * (1. - smoothstep(.05, .6, s)));            // vibrancia: lo apagado gana más color
-                float dia = 1. - uNight * .8, azul = smoothstep(.06, .22, c.b - max(c.r, c.g));   // azul = lo que ya era celeste (cielo, vidrios), no los grises
-                v = mix(v * mix(vec3(1.), vec3(.95, .98, 1.06), dia), v * mix(vec3(1.), vec3(1.07, 1.03, .95), dia), smoothstep(.10, .70, lv));   // sombras apenas frías, luces doradas
-                v = mix(v, v * vec3(.86, 1.03, 1.12), azul * .55);                             // cielo y vidrios más celestes
-                v = mix(v, v * v * (3. - 2. * v), .16);                                        // contraste anime
-                v = v * 1.05 + vec3(.010, .014, .032) * (1. - smoothstep(0., .28, lv));        // un poco más de luz y negros índigo (no grises)
-                c = mix(c, clamp(v, 0., 1.), uVivo);
+                v = mix(vec3(lv), v, 1.08 + .16 * (1. - smoothstep(.05, .6, s)));
+                float dia = 1. - uNight * .8;
+                v = mix(v * mix(vec3(1.), vec3(.96, .98, 1.03), dia), v * mix(vec3(1.), vec3(1.05, 1.03, .98), dia), smoothstep(.14, .75, lv));
+                v = mix(v, v * v * (3. - 2. * v), .14);                                        // contraste limpio
+                v = v * 1.08;                                                                  // evita sensación apagada
+                c = mix(c, clamp(v, 0., 1.), uVivo * .85);
               }
               vec2 d = (vUv - .5) * vec2(1.12, 1.);
-              c *= 1. - smoothstep(.46, .99, length(d)) * (uZzz > .5 ? .14 + uNight * .06 : .12);
+              c *= 1. - smoothstep(.58, 1.05, length(d)) * (uZzz > .5 ? .05 + uNight * .05 : .05);
               gl_FragColor = vec4(clamp(c, 0., 1.), 1.);
             }`,
         });
@@ -318,13 +337,13 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
   }
 
   const SHADOW_PROFILES_BETA = {
-    pcdx:  { type: THREE.PCFSoftShadowMap, size: 2048, span: 56, near: 2, far: 205, bias: -0.00024, normalBias: 0.015 },
-    ultra: { type: THREE.PCFSoftShadowMap, size: 1536, span: 48, near: 2, far: 185, bias: -0.00028, normalBias: 0.016 },
+    pcdx:  { type: THREE.PCFShadowMap,     size: 1536, span: 52, near: 2, far: 205, bias: -0.00026, normalBias: 0.016 },
+    ultra: { type: THREE.PCFShadowMap,     size: 1536, span: 48, near: 2, far: 185, bias: -0.00028, normalBias: 0.016 },
     soft:  { type: THREE.PCFShadowMap,     size: 1024, span: 38, near: 2, far: 165, bias: -0.00032, normalBias: 0.018 },
     hard:  { type: THREE.PCFShadowMap,     size: 1024, span: 42, near: 2, far: 165, bias: -0.00045, normalBias: 0.025 },
   };
   const SHADOW_PROFILES_PUBLIC = {
-    pcdx:  { type: THREE.PCFSoftShadowMap, size: 2048, span: 84, near: 0.5, far: 270, bias: -0.0004, normalBias: 0.022 },
+    pcdx:  { type: THREE.PCFShadowMap,     size: 1536, span: 82, near: 0.5, far: 265, bias: -0.0004, normalBias: 0.022 },
     soft:  { type: THREE.PCFShadowMap,     size: 1024, span: 78, near: 0.5, far: 260, bias: -0.0005, normalBias: 0.025 },
     hard:  { type: THREE.PCFShadowMap,     size: 1024, span: 78, near: 0.5, far: 260, bias: -0.0005, normalBias: 0.025 },
   };
@@ -332,9 +351,14 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
   function applyDynamicScale() {
     const touch = dep.getTOUCH && dep.getTOUCH().enabled;
     const prMax = PERF ? PERF.STATE.prMax : (GFX.level >= 1 ? 1.25 : 1.5);
-    const basePr = Math.min(devicePixelRatio || 1, (WEAK_PC || LOW_PC) && !GFX.ultra ? 1.0 : touch ? Math.min(prMax, GFX.ultra ? 1.5 : 1.0) : prMax);
+    const prCap = (WEAK_PC || LOW_PC) && !GFX.ultra ? 1.0 : touch ? Math.min(prMax, GFX.ultra ? 1.5 : 1.0) : prMax;
+    const dpr = devicePixelRatio || 1;
+    // Resolución física consistente incluso si el navegador tiene zoom (+ o -): limita el ancho físico en vez de cortar el DPR
+    const isPcDx = GFX_CFG.preset === 'pcdx';
+    const maxPhysW = (isPcDx ? 2048 : GFX.ultra ? 2048 : GFX.level === 0 ? 1920 : GFX.level === 1 ? 1500 : 1280);
     const drsFactor = (GFX.drs && GFX_CFG.drs !== false) ? GFX.dynScale : 1.0;
-    const pr = Math.max(0.5, Math.min(2.0, basePr * (Number(GFX_CFG.scale) || 1.0) * drsFactor));
+    const targetPr = dpr * (Number(GFX_CFG.scale) || 1.0) * drsFactor;
+    const pr = Math.max(0.25, Math.min(targetPr, maxPhysW / Math.max(1, innerWidth)));
     renderer.setPixelRatio(pr);
     renderer.setSize(innerWidth, innerHeight);
     if (composer) {
@@ -423,8 +447,8 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
     // Escalado realista por gama de GPU: ACES Filmic en PC DirectX y anisotropía progresiva (16x / 8x / 4x / 1x)
     const isPcDx = GFX_CFG.preset === 'pcdx';
     if (THREE.ACESFilmicToneMapping != null) {
-      renderer.toneMapping = isPcDx ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
-      renderer.toneMappingExposure = isPcDx ? 1.2 : 1.1;
+      renderer.toneMapping = (isPcDx || GFX.level <= 1) ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+      renderer.toneMappingExposure = isPcDx ? 1.24 : 1.18;
     }
     if (renderer.capabilities && renderer.capabilities.getMaxAnisotropy) {
       const cap = renderer.capabilities.getMaxAnisotropy() || 4;
@@ -505,6 +529,9 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
       gfxApply(false);
     } else if (savedV3 && savedV3.auto === false && typeof savedV3.level === 'number') {
       gfxApplyPreset(savedV3.level, false, false);
+    } else if (typeof window !== 'undefined' && window.__CF_PC_APP && !GFX.soft && !WEAK_PC && !GFX.integrated) {
+      // En CalFight_Rust.exe con GPU dedicada arranca en PC DirectX optimizado; en integradas usa Auto
+      gfxApplyPreset('pcdx', false, false);
     } else {
       gfxApplyPreset(gfxAutoLevel(), true, false);
     }

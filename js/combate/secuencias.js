@@ -316,10 +316,10 @@ function dashFrontHit(f, dt) {
     if (f.m1cd > 0.14) f.m1cd = 0.14;
 
     const hitOpt = shove
-      ? { dmg: 5, ragdoll: .9, kb: 13, up: 3, dir: F, color: f.ch.color, hitstop: .08, shake: .32 }
+      ? { dmg: 5, ragdoll: .9, kb: 12.5, up: 3, dir: F, color: f.ch.color, hitstop: .065, shake: .28 }
       : isClose
-        ? { dmg: 4.5, stun: .58, kb: 9.5, up: 0, dir: F, color: f.ch.color, hitstop: .065, shake: .28 }
-        : { dmg: 4.0, stun: .58, kb: 2.2, up: 0, dir: F, color: f.ch.color, hitstop: .055, shake: .22 };
+        ? { dmg: 4.5, stun: .58, kb: 7.5, up: 0, dir: F, color: f.ch.color, hitstop: .04, shake: .22 }
+        : { dmg: 4.0, stun: .58, kb: 2.0, up: 0, dir: F, color: f.ch.color, hitstop: .035, shake: .18 };
 
     const r = applyHit(f, g, hitOpt);
     if (r === true) {
@@ -377,7 +377,7 @@ function dashEnd(f) {
 
 function dashKindOf(f, dx, dz) {
   if (!dx && !dz) return 'front';
-  let ref = f.yaw; if (f.isPlayer) ref = cam.yaw; else if (f.ai && f.ai.target && f.ai.target.alive) ref = yawTo(f, f.ai.target);
+  let ref = f.yaw; if (f.isPlayer && G.shiftLock) ref = cam.yaw; else if (f.ai && f.ai.target && f.ai.target.alive) ref = yawTo(f, f.ai.target);
   f._dashRef = ref;
   const rel = Math.abs(wrapA(Math.atan2(dx, dz) - ref));
   return rel < .79 ? 'front' : rel > 2.36 ? 'back' : 'side';
@@ -453,16 +453,15 @@ function updateBgHud(f) {
     if (ct > 0.1) H.combat.textContent = 'EN COMBATE · ' + Math.ceil(ct) + 's';
   }
   if (H.guard) {
-    const ghp = clamp(f.guardHp == null ? 100 : f.guardHp, 0, 100);
     const cantB = (f.cantBlockT || 0) > 0.05 && !f.blocking;
-    const gCol = cantB ? '#e55865' : (ghp > 55 ? '#8ab4d8' : ghp > 25 ? '#d8b468' : '#e55865');
-    H.guard.querySelector('.bgf').style.width = ghp.toFixed(0) + '%';
+    const gCol = cantB ? '#e55865' : f.blocking ? '#7df9ff' : '#8ab4d8';
+    H.guard.querySelector('.bgf').style.width = cantB ? '0%' : '100%';
     H.guard.querySelector('.bgf').style.background = gCol;
     H.guard.querySelector('.bgk').style.color = cantB ? '#f497a0' : '#9fb0c8';
-    H.guard.querySelector('.bgt').textContent = cantB ? 'ABIERTO' : (Math.round(ghp) + '%');
+    H.guard.querySelector('.bgt').textContent = cantB ? 'ABIERTO' : f.blocking ? 'ACTIVO' : 'LISTO';
     H.guard.style.borderColor = f.blocking || cantB ? gCol : 'rgba(255,255,255,.14)';
     H.guard.style.boxShadow = f.blocking ? `0 0 8px ${gCol}66` : cantB ? '0 0 8px rgba(229,88,101,.45)' : '0 2px 8px rgba(0,0,0,.42)';
-    H.guard.style.opacity = (f.blocking || cantB || ghp < 99.5) ? '1' : '0.62';
+    H.guard.style.opacity = (f.blocking || cantB) ? '1' : '0.62';
   }
   setCard(H.front, f.dashCd, FRONT_DASH_CD, 'FRONT');
   setCard(H.side, f.sideDashCd, SIDE_DASH_CD, 'SIDE');
@@ -502,56 +501,56 @@ function applyCtl(f, c, dt) {
       const mLen = Math.hypot(c.mx, c.mz) || 1;
       const fwdDot = (c.mx * cf.x + c.mz * cf.z) / mLen;
       const rightMag = Math.sqrt(Math.max(0, 1 - fwdDot * fwdDot));
-      runMul = (rightMag < 0.85 && fwdDot >= 0.25) ? 1.20 : 0.80;
+      runMul = (rightMag < 0.85 && fwdDot >= 0.25) ? 1.14 : 0.78;
     } else {
-      runMul = 1.15;
+      runMul = 1.12;
     }
   }
   f.sprinting = runMul > 1.05;
-  let sp = 9.4 * runMul * f.ch.spd * (f.awak > 0 ? 1.15 : 1) * (f.fireT > 0 ? 1.2 : 1) * (f.pisco > 0 ? 1.3 : 1) * (f.turbo > 0 ? 1.35 : 1) * (f.buf > 0 ? .3 : 1) * (f.isPlayer ? G.rules.spd : 1);
-  if (f.blocking) sp *= .32; if (a) sp *= (a.speedMul != null ? a.speedMul : .4); if (f.swim) sp *= .55; else if (f.wade) sp *= .8; if (!can) sp = 0;
+  let sp = 8.2 * runMul * f.ch.spd * (f.awak > 0 ? 1.12 : 1) * (f.fireT > 0 ? 1.18 : 1) * (f.pisco > 0 ? 1.25 : 1) * (f.turbo > 0 ? 1.3 : 1) * (f.buf > 0 ? .3 : 1) * (f.isPlayer ? G.rules.spd : 1);
+  if (f.blocking) sp *= .32; if (a) sp *= (a.speedMul != null ? a.speedMul : .35); if (f.swim) sp *= .55; else if (f.wade) sp *= .8; if (!can) sp = 0;
   if (can && f.dashT <= 0 && !(a && a.noControl)) {
-    const k = Math.min(1, (f.onGround ? 19 : 5.5) * dt);
+    const k = Math.min(1, (f.onGround ? 14 : 5.2) * dt);
     f.vel.x += (c.mx * sp - f.vel.x) * k; f.vel.z += (c.mz * sp - f.vel.z) * k;
   }
 
-  // FRONT DASH CURVO EN TIEMPO REAL (arranque explosivo, curva fluida siguiendo la cámara)
+  // FRONT DASH CURVO EN TIEMPO REAL (con Shift Lock sigue la cámara; sin Shift Lock sigue el frente del personaje)
   if (can && f.dashT > 0 && f.dashKind === 'front') {
-    const targetYaw = f.isPlayer ? cam.yaw : (f.ai && f.ai.target && f.ai.target.alive ? yawTo(f, f.ai.target) : f.yaw);
-    f.yaw = angLerp(f.yaw, targetYaw, Math.min(1, 11.5 * dt));
+    const targetYaw = f.isPlayer ? (G.shiftLock ? cam.yaw : f.yaw) : (f.ai && f.ai.target && f.ai.target.alive ? yawTo(f, f.ai.target) : f.yaw);
+    f.yaw = angLerp(f.yaw, targetYaw, Math.min(1, 9.5 * dt));
     const F = fwd(f.yaw);
-    const prog = clamp(1 - f.dashT / (f.dashDur || 0.56), 0, 1);
-    const curSpd = 16.5 + 17.5 * Math.pow(1 - prog, 1.35);
+    const prog = clamp(1 - f.dashT / (f.dashDur || 0.50), 0, 1);
+    const curSpd = 12.5 + 12.5 * Math.pow(1 - prog, 1.35);
     f.vel.x = F.x * curSpd;
     f.vel.z = F.z * curSpd;
     f.dashTrailT = (f.dashTrailT || 0) - dt;
     if (f.dashTrailT <= 0) {
-      f.dashTrailT = 0.045;
+      f.dashTrailT = 0.05;
       rockTrail(f, 0.72);
       animeDashSmoke(f);
     }
   }
 
-  // SIDE DASH EN ARCO CORTO (Dash Around estilo TSB: rodea al enemigo para pegarle por detrás del bloqueo)
+  // SIDE DASH LIMPIO ESTILO TSB (impulso lateral seco y predecible sin órbita forzada; control total con Shift Lock)
   if (can && f.dashT > 0 && f.dashKind === 'side') {
-    const prog = clamp(1 - f.dashT / (f.dashDur || 0.22), 0, 1);
-    const spd = 26 * (1 - 0.26 * prog);
+    const prog = clamp(1 - f.dashT / (f.dashDur || 0.24), 0, 1);
+    const spd = 20.5 * (1 - 0.30 * prog);
+    const curLen = Math.hypot(f.vel.x, f.vel.z) || 1;
+    let dx = f.vel.x / curLen, dz = f.vel.z / curLen;
     const st = f.sideTarget;
-    if (st && st.alive && !st.otherMap) {
-      const rx = f.pos.x - st.pos.x, rz = f.pos.z - st.pos.z, dist = Math.hypot(rx, rz);
-      if (dist > 0.5 && dist < 7.2) {
-        const inX = -rx / dist, inZ = -rz / dist;
-        const sg = f.sideOrbitSign || 1;
-        const tanX = (-rz / dist) * sg, tanZ = (rx / dist) * sg;
-        const pull = clamp((dist - 2.35) * 0.45, -0.35, 0.55);
-        const mx = tanX + inX * pull, mz = tanZ + inZ * pull, ml = Math.hypot(mx, mz) || 1;
-        f.vel.x = (mx / ml) * spd;
-        f.vel.z = (mz / ml) * spd;
-        if (!f.isPlayer || !G.shiftLock) f.yaw = angLerp(f.yaw, Math.atan2(inX, inZ), Math.min(1, 24 * dt));
+    if (st && st.alive && !st.otherMap && (!f.isPlayer || !G.shiftLock)) {
+      const rx = st.pos.x - f.pos.x, rz = st.pos.z - f.pos.z, dist = Math.hypot(rx, rz);
+      if (dist > 1.2 && dist < 6.0) {
+        // Curva muy sutil hacia el objetivo si no usas Shift Lock, sin girar la cámara ni forzar órbita
+        dx += (rx / dist) * 0.16; dz += (rz / dist) * 0.16;
+        const ml = Math.hypot(dx, dz) || 1; dx /= ml; dz /= ml;
+        f.yaw = angLerp(f.yaw, Math.atan2(rx, rz), Math.min(1, 14 * dt));
       }
     }
+    f.vel.x = dx * spd;
+    f.vel.z = dz * spd;
     f.dashTrailT = (f.dashTrailT || 0) - dt;
-    if (f.dashTrailT <= 0) { f.dashTrailT = 0.055; animeDashSmoke(f); }
+    if (f.dashTrailT <= 0) { f.dashTrailT = 0.06; animeDashSmoke(f); }
   }
 
   // Shift Lock / Lock-On (como en Roblox): el personaje gira seco hacia la cámara o el objetivo fijado.
@@ -587,7 +586,7 @@ function applyCtl(f, c, dt) {
   if (c.dash && (!a || dashFromM1) && f.dashT <= 0 && (f.onGround || f.airDash || dashFromM1)) {
     let dx = c.mx, dz = c.mz;
     const rawKind = dashKindOf(f, dx, dz);
-    if (!dx && !dz) { const F = fwd(f.isPlayer ? cam.yaw : f.yaw); dx = F.x; dz = F.z; }
+    if (!dx && !dz) { const F = fwd(f.isPlayer && G.shiftLock ? cam.yaw : f.yaw); dx = F.x; dz = F.z; }
 
     // Si es Front Dash y hay enemigo + pared cerca -> ¡WALL COMBO! (incluso justo después de conectar M1 #4)
     if (rawKind === 'front' && (!a || dashFromM1)) {
@@ -600,10 +599,11 @@ function applyCtl(f, c, dt) {
     if (ready) {
       if (dashFromM1 && f.action) endAction(f);
       animeDashSmoke(f);
-      const speed = rawKind === 'front' ? 34 : rawKind === 'side' ? 26 : 26;
-      const dur = rawKind === 'front' ? 0.56 : rawKind === 'side' ? 0.22 : 0.28;
+      const speed = rawKind === 'front' ? 25 : rawKind === 'side' ? 20.5 : 21;
+      const dur = rawKind === 'front' ? 0.50 : rawKind === 'side' ? 0.24 : 0.30;
       f.vel.x = dx * speed; f.vel.z = dz * speed;
-      if (!f.onGround) { f.airDash = false; }
+      if (rawKind === 'back' && f.onGround) { f.vel.y = 3.2; f.onGround = false; }   // pequeño brinco hacia atrás estilo TSB
+      if (!f.onGround && rawKind !== 'back') { f.airDash = false; }
 
       if (isSide) {
         const st = findSideTarget(f);
@@ -645,7 +645,7 @@ function applyCtl(f, c, dt) {
         if (rawKind === 'front') ringAt(new V3(f.pos.x, f.pos.y + 1.0, f.pos.z), '#eef5ff', 2.0, 0.22);
       }
       rockTrail(f, 0.8);
-      if (f.isPlayer) G.fovKick = Math.max(G.fovKick, rawKind === 'front' ? 9.2 : rawKind === 'side' ? 6.2 : 6.8);
+      if (f.isPlayer) G.fovKick = Math.max(G.fovKick, rawKind === 'front' ? 3.8 : rawKind === 'side' ? 2.6 : 2.8);
     }
   }
 

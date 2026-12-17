@@ -1,0 +1,13 @@
+[package]
+name = "calfight_desktop"
+version = "1.0.0"
+edition = "2021"
+
+[dependencies]
+tao = "0.30"
+wry = "0.46"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true

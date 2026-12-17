@@ -240,6 +240,46 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
   <button type="button" id="title-fullscreen" class="mobile-fullscreen">⛶ Pantalla completa</button>
   <button type="button" id="tplay">▶ JUGAR</button>
   <button type="button" id="tscene">CAMBIAR ESCENA ⟳</button><button type="button" id="tset">⚙ AJUSTES</button><button type="button" id="tamigos">♧ AMIGOS</button><button type="button" id="acctbtn" aria-label="Tu cuenta"><span class="ab-bg"></span><img class="ab-av" alt="" src="assets/calfight_icon.png"><span class="ab-t"><b>INICIAR SESIÓN</b><small>CREÁ TU CUENTA</small></span></button><div id="tspeed"></div>
+  <button type="button" id="tpc-banner" style="display:none;position:fixed;right:20px;bottom:20px;z-index:25;padding:10px 16px;background:linear-gradient(135deg,rgba(15,24,42,.92),rgba(24,42,74,.92));border:1.5px solid rgba(95,240,255,.55);border-radius:8px;color:#eef6ff;font-family:'Chakra Petch',system-ui,sans-serif;text-align:left;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.45);backdrop-filter:blur(6px)">
+    <div style="font-size:10px;font-weight:800;letter-spacing:.14em;color:#5ff0ff">★ NUEVA EDICIÓN PC (WINDOWS)</div>
+    <div style="font-size:13px;font-weight:800;margin-top:2px">Descargar CalFight para PC</div>
+    <div style="font-size:10.5px;color:#b8c8df;margin-top:2px">Más FPS · Pantalla completa · Estado en Discord</div>
+  </button>
+  <div id="tpc-modal" class="hidden" role="dialog" aria-modal="true" style="position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;background:rgba(6,9,18,.78);backdrop-filter:blur(5px);font-family:'Chakra Petch',system-ui,sans-serif">
+    <div style="width:min(460px,92vw);background:#101624;border:1.5px solid rgba(95,240,255,.4);border-radius:10px;padding:22px 24px;color:#eef4ff;box-shadow:0 20px 60px rgba(0,0,0,.6);position:relative">
+      <button type="button" id="tpc-x" aria-label="Cerrar" style="position:absolute;top:12px;right:12px;background:transparent;border:none;color:#9fb2cc;font-size:18px;cursor:pointer">✕</button>
+      <div style="font-size:11px;font-weight:800;letter-spacing:.16em;color:#5ff0ff">★ YA DISPONIBLE</div>
+      <h2 style="margin:4px 0 10px;font-size:22px;letter-spacing:.04em">CALFIGHT · EDICIÓN PC</h2>
+      <p style="margin:0 0 12px;font-size:13px;line-height:1.45;color:#c7d5e8">Juega CalFight como aplicación nativa en Windows sin límites del navegador:</p>
+      <ul style="margin:0 0 14px;padding-left:18px;font-size:12.5px;line-height:1.6;color:#dce6f5">
+        <li><b>Más FPS y menos input lag:</b> usa tu GPU dedicada automáticamente.</li>
+        <li><b>Pantalla completa real:</b> alterna en cualquier momento con <b>F11</b> o <b>Alt + Enter</b>.</li>
+        <li><b>Discord Rich Presence:</b> muestra automáticamente en tu perfil qué personaje y racha llevas.</li>
+        <li><b>Carga instantánea:</b> todo corre local desde tu PC.</li>
+      </ul>
+      <div style="font-size:11.5px;line-height:1.45;color:#a9bbd4;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:6px;padding:9px 11px;margin-bottom:16px">
+        <b style="color:#ffd54f">Nota sobre Windows SmartScreen:</b> como es un juego indie nuevo sin firma paga de Microsoft, la primera vez Windows puede mostrar <i>"Windows protegió su PC"</i>. Solo haz clic en <b>Más información → Ejecutar de todas formas</b>. Descárgalo únicamente desde el enlace oficial de abajo.
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;align-items:center">
+        <button type="button" id="tpc-close" style="padding:9px 14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:6px;color:#d6e2f2;font-weight:700;cursor:pointer">Seguir en Web</button>
+        <a id="tpc-dl" href="descargar.html" target="_blank" rel="noopener noreferrer" style="padding:10px 18px;background:linear-gradient(135deg,#2bb8ff,#5ff0ff);border-radius:6px;color:#061220;font-weight:800;text-decoration:none;letter-spacing:.05em">⬇ IR A DESCARGAS PC</a>
+      </div>
+    </div>
+  </div>
+  <script>(function(){
+    var isPcApp = !!window.__CF_PC_APP;
+    var isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    var btn = document.getElementById('tpc-banner'), mod = document.getElementById('tpc-modal');
+    if (!btn || !mod || isPcApp || isMobile) return;
+    btn.style.display = 'block';
+    var open = function(){ mod.style.display = 'flex'; mod.classList.remove('hidden'); };
+    var close = function(){ mod.style.display = 'none'; mod.classList.add('hidden'); };
+    btn.addEventListener('click', open);
+    var x = document.getElementById('tpc-x'), cl = document.getElementById('tpc-close');
+    if (x) x.addEventListener('click', close);
+    if (cl) cl.addEventListener('click', close);
+    mod.addEventListener('click', function(e){ if (e.target === mod) close(); });
+  })();</script>
   <div id="tmodal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="tm-title">
     <div class="tm-box">
       <button type="button" class="tm-x" id="tm-x" aria-label="Cerrar">✕</button>

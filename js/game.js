@@ -2858,7 +2858,7 @@ class Fighter {
     resetCharacterVoice(this);
     disposeMount(this);
     if (this.ch && this.ch.id === 'jesuluto' && this.model && this.model.jlGlitch) setJesulutoGlitchModel(this, false);
-    Object.assign(this, { hp: this.maxHp, ult: 0, awak: 0, seq: null, poison: null, fireT: 0, stun: 0, ragdoll: 0, iframes: 0, action: null, blocking: false, cantBlockT: 0, guardHp: 100, guardRegenT: 0, jumpLockT: 0, airStallT: 0, combatT: 0, comboIdx: 0, comboTimer: 0, m1cd: 0, dashCd: 0, sideDashCd: 0, wallCd: 0, dashT: 0, airDash: true, sprinting: false, skidT: 0, sideTarget: null, sideDashEndT: -9, heldTrash: null, lastM1Target: null, alive: true, respawnT: 0, deathT: 0, cd: [0, 0, 0, 0], rFlightT:0,rFlightCD:0,rGullCD:0,rTapUntil:0,rFlightAltitude:0, onGround: true, hurtT: 0, hurtPose: 'hurtA', getupT: 0, landT: 0, flashT: 0, frozen: 0, grabbed: false, ghostT: 0, spearThrown: false, spearLost: null, atkT: 0, flourT: rand(3, 6), twirl: null, twA: 0, catchT: 0, blockHitT: 0, victory: false, landHard: false, gbT: -9 });
+    Object.assign(this, { hp: this.maxHp, ult: 0, awak: 0, seq: null, poison: null, fireT: 0, stun: 0, ragdoll: 0, iframes: 0, action: null, blocking: false, cantBlockT: 0, guardHp: 100, guardRegenT: 0, jumpLockT: 0, airStallT: 0, combatT: 0, comboIdx: 0, comboTimer: 0, m1cd: 0, dashCd: 0, sideDashCd: 0, wallCd: 0, burstCd: 0, streak: 0, _hitBy: null, dashT: 0, airDash: true, sprinting: false, skidT: 0, sideTarget: null, sideDashEndT: -9, heldTrash: null, lastM1Target: null, alive: true, respawnT: 0, deathT: 0, cd: [0, 0, 0, 0], rFlightT:0,rFlightCD:0,rGullCD:0,rTapUntil:0,rFlightAltitude:0, onGround: true, hurtT: 0, hurtPose: 'hurtA', getupT: 0, landT: 0, flashT: 0, frozen: 0, grabbed: false, ghostT: 0, spearThrown: false, spearLost: null, atkT: 0, flourT: rand(3, 6), twirl: null, twA: 0, catchT: 0, blockHitT: 0, victory: false, landHard: false, gbT: -9 });
     this.vel.set(0, 0, 0); this.model.root.visible = true; this.anim.reset();
     if (this.model.torso) this.model.torso.visible = true; this.rbPie = this.rbCorteT = this.rbQT = 0;   // Corte Carmesí / quemaduras de Redbird
     if (this._gtMats) { try { this._gtMats(); } catch (e) { } } this.gtCristalT = this.gtMarcaT = 0;   // Cristalizado / marcas de elGatopro300
@@ -3538,6 +3538,7 @@ function applyHit0(att, t, o) {
   if (att.abyss && t.abyss && !att.isBoss && !t.isBoss) return false;   // sin PVP dentro del abismo
   if (t.isBoss) o = Object.assign({}, o, { kb: 0, up: 0, ragdoll: 0, stun: 0, guardBreak: false, noCounter: true, pull: 0 });   // el Kraken no se empuja ni se aturde
   if (t.isBoss && att.isPlayer && window.CF_ABISMO) o = CF_ABISMO.bossHit(att, o, t) || o;   // el jefe decide cuanto daño recibe (tentaculos, expuesto)
+  if (att.isPlayer && t !== att) { G.lastTarget = t; G.lastTargetT = G.time; }
   if (t.remote) { if (!t.alive || t.ragdoll > 0) return false; netHit(att, t, o); return true; }
   // en ragdoll en el suelo no recibe dano (wake up), pero en el aire si se permite juggle combo
   if (!t.alive || t.iframes > 0) return false;
@@ -3584,7 +3585,9 @@ function applyHit0(att, t, o) {
   let kb = o.kb || 0, up = o.up || 0, ragdoll = o.ragdoll || 0, stun = o.stun || 0;
   if (t.blocking) {
     const tf = fwd(t.yaw);
-    if (-(tf.x * dir.x + tf.z * dir.z) > .2) {
+    // Bloqueo real estilo Roblox Battlegrounds (TSB): arco frontal de 180° que aguanta M1 normales sin romperse por %.
+    // Solo rompen/ignoran guardia los Guard Break, Downslam, Uppercut o golpes por la espalda.
+    if (-(tf.x * dir.x + tf.z * dir.z) > 0) {
       if (o.guardBreak) {
         t.blocking = false; if (t.ai) t.ai.blockT = 0; t.guardHp = 100;
         t.gbT = G.time; popText(chest, '¡GUARDIA ROTA!', '#ffd54f', 22); sfx('break', t.pos); burst(chest, 20, '#ffd54f', 9, .18, .45);
@@ -3598,27 +3601,16 @@ function applyHit0(att, t, o) {
         if (involved) { G.slowT = Math.max(G.slowT, .15); impactFrame('#7df9ff', .08); }
         return 'blocked';
       } else {
-        const gDrain = Math.max(12, (o.dmg || 4) * 3.8);
-        t.guardHp = (t.guardHp == null ? 100 : t.guardHp) - gDrain;
-        t.guardRegenT = 0.75;
-        if (t.guardHp <= 0) {
-          t.blocking = false; if (t.ai) t.ai.blockT = 0; t.guardHp = 100; t.gbT = G.time;
-          popText(chest, '¡GUARDIA ROTA!', '#ffd54f', 24); sfx('break', t.pos); burst(chest, 20, '#ffd54f', 9, .18, .45);
-          impactStar(chest, '#ffd54f', 2.6, .35); ringAt(chest, '#ffd54f', 2.4, .28);
-          stun = Math.max(stun, 1.45);
-        } else {
-          const gCol = t.guardHp > 55 ? '#7ad7ff' : t.guardHp > 25 ? '#ffd54f' : '#ff5a5a';
-          const shP = front(t, .55, 1.15);
-          t.hp -= o.dmg * .12; t.vel.x += dir.x * 3.4; t.vel.z += dir.z * 3.4;
-          t.ult = Math.min(100, t.ult + o.dmg * .5 * ULT_GAIN); att.ult = Math.min(100, att.ult + o.dmg * .2 * ULT_GAIN);
-          t.blockHitT = .28;
-          t.anim.v.tx -= 12; t.anim.v.alx -= 14; t.anim.v.arx -= 14; t.anim.v.by -= 10;
-          burst(shP, 8, gCol, 5.5, .13, .26); sfx(t.guardHp <= 45 ? 'block_heavy' : 'block', t.pos); javiSpeak(t, 'ev_block_hit');
-          impactStar(shP, gCol, 1.1, .16); ringAt(shP, gCol, 1.75, .20, 'face', t.yaw); sparkLines(shP, gCol, 5, 1.3);
-          if (involved) { G.hitstop = Math.max(G.hitstop, .025); G.shake = Math.max(G.shake, .09); popText(chest, 'BLOQUEO ' + Math.round(t.guardHp) + '%', gCol, 15); }
-          if (t.hp <= 0) kill(t, att);
-          return 'blocked';
-        }
+        const gCol = '#7ad7ff';
+        const shP = front(t, .55, 1.15);
+        t.vel.x += dir.x * 2.4; t.vel.z += dir.z * 2.4;
+        t.ult = Math.min(100, t.ult + o.dmg * .35 * ULT_GAIN); att.ult = Math.min(100, att.ult + o.dmg * .15 * ULT_GAIN);
+        t.blockHitT = .26;
+        t.anim.v.tx -= 12; t.anim.v.alx -= 14; t.anim.v.arx -= 14; t.anim.v.by -= 10;
+        burst(shP, 8, gCol, 5.5, .13, .26); sfx('block', t.pos); javiSpeak(t, 'ev_block_hit');
+        impactStar(shP, gCol, 1.1, .16); ringAt(shP, gCol, 1.75, .20, 'face', t.yaw); sparkLines(shP, gCol, 5, 1.3);
+        if (involved) { G.shake = Math.max(G.shake, .05); popText(chest, 'BLOQUEO', gCol, 15); }
+        return 'blocked';
       }
     }
   }
@@ -3669,7 +3661,8 @@ function applyHit0(att, t, o) {
     else {
       // reacción según de dónde viene el golpe: de frente se va para atrás, por la espalda se dobla hacia adelante, de costado se tuerce
       const tf = fwd(t.yaw), fr = tf.x * dir.x + tf.z * dir.z, sd = rightOf(t.yaw).x * dir.x + rightOf(t.yaw).z * dir.z;
-      t.hurtT = .24;
+      // En Battlegrounds el hitstun normal mantiene la pose de impacto (flinch); el mareo queda para Guard Break / stuns largos
+      t.hurtT = Math.max(t.hurtT, stun > 0 && stun <= .72 ? stun : .26);
       if (fr > .45) { t.hurtPose = 'hurtFwd'; t.anim.v.tx += 7; }
       else if (Math.abs(sd) > .7) { t.hurtPose = sd > 0 ? 'hurtSideL' : 'hurtSideR'; t.anim.v.ty += sd * 8; }
       else { t.hurtPose = t.hurtPose === 'hurtA' ? 'hurtB' : 'hurtA'; t.anim.v.tx -= 7; }
@@ -3732,8 +3725,41 @@ function applyHit0(att, t, o) {
   }
   if (att.isPlayer) recordPlayerComboHit(dmg);
   if (t.isPlayer) { try { $('dmgv').animate([{ opacity: .8 }, { opacity: 0 }], { duration: 500, easing: 'ease-out' }); } catch (e) { } G.combo = 0; G.comboDmg = 0; G.lastHitDmg = 0; }
-  if (t.hp <= 0) kill(t, att);
+  if (t.hp <= 0) { kill(t, att); return true; }
+  // Anti-Teaming Burst (estilo Jujutsu Shenanigans / Battlegrounds): si 2+ rivales te pegan a la vez en combo, suelta onda defensiva
+  if (dmg > 0 && !t.isBoss && !t.dummy && !t.remote && !t.choreTrack && !t.cineLock && !t.grabbed && att && att !== t && !att.isBoss) {
+    if (!t._hitBy) t._hitBy = new Map();
+    t._hitBy.set(att, G.time);
+    for (const [kA, ts] of t._hitBy) if (G.time - ts > 2.2 || !kA.alive) t._hitBy.delete(kA);
+    if (t._hitBy.size >= 2 && (t.burstCd || 0) <= 0 && (t.stun > 0 || t.ragdoll > 0 || t.hurtT > 0)) {
+      triggerAntiTeamBurst(t);
+    }
+  }
   return true;
+}
+function triggerAntiTeamBurst(f) {
+  f.burstCd = 22;
+  if (f._hitBy) f._hitBy.clear();
+  f.stun = 0; f.ragdoll = 0; f.hurtT = 0; f.cantBlockT = 0; f.iframes = Math.max(f.iframes, .55);
+  f.hp = Math.min(f.maxHp, f.hp + 8);
+  const c = chestOf(f);
+  ringAt(new V3(f.pos.x, f.pos.y + .2, f.pos.z), '#7df9ff', 5.8, .42);
+  ringAt(c, '#ffffff', 4.2, .32);
+  sphereFlash(c, '#7df9ff', 2.4, .28);
+  burst(c, 26, '#7df9ff', 10, .18, .45, .1);
+  popText(c, '¡BURST! ANTI-TEAM', '#7df9ff', 23);
+  sfx('boom', f.pos, .8); sfx('counter', f.pos, .7);
+  if (f.isPlayer) { G.shake = Math.max(G.shake, .32); G.fovKick = Math.max(G.fovKick, 4.5); }
+  for (const g of enemiesOf(f)) {
+    if (!g.alive || g.isBoss || g.remote || g.cineLock || g.grabbed) continue;
+    const dx = g.pos.x - f.pos.x, dz = g.pos.z - f.pos.z, d = Math.hypot(dx, dz);
+    if (d < 5.6 && Math.abs(g.pos.y - f.pos.y) < 3.0) {
+      const nx = d > 1e-3 ? dx / d : 0, nz = d > 1e-3 ? dz / d : 1;
+      if (g.action) endAction(g);
+      g.blocking = false; g.dashT = 0; g.stun = Math.max(g.stun, .55); g.hurtT = Math.max(g.hurtT, .55);
+      g.vel.x = nx * 15; g.vel.z = nz * 15; g.vel.y = Math.max(g.vel.y, 5.5); g.onGround = false;
+    }
+  }
 }
 // ragdoll con peso natural: caída orgánica y extremidades sueltas sin sacudidas frenéticas
 function startRagdoll(t, dur) {
@@ -3822,11 +3848,24 @@ function kill(v, k) {
   javiSpeak(v,'death');if(k&&k!==v)javiSpeak(k,'kill');
   sfx('ko', v.pos);
   if (v.dummy || v.roomBot) { if (k && k.isPlayer) popText(chestOf(v), 'K.O.', '#d7ff2f', 26); return; }   // dummies y bots de sala: sin bajas ni mensaje de baja
+  const lostStreak = v.streak || 0;
+  v.streak = 0;
   if (k && k !== v) {
     k.kills++;
+    k.streak = (k.streak || 0) + 1;
     if (k.isPlayer) { statsKill(); if (typeof SESSION_STATS !== 'undefined') SESSION_STATS.kills = k.kills; }
     k.ult = Math.min(100, k.ult + 20 * ULT_GAIN); k.hp = Math.min(k.maxHp, k.hp + 22);
     if (k.isPlayer) popText(chestOf(k), '+22 HP', '#7dff9e', 20);
+    if (lostStreak >= 5) {
+      k.ult = Math.min(100, k.ult + 15 * ULT_GAIN);
+      addFeedText(`💥 ${k.name} cortó la racha ×${lostStreak} de ${v.name} (+15% Ulti)`, '#ffd54f');
+      if (k.isPlayer) popText(chestOf(k), '¡RACHA CORTADA! +15% ULTI', '#ffd54f', 21);
+    }
+    const ksTitles = { 3: 'EN RACHA', 5: 'IMPARABLE', 10: 'DOMINANDO', 15: 'LEYENDA', 20: 'DIOS DEL COMBATE' };
+    if (ksTitles[k.streak]) {
+      addFeedText(`🔥 ${k.name} · RACHA ×${k.streak} (${ksTitles[k.streak]})`, '#ff9e40');
+      if (k.isPlayer) { showBanner(`RACHA ×${k.streak}`, '#ffd54f', ksTitles[k.streak]); sfx('counter', k.pos, .7); }
+    }
   }
   addFeed(k, v);
   if (G.state === 'play') { if (k && k.isPlayer) G.winPK++; if (v.isPlayer) G.winPD++; }
@@ -3868,8 +3907,8 @@ function respawn(f) {
 
 // ================= Apuntado =================
 const cam = { yaw: 0, pitch: .32, dist: 6.5, focus: new V3(0, 2, 0), fov: 70, shoulder: 0 };
-function softLock(f, range, minCos) {
-  const F = fwd(cam.yaw); let best = null, bs = 1e9;
+function softLock(f, range, minCos, refYaw = cam.yaw) {
+  const F = fwd(refYaw); let best = null, bs = 1e9;
   for (const g of enemiesOf(f)) {
     const dx = g.pos.x - f.pos.x, dz = g.pos.z - f.pos.z, d = Math.hypot(dx, dz) || .01;
     if (d > range) continue;
@@ -3903,8 +3942,7 @@ function toggleLockOn() {
 function aimYawFor(f) {
   if (f.isPlayer) {
     if (G.lockTarget && G.lockTarget.alive && G.fighters.includes(G.lockTarget)) return yawTo(f, G.lockTarget);
-    if (G.shiftLock) return cam.yaw;   // Shift Lock = apuntado 100% manual como en Roblox Battlegrounds
-    const t = softLock(f, 6.5, .55); return t ? yawTo(f, t) : cam.yaw;
+    return G.shiftLock ? cam.yaw : f.yaw;   // Con Shift Lock: hacia la cámara; sin Shift Lock: hacia donde mira el personaje (TSB)
   }
   if (!f.ai) return f.yaw;
   return f.ai.target && f.ai.target.alive ? yawTo(f, f.ai.target) : f.yaw;
@@ -3912,7 +3950,7 @@ function aimYawFor(f) {
 function findTarget(f, range) {
   if (f.isPlayer) {
     if (G.lockTarget && G.lockTarget.alive && G.fighters.includes(G.lockTarget) && dist2d(f, G.lockTarget) <= range) return G.lockTarget;
-    return softLock(f, range, .55);
+    return softLock(f, range, .92, G.shiftLock ? cam.yaw : f.yaw);   // Busca solo frente a donde miras (cámara con Shift Lock, personaje sin Shift Lock)
   }
   if (!f.ai) {
     let best = null, bd = range; const F = fwd(f.yaw);
@@ -3969,33 +4007,24 @@ function doM1(f, upVariant, slamArg) {
   const unarmed = ownsMissingSpear(f), set = unarmed ? null : (f.m1set || f.ch.m1set);   // f.m1set: combo del arma que tiene en la mano (el puñal de Gato)
   const m1Pre = unarmed ? '' : (f.m1Pre || '');   // prefijo de los clips del combo según el arma
   const isJaviM1 = f.ch && f.ch.id === 'javi' && !unarmed;
-  const isAnimeTimingM1 = isJaviM1 || (f.ch && (f.ch.id === 'redbird' || (f.ch.id === 'gato' && !unarmed)));
   const m1Vel = unarmed ? 1 : (f.m1speed || 1);   // arma más ligera (puñal de Gato): golpe más corto
   const hasDownslamClip = !unarmed && !!(bbSet(f.ch.id) && bbSet(f.ch.id)[m1Pre + 'combo_4_abajo']);
-  const m1Dur = (isAnimeTimingM1 ? (slam ? .58 : fin ? .56 : i === 2 ? .42 : .38) : (fin ? .4 : .26)) * m1Vel;
-  const m1At = (isAnimeTimingM1 ? (slam ? .155 : fin ? (upVariant ? .15 : .155) : i === 2 ? .135 : i === 1 ? .12 : .115) : (fin ? .09 : .07)) * m1Vel;
-  f.comboIdx = fin ? 0 : i + 1; f.comboTimer = 1.5; f.m1cd = (fin ? (isAnimeTimingM1 ? 1.05 : 1.0) : (isAnimeTimingM1 ? (i === 2 ? .41 : .37) : .27)) * (f.m1speed || f.ch.m1speed || 1); f.atkT = 0;   // ritmo del combo estilo Battlegrounds; tras el 4o golpe hay recuperacion
-  f.cantBlockT = Math.max(f.cantBlockT || 0, fin ? .95 : .50);   // castigo estilo Battlegrounds: lanzar golpe abre breve ventana sin escudo
-  f.jumpLockT = Math.max(f.jumpLockT || 0, fin ? (isAnimeTimingM1 ? .48 : .35) : (isAnimeTimingM1 ? (i === 2 ? .42 : .38) : .29));     // bloquea salto durante la cadena M1 para sacar Uppercut limpio desde el suelo
+  // Ritmo unificado estilo Roblox Battlegrounds (TSB) para todo el roster: golpes con peso, lectura clara y cadencia consistente
+  const m1Dur = (slam ? .56 : fin ? .54 : i === 2 ? .40 : .36) * m1Vel;
+  const m1At = (slam ? .15 : fin ? (upVariant ? .145 : .15) : i === 2 ? .13 : i === 1 ? .115 : .11) * m1Vel;
+  f.comboIdx = fin ? 0 : i + 1; f.comboTimer = 1.6; f.m1cd = (fin ? 1.12 : (i === 2 ? .40 : .36)) * (f.m1speed || f.ch.m1speed || 1); f.atkT = 0;   // ritmo del combo estilo Battlegrounds; tras el 4o golpe hay recuperacion
+  f.cantBlockT = Math.max(f.cantBlockT || 0, fin ? .90 : .34);   // castigo estilo Battlegrounds: lanzar golpe abre breve ventana sin escudo
+  f.jumpLockT = Math.max(f.jumpLockT || 0, fin ? .46 : (i === 2 ? .40 : .36));     // bloquea salto durante la cadena M1 para sacar Uppercut limpio desde el suelo
   if ((f.isPlayer || f.roomBot) && G.mp) netAct({ k: 'm', i, u: upVariant ? 1 : 0, s: slam ? 1 : 0 }, f);
   sfx(isJaviM1 ? 'an_swing' : 'swing', f.pos, isJaviM1 ? .85 : .6); javiSpeak(f, 'ev_m1_' + (i + 1));   // Javi: corte de lanza anime
   const SLAM_DEF = { anim: [[0, 'slamUp', 800], [.07, 'slamDown', 1300]], arc: { tilt: -1.3, r: 1.7, w: .7, len: 2.5, dir: -1 }, reach: 1.0, r: 1.5 };
   const def = slam ? SLAM_DEF : (set && set[fin ? (upVariant ? 4 : 3) : i]) || (fin ? (upVariant ? { anim: [[0, 'upper_w', 800], [.08, 'upper', 1100]], arc: { tilt: 1.57, r: 1.6, len: 2.4 } } : { anim: [[0, 'kick_w', 800], [.08, 'kick', 1100]], arc: { tilt: -.45, r: 1.95, w: .75, len: 2.8, dir: -1 } }) : M1[i]);   // si el personaje no define ese golpe (p. ej. el uppercut), usa el generico
   startAction(f, {
-    name: 'm1', hitClean: false, unarmed, bbClip: slam ? (hasDownslamClip ? m1Pre + 'combo_4_abajo' : undefined) : m1Pre + (fin ? (upVariant ? 'combo_4_arriba' : 'combo_4') : 'combo_'+(i+1)), dur: m1Dur, aim: true, speedMul: fin ? .08 : .42, anim: def.anim, spin: def.spin, eyes: !!def.eyeStab,
+    name: 'm1', hitClean: false, unarmed, bbClip: slam ? (hasDownslamClip ? m1Pre + 'combo_4_abajo' : undefined) : m1Pre + (fin ? (upVariant ? 'combo_4_arriba' : 'combo_4') : 'combo_'+(i+1)), dur: m1Dur, aim: true, speedMul: fin ? .06 : .28, anim: def.anim, spin: def.spin, eyes: !!def.eyeStab,
     steps: [{
       at: m1At, fn: () => {
-        const F = fwd(f.yaw), lg = def.lunge || 2.3;
-        // Paso imantado corto estilo TSB: acerca al rival sin atravesarlo
-        let snapMul = 1;
-        if (!f.remote && !slam) {
-          for (const g of enemiesOf(f)) {
-            if (!g.alive || g.ragdoll > 0 || Math.abs(g.pos.y - f.pos.y) > 2.0) continue;
-            const dx = g.pos.x - f.pos.x, dz = g.pos.z - f.pos.z, d = Math.hypot(dx, dz);
-            if (d > 1.35 && d < 3.4 && (dx * F.x + dz * F.z) / d > 0.45) { snapMul = Math.min(2.0, d * 0.65); break; }
-          }
-        }
-        if (f.onGround) { f.vel.x += F.x * lg * snapMul; f.vel.z += F.z * lg * snapMul; } else if (!slam && !f.remote) { f.vel.x += F.x * lg * .65; f.vel.z += F.z * lg * .65; }
+        const F = fwd(f.yaw), lg = def.lunge || 2.0;
+        if (f.onGround) { f.vel.x += F.x * lg; f.vel.z += F.z * lg; } else if (!slam && !f.remote) { f.vel.x += F.x * lg * .6; f.vel.z += F.z * lg * .6; }
         if (slam && !f.remote) { f.vel.y = -26; f.vel.x += F.x * 5; f.vel.z += F.z * 5; }   // downslam: se lanza hacia abajo
         const isAnimeM1 = f.ch && ((f.ch.id === 'javi' && !unarmed) || f.ch.id === 'jesuluto' || f.ch.id === 'redbird');
         if (def.stab) stabFx(f, f.ch.color, (f.ch && f.ch.id === 'javi' && !unarmed) ? (fin ? { r: 1.02, len: 4.3, dur: .27, needles: 14 } : { r: .68, len: 3.1, dur: .21, needles: 8 }) : undefined);
@@ -4008,13 +4037,13 @@ function doM1(f, upVariant, slamArg) {
         if (def.eyeStab) { const a = front(f, .35, 1.72), b = front(f, 3.4, 1.4); slashLine(a, b, f.ch.color, .2, .16); slashLine(a, b, '#ffffff', .14, .06); sfx('zap', f.pos, .5); }
         if (def.twirl) startTwirl(f, 1, .32);
         if (!unarmed && bbSet(f.ch.id)) javiStrikeFx(f, fin, i, upVariant, slam);
-        // Hitstop y sacudida crecientes del golpe 1 al 4 + empuje sincronizado en M1 #1-#3
-        const hsM1 = i === 0 ? .032 : i === 1 ? .038 : .046;
-        const shM1 = i === 0 ? .08 : i === 1 ? .11 : .14;
-        let o = slam ? { dmg: 6.5, kb: 1.5, up: -22, ragdoll: .95, stun: 0, guardBreak: true, noRC: true, color: f.ch.color, hitstop: .11, shake: .42, sound: 'heavy' }
+        // En Roblox Battlegrounds los M1 #1-#3 fluyen sin congelar la pantalla; el hitstop fuerte se reserva para el 4º golpe / remates
+        const hsM1 = i === 2 ? .012 : 0;
+        const shM1 = i === 0 ? .06 : i === 1 ? .08 : .11;
+        let o = slam ? { dmg: 6.5, kb: 1.5, up: -22, ragdoll: .95, stun: 0, guardBreak: true, noRC: true, color: f.ch.color, hitstop: .095, shake: .38, sound: 'heavy' }
           : fin
-          ? { dmg: 6, kb: upVariant ? 2.2 : 18, up: upVariant ? 15.5 : 6.5, ragdoll: upVariant ? 1.35 : 1.15, stun: 0, hitstop: .09, shake: .34, sound: 'm1_4' }
-          : { dmg: 3.5, stun: .50, kb: 4.8, hitstop: hsM1, shake: shM1, sound: 'm1_' + (i + 1) };
+          ? { dmg: 6, kb: upVariant ? 2.2 : 17, up: upVariant ? 15.0 : 6.2, ragdoll: upVariant ? 1.35 : 1.15, stun: 0, guardBreak: !!upVariant, hitstop: .075, shake: .30, sound: 'm1_4' }
+          : { dmg: 3.5, stun: .56, kb: 3.6, hitstop: hsM1, shake: shM1, sound: 'm1_' + (i + 1) };
         if (isJaviM1 && true) o = Object.assign({}, o, { sound: slam || fin ? 'an_hit_heavy' : i === 2 ? 'an_hit_mid' : 'an_hit_light' });   // golpes de Javi con sonido anime en capas
         const bf = f.critT > 0;
         if (bf) o = Object.assign({}, o, { dmg: o.dmg * 2.4, guardBreak: true, ragdoll: Math.max(o.ragdoll || 0, 1.0), kb: Math.max(o.kb || 0, 13), up: Math.max(o.up || 0, 6), stun: 0, hitstop: .16, shake: .7, color: '#ff2a2a', sound: 'heavy' });
@@ -4027,8 +4056,8 @@ function doM1(f, upVariant, slamArg) {
           for (const g of enemiesOf(f)) { const d = dist2d(f, g); if (d < bestD) { bestD = d; nearest = g; } }
           if (nearest) { f.lastM1Target = nearest; f.lastM1Time = G.time; }
         }
-        // Pushback sincronizado en M1 #1-#3: atacante y víctima avanzan al mismo ritmo
-        if (!fin && !slam && clean > 0 && !f.remote) { f.vel.x = F.x * 4.6; f.vel.z = F.z * 4.6; f.cantBlockT = Math.min(f.cantBlockT || 0, .25); }
+        // Pushback sincronizado en M1 #1-#3: atacante y víctima avanzan juntos y pegados estilo TSB
+        if (!fin && !slam && clean > 0 && !f.remote) { f.vel.x = F.x * 3.4; f.vel.z = F.z * 3.4; f.cantBlockT = Math.min(f.cantBlockT || 0, .20); }
         if (clean > 0 && isAnimeM1) {
           if (!fin && !slam) { ringAt(front(f, 1.4, 1.16), '#ffffff', 1.55, .18, 'vert', f.yaw); animeDustRing(front(f, 1.4, 0), 4, 1.35, '#dce8f2'); if (isJaviM1) sparkLines(front(f, 1.45, 1.15), '#8fe3ff', 4 + i, 1.1); }
           else if (fin && !slam && f.onGround) { animeDustRing(front(f, 1.65, 0), 8, 2.0, '#dce8f2'); if (isJaviM1) { impactStar(front(f, 1.6, 1.2), '#ffffff', 1.9, .2); sparkLines(front(f, 1.6, 1.2), '#8fe3ff', 9, 1.8); sfx('an_zap', f.pos, .55); } }
@@ -5085,7 +5114,7 @@ const MOVES = {
       name: 'slam', dur: 1.6, anim: [[0, o.upPose || 'slamUp', 500]], noControl: true, aim: true,
       start: () => { const F = fwd(f.yaw), fw = o.fwd != null ? o.fwd : 7; f.vel.set(F.x * fw, o.jump || 14, F.z * fw); f.onGround = false; sfx('jump', f.pos, 2); },
       tick: (a, t) => {
-        if (phase === 0 && o.track) { const tg = findTarget(f, 14); if (tg) { f.vel.x = (tg.pos.x - f.pos.x) * 2.4; f.vel.z = (tg.pos.z - f.pos.z) * 2.4; f.yaw = yawTo(f, tg); } }
+        if (phase === 0 && o.track && (!f.isPlayer || G.lockTarget)) { const tg = findTarget(f, 14); if (tg) { f.vel.x = (tg.pos.x - f.pos.x) * 2.4; f.vel.z = (tg.pos.z - f.pos.z) * 2.4; f.yaw = yawTo(f, tg); } }
         if (phase === 0 && t > .38) { phase = 1; f.vel.y = -38; f.vel.x *= .3; f.vel.z *= .3; a.anim = [[t, o.downPose || 'slamDown', 900]]; a.ghost = true; }
         if (phase === 1 && f.onGround) {
           phase = 2; a.ghost = false; f.vel.set(0, 0, 0); a.anim = [[t, o.landPose || 'stomp', 1000]];
@@ -5111,18 +5140,26 @@ const MOVES = {
     });
   },
   blink(f, o) {
-    const tgt = findTarget(f, 22); if (!tgt) return false;
+    const tgt = findTarget(f, 16);
     startAction(f, {
-      name: 'blink', bbClip: o.bbClip, dur: .55, anim: [[0, 'windup', 900]], noControl: true,
+      name: 'blink', bbClip: o.bbClip, dur: .55, anim: [[0, 'windup', 900]], noControl: true, aim: true,
       start: () => {
         if (o.decoy) decoy(f, o, f.pos.clone(), { static: true, fuse: .7, dmg: 6, r: 2.4, life: .8 });
         const from = chestOf(f); ghost(f, o.color, .6, .4); burst(from, 18, o.color, 6, .2, .4, -.2);
-        const back = fwd(tgt.yaw);
-        f.pos.set(tgt.pos.x - back.x * 1.5, tgt.pos.y, tgt.pos.z - back.z * 1.5); f.vel.set(0, 0, 0);
-        f.yaw = yawTo(f, tgt); slashLine(from, chestOf(f), o.color, .3, .08);
+        if (tgt) {
+          const back = fwd(tgt.yaw);
+          f.pos.set(tgt.pos.x - back.x * 1.5, tgt.pos.y, tgt.pos.z - back.z * 1.5); f.vel.set(0, 0, 0);
+          f.yaw = yawTo(f, tgt);
+        } else {
+          // Blink manual hacia donde apuntas (estilo Battlegrounds, sin exigir objetivo fijado)
+          const F = fwd(f.yaw), dest = clampArena(new V3(f.pos.x + F.x * 9, f.pos.y, f.pos.z + F.z * 9));
+          dest.y = groundAt(dest.x, dest.z, f.pos.y + 1);
+          f.pos.copy(dest); f.vel.set(0, 0, 0);
+        }
+        slashLine(from, chestOf(f), o.color, .3, .08);
         burst(chestOf(f), 18, o.color, 6, .2, .4, -.2); sfx('tp', f.pos);
       },
-      steps: [{ at: .16, fn: (a) => { a.anim = [[a.t, 'mega', 1100]]; if (tgt.alive) f.yaw = yawTo(f, tgt); arcSlash(f, o.color, { tilt: .3, r: 1.7, w: .65, len: 2.5 }); hitArea(f, front(f, 1.2, 1.1), 1.4, { dmg: o.dmg || 8, kb: o.kb || 0, up: o.up || 0, ragdoll: o.ragdoll || 0, stun: o.stun || 0, color: o.color, guardBreak: true, hitstop: .08, shake: .35 }); } }],
+      steps: [{ at: .16, fn: (a) => { a.anim = [[a.t, 'mega', 1100]]; if (tgt && tgt.alive) f.yaw = yawTo(f, tgt); arcSlash(f, o.color, { tilt: .3, r: 1.7, w: .65, len: 2.5 }); hitArea(f, front(f, 1.2, 1.1), 1.4, { dmg: o.dmg || 8, kb: o.kb || 0, up: o.up || 0, ragdoll: o.ragdoll || 0, stun: o.stun || 0, color: o.color, guardBreak: true, hitstop: .08, shake: .35 }); } }],
     });
   },
   slash(f, o) {
@@ -5285,7 +5322,7 @@ const MOVES = {
     if (D.pull) {
       startAction(f, {
         name: 'chorethrow', dur: .5, aim: true, speedMul: .2, anim: [[0, 'throwW', 800], [.14, 'throw', 1200]],
-        steps: [{ at: .15, fn: () => { spawnProj(f, f.yaw, { color: f.ch.color, speed: 46, size: .32, long: 2.2, homing: 3, range: 22, onHit: g => { if (!f.alive || !g.alive || g.ragdoll > 0 || g.cineLock) return; slashLine(chestOf(f), chestOf(g), f.ch.color, .4, .1); runChore(f, g, D); } }); sfx('zap', f.pos); } }],
+        steps: [{ at: .15, fn: () => { spawnProj(f, f.yaw, { color: f.ch.color, speed: 46, size: .32, long: 2.2, homing: 0, range: 22, onHit: g => { if (!f.alive || !g.alive || g.ragdoll > 0 || g.cineLock) return; slashLine(chestOf(f), chestOf(g), f.ch.color, .4, .1); runChore(f, g, D); } }); sfx('zap', f.pos); } }],
       });
       return;
     }
@@ -5316,15 +5353,23 @@ const MOVES = {
       }
     }, () => { items.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); });
   },
-  // atraviesa varias veces al rival (o lo hacen sus copias) y en el último lo lanza
+  // embestida manual estilo Battlegrounds: si conecta con un rival al frente, encadena los cortes; si falla, termina en seco
   dashCombo(f, o) {
-    const tg = findTarget(f, o.range || 16); if (!tg) return false;
-    const n = o.n || 3; let i = 0;
+    const n = o.n || 3; let tg = null, i = 0, hitT = 0;
     startAction(f, {
-      name: 'dashcombo', dur: n * .2 + .35, armor: true, noControl: true, anim: [[0, 'slashW', 900]],
-      start: () => { f.iframes = Math.max(f.iframes, n * .2 + .4); sfx('dash', f.pos); },
+      name: 'dashcombo', dur: .34 + n * .2 + .35, armor: false, noControl: true, aim: true, ghost: true, anim: [[0, 'slashW', 900]],
+      start: () => { const F = fwd(f.yaw); f.vel.x = F.x * 26; f.vel.z = F.z * 26; sfx('dash', f.pos); },
       tick: (a, t) => {
-        const want = Math.min(n, Math.floor(t / .2) + 1);
+        if (!tg) {
+          if (t > .28) { a.ghost = false; f.vel.x *= .2; f.vel.z *= .2; a.t = Math.max(a.t, a.dur - .12); return; }
+          const c = front(f, 1.1, 1.1);
+          for (const g of enemiesOf(f)) {
+            if (!g.alive || g.iframes > 0 || g.ragdoll > 0 || g.cineLock || chestOf(g).distanceTo(c) > 1.75) continue;
+            tg = g; hitT = t; a.armor = true; f.vel.set(0, 0, 0); f.iframes = Math.max(f.iframes, n * .2 + .3); break;
+          }
+          if (!tg) return;
+        }
+        const want = Math.min(n, Math.floor((t - hitT) / .2) + 1);
         while (i < want) {
           i++; const last = i === n;
           if (!tg.alive) { a.t = a.dur; return; }
@@ -5336,30 +5381,37 @@ const MOVES = {
           a.anim = [[t, i % 2 ? 'slash' : mirror(POSE.slash), 1300]];
           applyHit(f, tg, last ? { dmg: o.dmg2 || 10, kb: 14, up: 12, ragdoll: 1.3, guardBreak: true, color: o.color, hitstop: .1, shake: .5 } : { dmg: o.dmg || 4, stun: .7, kb: 0, guardBreak: true, color: o.color, hitstop: .04 });
           sfx('slash', f.pos);
+          if (last) a.t = Math.max(a.t, a.dur - .25);
         }
       },
     });
   },
-  // cadena que atrapa al rival, lo trae y lo remata hacia arriba
+  // cadena manual que atrapa al rival, lo trae y lo remata hacia arriba (sin homing automático)
   pullStrike(f, o) {
     startAction(f, {
       name: 'pull', dur: .5, aim: true, speedMul: .2, anim: [[0, 'throwW', 800], [.14, 'throw', 1200]],
-      steps: [{ at: .15, fn: () => { spawnProj(f, f.yaw, { color: o.color, speed: 46, size: .32, long: 2.2, homing: 3, range: 22, onHit: g => pullHit(f, g, o) }); sfx('zap', f.pos); } }],
+      steps: [{ at: .15, fn: () => { spawnProj(f, f.yaw, { color: o.color, speed: 46, size: .32, long: 2.2, homing: 0, range: 22, onHit: g => pullHit(f, g, o) }); sfx('zap', f.pos); } }],
     });
   },
   // campo en el piso que daña y aturde a quien esté adentro
   zone(f, o) {
     startAction(f, { name: 'zone', dur: .55, speedMul: 0, anim: [[0, 'charge', 600], [.25, 'stomp', 1000]], steps: [{ at: .25, fn: () => makeZone(f, o) }] });
   },
-  // lo lanza al aire, salta, lo sigue con golpes y lo estrella contra el piso
+  // uppercut manual: si conecta al rival frente a ti, salta y lo remata en el aire; si falla, termina normal
   airCombo(f, o) {
-    const tg = findTarget(f, 3.3); if (!tg) return false;
-    let ok = false, landed = false;
-    const hold = () => { if (!ok || !tg.alive) return false; if (!tg.remote) tg.vel.y = 2; const F = fwd(f.yaw); f.pos.lerp(new V3(tg.pos.x - F.x * 1.2, Math.max(0, tg.pos.y - .2), tg.pos.z - F.z * 1.2), .6); f.vel.y = 1; return true; };
+    let tg = null, ok = false, landed = false;
+    const hold = () => { if (!ok || !tg || !tg.alive) return false; if (!tg.remote) tg.vel.y = 2; const F = fwd(f.yaw); f.pos.lerp(new V3(tg.pos.x - F.x * 1.2, Math.max(0, tg.pos.y - .2), tg.pos.z - F.z * 1.2), .6); f.vel.y = 1; return true; };
     startAction(f, {
-      name: 'aircombo', dur: 1.55, armor: true, noControl: true, aim: true, anim: [[0, 'upper_w', 900], [.08, 'upper', 1300]],
+      name: 'aircombo', dur: 1.55, armor: false, noControl: true, aim: true, anim: [[0, 'upper_w', 900], [.08, 'upper', 1300]],
       steps: [
-        { at: .09, fn: () => { arcSlash(f, o.color, { tilt: 1.57, r: 1.7, len: 2.4 }); ok = applyHit(f, tg, { dmg: 5, kb: 1, up: 15, stun: 1.8, color: o.color, guardBreak: true, hitstop: .06 }) === true; } },
+        { at: .09, fn: (a) => {
+          arcSlash(f, o.color, { tilt: 1.57, r: 1.7, len: 2.4 });
+          const c = front(f, 1.35, 1.15);
+          for (const g of enemiesOf(f)) {
+            if (!g.alive || g.iframes > 0 || g.cineLock || chestOf(g).distanceTo(c) > 2.0) continue;
+            if (applyHit(f, g, { dmg: 5, kb: 1, up: 15, stun: 1.8, color: o.color, guardBreak: true, hitstop: .06 }) === true) { tg = g; ok = true; a.armor = true; break; }
+          }
+        } },
         { at: .28, fn: (a) => { if (!ok) { a.t = a.dur; return; } f.vel.set(0, 15.5, 0); f.onGround = false; a.anim = [[a.t, 'jump', 800]]; ghost(f, o.color); } },
         ...[.55, .7, .85].map((at, k) => ({ at, fn: (a) => { if (!hold()) return; a.anim = [[a.t, k % 2 ? 'kick' : (k ? 'jabL' : 'jabR'), 1300]]; arcSlash(f, o.color, { tilt: rand(-.8, .8), r: 1.6, len: 2.2 }); applyHit(f, tg, { dmg: 4, stun: 1.2, kb: 0, color: o.color, guardBreak: true, hitstop: .05 }); if (o.eyes) { const e = front(f, .35, 1.72); slashLine(e, chestOf(tg), o.color, .15, .1); } } })),
         { at: 1.0, fn: (a) => { if (!hold()) return; a.anim = [[a.t, 'slamDown', 1300]]; arcSlash(f, o.color, { tilt: -1.57, r: 2, len: 2.6, w: .7 }); if (o.eyes) { const e = front(f, .35, 1.72); slashLine(e, chestOf(tg), o.color, .3, .4); } applyHit(f, tg, { dmg: o.dmg || 11, kb: 3, up: -24, ragdoll: 1.4, color: o.color, guardBreak: true, hitstop: .12, shake: .7 }); f.vel.y = -30; } },
@@ -7091,7 +7143,11 @@ function tickTimers(f, dt) {
   }
   f.iframes = Math.max(0, f.iframes - dt);
   f.hurtT -= dt; f.getupT -= dt; f.landT -= dt; f.flashT -= dt; f.frozen = Math.max(0, f.frozen - dt);
-  f.m1cd -= dt; f.comboTimer -= dt; f.cantBlockT = Math.max(0, (f.cantBlockT || 0) - dt); f.jumpLockT = Math.max(0, (f.jumpLockT || 0) - dt); f.airStallT = Math.max(0, (f.airStallT || 0) - dt); f.combatT = Math.max(0, (f.combatT || 0) - dt); f.dashCd = Math.max(0, (f.dashCd || 0) - dt); f.sideDashCd = Math.max(0, (f.sideDashCd || 0) - dt); f.wallCd = Math.max(0, (f.wallCd || 0) - dt); { const wd = f.dashT > 0; f.dashT -= dt; if (wd && f.dashT <= 0) { dashEnd(f); } }
+  f.m1cd -= dt; f.comboTimer -= dt; f.cantBlockT = Math.max(0, (f.cantBlockT || 0) - dt); f.jumpLockT = Math.max(0, (f.jumpLockT || 0) - dt); f.airStallT = Math.max(0, (f.airStallT || 0) - dt); f.combatT = Math.max(0, (f.combatT || 0) - dt); f.dashCd = Math.max(0, (f.dashCd || 0) - dt); f.sideDashCd = Math.max(0, (f.sideDashCd || 0) - dt); f.wallCd = Math.max(0, (f.wallCd || 0) - dt); f.burstCd = Math.max(0, (f.burstCd || 0) - dt); { const wd = f.dashT > 0; f.dashT -= dt; if (wd && f.dashT <= 0) { dashEnd(f); } }
+  if (f.alive && (f.streak || 0) >= 5 && Math.random() < dt * (f.streak >= 10 ? 16 : 9)) {
+    const col = f.streak >= 10 ? '#ff5a36' : '#ffd54f';
+    emit(f.pos.x + rand(-.45, .45), f.pos.y + rand(.1, 1.5), f.pos.z + rand(-.45, .45), rand(-.3, .3), rand(1.6, 3.2), rand(-.3, .3), col, rand(.09, .16), .48, -.2, 1);
+  }
   if ((f.guardRegenT || 0) > 0) f.guardRegenT -= dt; else if (!f.blocking && (f.guardHp == null || f.guardHp < 100)) f.guardHp = Math.min(100, (f.guardHp == null ? 100 : f.guardHp) + 22 * dt);
   if (f.critT > 0) { f.critT -= dt; if (Math.random() < dt * 22) emit(f.pos.x + rand(-.5, .5), f.pos.y + rand(.2, 2), f.pos.z + rand(-.5, .5), 0, rand(1, 3), 0, Math.random() < .5 ? '#ff2a2a' : '#222222', .12, .5, 0, 1); }   // listo para el Black Flash
   f.m1BufT = Math.max(0, (f.m1BufT || 0) - dt); f.jumpBufT = Math.max(0, (f.jumpBufT || 0) - dt); f.jumpFat = Math.max(0, (f.jumpFat || 0) - dt * 1.2); f.dashRecT = Math.max(0, (f.dashRecT || 0) - dt); f.rcCd = Math.max(0, (f.rcCd || 0) - dt); f.dashAnimT = Math.max(0, (f.dashAnimT || 0) - dt);
@@ -7571,7 +7627,29 @@ const _hudCache = {
   cds: ['', '', '', ''], ultCd: '', ultTxtCd: '', ultRdy: null,
   comboN: -1, comboLbl: '', comboTot: '', comboLast: '', comboLastDisp: null, comboOp: -1, deathTxt: ''
 };
+let _rpcNext = 0, _rpcLast = '';
+function syncDesktopRpc() {
+  if (!window.__CF_PC_APP || !window.__CF_PC_APP.rpc) return;
+  const now = performance.now();
+  if (now < _rpcNext) return;
+  _rpcNext = now + 3500;
+  let d = 'En el menú', s = 'CalFight · Edición PC';
+  if (G.state === 'play' && G.player) {
+    const p = G.player, chName = (p.ch && p.ch.name) || 'Peleador';
+    d = (p.awak > 0 ? '⚡ Despertar · ' : 'Combatiendo · ') + chName;
+    const mode = IS_TEST_ARENA ? 'Arena de Pruebas' : G.mp ? 'Multijugador Online' : (mapNow && mapNow().name) || 'Ciudad Aurora';
+    const st = (p.streak || 0) >= 2 ? ` · Racha ×${p.streak}` : '';
+    s = `${mode} · ${p.kills || 0} K.O.${st}`;
+  } else if (G.state === 'select') {
+    d = 'Eligiendo peleador'; s = 'CalFight · Edición PC';
+  }
+  const key = d + '|' + s;
+  if (key === _rpcLast) return;
+  _rpcLast = key;
+  fetch('/__cf_pc/rpc?d=' + encodeURIComponent(d) + '&s=' + encodeURIComponent(s)).catch(() => {});
+}
 function updateHUD(dt) {
+  syncDesktopRpc();
   for (const f of G.fighters) {
     const fDistSq = camera.position.distanceToSquared(f.pos);
     if (f.model && f.model.outlines) {
@@ -7902,7 +7980,7 @@ function updateCamera(dt) {
     else if (wasGround && !p.onGround && p.vel.y > 4) cam.dropY = Math.min(0.16, (cam.dropY || 0) + 0.06);
     cam.wasGround = !!p.onGround;
     cam.dropY = (cam.dropY || 0) * Math.max(0, 1 - dt * 11);
-    const followRate = (p.dashT > 0) ? 13.5 : 19.0;
+    const followRate = (p.dashT > 0) ? 15.0 : 22.0;
     cam.focus.lerp(_camTarget.set(fx, fy + cam.dropY, fz), Math.min(1, dt * followRate));
   }
   if (G.lockTarget) {
@@ -7930,21 +8008,22 @@ function updateCamera(dt) {
   const yawRate = wrapA(cam.yaw - (cam.camYawPrev != null ? cam.camYawPrev : cam.yaw)) / Math.max(dt, 1e-3);
   cam.camYawPrev = cam.yaw;
   const sideSpd = p.vel.x * R.x + p.vel.z * R.z;
+  // Cámara firme estilo Roblox Battlegrounds: sin balanceo al caminar, solo una leve inclinación al hacer dash lateral
   const wantRoll = (p.dashT > 0 && p.dashKind === 'side')
-    ? clamp(-sideSpd * 0.0018, -0.045, 0.045)
+    ? clamp(-sideSpd * 0.0008, -0.018, 0.018)
     : (p.dashT > 0 && p.dashKind === 'front')
-      ? clamp(-yawRate * 0.013, -0.036, 0.036)
-      : clamp(-sideSpd * 0.0007, -0.012, 0.012);
-  cam.dashRoll = (cam.dashRoll || 0) + (wantRoll - (cam.dashRoll || 0)) * Math.min(1, dt * 11);
+      ? clamp(-yawRate * 0.005, -0.014, 0.014)
+      : 0;
+  cam.dashRoll = (cam.dashRoll || 0) + (wantRoll - (cam.dashRoll || 0)) * Math.min(1, dt * 12);
   if (Math.abs(cam.dashRoll + CAMFX.roll) > 1e-4) camera.rotateZ(cam.dashRoll + CAMFX.roll);
   const veryClose=pos.distanceTo(new V3(p.pos.x,p.pos.y+1.5,p.pos.z))<1.15;
   if(veryClose){p._cameraHidden=true;p.model.root.visible=false;}else if(p._cameraHidden){p._cameraHidden=false;p.model.root.visible=true;}
   CITY_CUT.cam.value.copy(pos); CITY_CUT.pl.value.set(p.pos.x, p.pos.y + 1.4, p.pos.z); CITY_CUT.on.value = G.state === 'play' && p.alive ? 1 : 0;
   const horizSpd = Math.hypot(p.vel.x, p.vel.z);
-  const speedFov = clamp((horizSpd - 10) * 0.26, 0, 5.5);
-  const want = 70 + (p.awak > 0 ? 4 : 0) + (p.sprinting ? 3.2 : 0) + speedFov + G.fovKick;
-  G.fovKick = Math.max(0, G.fovKick - dt * 13);
-  cam.fov += (want * (1 - CAMFX.zoom * .1) - cam.fov) * Math.min(1, dt * 11);
+  const speedFov = clamp((horizSpd - 11) * 0.14, 0, 2.5);
+  const want = 70 + (p.awak > 0 ? 3 : 0) + (p.sprinting ? 1.8 : 0) + speedFov + G.fovKick;
+  G.fovKick = Math.max(0, G.fovKick - dt * 11);
+  cam.fov += (want * (1 - CAMFX.zoom * .1) - cam.fov) * Math.min(1, dt * 10);
   if (G.shake > 0) {
     const s = G.shake * .35;
     camera.position.x += rand(-s, s); camera.position.y += rand(-s, s); camera.position.z += rand(-s, s);
@@ -7964,7 +8043,7 @@ function clearFighters() {
   clearSekzaFlocks();
   clearSpearDrops();
   seqHud(null);
-  G.fighters.forEach(f => f.dispose()); G.fighters = []; G.player = null; G.lockTarget = null;
+  G.fighters.forEach(f => f.dispose()); G.fighters = []; G.player = null; G.lockTarget = null; G.lastTarget = null; G.lastTargetT = -99;
   PROJ.forEach(p => { scene.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.material.dispose(); }); PROJ.length = 0;
   for (const fx of FX) { fx.sc.remove(fx.obj); if (fx.dispose) fx.dispose(); else { fx.obj.geometry?.dispose(); fx.obj.material?.dispose(); } } FX.length = 0;
   TIMERS.length = 0; DN.forEach(d => d.el.remove()); DN.length = 0; $('feed').innerHTML = ''; $('minicut').innerHTML = '';
@@ -8302,10 +8381,23 @@ addEventListener('mousemove', e => {
 });
 addEventListener('mouseup', () => { VW.drag = false; });
 addEventListener('mousemove', e => { if (!G.viewer || !VW.drag) return; VW.yaw -= e.movementX * .006; VW.pitch = clamp(VW.pitch + e.movementY * .005, -.2, 1.35); if (!VW.free) vSetFree(true); });
-canvas.addEventListener('wheel', e => { if (G.viewer) { VW.dist = clamp(VW.dist + Math.sign(e.deltaY) * .6, 2.5, 16); return; } cam.dist = clamp(cam.dist + Math.sign(e.deltaY) * .6, 2.8, 14); }, { passive: true });
+// Bloquear zoom del navegador (Ctrl+rueda, Ctrl +/-/0 y pellizco en trackpad/móvil) para que la UI y el 3D no se desarmen
+addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) e.preventDefault(); }, { passive: false });
+addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && (e.key === '+' || e.key === '-' || e.key === '=' || e.key === '_' || e.key === '0' || e.code === 'NumpadAdd' || e.code === 'NumpadSubtract' || e.code === 'Numpad0')) e.preventDefault();
+  if (window.__CF_PC_APP && window.__CF_PC_APP.fullscreen && (e.code === 'F11' || (e.altKey && e.code === 'Enter'))) {
+    e.preventDefault();
+    fetch('/__cf_pc/fullscreen').catch(() => {});
+  }
+}, { passive: false });
+addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
+addEventListener('gesturechange', e => e.preventDefault(), { passive: false });
+canvas.addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) return; if (G.viewer) { VW.dist = clamp(VW.dist + Math.sign(e.deltaY) * .6, 2.5, 16); return; } cam.dist = clamp(cam.dist + Math.sign(e.deltaY) * .6, 2.8, 14); }, { passive: true });
 addEventListener('resize', () => {
   camera.aspect = SH.cam.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); SH.cam.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(GFX.post?innerWidth:16, GFX.post?innerHeight:16); sizeLines();
+  if (gfxPost && gfxPost.applyDynamicScale) gfxPost.applyDynamicScale();
+  else { renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(GFX.post?innerWidth:16, GFX.post?innerHeight:16); }
+  sizeLines();
 });
 
 // ================= Sala de cinemáticas: ver cada coreografía con el atacante y la víctima =================

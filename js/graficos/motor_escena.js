@@ -30,13 +30,13 @@ window.CF_GRAFICOS.crearMotorEscena = function crearMotorEscena(dep = {}) {
   window.scene = scene;
   const SKY = 0x9cb1c4;
   scene.background = new THREE.Color(SKY);
-  scene.fog = new THREE.Fog(0xa8bacb, 42, 175);
+  scene.fog = new THREE.Fog(0xa8bacb, 76, 305);
   const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 400);
 
-  // Iluminación cel-shaded equilibrada (evita quemar los edificios blancos)
+  // Iluminación estilo Roblox Future: sol cálido marcado y sombras frías definidas
   const IS_LOCAL_HOST = typeof location !== 'undefined' && (/^(localhost|127\.|\[::1\])/.test(location.hostname) || location.protocol === 'file:');
-  scene.add(new THREE.HemisphereLight(0xaad8ff, 0x483e32, 0.88));
-  const sun = new THREE.DirectionalLight(0xfff6e6, 0.98);
+  scene.add(new THREE.HemisphereLight(0x9ec8f8, 0x353c48, 0.68));
+  const sun = new THREE.DirectionalLight(0xfff3d8, 1.65);
   sun.position.set(30, 55, 18); sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   if (IS_LOCAL_HOST) {

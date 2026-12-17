@@ -22,7 +22,7 @@ window.CF_PERF = (function () {
   // fx = multiplicador de partículas/efectos, dest = destrucción, dist = distancia de dibujado (m)
   // prMax = tope de densidad de píxeles, shEvery = cada cuántos cuadros se recalculan las sombras
   const PRESETS = {
-    pcdx:  { nombre: 'PC DirectX', shadows: 'pcdx', bloom: 'anime', scale: 1.0, outlines: true, speedlines: true, godrays: true, auras: true, dust: true, contactShadows: true, dist: 400, fx: 1.35, dest: 1.25, prMax: 1.75, shEvery: 2 },
+    pcdx:  { nombre: 'PC DirectX', shadows: 'pcdx', bloom: 'anime', scale: 1.0, outlines: true, speedlines: true, godrays: true, auras: true, dust: true, contactShadows: true, dist: 360, fx: 1.1, dest: 1.1, prMax: 1.25, shEvery: 3 },
     ultra: { nombre: 'Ultra', shadows: 'ultra', bloom: 'anime', scale: 1.0, outlines: true, speedlines: true, godrays: true, auras: true, dust: true, contactShadows: true, dist: 380, fx: 1.25, dest: 1.15, prMax: 1.5, shEvery: 3 },
     comp: { nombre: 'Competitivo', shadows: 'off', bloom: 'off', scale: 1.0, outlines: true, speedlines: true, godrays: false, auras: true, dust: false, contactShadows: true, dist: 260, fx: 0.75, dest: 0.85, prMax: 1.0, shEvery: 5 },
     0: { nombre: 'Alta', shadows: 'soft', bloom: 'anime', scale: 1.0, outlines: true, speedlines: true, godrays: true, auras: true, dust: true, contactShadows: true, dist: 340, fx: 1.0, dest: 1, prMax: 1.25, shEvery: 4 },

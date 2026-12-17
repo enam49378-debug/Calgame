@@ -147,9 +147,9 @@ function setCityWeather(mode){if(mode!=='auto'&&!WX_PRESETS[mode])return;if(atmo
         c+=mix(vec3(.22,.16,.08),vec3(.32,.12,.02),uSunset)*horizGlow*.65*(1.-uNight*.9);
         vec2 p=d.xz/max(.13,y+.25)*2.5+vec2(uTime*.007,0.);
         float n=noise(p)*.65+noise(p*2.1)*.25+noise(p*4.3)*.1;
-        float cloudEdge=smoothstep(.52-uCloud*.3,.58-uCloud*.25,n)*smoothstep(-.08,.2,y)*uCloud;
-        float cloudShadow=smoothstep(.58-uCloud*.3,.74-uCloud*.22,n);
-        vec3 dayCloud=mix(mix(vec3(.72,.78,.92),vec3(.88,.64,.72),uSunset),vec3(1.0,1.0,.98),cloudShadow);
+        float cloudEdge=smoothstep(.54-uCloud*.26,.64-uCloud*.22,n)*smoothstep(-.04,.22,y)*clamp(uCloud*1.35,0.,1.);
+        float cloudShadow=smoothstep(.58-uCloud*.26,.76-uCloud*.20,n);
+        vec3 dayCloud=mix(mix(vec3(.82,.86,.94),vec3(.92,.68,.74),uSunset),vec3(1.0,1.0,1.0),cloudShadow);
         vec3 nightCloud=mix(vec3(.07,.10,.20),vec3(.16,.21,.36),cloudShadow);
         vec3 cloudColor=mix(dayCloud,nightCloud,uNight);
         c=mix(c,cloudColor,cloudEdge*(1.-uNight*.35)*.82);
@@ -361,8 +361,9 @@ function updateCityWeather(dt,instant=false){
   const blocked=!!D.G.grade||D.STAGE.on,visible=D.G.state==='play'&&!blocked,lampB=blocked||(worldBig()&&MAPCUR.id!=='A');
   WX.sky.material.uniforms.uTop.value.copy(WX.skyTop);WX.sky.material.uniforms.uHorizon.value.copy(WX.skyHorizon);
   WX.sky.material.uniforms.uLow.value.copy(WX.skyHorizon).multiplyScalar(.8);
-  WX.sky.material.uniforms.uCloud.value=WX.cloud;WX.sky.material.uniforms.uTime.value=WX.time;
-  SUN_DIR.set(Math.cos(a)*55,height*70,22).normalize();WX.sunsetK=sunset;WX.sunVis=THREE.MathUtils.smoothstep(height,-.06,.03);
+  WX.sky.material.uniforms.uCloud.value=Math.max(day*.34,WX.cloud);WX.sky.material.uniforms.uTime.value=WX.time;
+  // Sol diagonal estilo TSB para sombras largas y marcadas incluso al mediodía
+  SUN_DIR.set(Math.cos(a)*58,height*48,42).normalize();WX.sunsetK=sunset;WX.sunVis=THREE.MathUtils.smoothstep(height,-.06,.03);
   WX.sky.material.uniforms.uSunDir.value.copy(SUN_DIR);WX.sky.material.uniforms.uSunset.value=sunset;WX.sky.material.uniforms.uSunVis.value=WX.sunVis;
   ZZZ_U.night.value=night;ZZZ_U.sunset.value=sunset;ZZZ_U.wet.value=WX.wet;ZZZ_U.sunDir.value.copy(SUN_DIR);ZZZ_U.skyCol.value.copy(WX.skyHorizon);
   ZZZ_U.rimCol.value.set(0x64d9ff).lerp(_c.set(0x4ee8ff),night).lerp(_c.set(0xff8ee0),sunset*.35);
@@ -459,14 +460,15 @@ function updateCityWeather(dt,instant=false){
 
   if(!blocked){
     const beta=ZZZ_U.beta.value>0.5;
-    scene.background.copy(WX.skyHorizon);scene.fog.color.copy(WX.skyHorizon);scene.fog.near=Math.max(12,(zzz?42:40)-WX.fogAmount*34*WX.fogStrength);scene.fog.far=Math.max(zzz?58:42,(zzz?185:175)-WX.fogAmount*125*WX.fogStrength);
+    // Niebla atmosférica estilo Roblox Future: horizonte nítido en día despejado, densa solo con neblina/tormenta
+    scene.background.copy(WX.skyHorizon);scene.fog.color.copy(WX.skyHorizon);scene.fog.near=Math.max(14,(zzz?78:72)-WX.fogAmount*58*WX.fogStrength);scene.fog.far=Math.max(zzz?72:56,(zzz?310:290)-WX.fogAmount*220*WX.fogStrength);
     if(beta){
       const daySunFade=THREE.MathUtils.smoothstep(height,-0.02,0.14),moonCastFade=THREE.MathUtils.smoothstep(-height,0.08,0.24);
-      HEMI.color.set(zzz?0x5a78c8:0x7b92c1).lerp(_c.set(zzz?0xcad9e8:0xd2dfe9).lerp(_cB.set(0x9cc6f6),vz),day);HEMI.groundColor.set(zzz?0x1e2a52:0x26394d).lerp(_c.set(zzz?0x3b4048:0x4f5650).lerp(_cB.set(0x6a5646),vz),day);   // noche: luz de luna azul, el piso no queda negro
-      HEMI.intensity=(zzz?(.46+day*.5):(.58+day*.34))+WX.flash*.25;   // noche anime: azul y legible, no negra
-      sun.color.set(zzz?0xfff5e0:0xfff2d6).lerp(_cB.set(0xffe9c4),vz*.8).lerp(_c.set(zzz?0xff9d66:0xffaf78),sunset*.78).lerp(_c.set(0x8ab4ff),moonCastFade);
-      const daySunI=Math.pow(Math.max(0,height),.4)*daySunFade*(zzz?1.38:1.2)*(1-WX.cloud*.52);   // con el sol bajo todavía ilumina (hora dorada)
-      const moonShadowI=night*moonCastFade*(zzz?.23:.18)*(1-WX.cloud*.45);
+      HEMI.color.set(zzz?0x5a78c8:0x7b92c1).lerp(_c.set(zzz?0x9ec8f8:0xb4d4f2).lerp(_cB.set(0x88bef8),vz),day);HEMI.groundColor.set(zzz?0x1e2a52:0x26394d).lerp(_c.set(zzz?0x323946:0x424a48).lerp(_cB.set(0x524840),vz),day);   // sombra fría azulada estilo Future Lighting
+      HEMI.intensity=(zzz?(.42+day*.28):(.48+day*.24))+WX.flash*.25;   // ambiente contenido de día para que las sombras solares resalten
+      sun.color.set(zzz?0xfff3d8:0xfff0cc).lerp(_cB.set(0xffe5b8),vz*.8).lerp(_c.set(zzz?0xff9458:0xffa66b),sunset*.78).lerp(_c.set(0x8ab4ff),moonCastFade);
+      const daySunI=Math.pow(Math.max(0,height),.38)*daySunFade*(zzz?1.76:1.60)*(1-WX.cloud*.52);   // sol cálido con alto contraste estilo Roblox Future
+      const moonShadowI=night*moonCastFade*(zzz?.25:.20)*(1-WX.cloud*.45);
       sun.intensity=daySunI+moonShadowI+WX.flash;
       WX.moonLight.intensity=night*(zzz?(.5-.16*moonCastFade):(.44-.12*moonCastFade))*(1-WX.cloud*.45);
       WX.fillLight.intensity=night*(zzz?.3:.24);WX.fillLight.position.set(camera.position.x,camera.position.y+4,camera.position.z);WX.fillLight.target.position.copy(focus);
@@ -479,10 +481,10 @@ function updateCityWeather(dt,instant=false){
       updateSunShadowFocus(shX,shY,shZ,focus.x,focus.z);
       ZZZ_U.keyDir.value.copy(sun.position).sub(sun.target.position).normalize();
     }else{
-      HEMI.color.set(zzz?0x506cb8:0x7b92c1).lerp(_c.set(zzz?0xd4efff:0xe4f1ff).lerp(_cB.set(0x9cc6f6),vz),day);HEMI.groundColor.set(zzz?0x161c34:0x26394d).lerp(_c.set(zzz?0x454e68:0x657c54).lerp(_cB.set(0x6a5646),vz),day);
-      HEMI.intensity=(zzz?(.46+day*.46):(.58+day*.32))+WX.flash*.25;
-      sun.color.set(zzz?0xfff5e0:0xfff2d6).lerp(_cB.set(0xffe9c4),vz*.8).lerp(_c.set(zzz?0xff9d66:0xffaf78),sunset*.78);
-      sun.intensity=Math.pow(Math.max(0,height),.4)*(zzz?1.38:1.22)*(1-WX.cloud*.54)+WX.flash;
+      HEMI.color.set(zzz?0x506cb8:0x7b92c1).lerp(_c.set(zzz?0xa8d4ff:0xc0dcfa).lerp(_cB.set(0x88bef8),vz),day);HEMI.groundColor.set(zzz?0x161c34:0x26394d).lerp(_c.set(zzz?0x384256:0x526448).lerp(_cB.set(0x524840),vz),day);
+      HEMI.intensity=(zzz?(.42+day*.28):(.48+day*.24))+WX.flash*.25;
+      sun.color.set(zzz?0xfff3d8:0xfff0cc).lerp(_cB.set(0xffe5b8),vz*.8).lerp(_c.set(zzz?0xff9458:0xffa66b),sunset*.78);
+      sun.intensity=Math.pow(Math.max(0,height),.38)*(zzz?1.76:1.60)*(1-WX.cloud*.54)+WX.flash;
       WX.moonLight.intensity=night*(zzz?.55:.44)*(1-WX.cloud*.45);
       WX.fillLight.intensity=night*(zzz?.32:.24);WX.fillLight.position.set(camera.position.x,camera.position.y+4,camera.position.z);WX.fillLight.target.position.copy(focus);
       WX.moonLight.position.set(-Math.cos(a)*45,Math.max(12,-height*65),-22);
