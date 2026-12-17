@@ -35,6 +35,12 @@ struct DlState {
 }
 
 fn launcher_root() -> PathBuf {
+    if let Ok(r) = std::env::var("CALFIGHT_ROOT") {
+        let trimmed = r.trim();
+        if !trimmed.is_empty() {
+            return PathBuf::from(trimmed);
+        }
+    }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
             return dir.to_path_buf();
