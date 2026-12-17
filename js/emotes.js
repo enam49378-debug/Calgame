@@ -112,6 +112,7 @@
       return [a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u];
     }
     function applyClipRoute(f, a, t) {
+      if (f.remote) return;   // en jugadores remotos la posición ya llega interpolada desde la red
       const clip = getClip(a.emoteClip); if (!clip || !clip.route || !clip.route.length) return;
       const len = clip.length || 1, lt = clip.loop ? (t % len) : Math.min(len, t);
       const cur = sampleRoute(clip.route, lt);
@@ -166,11 +167,23 @@
     const emoteKey = () => (BINDS && BINDS.emote) || 'KeyB';
 
     // ---------------------------------------------------------------- reproducir un emote
-    function play(f, id, fromNet) {
+    function play(f, id, fromNet, startT = 0) {
       const e = byId(id); if (!e || !f || !f.alive || f.ragdoll > 0) return false;
       if (!fromNet && !unlocked(e)) { popText(chestOf(f), e.boss ? 'Derrota al jefe ' + e.boss : 'Aún no lo tienes (premio al azar cada 50 kills)', '#ff8a80', 18); return false; }
       if (f.action && !f.action.isEmote) return false;            // no corta un ataque
-      if (e.clip && !getClip(e.clip)) { loadClips(() => play(f, id, fromNet)); return true; }
+      if (e.clip && !getClip(e.clip)) {
+        if (f._emLoading === id) return true;                     // ya se está descargando el paquete de clips para este emote
+        f._emLoading = id;
+        loadClips(() => {
+          if (f._emLoading === id) f._emLoading = null;
+          if (f._disposed || !f.alive || f.ragdoll > 0) return;
+          if (fromNet && f.remote && (!f.net || f.net.em !== id)) return;   // el otro jugador ya canceló el emote mientras bajaban los clips
+          const tSync = fromNet && f.net && Number.isFinite(+f.net.emt) ? +f.net.emt : startT;
+          play(f, id, fromNet, tSync);
+        });
+        return true;
+      }
+      f._emLoading = null;
       const clipInit = e.clip ? getClip(e.clip) : null;
       startAction(f, {
         name: 'emote', emote: id, isEmote: true, noBB: true, dur: e.dur, speedMul: 0, spin: e.spin || 0, eyes: false,
@@ -186,10 +199,11 @@
           if (e.onStart) e.onStart(f, a, clipInit);
         },
         tick: (a, t, dt) => {
-          const busy = f.stun > 0 || f.hurtT > 0 || f.ragdoll > 0 || f.frozen > 0 || f.grabbed || !f.alive;
+          const busy = f.remote
+            ? (!f.alive || f.ragdoll > 0)
+            : (f.stun > 0 || f.hurtT > 0 || f.ragdoll > 0 || f.frozen > 0 || f.grabbed || !f.alive);
           let move = false;
           if (f.isPlayer && !f.remote) { const c = playerCtl(); move = !!(c.mx || c.mz || c.jump || c.dash || c.m1 || c.block || c.skill >= 0 || c.ult); }
-          else if (f.remote) move = Math.hypot(f.vel.x, f.vel.z) > 2.2;
           if ((busy || move) && t > .15) { endAction(f); return; }
           if (e.onTick) e.onTick(f, a, t, dt, routeHelpers);
           // ojos de los emotes que no los traen de BBS: expresiones por emote (js/emote_ojos.js), para todos los ojos 3D y las skins del juego
@@ -206,7 +220,7 @@
             const c2 = getClip(e.clip);
             if (c2 && (c2.jlBbs || c2.jlEyes)) f._jlEmote = { action: a, time: clipTime(c2, t), clip: c2, blend: clamp(t / .22, 0, 1) };
           }
-          if (e.moon) { const F = fwd(f.yaw); f.vel.x = -F.x * 1.7; f.vel.z = -F.z * 1.7; }
+          if (e.moon && !f.remote) { const F = fwd(f.yaw); f.vel.x = -F.x * 1.7; f.vel.z = -F.z * 1.7; }
           const fx = e.fx;
           if (fx && Math.floor(t * 3) !== Math.floor((t - dt) * 3)) {
             const P = chestOf(f), EM = window.CF_RBX_EM;
@@ -231,6 +245,7 @@
         },
         onEnd: (a) => {
           f._jlEmote = null;
+          f._emLoading = null;
           f.bbPrevState = f.bbState; f.bbState = 'emote_end:' + id; f.bbStateTime = 0; f.bbFrom = f.anim ? Object.assign({}, f.anim.x) : null;
           if (typeof stopEmoteMusic === 'function') stopEmoteMusic(f);
           if (e.onEnd) e.onEnd(f, a);
@@ -240,8 +255,12 @@
         },
       });
       if (!f.action || !f.action.isEmote) return false;
-      popText(chestOf(f).add(new V3(0, .7, 0)), e.ico + ' ' + e.n, f.ch.color, 20);
-      sfx('select', f.pos, .6);
+      if (fromNet && Number.isFinite(startT) && startT > 0) f.action.t = Math.min(startT, Math.max(0, (e.dur || 60) - .05));
+      const remoteHidden = fromNet && (f.otherMap || (G.player && !!f.abyss !== !!G.player.abyss));
+      if (!remoteHidden) {
+        popText(chestOf(f).add(new V3(0, .7, 0)), e.ico + ' ' + e.n, f.ch.color, 20);
+        sfx('select', f.pos, .6);
+      }
       if (!fromNet && f.isPlayer && G.mp && !G.viewer) netAct({ k: 'e', i: id });
       return true;
     }

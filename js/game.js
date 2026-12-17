@@ -3047,7 +3047,7 @@ function updateAction(f, dt) {
   a.t += dt;
   for (const s of a.steps) if (!s.done && a.t >= s.at) { s.done = true; s.fn(a); if (f.action !== a) return; }
   if (a.tick) a.tick(a, a.t, dt);
-  if (f.action === a && a.t >= a.dur) endAction(f);
+  if (f.action === a && a.t >= a.dur && !(f.remote && a.isEmote && f.net && f.net.em === a.emote)) endAction(f);
 }
 function counterHit(t, att) {
   endAction(t); t.iframes = .6;
@@ -9516,7 +9516,7 @@ function relayRoom(code, onStatus = () => { }) {
     R.onPeers = fn => { R.cbs.push(fn); return () => { R.cbs = R.cbs.filter(x => x !== fn); }; };
     let lastKey = '';
     R.presence = patch => {
-      for (const k in patch) { if (patch[k] === null) delete R.my[k]; else R.my[k] = patch[k]; }
+      for (const k in patch) { if (patch[k] === null || patch[k] === undefined) delete R.my[k]; else R.my[k] = patch[k]; }
       R.lastSend = Date.now(); sendPresence(R, mesh, () => pub('p/' + myId, JSON.stringify(R.my)));
       const key = R.my.st + '|' + R.my.nm + '|' + R.my.ch; if (key !== lastKey) { lastKey = key; notify(); }
       return Promise.resolve();
@@ -9611,7 +9611,7 @@ function localRoom(code, onStatus = () => { }) {
     R.onPeers = fn => { R.cbs.push(fn); return () => { R.cbs = R.cbs.filter(x => x !== fn); }; };
     let lastKey = '';
     R.presence = patch => {
-      for (const k in patch) { if (patch[k] === null) delete R.my[k]; else R.my[k] = patch[k]; }
+      for (const k in patch) { if (patch[k] === null || patch[k] === undefined) delete R.my[k]; else R.my[k] = patch[k]; }
       R.lastSend = Date.now(); sendPresence(R, mesh, () => send({ t: 'p', d: R.my }));
       const key = R.my.st + '|' + R.my.nm + '|' + R.my.ch; if (key !== lastKey) { lastKey = key; notify(); }
       return Promise.resolve();
@@ -9775,7 +9775,7 @@ function netSendPlay() {
 }
 function presenceOf(f, ch) {
   return {
-    v: 1, gv: GAME_VERSION, em: f.isPlayer && f.action && f.action.isEmote ? f.action.emote : undefined, mp: MAPCUR.id, tr: CF_A.MAPAS && CF_A.MAPAS.inTunnel() ? 1 : 0, cos: f.isPlayer && window.CF_COS ? CF_COS.equippedIds() : undefined, sm: f.isPlayer && f.skinModelo ? f.skinModelo : undefined, ts: Math.round(performance.now()), st: 'play', nm: f.name, ch, uid: f.isPlayer && ACCT.user?.uid ? ACCT.user.uid : undefined, x: r2(f.pos.x), y: r2(f.pos.y), z: r2(f.pos.z), yw: r2(f.yaw), ry: r2(wrapA(f.model.root.rotation.y)),
+    v: 1, gv: GAME_VERSION, em: f.isPlayer && f.action && f.action.isEmote ? f.action.emote : undefined, emt: f.isPlayer && f.action && f.action.isEmote ? r2(f.action.t || 0) : undefined, mp: MAPCUR.id, tr: CF_A.MAPAS && CF_A.MAPAS.inTunnel() ? 1 : 0, cos: f.isPlayer && window.CF_COS ? CF_COS.equippedIds() : undefined, sm: f.isPlayer && f.skinModelo ? f.skinModelo : undefined, ts: Math.round(performance.now()), st: 'play', nm: f.name, ch, uid: f.isPlayer && ACCT.user?.uid ? ACCT.user.uid : undefined, x: r2(f.pos.x), y: r2(f.pos.y), z: r2(f.pos.z), yw: r2(f.yaw), ry: r2(wrapA(f.model.root.rotation.y)),
     j: JOINTS.map(k => r2(f.anim.x[k])), hp: Math.max(0, Math.round(f.hp)), mh: f.maxHp, al: f.alive ? 1 : 0, aw: f.awak > 0 ? 1 : 0,
     dx: f.isPlayer && NET.destOut ? NET.destOut.filter(e => G.time - e.t < 2.5) : undefined, vc: characterVoicePresence(f), jf: spearReceiptList(f), sd: serializeLostSpear(f), sr: f.spearRecoveryUntil>G.time ? f.spearRecovery : null,
     wxSafe: f.iframes>0||!!f.cineLock||!!f.choreTrack?1:0, ab: f.abyss ? 1 : 0, og: f.onGround ? 1 : 0, b6: f.anim.bbR6 ? 1 : 0, rft:r2(f.rFlightT||0), sp: f.spearOut ? 1 : 0, sv: f.spearThrown ? 0 : 1, tw: r2(f.twA || 0), rg: f.ragdoll > 0 ? 1 : 0, bl: f.blocking ? 1 : 0, pg: f.isPlayer && NET.named ? (NET.named.isHost ? 1 : Math.round(+NET.named.ping || 0)) : undefined,
@@ -9877,10 +9877,18 @@ function replayAct(px, a) {
   try {
     NETREP.on = true;   // lo que rompe un jugador remoto llega en sus propios paquetes de destrucción
     if (a.k === 'j') { if (px.action && px.action.onNet) px.action.onNet(a); return; }
+    if (a.k === 'e') {
+      const eid = a.i | 0;
+      if (px.net && px.net.em !== eid) return;   // ya canceló el emote antes de que llegara el replay diferido
+      if (px.action && px.action.isEmote && px.action.emote === eid) return;   // ya lo está haciendo (no reiniciar)
+      if (px._emLoading === eid) return;
+      if (px.action) endAction(px);
+      if (window.CF_EMOTES) CF_EMOTES.play(px, eid, true, px.net && Number.isFinite(+px.net.emt) ? +px.net.emt : 0);
+      return;
+    }
     if (a.k === 's' && a.l4 && px.action && px.action.name === 'javiDive' && px.action.handoffS4Spear) px.action.handoffS4Spear();
     if (px.action) endAction(px);
-    if (a.k === 'e') { if (window.CF_EMOTES) CF_EMOTES.play(px, a.i | 0, true); }
-    else if (a.k === 'm') { if (a.g !== undefined) px.onGround = !!a.g; px.comboIdx = clamp(a.i | 0, 0, 3); px.comboTimer = 1; px.m1cd = 0; doM1(px, !!a.u, !!a.s); }
+    if (a.k === 'm') { if (a.g !== undefined) px.onGround = !!a.g; px.comboIdx = clamp(a.i | 0, 0, 3); px.comboTimer = 1; px.m1cd = 0; doM1(px, !!a.u, !!a.s); }
     else if (a.k === 's') {
       const i = clamp(a.i | 0, 0, 3); px.cd[i] = 0; px.awak = a.w ? Math.max(px.awak, 1) : 0; px._fistKit = a.x ? 1 : 0;
       if (a.g !== undefined) px.onGround = !!a.g;
@@ -9963,7 +9971,7 @@ function proxyUpdate(px, dt) {
     if (!isRemoteEmoteClip && st.j) JOINTS.forEach((k, i) => { const v = st.j[i]; if (isFinite(v)) px.anim.x[k] = v; });
   }
   px.onGround = pr.og !== undefined ? !!pr.og : (px.pos.y <= groundAt(px.pos.x, px.pos.z) + .22);
-  px.anim.bbR6 = !!(pr.b6 || px.choreTrack || (px.action && px.action.bbClip));
+  px.anim.bbR6 = !!(pr.b6 || px.choreTrack || (px.action && (px.action.bbClip || px.action.emoteClip)));
   const m = px.model;
   if (px.action) updateAction(px, dt);
   let playedRemoteClip = false;
@@ -9971,7 +9979,8 @@ function proxyUpdate(px, dt) {
     playedRemoteClip = !!CF_EMOTES.playClip(px, px.action, dt);
   }
   if (!playedRemoteClip) px.anim.apply();
-  if (m.gripRot && isFinite(+pr.tw)) m.gripRot.rotation.x += +pr.tw;
+  let gripTwApplied = false;
+  if (m.gripRot && isFinite(+pr.tw)) { m.gripRot.rotation.x += +pr.tw; gripTwApplied = true; }
   m.root.position.copy(px.pos);
   m.root.rotation.y = st ? st.ry : (isFinite(+pr.ry) ? angLerp(m.root.rotation.y, +pr.ry, Math.min(1, dt * 14)) : px.yaw);
   m.root.visible = px.alive && !px.otherMap;
@@ -9981,18 +9990,26 @@ function proxyUpdate(px, dt) {
   const fl = Math.max(0, px.flashT) / .12;
   m.mats.forEach(x => { if (fl > 0) x.emissive.setRGB(fl * .9, fl * .9, fl * .9); else if (px.awak) x.emissive.set(px.ch.color).multiplyScalar(.15); else x.emissive.setRGB(0, 0, 0); });
   if (px.action && !px.choreTrack) {
-    const bbSel = javiBBSelection(px, px.action, 0);
-    if (bbSel) playJaviBB(px, bbSel, dt);
-    if (m.gripRot && isFinite(+pr.tw)) m.gripRot.rotation.x += +pr.tw;
+    const bbSel = playedRemoteClip ? null : javiBBSelection(px, px.action, 0);
+    if (bbSel) {
+      playJaviBB(px, bbSel, dt);
+      if (m.gripRot && isFinite(+pr.tw)) m.gripRot.rotation.x += +pr.tw;
+    } else if (!gripTwApplied && m.gripRot && isFinite(+pr.tw)) {
+      m.gripRot.rotation.x += +pr.tw;
+    }
     m.root.position.copy(px.pos);
-    if (!playedRemoteClip) m.root.rotation.y = px.yaw + (px.action.spin ? px.action.t * px.action.spin : 0);
+    if (!playedRemoteClip && !px.action.isEmote) m.root.rotation.y = px.yaw + (px.action.spin ? px.action.t * px.action.spin : 0);
     m.root.updateMatrixWorld(true);
     if (px.spear && px.action._hideSpear) px.spear.visible = false;
   }
   if (px.action && px.action.postPose) px.action.postPose(px.action, px.action.t, dt);
-  eyeGlow(m, !!(px.action && px.action.eyes) || px.awak > 0, performance.now() / 1000); updateWings(px, m, .016, performance.now() / 1000); updateSpiderLegs(px, m, .016, performance.now() / 1000); updateSwordFire(px, m, .016, performance.now() / 1000); updateVerity(px, m, .016, performance.now() / 1000); updateJesuluto(px, m, .016, performance.now() / 1000); updateCapitan(px, m, .016, performance.now() / 1000);
-  updateAura(px, dt, performance.now() / 1000);
+  const nowSec = performance.now() / 1000;
+  eyeGlow(m, !!(px.action && px.action.eyes) || px.awak > 0, nowSec); updateWings(px, m, dt, nowSec); updateSpiderLegs(px, m, dt, nowSec); updateSwordFire(px, m, dt, nowSec); updateVerity(px, m, dt, nowSec); updateJesuluto(px, m, dt, nowSec); updateCapitan(px, m, dt, nowSec);
+  updateAura(px, dt, nowSec);
   updateFace(px, dt);
+  if (m.skmVida) m.skmVida(dt, camera, px);   // skins 3D remotas: ojos, expresiones de emote, pelo y falda
+  if (CF_A.ACCESORIOS) CF_A.ACCESORIOS.update(px, m, dt, nowSec);
+  else if (CF_A.CAPUCHA) CF_A.CAPUCHA.update(px, m, dt, nowSec);
 }
 let _dbgT = 0;
 function netDebug(dt) {
@@ -10051,12 +10068,13 @@ function netTick(dt) {
     if (window.CF_EMOTES) {   // sincronización fiable de emotes: inicia aunque una acción anterior estuviera terminando y detiene el emote al instante al cancelarlo
       if (Number.isInteger(pr.em) && px.alive) {
         const playingSame = !!(px.action && px.action.isEmote && px.action.emote === pr.em);
-        if (!playingSame && (!px.action || px.action.isEmote)) {
+        if (!playingSame && px._emLoading !== pr.em && (!px.action || px.action.isEmote)) {
           if (px.action && px.action.isEmote) endAction(px);
-          if (CF_EMOTES.play(px, pr.em, true)) px._emLast = pr.em;
+          if (CF_EMOTES.play(px, pr.em, true, Number.isFinite(+pr.emt) ? +pr.emt : 0)) px._emLast = pr.em;
         }
       } else {
         if (px.action && px.action.isEmote) endAction(px);
+        px._emLoading = null;
         px._emLast = null;
       }
     }

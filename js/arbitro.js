@@ -90,7 +90,9 @@
       if (!isHost) delete f.rl;                                        // solo el anfitrión cambia las reglas de la sala
       if (Array.isArray(f.hits)) f.hits = f.hits.slice(0, 18).filter(h => h && typeof h === 'object'); else delete f.hits;
       if (Array.isArray(f.acts)) f.acts = f.acts.slice(0, 12); else if (f.acts !== undefined) delete f.acts;
-      if (Array.isArray(f.j)) f.j = f.j.slice(0, 40).map(v => num(v, -20, 20));
+      if (Array.isArray(f.j)) f.j = f.j.slice(0, 80).map(v => num(v, -120, 120));
+      if (f.em !== undefined) { const em = Math.floor(+f.em); if (Number.isFinite(em) && em >= 0 && em < 10000) f.em = em; else delete f.em; }
+      if (f.emt !== undefined) f.emt = num(f.emt, 0, 3600);
       return f;
     }
 
