@@ -324,7 +324,7 @@
           <span class="notice-ico">
             <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.8 8.6L22 9.3L16.5 14L18.2 21L12 17.3L5.8 21L7.5 14L2 9.3L9.2 8.6L12 2Z"/></svg>
           </span>
-          <span id="ver-pill">Versión v1.17.1 · Combate TSB, Discord Rich Presence y FXAA</span>
+          <span id="ver-pill">Versión v1.19.0 · Combate TSB, Discord Rich Presence y FXAA</span>
         </div>
         <div class="pill-row">
           <button class="pill-btn" id="btn-notes">Información de la versión</button>
@@ -498,7 +498,7 @@
       modal.onclick = e => { if (e.target === modal) modal.classList.remove('on'); };
 
       function openNotes() {
-        showModal('CalFight v1.17.1 · Edición PC', `
+        showModal('CalFight v1.19.0 · Edición PC', `
           <p>Mejoras incluidas en la versión actual:</p>
           <ul>
             <li><b>Combate Battlegrounds (TSB):</b> cadencia M1 calibrada, bloqueo 180° sin desgaste por M1, apuntado manual, Burst Anti-Teaming y Rachas.</li>
@@ -527,7 +527,7 @@
 
       const playBtn = document.getElementById('btn-play'), playIco = document.getElementById('play-ico'), playLbl = document.getElementById('play-lbl');
       const progBox = document.getElementById('prog-box'), progLbl = document.getElementById('prog-lbl'), progPct = document.getElementById('prog-pct'), progFill = document.getElementById('prog-fill');
-      let state = { installed: true, updateAvail: false, busy: false, localVer: '1.17.1', remoteVer: '' };
+      let state = { installed: true, updateAvail: false, busy: false, localVer: '1.19.0', remoteVer: '' };
 
       function syncBtn() {
         if (state.busy) {
@@ -554,7 +554,7 @@
         if (s && s.ok) {
           state.installed = !!s.installed;
           state.updateAvail = !!s.updateAvail;
-          state.localVer = s.localVer || '1.17.1';
+          state.localVer = s.localVer || '1.19.0';
           state.remoteVer = s.remoteVer || '';
           document.getElementById('ver-pill').textContent = 'Versión v' + state.localVer + ' · Combate TSB, Discord Rich Presence y FXAA';
           syncBtn();
