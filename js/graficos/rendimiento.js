@@ -230,9 +230,9 @@ window.CF_PERF = (function () {
           _tmpPos.setFromMatrixPosition(c.matrixWorld);
           const cx = Math.floor(_tmpPos.x / CHUNK);
           const cz = Math.floor(_tmpPos.z / CHUNK);
-          const key = cx + ',' + cz + '|' + c.material.uuid + '|' + (c.castShadow ? 1 : 0) + '|' + (c.receiveShadow ? 1 : 0) + '|' + (a.uv ? 1 : 0) + '|' + (a.color ? 1 : 0);
+          const key = cx + ',' + cz + '|' + c.material.uuid + '|' + (c.castShadow ? 1 : 0) + '|' + (c.receiveShadow ? 1 : 0) + '|' + (a.uv ? 1 : 0) + '|' + (a.color ? 1 : 0) + '|' + (a.aOutlineOffset ? 1 : 0);
           let b = buckets.get(key);
-          if (!b) { b = { mat: c.material, cast: c.castShadow, recv: c.receiveShadow, uv: !!a.uv, col: !!a.color, fc: true, meshes: [] }; buckets.set(key, b); }
+          if (!b) { b = { mat: c.material, cast: c.castShadow, recv: c.receiveShadow, uv: !!a.uv, col: !!a.color, ol: !!a.aOutlineOffset, fc: true, meshes: [] }; buckets.set(key, b); }
           b.meshes.push(c);
         } else if (!onlyDirect && !cStop && c.children && c.children.length) {
           collect(c, cStop);
@@ -258,6 +258,7 @@ window.CF_PERF = (function () {
       const nrm = new Float32Array(totalVerts * 3);
       const uv = b.uv ? new Float32Array(totalVerts * 2) : null;
       const col = b.col ? new Float32Array(totalVerts * 3) : null;
+      const ol = b.ol ? new Float32Array(totalVerts * 3) : null;
       let off3 = 0, off2 = 0;
       for (let i = 0; i < geos.length; i++) {
         const g = geos[i], gp = g.attributes.position, gn = g.attributes.normal;
@@ -265,6 +266,7 @@ window.CF_PERF = (function () {
         nrm.set(gn.array, off3);
         if (uv && g.attributes.uv) uv.set(g.attributes.uv.array, off2);
         if (col && g.attributes.color) col.set(g.attributes.color.array, off3);
+        if (ol && g.attributes.aOutlineOffset) ol.set(g.attributes.aOutlineOffset.array, off3);
         off3 += gp.count * 3;
         off2 += gp.count * 2;
         g.dispose();
@@ -274,6 +276,7 @@ window.CF_PERF = (function () {
       mg.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
       if (uv) mg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       if (col) mg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      if (ol) mg.setAttribute('aOutlineOffset', new THREE.BufferAttribute(ol, 3));
       mg.computeBoundingSphere();
       const merged = new THREE.Mesh(mg, b.mat);
       merged.castShadow = b.cast;

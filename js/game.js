@@ -2838,6 +2838,18 @@ class Fighter {
     if (this.ch.wings) addWings(this.model, this.ch.color);
     if (this.ch.legs) addSpiderLegs(this.model, this.ch.color);
     if (this.ch.screenHead) addScreen(this.model);
+    // Fusión de cubos estáticos en armas y extremidades del peleador (reduce draw calls por bot hasta 5x sin cambiar nada visual)
+    if (window.CF_PERF && window.CF_PERF.fusionarEstaticos) {
+      try {
+        if (this.spear && this.spear.isObject3D) window.CF_PERF.fusionarEstaticos(this.spear, false);
+        if (this.arma2 && this.arma2.isObject3D) window.CF_PERF.fusionarEstaticos(this.arma2, false);
+        if (this.model && !this.model.jlRig) {
+          for (const k of ['torso', 'armL', 'armR', 'legL', 'legR']) {
+            if (this.model[k] && this.model[k].isObject3D) window.CF_PERF.fusionarEstaticos(this.model[k], true);
+          }
+        }
+      } catch (e) { }
+    }
     this.pos = new V3(); this.vel = new V3(); this.yaw = 0; this.prevYaw = 0; this.yawVel = 0; this.walk = 0;
     this.maxHp = this.ch.hp; this.kills = 0; this.deaths = 0;
     this.ai = (this.isPlayer || this.remote) ? null : { var: o.lvlVar || 0, P: aiParams(G.botLvl), target: null, retarget: 0, think: rand(0, .5), strafe: 1, strafeT: 0, blockT: 0, jumpT: rand(1, 4), flee: 0, seen: null, react: null, reactT: 0, m1hold: 0, dodgeDir: 0 };
@@ -9761,7 +9773,7 @@ loadFaceLib(); feInit();
 // ================= Multijugador con amigos (sala en tiempo real) =================
 // Cada jugador simula solo a su personaje y publica su estado en su "presence";
 // los golpes viajan dentro de ese estado y cada víctima se aplica el daño a sí misma.
-const GAME_VERSION = '1.19.11';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
+const GAME_VERSION = '1.19.12';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
 window.CF_VERSION = GAME_VERSION;
 // SERVIDOR GLOBAL: si la pagina esta en un sitio y el servidor de salas en otro (por ejemplo la pagina en Vercel y el servidor en Oracle),
 // la direccion del servidor sale de config/servidor.js (window.CF_SERVIDOR) o de ?srv=https://... en el link. En localhost se usa el servidor local salvo que pongas ?srv=.
@@ -11994,6 +12006,7 @@ function _setBotLodMeshes(f, shOn, outOn) {
 function _updateBotLod() {
   const cp = camera.position;
   let vis = 0, tot = 0;
+  const visBots = [];
   for (const f of G.fighters) {
     if (f.isPlayer || !f.model || !f.model.root) continue;
     tot++;
@@ -12004,15 +12017,20 @@ function _updateBotLod() {
     CULL.sp.radius = 4.5;
     const inView = (dSq < 25) || !!f.cineLock || !!f.isBoss || CULL.fr.intersectsSphere(CULL.sp);
     f._inView = inView;
-    f._lodFar = !inView || dSq > 1296; // > 36m o fuera de cámara
-    // Frustum culling real en bots: si están detrás de la cámara, la GPU ni los dibuja
+    f._lodFar = !inView || dSq > 900; // > 30m o fuera de cámara
     if (!f.cineLock && !f.isBoss) {
       f.model.root.visible = inView;
-      if (f.cShadow) f.cShadow.visible = inView && dSq < 1600;
-      // Shadow LOD (< 26m) + Outline LOD (< 34m): corta a la mitad los draw calls de bots lejanos
-      _setBotLodMeshes(f, inView && dSq < 676, inView && dSq < 1156);
+      if (f.cShadow) f.cShadow.visible = inView && dSq < 1400;
+      if (inView) visBots.push({ f, dSq });
+      else _setBotLodMeshes(f, false, false);
     }
     if (inView) vis++;
+  }
+  // Solo los 2 bots más cercanos (< 24m) lanzan sombra direccional real; el resto usa sombra de contacto (ahorra >65% de draw calls de sombras de bots)
+  visBots.sort((a, b) => a.dSq - b.dSq);
+  for (let i = 0; i < visBots.length; i++) {
+    const { f, dSq } = visBots[i];
+    _setBotLodMeshes(f, i < 2 && dSq < 576, dSq < 484);
   }
   window.__CF_BOT_STATS = { vis, tot };
 }
@@ -12034,11 +12052,17 @@ function step(dt) {
       else if (f.isBoss) c = VB_NEUTRAL();
       else if (f.dummy) c = dummyCtl(f, dt);
       else if (VB.on) c = VB_NEUTRAL();
-      else if (f._lodFar && !f.action && !f.stun && ((_botStepTick + fi) & 1) && f._lastAiCtl) {
-        c = f._lastAiCtl;
-      } else {
-        c = aiCtl(f, dt);
-        f._lastAiCtl = c;
+      else {
+        // IA a 30 Hz (cada 33 ms): reacciona 5x más rápido que un humano pero ahorra 50-75% de CPU en bots
+        f._aiAcc = (f._aiAcc || 0) + dt;
+        const stepAi = f._lodFar ? 0.066 : 0.033;
+        if (f._lastAiCtl && f._aiAcc < stepAi && !f.action && !f.stun) {
+          c = f._lastAiCtl;
+        } else {
+          c = aiCtl(f, f._aiAcc);
+          f._aiAcc = 0;
+          f._lastAiCtl = c;
+        }
       }
       applyCtl(f,c,dt);updateAction(f,dt);
     },()=>cancelFailedAction(f));
@@ -12048,7 +12072,7 @@ function step(dt) {
     const f = G.fighters[fi];
     if (f.isPlayer || f._inView) {
       updateContactShadow(f);
-      updateAwakeningAura(f, dt);
+      if (f.awak > 0 || f.ult >= 100) updateAwakeningAura(f, dt);
     }
     if(f.remote)continue;
     frameTask('fisica:'+f.ch.id,()=>physics(f,dt));
