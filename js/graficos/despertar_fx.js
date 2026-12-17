@@ -202,6 +202,123 @@ function buildWebDisc(R, nr, ns, op) {
   for (let i = 0; i < ns; i++) { const g = new THREE.BoxGeometry(R * 2, .02, .06); geos.push(g); const m = new THREE.Mesh(g, mat); m.rotation.y = i * Math.PI / ns; grp.add(m); }
   return { grp, mat, dispose: () => { geos.forEach(g => g.dispose()); mat.dispose(); } };
 }
+// ===== Undertale / Chara (Rocket): Alma Roja 3D, Estrella de Guardado y Posesión de Chara =====
+const _HEART_PIX = [
+  [-2, 2], [-1, 2], [1, 2], [2, 2],
+  [-3, 1], [-2, 1], [-1, 1], [0, 1], [1, 1], [2, 1], [3, 1],
+  [-3, 0], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [3, 0],
+  [-2, -1], [-1, -1], [0, -1], [1, -1], [2, -1],
+  [-1, -2], [0, -2], [1, -2],
+  [0, -3],
+];
+function makePixelHeart(scale = 1, col = '#ff1133') {
+  const grp = new THREE.Group(), s = 1.05 * PX * scale;
+  const geo = new THREE.BoxGeometry(s, s, s * 1.1);
+  const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .95 });
+  const hiMat = new THREE.MeshBasicMaterial({ color: '#ff8fa3', transparent: true, opacity: .95 });
+  for (const [x, y] of _HEART_PIX) {
+    const hi = (x === -2 && y === 1) || (x === -1 && y === 1);
+    const b = new THREE.Mesh(geo, hi ? hiMat : mat);
+    b.position.set(x * s, y * s, 0);
+    grp.add(b);
+  }
+  return { grp, mat, hiMat, dispose: () => { geo.dispose(); mat.dispose(); hiMat.dispose(); } };
+}
+function makeSaveStar(scale = 1) {
+  const grp = new THREE.Group(), s = 1.2 * PX * scale;
+  const mat = new THREE.MeshBasicMaterial({ color: '#ffd400', transparent: true, opacity: .95 });
+  const mat2 = new THREE.MeshBasicMaterial({ color: '#fff6a8', transparent: true, opacity: .95 });
+  const gV = new THREE.BoxGeometry(s * 1.4, s * 7.2, s * 1.4), gH = new THREE.BoxGeometry(s * 7.2, s * 1.4, s * 1.4);
+  const gC = new THREE.BoxGeometry(s * 3.1, s * 3.1, s * 3.1);
+  const v = new THREE.Mesh(gV, mat), h = new THREE.Mesh(gH, mat), c = new THREE.Mesh(gC, mat2);
+  const h2 = new THREE.Mesh(gH, mat); h2.rotation.y = Math.PI / 2;
+  grp.add(v, h, h2, c);
+  return { grp, mat, mat2, dispose: () => { gV.dispose(); gH.dispose(); gC.dispose(); mat.dispose(); mat2.dispose(); } };
+}
+let _charaFaceTex = null;
+function _getCharaFaceTex() {
+  if (_charaFaceTex) return _charaFaceTex;
+  const cv = document.createElement('canvas'); cv.width = 16; cv.height = 16;
+  const g = cv.getContext('2d'); g.clearRect(0, 0, 16, 16);
+  // Sombra oscura de posesión en la frente y parte superior de la cara
+  const gr = g.createLinearGradient(0, 0, 0, 11);
+  gr.addColorStop(0, 'rgba(8,0,6,0.92)');
+  gr.addColorStop(0.55, 'rgba(14,0,8,0.68)');
+  gr.addColorStop(1, 'rgba(14,0,8,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 16, 11);
+  // Ojos rojos carmesí brillantes de Chara (estilo pixel)
+  g.fillStyle = '#300008'; g.fillRect(2, 7, 4, 3); g.fillRect(10, 7, 4, 3);
+  g.fillStyle = '#ff0028'; g.fillRect(3, 8, 2, 2); g.fillRect(11, 8, 2, 2);
+  g.fillStyle = '#ffb3c1'; g.fillRect(3, 8, 1, 1); g.fillRect(11, 8, 1, 1);
+  // Mejillas rosadas icónicas de Chara
+  g.fillStyle = 'rgba(255,105,135,0.85)'; g.fillRect(1, 10, 2, 2); g.fillRect(13, 10, 2, 2);
+  // Sonrisa oscura y amplia =)
+  g.fillStyle = '#120006';
+  g.fillRect(4, 12, 8, 1); g.fillRect(5, 13, 6, 1);
+  g.fillRect(3, 11, 1, 1); g.fillRect(12, 11, 1, 1);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
+  _charaFaceTex = tex; return tex;
+}
+function addCharaFx(model, col) {
+  // 1) Corazón pixelado de Determinación flotando frente al pecho
+  const heart = makePixelHeart(.72, col || '#ff1133');
+  heart.grp.position.set(0, 6.2 * PX, 4.3 * PX);
+  heart.grp.visible = false;
+  model.torso.add(heart.grp);
+  // 2) Rostro de posesión de Chara (sombra + ojos rojos + sonrisa =) ) sobre la cara de Rocket al despertar
+  const faceGeo = new THREE.PlaneGeometry(8.15 * PX, 8.15 * PX);
+  const faceMat = new THREE.MeshBasicMaterial({ map: _getCharaFaceTex(), transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
+  const face = new THREE.Mesh(faceGeo, faceMat);
+  face.position.set(0, 4 * PX, 4.18 * PX);
+  face.visible = false;
+  model.head.add(face);
+  model.chara = { heart, face, faceMat, k: 0 };
+}
+function updateCharaFx(f, m, dt, T) {
+  const ch = m && m.chara; if (!ch) return;
+  const possessed = !!(f.alive && (f.awak > 0 || f._charaFace));
+  const showHeart = !!(f.alive && (f.awak > 0 || f._charaHeart || (f.action && /^rk/.test(f.action.name))));
+  ch.k = clamp(ch.k + (possessed ? 1 : -1) * dt * 4.5, 0, 1);
+  // Rostro de posesión de Chara
+  ch.face.visible = ch.k > .02;
+  if (ch.face.visible) {
+    ch.faceMat.opacity = ch.k * (.92 + .08 * Math.sin(T * 26));
+    ch.face.position.x = ch.k > .2 && ch.k < .95 ? rand(-.15, .15) * PX : 0;
+  }
+  // Alma Roja (Corazón 3D)
+  ch.heart.grp.visible = showHeart;
+  if (showHeart) {
+    const beat = 1 + (possessed ? .16 : .08) * Math.pow(Math.max(0, Math.sin(T * (possessed ? 8.5 : 4.5))), 4);
+    const sc = (possessed ? 1.08 : .78) * beat;
+    ch.heart.grp.scale.setScalar(sc);
+    ch.heart.grp.position.y = (possessed ? 6.6 : 6.1) * PX + Math.sin(T * 5) * .35 * PX;
+    ch.heart.grp.rotation.y = Math.sin(T * 2.2) * .25;
+    ch.heart.mat.opacity = possessed ? .98 : .78;
+    ch.heart.hiMat.opacity = ch.heart.mat.opacity;
+  }
+  // Cuchillo Real: oculto en forma base de Rocket, materializado y brillando cuando Chara toma el control
+  const w = f.spear;
+  if (w && f.ch && f.ch.chara) {
+    const knifeOn = !!(f.alive && (f.awak > 0 || f._charaKnife));
+    w.visible = knifeOn;
+    if (knifeOn && !f.spearOut && D.setSpear) D.setSpear(f, true);
+    if (w.material && w.material.emissive) {
+      if (knifeOn) w.material.emissive.set('#ff1133').multiplyScalar(.45 + .22 * Math.sin(T * 16));
+      else w.material.emissive.setRGB(0, 0, 0);
+    }
+    if (knifeOn && Math.random() < Math.min(1, dt * 28)) {
+      m.root.updateMatrixWorld(true);
+      const q = w.localToWorld(new V3(0, rand(-.5, 1.5) * PX, rand(4, 14) * PX));
+      emit(q.x, q.y, q.z, rand(-.4, .4), rand(.4, 1.8), rand(-.4, .4), Math.random() < .6 ? '#ff1e38' : '#1a0006', rand(.08, .15), .35, -.1, 1);
+    }
+  }
+  // Aura oscura/carmesí mientras Chara domina a Rocket
+  if (possessed && Math.random() < Math.min(1, dt * 22)) {
+    emit(f.pos.x + rand(-.55, .55), f.pos.y + rand(.2, 1.9), f.pos.z + rand(-.55, .55),
+      rand(-.3, .3), rand(1.1, 2.6), rand(-.3, .3), Math.random() < .65 ? '#ff1133' : '#180008', rand(.09, .18), .45, -.1, 1);
+  }
+}
 
-  return { VERITY_KINDS, _sv1, _sv2, _sv3, _vh, addSpiderLegs, addWings, buildWebDisc, disposeVerity, drawVerityFace, firePatch, makeVerity, updateSpiderLegs, updateSwordFire, updateVerity, updateWings, verityBillboard, verityFace, verityGo, verityScene, webWrap };
+  return { VERITY_KINDS, _sv1, _sv2, _sv3, _vh, addCharaFx, addSpiderLegs, addWings, buildWebDisc, disposeVerity, drawVerityFace, firePatch, makePixelHeart, makeSaveStar, makeVerity, updateCharaFx, updateSpiderLegs, updateSwordFire, updateVerity, updateWings, verityBillboard, verityFace, verityGo, verityScene, webWrap };
 };

@@ -135,7 +135,26 @@ function buildSword() {
   P(0, 26, '#ffffff'); P(1, 26, '#f7fbff');
   return buildVoxelWeapon(vox, 1);
 }
-const WEAPONS = { spear: buildSpear, scepter: buildScepter, trident: buildScepter, sword: buildSword, daga: buildDaga };
+// Cuchillo Real (Real Knife · Rocket / Chara): mango oscuro con cinta carmesí, guarda dorada-roja y hoja afilada con filo rojo brillante
+function buildKnife(scale = 1) {
+  const vox = [], P = (y, z, c, x = 0) => vox.push([y, z, c, x]);
+  const H1 = '#16141d', H2 = '#2a2433', R1 = '#b91c1c', R2 = '#ff1e38', R3 = '#ff6b81', G1 = '#d4a017', A1 = '#e8edf5', A2 = '#ffffff', A3 = '#8d99ae';
+  P(0, -4, G1);
+  for (let z = -3; z <= 1; z++) P(0, z, z % 2 ? H1 : R1);
+  P(1, -2, H2); P(-1, -2, H2);
+  for (let y = -2; y <= 2; y++) P(y, 2, Math.abs(y) === 2 ? R2 : G1);
+  P(0, 2, R1, 1); P(0, 2, R1, -1);
+  // Hoja ancha de cuchillo con filo carmesí (y = +1/+2 es el filo, y = 0/-1 el lomo)
+  for (let z = 3; z <= 13; z++) {
+    const w = z <= 10 ? 1 : 0;
+    P(0, z, z >= 5 && z <= 11 ? A1 : A2);
+    if (w) { P(1, z, z >= 4 ? R2 : A2); P(-1, z, A3); }
+    if (z >= 4 && z <= 11) P(2, z, z % 2 ? R3 : R2);
+  }
+  P(0, 14, R3); P(1, 14, A2); P(0, 15, '#ffffff');
+  return buildVoxelWeapon(vox, scale);
+}
+const WEAPONS = { spear: buildSpear, scepter: buildScepter, trident: buildScepter, sword: buildSword, daga: buildDaga, knife: buildKnife };
 function setSpear(o, out) {
   if (out && D.ownsMissingSpear(o)) return;
   const s = o.spear; if (!s) return;
@@ -149,5 +168,5 @@ function setSpear(o, out) {
   o.spearOut = out; o.spearGlide = null; o._spearPending = null;
 }
 
-  return { WEAPONS, montajeGuante, addEyes, buildGlove, buildDaga, buildScepter, buildSpear, buildSword, buildVoxelWeapon, eyeGlow, setSpear };
+  return { WEAPONS, montajeGuante, addEyes, buildGlove, buildDaga, buildKnife, buildScepter, buildSpear, buildSword, buildVoxelWeapon, eyeGlow, setSpear };
 };

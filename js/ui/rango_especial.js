@@ -13,7 +13,7 @@
   const PAQUETE = {
     emotes: 'todos',                   // 'todos' = cada emote que no es gratis para todos (incluye los del jefe)
     cosmeticos: 'todos',               // igual con los cosméticos
-    personajes: ['Sekza'],             // solo para el texto: el acceso real lo da EN_DESARROLLO en js/game.js
+    personajes: ['Sekza', 'Rocket'],   // solo para el texto: el acceso real lo da EN_DESARROLLO en js/game.js
   };
   const SLOT_ES = { head: 'Cabeza', face: 'Cara', back: 'Espalda', shoulders: 'Hombros', aura: 'Aura' };
   const RAREZA = {

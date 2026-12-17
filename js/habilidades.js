@@ -9961,196 +9961,523 @@ CF.mover('sekAbduct', function (f, o) {
 });
 
 /* ===== personajes/rocket/Skills/Code/Enjambre/rkSwarm.js ===== */
-/* Habilidad: Enjambre  ·  personaje: rocket  ·  movimiento: rkSwarm
-   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
-   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
-// Enjambre (despierta): arañitas que persiguen al rival y lo muerden
+/* Habilidad (Despertar · Chara): Pero Se Negó  ·  personaje: rocket  ·  movimiento: rkSwarm
+   Chara dispara una lluvia de 6 cuchillos rojos perseguidores mientras destella con energía de Determinación. */
 CF.mover('rkSwarm', function (f, o) {
-    const col = o.color, N = o.n || 6;
-    startAction(f, {
-      name: 'rkSwarm', bbClip: 'despertar_enjambre', dur: .6, speedMul: .2, aim: true,
-      steps: [{ at: .25, fn: () => {
-        const kids = [], dark = () => new THREE.MeshBasicMaterial({ color: '#15151c' });
-        for (let i = 0; i < N; i++) {
-          const an = i / N * TAU, mesh = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(.5, .32, .6), dark());
-          mesh.add(body);
-          for (const sx of [-1, 1]) {
-            const eye = new THREE.Mesh(new THREE.BoxGeometry(.12, .1, .1), new THREE.MeshBasicMaterial({ color: col })); eye.position.set(sx * .12, .1, .3); mesh.add(eye);
-            for (let k = 0; k < 3; k++) { const lg = new THREE.Mesh(new THREE.BoxGeometry(.5, .04, .04), dark()); lg.position.set(sx * .35, -.05, -.2 + k * .2); lg.rotation.z = sx * -.5; mesh.add(lg); }
-          }
-          mesh.position.set(f.pos.x + Math.cos(an) * 1.2, f.pos.y + 1.2, f.pos.z + Math.sin(an) * 1.2); scene.add(mesh);
-          kids.push({ mesh, vel: new V3(Math.cos(an) * 6, 5, Math.sin(an) * 6), bites: 0, bt: 0, t: 0, dead: false });
-        }
-        burst(chestOf(f), 24, col, 7, .16, .5, 0); sfx('tp', f.pos);
-        const rm = k => { k.dead = true; scene.remove(k.mesh); k.mesh.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }); };
-        const nd = ndt(); const loop = () => { const dt = nd();
-          for (const k of kids) {
-            if (k.dead) continue; k.t += dt;
-            let best = null, bd = 1e9; for (const g of enemiesOf(f)) { const d = chestOf(g).distanceTo(k.mesh.position); if (g.alive && d < bd) { bd = d; best = g; } }
-            if (!best || k.t > 6 || k.bites >= 3) { burst(k.mesh.position, 6, col, 4, .1, .25, 0); rm(k); continue; }
-            const to = chestOf(best).sub(k.mesh.position), d = to.length() || .01; to.multiplyScalar(1 / d);
-            k.vel.lerp(to.multiplyScalar(12), Math.min(1, dt * 4)); k.mesh.position.addScaledVector(k.vel, dt);
-            const gy = groundAt(k.mesh.position.x, k.mesh.position.z) + .3; if (d > 1.4 && k.mesh.position.y < gy) { k.mesh.position.y = gy; k.vel.y = Math.max(k.vel.y, 0); }
-            k.mesh.lookAt(k.mesh.position.clone().add(k.vel));
-            if (d < 1.3) { k.bt -= dt; if (k.bt <= 0) { k.bt = .3; k.bites++; applyHit(f, best, { dmg: o.dmg || 1.8, stun: .25, kb: 0, color: col, hitstop: .02, shake: .05, noCounter: true }); burst(chestOf(best), 5, col, 4, .1, .2, 0); sfx('hit', best.pos, .4); } }
-          }
-          if (kids.some(k => !k.dead) && G.state === 'play') later(0, loop); else kids.forEach(k => { if (!k.dead) rm(k); });
-        };
-        loop();
-      } }],
-    });
+  const COL = '#ff1133';
+  const N = o.n || 6;
+  let fired = 0;
+  startAction(f, {
+    name: 'rkSwarm', bbClip: 'despertar_enjambre', dur: .78, speedMul: .35, aim: true, eyes: true,
+    steps: [{ at: .08, fn: () => {
+      ringAt(chestOf(f), COL, 2.8, .3, 'face');
+      popText(chestOf(f), 'PERO SE NEGÓ', '#ff1e38', 19);
+      sfx('ult', f.pos, .5);
+    } }],
+    tick: (a, t) => {
+      const want = t < .14 ? 0 : Math.min(N, Math.floor((t - .14) / .085) + 1);
+      while (fired < want) {
+        const i = fired++;
+        const R = rightOf(f.yaw);
+        const side = (i % 2 ? 1 : -1) * (.85 + Math.floor(i / 2) * .45);
+        const h = 1.25 + (i % 3) * .35;
+        const from = front(f, .7, h).addScaledVector(R, side);
+        burst(from, 6, COL, 4, .1, .22, 0);
+        sfx('slash', f.pos, .65);
+        spawnProj(f, f.yaw + side * .06, {
+          color: COL, speed: 34, size: .3, long: 1.5, homing: 2.2, range: 24, from,
+          onHit: g => {
+            if (applyHit(f, g, { dmg: o.dmg || 2.1, stun: .32, kb: 2.8, color: COL, hitstop: .03, shake: .1 }) === true) {
+              const c = chestOf(g);
+              slashLine(new V3(c.x - .5, c.y + .6, c.z), new V3(c.x + .5, c.y - .6, c.z), COL, .2, .16);
+              impactStar(c, COL, 1.3, .16);
+            }
+          },
+        });
+      }
+    },
   });
+});
 
 /* ===== personajes/rocket/Skills/Code/Gancho de Seda/rkZip.js ===== */
-/* Habilidad: Gancho de Seda  ·  personaje: rocket  ·  movimiento: rkZip
-   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
-   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
-// Gancho de Seda: se engancha al rival con un hilo y se deja arrastrar de cara hasta él
+/* Habilidad: Paso de Determinación  ·  personaje: rocket  ·  movimiento: rkZip
+   Temática Undertale (Forma Base · Alma Roja):
+   Destella el Alma Roja y embiste a gran velocidad hacia el rival, rompiendo guardia con un corte cruzado. */
 CF.mover('rkZip', function (f, o) {
-    const tg = findTarget(f, 24), F = fwd(f.yaw), dest = new V3();
-    const setD = () => { if (tg && tg.alive) dest.set(tg.pos.x, tg.pos.y, tg.pos.z); else dest.set(f.pos.x + F.x * 12, f.pos.y, f.pos.z + F.z * 12); };
-    setD(); let landed = false;
-    startAction(f, {
-      name: 'rkZip', bbClip: 'habilidad_2_gancho', dur: .9, noControl: true, armor: true, aim: true,
-      start: () => {
-        sfx('zap', f.pos);
-        const tg2 = new THREE.BoxGeometry(.05, .05, 1), m = glowMat('#ffffff', .9), line = new THREE.Mesh(tg2, m);
-        addFx(line, .6, (l, k) => { const a = front(f, .3, 1.2), b = new V3(dest.x, dest.y + 1.2, dest.z), len = a.distanceTo(b) || .1; l.position.copy(a).lerp(b, .5); l.scale.set(1, 1, len); l.lookAt(b); m.opacity = .9 * (1 - k * k); }, () => { tg2.dispose(); m.dispose(); });
-      },
-      tick: (a, t, dt) => {
-        if (landed) return;
-        setD(); f.yaw = Math.atan2(dest.x - f.pos.x, dest.z - f.pos.z);
-        if (t < .18) { f.vel.x = f.vel.z = 0; return; }
-        const to = new V3(dest.x - f.pos.x, 0, dest.z - f.pos.z), d = to.length();
-        if (d > 2) { to.normalize(); f.vel.x = to.x * 34; f.vel.z = to.z * 34; if (f.onGround) f.vel.y = 3; if (Math.random() < .6) ghost(f, o.color, .35, .2); }
-        else {
-          landed = true; f.vel.x *= .1; f.vel.z *= .1; a.t = Math.max(a.t, .56);
-          arcSlash(f, o.color, { tilt: -.4, r: 1.8, len: 2.4, w: .6 });
-          hitArea(f, front(f, 1.2, 1.1), 1.7, { dmg: o.dmg || 7, stun: .7, kb: 6, up: 9, color: o.color, guardBreak: true, hitstop: .08, shake: .35 }); sfx('heavy', f.pos, .6);
+  const COL = o.color || '#ff1e38';
+  const tg = findTarget(f, 22);
+  let hit = false;
+  startAction(f, {
+    name: 'rkZip', bbClip: 'habilidad_2_gancho', dur: .78, noControl: true, armor: true, aim: true,
+    steps: [
+      { at: .08, fn: () => {
+        if (tg && tg.alive) f.yaw = yawTo(f.pos, tg.pos);
+        ringAt(chestOf(f), COL, 2.2, .3, 'face');
+        burst(chestOf(f), 14, COL, 6, .13, .32, 0);
+        sfx('whoosh', f.pos, .85);
+        // Pequeño corazón 3D que queda atrás como rastro del dash
+        if (typeof makePixelHeart === 'function') {
+          const h = makePixelHeart(.9, COL);
+          h.grp.position.copy(chestOf(f));
+          addFx(h.grp, .42, (g, k) => {
+            g.scale.setScalar(1 + k * .6);
+            h.mat.opacity = .9 * (1 - k);
+            h.hiMat.opacity = h.mat.opacity;
+          }, h.dispose);
         }
-      },
-    });
+      } },
+      { at: .16, fn: () => {
+        const F = fwd(f.yaw);
+        f.vel.x = F.x * 34; f.vel.z = F.z * 34;
+        if (f.onGround) f.vel.y = 3.2;
+      } },
+    ],
+    tick: (a, t, dt) => {
+      if (t >= .16 && t <= .52 && !hit) {
+        if (tg && tg.alive) {
+          f.yaw = yawTo(f.pos, tg.pos);
+          const F = fwd(f.yaw);
+          f.vel.x = F.x * 32; f.vel.z = F.z * 32;
+        }
+        if (Math.random() < dt * 40) {
+          emit(f.pos.x + rand(-.3, .3), f.pos.y + rand(.4, 1.5), f.pos.z + rand(-.3, .3), 0, .5, 0, COL, .14, .25, 0, 1);
+        }
+        for (const g of enemiesOf(f)) {
+          if (dist2d(f.pos, g.pos) < 2.2 && Math.abs(f.pos.y - g.pos.y) < 2.2) {
+            hit = true;
+            f.vel.x *= .2; f.vel.z *= .2;
+            const c = chestOf(g), F = fwd(f.yaw);
+            applyHit(f, g, { dmg: o.dmg || 8, kb: 10, up: 4.5, stun: .65, guardBreak: true, dir: F, color: COL, hitstop: .09, shake: .32 });
+            slashLine(new V3(c.x - 1, c.y + .9, c.z), new V3(c.x + 1, c.y - .9, c.z), COL, .26, .28);
+            slashLine(new V3(c.x + 1, c.y + .9, c.z), new V3(c.x - 1, c.y - .9, c.z), '#ffffff', .2, .16);
+            impactStar(c, COL, 2.2, .25);
+            sfx('hit', g.pos, .95);
+            break;
+          }
+        }
+      } else if (t > .52) {
+        f.vel.x *= .86; f.vel.z *= .86;
+      }
+    },
   });
+});
 
 /* ===== personajes/rocket/Skills/Code/Patas Lanza/rkLegStabs.js ===== */
-/* Habilidad: Patas Lanza  ·  personaje: rocket  ·  movimiento: rkLegStabs
-   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
-   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
-// Patas Lanza (despierta): las patas de araña clavan cinco estocadas al frente; la última lanza
+/* Habilidad (Despertar · Chara): Corte Infinito  ·  personaje: rocket  ·  movimiento: rkLegStabs
+   Chara desata 6 tajos rojos gigantes en X con el Cuchillo Real al frente; el último rompe guardia y manda a volar. */
 CF.mover('rkLegStabs', function (f, o) {
-    const col = o.color; let n = 0;
-    startAction(f, {
-      name: 'rkLegStabs', bbClip: 'despertar_patas', dur: 1.2, speedMul: .15, aim: true, armor: true,
-      tick: (a, t) => {
-        const want = t < .25 ? 0 : Math.min(5, Math.floor((t - .25) / .15) + 1);
-        while (n < want) {
-          n++; const last = n === 5, F = fwd(f.yaw + [-.5, .5, -.25, .25, 0][n - 1]), a0 = front(f, -.2, 1.5), b0 = new V3(f.pos.x + F.x * 6, f.pos.y + .5, f.pos.z + F.z * 6);
-          slashLine(a0, b0, '#111118', .22, .35); slashLine(a0, b0, col, .18, .14); impactStar(b0, col, 1.6, .2); sfx('slash', f.pos, .7);
-          for (const g of enemiesOf(f)) if (segDist(chestOf(g), a0, b0) < 1.1)
-            applyHit(f, g, last ? { dmg: o.dmg2 || 8, kb: 14, up: 9, ragdoll: 1, guardBreak: true, color: col, hitstop: .1, shake: .4, dir: F } : { dmg: o.dmg || 3, stun: .45, kb: 2, dir: F, color: col, hitstop: .04, shake: .15 });
+  const COL = '#ff1133';
+  let n = 0;
+  startAction(f, {
+    name: 'rkLegStabs', bbClip: 'despertar_patas', dur: 1.18, speedMul: .2, aim: true, armor: true, eyes: true,
+    tick: (a, t) => {
+      const want = t < .18 ? 0 : Math.min(6, Math.floor((t - .18) / .135) + 1);
+      while (n < want) {
+        n++;
+        const last = n === 6;
+        const F = fwd(f.yaw), R = rightOf(f.yaw);
+        const c = front(f, last ? 2.8 : 2.3, 1.25);
+        const sg = n % 2 ? 1 : -1;
+        const w = last ? 3.2 : 2.1, h = last ? 1.8 : 1.15;
+        slashLine(
+          new V3(c.x - R.x * w * sg, c.y + h, c.z - R.z * w * sg),
+          new V3(c.x + R.x * w * sg, c.y - h, c.z + R.z * w * sg),
+          COL, last ? .45 : .28, last ? .35 : .2
+        );
+        slashLine(
+          new V3(c.x - R.x * w * sg, c.y + h, c.z - R.z * w * sg),
+          new V3(c.x + R.x * w * sg, c.y - h, c.z + R.z * w * sg),
+          '#ffffff', last ? .22 : .12, last ? .16 : .09
+        );
+        if (last) {
+          // Segundo corte en X para el remate
+          slashLine(
+            new V3(c.x + R.x * w, c.y + h, c.z + R.z * w),
+            new V3(c.x - R.x * w, c.y - h, c.z - R.z * w),
+            COL, .45, .35
+          );
+          ringAt(c, COL, 4.2, .35, 'face');
+          impactStar(c, COL, 3.0, .28);
+          burst(c, 26, COL, 10, .15, .45, 0);
         }
-      },
-    });
+        sfx(last ? 'hit' : 'slash', f.pos, last ? 1.0 : .8);
+        f.vel.x = F.x * (last ? 10 : 4); f.vel.z = F.z * (last ? 10 : 4);
+        const hit = hitArea(f, c, last ? 3.1 : 2.5, last
+          ? { dmg: o.dmg2 || 7.5, kb: 16, up: 9, ragdoll: 1.0, guardBreak: true, color: COL, hitstop: .11, shake: .45, dir: F }
+          : { dmg: o.dmg || 2.3, stun: .45, kb: 1.4, dir: F, color: COL, hitstop: .04, shake: .14 }
+        );
+        if (last && hit) popText(new V3(c.x, c.y + .7, c.z), '9999', '#ff1133', 24);
+      }
+    },
   });
+});
 
 /* ===== personajes/rocket/Skills/Code/Picadura Venenosa/rkBite.js ===== */
-/* Habilidad: Picadura Venenosa  ·  personaje: rocket  ·  movimiento: rkBite
-   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
-   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
-// Picadura Venenosa: lanzada con la mandíbula abierta; el veneno quita vida durante varios segundos
+/* Habilidad: Ráfaga del Alma  ·  personaje: rocket  ·  movimiento: rkBite
+   Temática Undertale (Forma Base · Alma Roja):
+   Desata 4 impactos rápidos de energía de Determinación al frente; el cuarto libera un pulso rojo-dorado. */
 CF.mover('rkBite', function (f, o) {
-    startAction(f, {
-      name: 'rkBite', bbClip: 'habilidad_3_picadura', dur: .55, speedMul: .2, aim: true,
-      steps: [{ at: .18, fn: () => {
-        const F = fwd(f.yaw), c = front(f, 1.5, 1.1); f.vel.x += F.x * 13; f.vel.z += F.z * 13; arcSlash(f, o.color, { tilt: .2, r: 1.5, len: 2, w: .5 }); sfx('slash', f.pos);
-        const n = hitArea(f, c, 1.6, { dmg: o.dmg || 5, stun: .6, kb: 2, up: 1, color: o.color, hitstop: .07, shake: .25 });
-        if (n) for (const g of enemiesOf(f)) if (chestOf(g).distanceTo(c) < 2.1) poisonOn(g, f, o);
-      } }],
-    });
+  const COL = o.color || '#ff1e38';
+  let hits = 0;
+  startAction(f, {
+    name: 'rkBite', bbClip: 'habilidad_3_picadura', dur: .86, speedMul: .35, aim: true,
+    tick: (a, t) => {
+      const want = t < .16 ? 0 : Math.min(4, Math.floor((t - .16) / .14) + 1);
+      while (hits < want) {
+        hits++;
+        const last = hits === 4;
+        const F = fwd(f.yaw), R = rightOf(f.yaw), c = front(f, 1.9, 1.25);
+        const col = last ? '#ffd400' : COL;
+        const sg = hits % 2 ? 1 : -1;
+        slashLine(
+          new V3(c.x - R.x * 1.3 * sg, c.y + .7, c.z - R.z * 1.3 * sg),
+          new V3(c.x + R.x * 1.3 * sg, c.y - .7, c.z + R.z * 1.3 * sg),
+          col, last ? .3 : .22, last ? .26 : .15
+        );
+        if (last) {
+          ringAt(c, '#ffd400', 2.8, .3, 'face');
+          impactStar(c, COL, 2.3, .24);
+          burst(c, 16, COL, 7, .14, .38, 0);
+        }
+        sfx(last ? 'hit' : 'slash', f.pos, last ? .95 : .75);
+        f.vel.x = F.x * (last ? 9 : 5); f.vel.z = F.z * (last ? 9 : 5);
+        hitArea(f, c, last ? 2.4 : 1.95, last
+          ? { dmg: o.dmg2 || 4.5, kb: 11, up: 4.5, stun: .6, color: col, hitstop: .08, shake: .3, dir: F }
+          : { dmg: o.dmg || 2, kb: 1.5, stun: .32, color: col, hitstop: .03, shake: .1, dir: F }
+        );
+      }
+    },
   });
+});
 
 /* ===== personajes/rocket/Skills/Code/Red Gigante/rkWebField.js ===== */
-/* Habilidad: Red Gigante  ·  personaje: rocket  ·  movimiento: rkWebField
-   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
-   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
-// Red Gigante (despierta): una telaraña enorme que arrastra a todos al centro y los hiere
+/* Habilidad (Despertar · Chara): Juicio de Cuchillos  ·  personaje: rocket  ·  movimiento: rkWebField
+   Invoca 8 Cuchillos Reales 3D flotando en círculo alrededor del rival; tras un destello se clavan todos hacia el centro. */
 CF.mover('rkWebField', function (f, o) {
-    const tg = findTarget(f, 16), F = fwd(f.yaw), R = o.r || 7, C = clampArena(tg ? tg.pos.clone() : new V3(f.pos.x + F.x * 6, 0, f.pos.z + F.z * 6), 2); C.y = groundAt(C.x, C.z);
-    startAction(f, {
-      name: 'rkWebField', bbClip: 'despertar_red', dur: .7, speedMul: .2, aim: true,
-      steps: [{ at: .3, fn: () => {
-        const wd = buildWebDisc(R, 5, 12, .55), life = 3.6; wd.grp.position.set(C.x, C.y + .08, C.z);
-        addFx(wd.grp, life, (g, k) => { const sc = Math.min(1, k * 14); g.scale.set(sc, 1, sc); wd.mat.opacity = (k > .85 ? (1 - k) / .15 : 1) * (.45 + .15 * Math.sin(k * 60)); }, wd.dispose);
-        sfx('zap', C); ringAt(C, '#ffffff', R, .5);
-        let t = 0, acc = 0;
-        const nd = ndt(); const tick = () => { const dt = nd();
-          t += dt; acc += dt;
-          for (const g of enemiesOf(f)) {
-            const dx = C.x - g.pos.x, dz = C.z - g.pos.z, d = Math.hypot(dx, dz);
-            if (d < R && g.pos.y - C.y < 2.5 && g.alive) {
-              if (!g.remote) { g.vel.x += dx / (d || 1) * 2.1 * (dt / .05); g.vel.z += dz / (d || 1) * 2.1 * (dt / .05); }
-              if (acc >= .6) applyHit(f, g, { dmg: o.dmg || 1.1, stun: 0, kb: 0, color: '#ffffff', hitstop: 0, shake: .05, noCounter: true });
-            }
+  const COL = '#ff1133';
+  const tg = findTarget(f, 16), F = fwd(f.yaw);
+  const C = clampArena(tg ? tg.pos.clone() : new V3(f.pos.x + F.x * 7.5, 0, f.pos.z + F.z * 7.5), 2);
+  C.y = groundAt(C.x, C.z);
+  startAction(f, {
+    name: 'rkWebField', bbClip: 'despertar_red', dur: .72, speedMul: .22, aim: true, eyes: true,
+    steps: [{ at: .22, fn: () => {
+      const R = o.r || 5.2, N = 8;
+      ringAt(new V3(C.x, C.y + .1, C.z), COL, R, .85, 'flat');
+      popText(new V3(C.x, C.y + 2.4, C.z), '=)', COL, 24);
+      sfx('draw', C, .9);
+
+      // 8 Cuchillos Reales 3D flotando apuntando hacia el centro
+      for (let i = 0; i < N; i++) {
+        const an = i * TAU / N;
+        const sx = C.x + Math.cos(an) * R, sz = C.z + Math.sin(an) * R, sy = C.y + 1.55;
+        const knife = typeof buildKnife === 'function' ? buildKnife(.95) : new THREE.Mesh(new THREE.BoxGeometry(.18, .18, 1.1), glowMat(COL, .95));
+        knife.position.set(sx, sy, sz);
+        knife.lookAt(C.x, C.y + 1.1, C.z);
+        addFx(knife, .95, (mesh, k) => {
+          if (k < .48) {
+            // Flotan cargando energía roja
+            mesh.position.set(sx, sy + Math.sin(k * 30 + i) * .12, sz);
+          } else {
+            // Se lanzan todos a la vez hacia el centro
+            const u = clamp((k - .48) / .24, 0, 1);
+            const e = u * u * u;
+            mesh.position.set(sx + (C.x - sx) * e, sy + (C.y + 1.1 - sy) * e, sz + (C.z - sz) * e);
+            if (k > .78) mesh.scale.setScalar(Math.max(.01, 1 - (k - .78) / .22));
           }
-          if (acc >= .6) acc = 0;
-          if (t < life && G.state === 'play') later(0, tick);
-        };
-        later(0, tick);
-      } }],
-    });
+        });
+      }
+
+      // Impacto coordinado cuando se clavan todos los cuchillos
+      later(.55, () => {
+        if (G.state !== 'play') return;
+        const mid = new V3(C.x, C.y + 1.2, C.z);
+        for (let i = 0; i < 4; i++) {
+          const an = i * Math.PI / 4;
+          slashLine(
+            new V3(C.x + Math.cos(an) * R * .85, C.y + 1.2, C.z + Math.sin(an) * R * .85),
+            new V3(C.x - Math.cos(an) * R * .85, C.y + 1.2, C.z - Math.sin(an) * R * .85),
+            COL, .32, .26
+          );
+        }
+        ringAt(mid, COL, R * 1.1, .45, 'face');
+        ringAt(new V3(C.x, C.y + .12, C.z), '#ffffff', R, .38, 'flat');
+        impactStar(mid, COL, 3.4, .32);
+        burst(mid, 32, COL, 11, .16, .55, 0);
+        sfx('hit', C, 1.0);
+        for (const g of enemiesOf(f)) {
+          if (g.alive && Math.hypot(g.pos.x - C.x, g.pos.z - C.z) < R && Math.abs(g.pos.y - C.y) < 3.2) {
+            const pull = new V3(C.x - g.pos.x, 0, C.z - g.pos.z);
+            if (pull.length() > .1) pull.normalize();
+            applyHit(f, g, { dmg: o.dmg || 9.5, stun: .9, kb: 6, up: 6.5, guardBreak: true, dir: pull, color: COL, hitstop: .09, shake: .4 });
+          }
+        }
+      });
+    } }],
   });
+});
 
 /* ===== personajes/rocket/Skills/Code/Telaraña/rkWeb.js ===== */
-/* Habilidad: Telaraña  ·  personaje: rocket  ·  movimiento: rkWeb
-   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
-   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
-// Telaraña: un hilo que sigue al rival y lo envuelve en seda, inmóvil
+/* Habilidad: Corte de Alma  ·  personaje: rocket  ·  movimiento: rkWeb
+   Temática Undertale (Forma Base · Alma Roja de Determinación):
+   Lanza un corte de energía roja en media luna hacia adelante estilo barra de ataque de Undertale. */
 CF.mover('rkWeb', function (f, o) {
-    startAction(f, {
-      name: 'rkWeb', bbClip: 'habilidad_1_tela', dur: .45, speedMul: .3, aim: true,
-      steps: [{ at: .15, fn: () => {
-        const from = front(f, .8, 1.3);
-        spawnProj(f, f.yaw, { color: '#f0f0f8', speed: 40, size: .34, long: 1.6, homing: 1.6, range: 22, from,
-          onHit: g => { if (applyHit(f, g, { dmg: o.dmg || 3, stun: o.root || 1.7, kb: 0, color: o.color, hitstop: .05, noCounter: true }) === true) { g.vel.x = g.vel.z = 0; webWrap(g, o.root || 1.7); popText(chestOf(g), '¡ATRAPADO!', '#f0f0f8', 18); } } });
-        slashLine(from, front(f, 6, 1.3), '#ffffff', .25, .06); sfx('zap', f.pos, .7);
-      } }],
-    });
+  const COL = o.color || '#ff1e38';
+  startAction(f, {
+    name: 'rkWeb', bbClip: 'habilidad_1_tela', dur: .46, speedMul: .32, aim: true,
+    steps: [{ at: .15, fn: () => {
+      const from = front(f, .9, 1.35);
+      const R = rightOf(f.yaw);
+      slashLine(
+        new V3(from.x - R.x * 1.4, from.y + .25, from.z - R.z * 1.4),
+        new V3(from.x + R.x * 1.4, from.y - .25, from.z + R.z * 1.4),
+        COL, .24, .18
+      );
+      spawnProj(f, f.yaw, {
+        color: COL, speed: 44, size: .42, long: 1.9, homing: .9, range: 22, from,
+        onHit: g => {
+          if (applyHit(f, g, { dmg: o.dmg || 6.5, stun: .55, kb: 6.5, color: COL, hitstop: .06, shake: .22 }) === true) {
+            const c = chestOf(g);
+            // Clásico corte vertical/diagonal de Undertale al impactar
+            slashLine(new V3(c.x - .65, c.y + 1.05, c.z), new V3(c.x + .65, c.y - 1.05, c.z), '#ffffff', .22, .22);
+            slashLine(new V3(c.x - .65, c.y + 1.05, c.z), new V3(c.x + .65, c.y - 1.05, c.z), COL, .3, .36);
+            impactStar(c, COL, 1.8, .22);
+            burst(c, 14, COL, 6, .12, .35, 0);
+            popText(c, '¡DETERMINACIÓN!', '#ff4d6d', 17);
+          }
+        },
+      });
+      sfx('slash', f.pos, .85);
+    } }],
   });
+});
 
 /* ===== personajes/rocket/Skills/Code/Trampas de Seda/rkTraps.js ===== */
-/* Habilidad: Trampas de Seda  ·  personaje: rocket  ·  movimiento: rkTraps
-   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
-   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
-// Trampas de Seda: tres telarañas en el piso; quien las pise queda atrapado
+/* Habilidad: Estrella de Guardado (SAVE)  ·  personaje: rocket  ·  movimiento: rkTraps
+   Temática Undertale (Forma Base · Determinación):
+   Planta una Estrella Dorada de Guardado 3D en el piso que cura un poco a Rocket (+5 HP)
+   y explota en un destello dorado de Determinación si un rival se acerca. */
 CF.mover('rkTraps', function (f, o) {
-    const tg = findTarget(f, 18), F = fwd(f.yaw), C = tg ? tg.pos.clone() : new V3(f.pos.x + F.x * 8, 0, f.pos.z + F.z * 8);
-    startAction(f, {
-      name: 'rkTraps', bbClip: 'habilidad_4_trampas', dur: .6, speedMul: .2, aim: true,
-      steps: [{ at: .25, fn: () => {
-        const traps = [];
-        for (let n = 0; n < 3; n++) {
-          const an = n * TAU / 3 + rand(0, .5), rr = tg ? 3.2 : 2.5, pos = clampArena(new V3(C.x + Math.cos(an) * rr, 0, C.z + Math.sin(an) * rr), 1.5); pos.y = groundAt(pos.x, pos.z);
-          const wd = buildWebDisc(1.4, 3, 8, .55), tr = { pos, dead: false }; wd.grp.position.set(pos.x, pos.y + .08, pos.z);
-          addFx(wd.grp, 9.5, (g, k) => { if (tr.dead) g.visible = false; else wd.mat.opacity = .4 + .2 * Math.sin(k * 90); }, wd.dispose);
-          ringAt(pos, '#ffffff', 2, .3); traps.push(tr);
-        }
-        sfx('zap', C);
-        let t = 0;
-        const nd = ndt(); const chk = () => { const dt = nd();
-          t += dt;
-          for (const tr of traps) {
-            if (tr.dead) continue;
-            for (const g of enemiesOf(f)) if (Math.hypot(g.pos.x - tr.pos.x, g.pos.z - tr.pos.z) < 1.5 && g.pos.y - tr.pos.y < 1.4) {
-              tr.dead = true; applyHit(f, g, { dmg: o.dmg || 4, stun: o.root || 1.9, kb: 0, color: o.color, hitstop: .05, noCounter: true }); webWrap(g, o.root || 1.9);
-              burst(chestOf(g), 14, '#ffffff', 5, .14, .4, 0); sfx('zap', g.pos); popText(chestOf(g), '¡ATRAPADO!', '#f0f0f8', 18); break;
+  const GOLD = '#ffd400', RED = o.color || '#ff1e38';
+  startAction(f, {
+    name: 'rkTraps', bbClip: 'habilidad_4_trampas', dur: .55, speedMul: .28, aim: true,
+    steps: [{ at: .2, fn: () => {
+      const F = fwd(f.yaw);
+      const pos = clampArena(new V3(f.pos.x + F.x * 2.4, 0, f.pos.z + F.z * 2.4), 1.5);
+      pos.y = groundAt(pos.x, pos.z);
+      // Cura leve de Determinación al guardar punto
+      if (f.alive && f.hp < f.maxHp) {
+        f.hp = Math.min(f.maxHp, f.hp + (o.heal || 5));
+      }
+      popText(chestOf(f), '★ GUARDADO', GOLD, 18);
+      ringAt(new V3(pos.x, pos.y + .1, pos.z), GOLD, 2.5, .4, 'flat');
+      burst(new V3(pos.x, pos.y + 1.1, pos.z), 14, GOLD, 5, .13, .4, 0);
+      sfx('ult', pos, .45);
+
+      const star = typeof makeSaveStar === 'function' ? makeSaveStar(1.25) : null;
+      const tr = { pos, dead: false };
+      if (star) {
+        star.grp.position.set(pos.x, pos.y + 1.15, pos.z);
+        addFx(star.grp, 8.8, (g, k) => {
+          if (tr.dead) { g.visible = false; return; }
+          g.rotation.y += .07;
+          g.position.y = pos.y + 1.15 + Math.sin(k * 36) * .16;
+          const sc = 1 + .12 * Math.sin(k * 55);
+          g.scale.setScalar(sc);
+          star.mat.opacity = k > .85 ? (1 - k) / .15 : .95;
+          star.mat2.opacity = star.mat.opacity;
+        }, star.dispose);
+      }
+
+      let t = 0;
+      const nd = ndt();
+      const chk = () => {
+        const dt = nd(); t += dt;
+        if (!tr.dead) {
+          for (const g of enemiesOf(f)) {
+            if (g.alive && Math.hypot(g.pos.x - pos.x, g.pos.z - pos.z) < 2.2 && Math.abs(g.pos.y - pos.y) < 2.2) {
+              tr.dead = true;
+              const c = chestOf(g);
+              applyHit(f, g, { dmg: o.dmg || 7.5, stun: o.root || 1.35, kb: 9, up: 5.5, guardBreak: true, color: GOLD, hitstop: .08, shake: .32, noCounter: true });
+              ringAt(c, GOLD, 3.6, .35, 'face');
+              ringAt(new V3(pos.x, pos.y + .1, pos.z), RED, 3.2, .35, 'flat');
+              impactStar(c, GOLD, 2.6, .28);
+              burst(c, 22, GOLD, 8, .15, .45, 0);
+              sfx('hit', g.pos, .95);
+              popText(c, '★ ¡DETERMINACIÓN!', GOLD, 19);
+              break;
             }
           }
-          if (t < 9 && G.state === 'play') later(0, chk); else traps.forEach(tr => { tr.dead = true; });
-        };
-        later(0, chk);
-      } }],
-    });
+        }
+        if (!tr.dead && t < 8.5 && G.state === 'play') later(0, chk);
+        else tr.dead = true;
+      };
+      later(0, chk);
+    } }],
   });
+});
+
+/* ===== personajes/rocket/Skills/Ulti/Code/rocketDespertar.js ===== */
+/* Despertar de Rocket: Chara toma el control (en el mismo mapa, estilo Battlegrounds)
+   game.js lo llama al activar la ulti porque existe MOVES['rocketDespertar'].
+   Secuencia (2.85s):
+     0.00–1.18  Rocket intenta resistirse mientras el Alma Roja late con fuerza y oscurece la arena.
+     1.18       POSESIÓN: Chara domina a Rocket (ojos rojos, sombra en el rostro, sonrisa =) y aparece el Cuchillo Real).
+     1.62       ESTALLIDO: Tajo gigante en X carmesí y onda de Determinación (LV 20).
+     2.85       Empieza el Despertar completo de Chara. */
+CF.mover('rocketDespertar', function (f) {
+  try { javiActivateVoice(f, true); } catch (e) { }
+  const COL = '#ff1133', DUR = 2.85, T_TAKE = 1.18, T_BOOM = 1.62;
+  f.vel.x = f.vel.z = 0; f.blocking = false;
+  f.iframes = Math.max(f.iframes, DUR + .4);
+  f._charaHeart = true;
+  const local = !!f.isPlayer;
+  const atm = { hemi: HEMI.intensity, sun: sun.intensity };
+  const flags = {};
+  const once = (k, t, T) => { if (!flags[k] && t >= T) { flags[k] = true; return true; } return false; };
+  const brillo = v => { if (f.model && f.model.mats) f.model.mats.forEach(m => { if (m.emissive) m.emissive.set(COL).multiplyScalar(v); }); };
+
+  const _p = new V3(), _l = new V3();
+  const ez = k => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
+  const sm = k => { const u = clamp(k, 0, 1); return u * u * (3 - 2 * u); };
+  const place = (ang, d, h, lookH) => {
+    const F = fwd(f.yaw), R = rightOf(f.yaw), c = Math.cos(ang), s = Math.sin(ang);
+    _p.set(f.pos.x + (F.x * c + R.x * s) * d, f.pos.y + h, f.pos.z + (F.z * c + R.z * s) * d);
+    _l.set(f.pos.x, f.pos.y + lookH, f.pos.z);
+  };
+  const fit = () => {
+    const gy = groundAt(_p.x, _p.z, f.pos.y + 1.8);
+    if (gy > f.pos.y + 1.2) _p.lerpVectors(_l, _p, .35);
+    else if (_p.y < gy + .25) _p.y = gy + .25;
+    const wt = citySegment(_l, _p, .25, true);
+    if (wt < 1) _p.lerpVectors(_l, _p, Math.max(.28, wt - .06));
+  };
+  const shot = t => {
+    if (t < T_TAKE) {
+      // Acercamiento tenso hacia el rostro de Rocket mientras el alma late
+      const k = sm(t / T_TAKE);
+      place(-.35 + k * .35, 5.2 - k * 2.5, 1.15 + k * .5, 1.45 + k * .25);
+      return 46 - k * 14;
+    }
+    if (t < T_BOOM) {
+      // Primer plano dramático de los ojos rojos y la sonrisa de Chara
+      const k = ez((t - T_TAKE) / (T_BOOM - T_TAKE));
+      place(.05 + k * .15, 2.55 - k * .25, 1.65, 1.72);
+      return 30 - k * 4;
+    }
+    if (t < 2.25) {
+      // Plano abierto contrapicado del tajo carmesí en X
+      const k = ez((t - T_BOOM) / .35);
+      place(.2 + k * .35, 2.6 + k * 5.2, .7 + k * .5, 1.65 + k * .4);
+      return 34 + k * 26;
+    }
+    // Regreso suave detrás de Rocket-Chara
+    const k = sm((t - 2.25) / (DUR - 2.25));
+    const pitch = .22, dG = cam.dist * Math.cos(pitch), hG = 1.7 + Math.sin(pitch) * cam.dist;
+    place(.55 + (Math.PI - .55) * k, 7.8 + (dG - 7.8) * k, 1.2 + (hG - 1.2) * k, 2.05 + (1.7 - 2.05) * k);
+    return 60 + (cam.fov - 60) * k;
+  };
+
+  if (local) {
+    document.body.classList.add('cine');
+    G.camScript = {
+      fn(dt) {
+        const a = f.action;
+        if (!f.alive || !a || a.name !== 'rkAwaken') return false;
+        let fov = shot(a.t); fit();
+        if (G.shake > 0) { const s = G.shake * .32; _p.x += rand(-s, s); _p.y += rand(-s, s); _p.z += rand(-s, s); G.shake = Math.max(0, G.shake - dt * 2.2); }
+        fov += G.fovKick; G.fovKick = Math.max(0, G.fovKick - dt * 13);
+        camera.position.copy(_p); camera.up.set(0, 1, 0); camera.lookAt(_l);
+        if (CAMFX.roll) camera.rotateZ(CAMFX.roll);
+        fov = clamp(fov, 18, 100); cam.fov = fov; camera.fov = fov; camera.updateProjectionMatrix();
+        return true;
+      },
+      cleanup() { document.body.classList.remove('cine'); cam.yaw = f.yaw; cam.pitch = .22; },
+    };
+  }
+
+  startAction(f, {
+    name: 'rkAwaken', bbClip: 'despertar_accion', bbStart: 0, dur: DUR,
+    noControl: true, armor: true, speedMul: 0, eyes: false,
+    tick(a, t, dt) {
+      f.vel.x = f.vel.z = 0;
+      const gy = groundAt(f.pos.x, f.pos.z, f.pos.y + .5);
+      if (t < T_TAKE) {
+        const k = clamp(t / T_TAKE, 0, 1);
+        if (local) {
+          HEMI.intensity = atm.hemi * (1 - .62 * k);
+          sun.intensity = atm.sun * (1 - .72 * k);
+          G.shake = Math.max(G.shake, .02 + k * .08);
+        }
+        brillo(.04 + k * .15);
+        if (once('resist', t, .15)) {
+          popText(chestOf(f), '...¿Rocket?', '#ff8fa3', 19);
+          ringAt(new V3(f.pos.x, gy + .08, f.pos.z), COL, 2.4, .55, 'flat');
+          sfx('ult', f.pos, .65);
+        }
+        if (Math.random() < dt * 28) {
+          emit(f.pos.x + rand(-1.4, 1.4), gy + rand(.1, 1.8), f.pos.z + rand(-1.4, 1.4),
+            rand(-.3, .3), rand(1.5, 3.8), rand(-.3, .3), Math.random() < .65 ? COL : '#140006', rand(.1, .2), .45, -.1, 1);
+        }
+      } else if (t < T_BOOM) {
+        if (once('takeover', t, T_TAKE)) {
+          // ¡Chara toma el control de Rocket!
+          f._charaFace = true;
+          f._charaKnife = true;
+          if (f.spear) { f.spear.visible = true; setSpear(f, true); }
+          a.eyes = true;
+          brillo(.45);
+          if (local) { G.shake = Math.max(G.shake, .38); G.fovKick = 8; }
+          const c = chestOf(f);
+          ringAt(c, COL, 4.2, .35, 'face');
+          impactStar(c, COL, 3.0, .28);
+          burst(c, 26, COL, 9, .14, .45, 0);
+          sfx('draw', f.pos, 1.0);
+          sfx('slash', f.pos, .95);
+          popText(new V3(c.x, c.y + .55, c.z), 'Desde ahora... YO tengo el control.', '#ff1e38', 22);
+        }
+      } else {
+        if (once('boom', t, T_BOOM)) {
+          const c = chestOf(f), F = fwd(f.yaw), R = rightOf(f.yaw);
+          if (local) { G.shake = Math.max(G.shake, .55); G.fovKick = 12; }
+          // Tajo carmesí gigante en X al liberar la Ruta Genocida
+          slashLine(new V3(c.x - R.x * 3.8, c.y + 2.4, c.z - R.z * 3.8), new V3(c.x + R.x * 3.8, c.y - 1.2, c.z + R.z * 3.8), COL, .55, .42);
+          slashLine(new V3(c.x + R.x * 3.8, c.y + 2.4, c.z + R.z * 3.8), new V3(c.x - R.x * 3.8, c.y - 1.2, c.z - R.z * 3.8), '#ffffff', .35, .24);
+          ringAt(new V3(f.pos.x, gy + .1, f.pos.z), COL, 7.5, .5, 'flat');
+          ringAt(c, '#ffffff', 5.2, .35, 'face');
+          burst(c, 36, COL, 12, .16, .6, 0);
+          sfx('hit', f.pos, 1.0);
+          popText(new V3(c.x, c.y + .7, c.z), 'LV 20  =)', '#ff1133', 26);
+          // Empuje defensivo suave a enemigos pegados
+          for (const g of enemiesOf(f)) {
+            if (g.alive && dist2d(f.pos, g.pos) < 5.5) {
+              applyHit(f, g, { dmg: 2.5, kb: 10, up: 3.5, stun: .45, color: COL, hitstop: .04, shake: .25, noCounter: true });
+            }
+          }
+        }
+        const k = clamp((t - T_BOOM) / (DUR - T_BOOM), 0, 1);
+        if (local) {
+          HEMI.intensity = atm.hemi * (.38 + .62 * k);
+          sun.intensity = atm.sun * (.28 + .72 * k);
+        }
+        brillo(.22 * (1 - k));
+      }
+    },
+    end() {
+      f._charaHeart = false;
+      f._charaFace = false;
+      f._charaKnife = false;
+      brillo(0);
+      if (local) {
+        HEMI.intensity = atm.hemi;
+        sun.intensity = atm.sun;
+        document.body.classList.remove('cine');
+        if (G.camScript) G.camScript = null;
+        cam.yaw = f.yaw; cam.pitch = .22;
+      }
+      if (f.alive) doAwaken(f, true);
+    },
+  });
+});
 
 /* ===== personajes/ukyo/Skills/Code/Anillo Ígneo/ukRing.js ===== */
 /* Habilidad: Anillo Ígneo  ·  personaje: ukyo  ·  movimiento: ukRing
@@ -12766,28 +13093,24 @@ CF.coreografia('sekPlane', function () {
 });
 
 /* ===== personajes/rocket/Skills/Animation/Capullo Mortal/rkCocoon.coreografia.js ===== */
-/* Coreografía (cinemática) · personaje: rocket · habilidad: Capullo Mortal · id: rkCocoon
-   Línea de tiempo de la escena: att = pose del atacante, vic = pose de la víctima, ev = eventos (golpes, efectos), shots = cámara.
-   Puedes usar cualquier función del juego (applyHit, sfx, ...) dentro de los eventos. */
-// Capullo Mortal: lo envuelve en seda, lo alza, lo hace girar sobre su cabeza y lo estrella contra el piso
+/* Coreografía (cinemática · Despertar de Chara) · personaje: rocket · habilidad: ERASE (999999999) · id: rkCocoon
+   Chara congela al rival con energía de Determinación, le pregunta si borrar este mundo y lo parte con un tajo 999999999. */
 CF.coreografia('rkCocoon', function () {
   return {
-    dur: 3.4, catch: 2, attClip: 'cine_capullo', vicClip: 'cine_vic_capullo',
-    att: [[.1, 'aCatch'], [3.2, 'ninja']], vic: [[.1, 'vConfused'], [3.0, 'vBack']],
+    dur: 3.3, catch: 2.2, attClip: 'cine_capullo', vicClip: 'cine_vic_capullo',
+    att: [[.1, 'aCatch'], [3.1, 'ninja']], vic: [[.1, 'vConfused'], [2.9, 'vBack']],
     apos: [[0, 0, 0, 0, 0]],
-    vpos: [[0, 0, 0, 1.5, 0], [.5, 0, 0, 1.5, 0], [.9, 0, .8, 1.5, .4], [1.4, 0, 3.4, 1.5, 2.4], [1.9, 0, 4.4, 1.5, 5.4], [2.1, 0, 4.2, 1.5, 6.3], [2.3, 0, .4, 1.7, 6.3, 'i']],
+    vpos: [[0, 0, 0, 1.8, 0], [.45, 0, 0, 1.8, 0], [1.0, 0, 1.2, 1.9, .15], [1.85, 0, 1.6, 2.0, 0], [2.15, 0, 1.5, 2.1, 0], [2.4, 0, .4, 2.3, 0, 'i']],
     ev: [
-      { t: .1, text: '¡Quietito!', who: 'att' },
-      { t: .45, cocoon: 1.9, fx: 'line', at: 'vic', sfx: 'zap' },
-      { t: .5, hit: 2, fx: 'impact' },
-      { t: .75, fx: 'line', at: 'vic' },
-      { t: 1.0, fx: 'ring', at: 'vic', r: 2, face: 1 },
-      { t: 1.4, fx: 'charge', at: 'att' },
-      { t: 1.9, text: '¡A dormir!', who: 'att', fx: 'ring', at: 'vic', r: 3, face: 1 },
-      { t: 2.28, rel: { dmg: 11, kb: 5, up: 0, rag: 1.8 }, fx: 'boom', at: 'ground', r: 3.4, big: 1, slow: .25 },
-      { t: 2.3, fx: 'crack', at: 'ground' },
+      { t: .12, text: '¿BORRAR este mundo?', who: 'att', fx: 'ring', at: 'vic', r: 2.2, face: 1 },
+      { t: .55, hit: 2.5, fx: 'impact', sfx: 'slash' },
+      { t: .95, fx: 'ring', at: 'vic', r: 2.8, face: 1, sfx: 'ult' },
+      { t: 1.45, text: 'ERASE  =)', who: 'att', fx: 'charge', at: 'att' },
+      { t: 2.05, fx: 'line', at: 'vic', sfx: 'slash' },
+      { t: 2.18, text: '999999999', who: 'vic', rel: { dmg: 12.5, kb: 16, up: 7, rag: 1.8 }, fx: 'boom', at: 'vic', r: 4.5, big: 1, slow: .18 },
+      { t: 2.22, fx: 'crack', at: 'ground' },
     ],
-    shots: [[0, 'two', { fov: 50 }], [.5, 'lowA'], [1.2, 'up'], [1.8, 'orbit', { r: 5, spd: 2.4, h: 1 }], [2.15, 'top'], [2.3, 'ground'], [2.8, 'hero']],
+    shots: [[0, 'two', { fov: 48 }], [.55, 'lowA'], [1.35, 'orbit', { r: 4.4, spd: 2.0, h: 1.2 }], [2.05, 'top'], [2.2, 'ground'], [2.75, 'hero']],
   };
 });
 

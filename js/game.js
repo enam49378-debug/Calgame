@@ -1576,7 +1576,7 @@ function holesUpdate() {}
 function bbHole() {}
 function applyNetDest() {}
 // ===== Alas de Sekza, patas de Rocket y Verity: vive en js/graficos/despertar_fx.js =====
-const { VERITY_KINDS, _sv1, _sv2, _sv3, _vh, addSpiderLegs, addWings, buildWebDisc, disposeVerity, drawVerityFace, firePatch, makeVerity, updateSpiderLegs, updateSwordFire, updateVerity, updateWings, verityBillboard, verityFace, verityGo, verityScene, webWrap } = CF_GRAFICOS.crearDespertarFx({ PX, TAU, V3, addFx, burst, camera, clamp, emit, fighterToonMaterial, fwd, glowMat, groundAt, impactStar, popText, rand, rightOf, scene, slashLine, get G() { return G; }, get enemiesOf() { return enemiesOf; }, get chestOf() { return chestOf; }, get sfx() { return sfx; }, get later() { return later; }, get applyHit() { return applyHit; }, get L2W() { return L2W; }, get poseChest() { return poseChest; }, get spawnProj() { return spawnProj; }, get ndt() { return ndt; }, get poisonOn() { return poisonOn; } });
+const { VERITY_KINDS, _sv1, _sv2, _sv3, _vh, addCharaFx, addSpiderLegs, addWings, buildWebDisc, disposeVerity, drawVerityFace, firePatch, makePixelHeart, makeSaveStar, makeVerity, updateCharaFx, updateSpiderLegs, updateSwordFire, updateVerity, updateWings, verityBillboard, verityFace, verityGo, verityScene, webWrap } = CF_GRAFICOS.crearDespertarFx({ PX, TAU, V3, addFx, burst, camera, clamp, emit, fighterToonMaterial, fwd, glowMat, groundAt, impactStar, popText, rand, rightOf, scene, slashLine, get G() { return G; }, get enemiesOf() { return enemiesOf; }, get chestOf() { return chestOf; }, get sfx() { return sfx; }, get later() { return later; }, get applyHit() { return applyHit; }, get L2W() { return L2W; }, get poseChest() { return poseChest; }, get spawnProj() { return spawnProj; }, get ndt() { return ndt; }, get poisonOn() { return poisonOn; }, get setSpear() { return setSpear; } });
 // ===== Aura de llamas, lenguas de fuego y rayos (Javi): vive en js/graficos/aura_aaa.js =====
 window.CF_AURA_AAA = CF_GRAFICOS.crearAuraAAA({ scene, camera, renderer, V3, PX, ringAt, gfxLevel: () => (typeof GFX !== 'undefined' ? GFX.level : 0), getH: () => renderer.domElement.height });
 // ===== Expresiones faciales y caras: vive en js/graficos/expresiones.js =====
@@ -1585,7 +1585,7 @@ window.CF_ALAS_UPDATE = (f, m, dt, T) => updateWings(f, m, dt, T); window.CF_BOC
 // ===== Editor de expresiones (modo desarrollador): caras de cada personaje: vive en js/editores/editor_expresiones.js =====
 const { FE, feChangeChar, feClose, feColor, feDownload, feDrawFace, feDrawMain, feExpr, feFaceBase, feFaceCanvas, feImgChanged, feImportPNG, feInit, feLetterFor, feLib, feMsg, feOpen, fePaintAt, feRender, feRenderImg, feSelect } = CF_EDITORES.crearEditorExpresiones({ $, FACE_ART, FACE_DEFAULTS, FACE_LIB, FACE_POOL, FACE_STATES, ensureNormalAll, faceAnimTick, faceEyeCells, faceImageTex, feFaceInfo, feGifFrames, hex2, loadFaceLib, makeNormal, refreshFaces, saveFaceLib, get CHARS() { return CHARS; }, get charSkin() { return charSkin; }, get G() { return G; }, get sfx() { return sfx; }, get SH() { return SH; }, get showSelect() { return showSelect; }, get DEV() { return DEV; }, get edOpen() { return edOpen; } });
 // ===== Armas de vóxeles (lanza, cetro, espada) y ojos brillantes de los modelos: vive en js/graficos/armas.js =====
-const { WEAPONS, addEyes, buildScepter, buildSpear, buildSword, buildVoxelWeapon, eyeGlow, setSpear } = CF_GRAFICOS.crearArmas({ OUTLINE_MAT, PX, _c, addOutlineOffset, fighterToonMaterial, get ownsMissingSpear() { return ownsMissingSpear; } });
+const { WEAPONS, addEyes, buildKnife, buildScepter, buildSpear, buildSword, buildVoxelWeapon, eyeGlow, setSpear } = CF_GRAFICOS.crearArmas({ OUTLINE_MAT, PX, _c, addOutlineOffset, fighterToonMaterial, get ownsMissingSpear() { return ownsMissingSpear; } });
 // ===== "Smears" anime (manchas dibujadas en extremidades rápidas y cuerpo a toda velocidad): vive en js/graficos/manchas_anime.js =====
 // Solo aparece en 3 momentos: dashes, Lanza Relámpago (habilidad 1 de Javi) y la carrera del Ulti de Javi.
 // Los remotos no traen su acción por red: se usa su velocidad (dash / carrera del Ulti son muy rápidos).
@@ -2312,11 +2312,11 @@ const skillsOf = f => (f.ch === CHARS.javi && (f.spearLost || f._fistKit)) ? (f.
 // Kaiza, Nyx, Volt, Brasa, Yuki y Titán están guardados en personajes/_sin_usar/ (no se cargan; ver el LEEME de esa carpeta)
 for (const id in CHARS) CHARS[id].id = id;
 // v1.15 (rediseno): personajes activos tras el rediseño anime Battlegrounds.
-const ROSTER_ACTIVO = ['javi', 'redbird', 'gato', 'sekza'];
+const ROSTER_ACTIVO = ['javi', 'redbird', 'gato', 'sekza', 'rocket'];
 const CHAR_IDS = Object.keys(CHARS).filter(k => !CHARS[k].hidden && (!ROSTER_ACTIVO || ROSTER_ACTIVO.includes(k)));   // los personajes ocultos (invocaciones) no salen en el menú
 // Personajes EN DESARROLLO: se ven en el selector con su cartel, pero solo los juegan el Owner, quien tenga el rol Calsito
 // (js/red/cuentas_social.js avisa el rol con window.CF_MI_ROL) y quien corre el repo en local. Los bots no los usan salvo para ellos.
-const EN_DESARROLLO = ['sekza'];
+const EN_DESARROLLO = ['sekza', 'rocket'];
 const LOCAL_DEV = /^(localhost|127\.|\[::1\])/.test(location.hostname) || location.protocol === 'file:';
 const puedeDesarrollo = () => {
   if (window.CF_MI_ROL === 'owner' || window.CF_MI_ROL === 'calsito') return true;
@@ -2418,6 +2418,7 @@ class Fighter {
     if (this.ch.eyeLaser) addEyes(this.model, this.ch.color);
     if (this.ch.wings) addWings(this.model, this.ch.color);
     if (this.ch.legs) addSpiderLegs(this.model, this.ch.color);
+    if (this.ch.chara) addCharaFx(this.model, this.ch.color);
     if (this.ch.screenHead) addScreen(this.model);
     // Fusión de cubos estáticos en armas y extremidades del peleador (reduce draw calls por bot hasta 5x sin cambiar nada visual)
     if (window.CF_PERF && window.CF_PERF.fusionarEstaticos) {
@@ -6931,7 +6932,7 @@ function animate(f, dt) {
   if (f.spear) updateSpearGlide(f, dt);
   // a.grips: [{arm:'armL', z:7, t0:.3}] = esa mano agarra el asta de la lanza (IK) mientras dure la acción; z = píxeles a lo largo del asta
   if (a && a.grips && f.spear && f.spearOut) { m.root.updateMatrixWorld(true); for (const g of a.grips) { const w = clamp((a.t - (g.t0 || 0)) / .15, 0, 1); if (w > 0) solveR6Contact(f, g.arm, f.spear.localToWorld(new V3(0, 0, g.z * PX)), w * w * (3 - 2 * w)); } }
-  eyeGlow(m, !!(a && a.eyes) || f.awak > 0, T); updateWings(f, m, dt, T); updateSpiderLegs(f, m, dt, T);
+  eyeGlow(m, !!(a && a.eyes) || f.awak > 0, T); updateWings(f, m, dt, T); updateSpiderLegs(f, m, dt, T); updateCharaFx(f, m, dt, T);
   if (bbSet(f.ch.id) && f.alive) javiMotionFx(f, dt, sp);
   updateAura(f, dt, T);
   updateFace(f, dt);
@@ -8210,6 +8211,11 @@ const CF_A = (() => {
     get _sv3() { return _sv3; },
     get addSpiderLegs() { return addSpiderLegs; },
     get updateSpiderLegs() { return updateSpiderLegs; },
+    get addCharaFx() { return addCharaFx; },
+    get updateCharaFx() { return updateCharaFx; },
+    get makePixelHeart() { return makePixelHeart; },
+    get makeSaveStar() { return makeSaveStar; },
+    get buildKnife() { return buildKnife; },
     get updateSwordFire() { return updateSwordFire; },
     get firePatch() { return firePatch; },
     get VERITY_KINDS() { return VERITY_KINDS; },
@@ -10004,7 +10010,7 @@ function proxyUpdate(px, dt) {
   }
   if (px.action && px.action.postPose) px.action.postPose(px.action, px.action.t, dt);
   const nowSec = performance.now() / 1000;
-  eyeGlow(m, !!(px.action && px.action.eyes) || px.awak > 0, nowSec); updateWings(px, m, dt, nowSec); updateSpiderLegs(px, m, dt, nowSec); updateSwordFire(px, m, dt, nowSec); updateVerity(px, m, dt, nowSec); updateJesuluto(px, m, dt, nowSec); updateCapitan(px, m, dt, nowSec);
+  eyeGlow(m, !!(px.action && px.action.eyes) || px.awak > 0, nowSec); updateWings(px, m, dt, nowSec); updateSpiderLegs(px, m, dt, nowSec); updateCharaFx(px, m, dt, nowSec); updateSwordFire(px, m, dt, nowSec); updateVerity(px, m, dt, nowSec); updateJesuluto(px, m, dt, nowSec); updateCapitan(px, m, dt, nowSec);
   updateAura(px, dt, nowSec);
   updateFace(px, dt);
   if (m.skmVida) m.skmVida(dt, camera, px);   // skins 3D remotas: ojos, expresiones de emote, pelo y falda

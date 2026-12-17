@@ -1,29 +1,61 @@
-/* Habilidad: Gancho de Seda  ·  personaje: rocket  ·  movimiento: rkZip
-   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
-   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
-// Gancho de Seda: se engancha al rival con un hilo y se deja arrastrar de cara hasta él
+/* Habilidad: Paso de Determinación  ·  personaje: rocket  ·  movimiento: rkZip
+   Temática Undertale (Forma Base · Alma Roja):
+   Destella el Alma Roja y embiste a gran velocidad hacia el rival, rompiendo guardia con un corte cruzado. */
 CF.mover('rkZip', function (f, o) {
-    const tg = findTarget(f, 24), F = fwd(f.yaw), dest = new V3();
-    const setD = () => { if (tg && tg.alive) dest.set(tg.pos.x, tg.pos.y, tg.pos.z); else dest.set(f.pos.x + F.x * 12, f.pos.y, f.pos.z + F.z * 12); };
-    setD(); let landed = false;
-    startAction(f, {
-      name: 'rkZip', bbClip: 'habilidad_2_gancho', dur: .9, noControl: true, armor: true, aim: true,
-      start: () => {
-        sfx('zap', f.pos);
-        const tg2 = new THREE.BoxGeometry(.05, .05, 1), m = glowMat('#ffffff', .9), line = new THREE.Mesh(tg2, m);
-        addFx(line, .6, (l, k) => { const a = front(f, .3, 1.2), b = new V3(dest.x, dest.y + 1.2, dest.z), len = a.distanceTo(b) || .1; l.position.copy(a).lerp(b, .5); l.scale.set(1, 1, len); l.lookAt(b); m.opacity = .9 * (1 - k * k); }, () => { tg2.dispose(); m.dispose(); });
-      },
-      tick: (a, t, dt) => {
-        if (landed) return;
-        setD(); f.yaw = Math.atan2(dest.x - f.pos.x, dest.z - f.pos.z);
-        if (t < .18) { f.vel.x = f.vel.z = 0; return; }
-        const to = new V3(dest.x - f.pos.x, 0, dest.z - f.pos.z), d = to.length();
-        if (d > 2) { to.normalize(); f.vel.x = to.x * 34; f.vel.z = to.z * 34; if (f.onGround) f.vel.y = 3; if (Math.random() < .6) ghost(f, o.color, .35, .2); }
-        else {
-          landed = true; f.vel.x *= .1; f.vel.z *= .1; a.t = Math.max(a.t, .56);
-          arcSlash(f, o.color, { tilt: -.4, r: 1.8, len: 2.4, w: .6 });
-          hitArea(f, front(f, 1.2, 1.1), 1.7, { dmg: o.dmg || 7, stun: .7, kb: 6, up: 9, color: o.color, guardBreak: true, hitstop: .08, shake: .35 }); sfx('heavy', f.pos, .6);
+  const COL = o.color || '#ff1e38';
+  const tg = findTarget(f, 22);
+  let hit = false;
+  startAction(f, {
+    name: 'rkZip', bbClip: 'habilidad_2_gancho', dur: .78, noControl: true, armor: true, aim: true,
+    steps: [
+      { at: .08, fn: () => {
+        if (tg && tg.alive) f.yaw = yawTo(f.pos, tg.pos);
+        ringAt(chestOf(f), COL, 2.2, .3, 'face');
+        burst(chestOf(f), 14, COL, 6, .13, .32, 0);
+        sfx('whoosh', f.pos, .85);
+        // Pequeño corazón 3D que queda atrás como rastro del dash
+        if (typeof makePixelHeart === 'function') {
+          const h = makePixelHeart(.9, COL);
+          h.grp.position.copy(chestOf(f));
+          addFx(h.grp, .42, (g, k) => {
+            g.scale.setScalar(1 + k * .6);
+            h.mat.opacity = .9 * (1 - k);
+            h.hiMat.opacity = h.mat.opacity;
+          }, h.dispose);
         }
-      },
-    });
+      } },
+      { at: .16, fn: () => {
+        const F = fwd(f.yaw);
+        f.vel.x = F.x * 34; f.vel.z = F.z * 34;
+        if (f.onGround) f.vel.y = 3.2;
+      } },
+    ],
+    tick: (a, t, dt) => {
+      if (t >= .16 && t <= .52 && !hit) {
+        if (tg && tg.alive) {
+          f.yaw = yawTo(f.pos, tg.pos);
+          const F = fwd(f.yaw);
+          f.vel.x = F.x * 32; f.vel.z = F.z * 32;
+        }
+        if (Math.random() < dt * 40) {
+          emit(f.pos.x + rand(-.3, .3), f.pos.y + rand(.4, 1.5), f.pos.z + rand(-.3, .3), 0, .5, 0, COL, .14, .25, 0, 1);
+        }
+        for (const g of enemiesOf(f)) {
+          if (dist2d(f.pos, g.pos) < 2.2 && Math.abs(f.pos.y - g.pos.y) < 2.2) {
+            hit = true;
+            f.vel.x *= .2; f.vel.z *= .2;
+            const c = chestOf(g), F = fwd(f.yaw);
+            applyHit(f, g, { dmg: o.dmg || 8, kb: 10, up: 4.5, stun: .65, guardBreak: true, dir: F, color: COL, hitstop: .09, shake: .32 });
+            slashLine(new V3(c.x - 1, c.y + .9, c.z), new V3(c.x + 1, c.y - .9, c.z), COL, .26, .28);
+            slashLine(new V3(c.x + 1, c.y + .9, c.z), new V3(c.x - 1, c.y - .9, c.z), '#ffffff', .2, .16);
+            impactStar(c, COL, 2.2, .25);
+            sfx('hit', g.pos, .95);
+            break;
+          }
+        }
+      } else if (t > .52) {
+        f.vel.x *= .86; f.vel.z *= .86;
+      }
+    },
   });
+});

@@ -1,15 +1,33 @@
-/* Habilidad: Telaraña  ·  personaje: rocket  ·  movimiento: rkWeb
-   Código y lógica de esta habilidad. Los números (daño, recarga, alcance) están en personaje.js.
-   Puedes usar cualquier función del juego (startAction, applyHit, hitArea, ...) como si estuvieras dentro de js/game.js. */
-// Telaraña: un hilo que sigue al rival y lo envuelve en seda, inmóvil
+/* Habilidad: Corte de Alma  ·  personaje: rocket  ·  movimiento: rkWeb
+   Temática Undertale (Forma Base · Alma Roja de Determinación):
+   Lanza un corte de energía roja en media luna hacia adelante estilo barra de ataque de Undertale. */
 CF.mover('rkWeb', function (f, o) {
-    startAction(f, {
-      name: 'rkWeb', bbClip: 'habilidad_1_tela', dur: .45, speedMul: .3, aim: true,
-      steps: [{ at: .15, fn: () => {
-        const from = front(f, .8, 1.3);
-        spawnProj(f, f.yaw, { color: '#f0f0f8', speed: 40, size: .34, long: 1.6, homing: 1.6, range: 22, from,
-          onHit: g => { if (applyHit(f, g, { dmg: o.dmg || 3, stun: o.root || 1.7, kb: 0, color: o.color, hitstop: .05, noCounter: true }) === true) { g.vel.x = g.vel.z = 0; webWrap(g, o.root || 1.7); popText(chestOf(g), '¡ATRAPADO!', '#f0f0f8', 18); } } });
-        slashLine(from, front(f, 6, 1.3), '#ffffff', .25, .06); sfx('zap', f.pos, .7);
-      } }],
-    });
+  const COL = o.color || '#ff1e38';
+  startAction(f, {
+    name: 'rkWeb', bbClip: 'habilidad_1_tela', dur: .46, speedMul: .32, aim: true,
+    steps: [{ at: .15, fn: () => {
+      const from = front(f, .9, 1.35);
+      const R = rightOf(f.yaw);
+      slashLine(
+        new V3(from.x - R.x * 1.4, from.y + .25, from.z - R.z * 1.4),
+        new V3(from.x + R.x * 1.4, from.y - .25, from.z + R.z * 1.4),
+        COL, .24, .18
+      );
+      spawnProj(f, f.yaw, {
+        color: COL, speed: 44, size: .42, long: 1.9, homing: .9, range: 22, from,
+        onHit: g => {
+          if (applyHit(f, g, { dmg: o.dmg || 6.5, stun: .55, kb: 6.5, color: COL, hitstop: .06, shake: .22 }) === true) {
+            const c = chestOf(g);
+            // Clásico corte vertical/diagonal de Undertale al impactar
+            slashLine(new V3(c.x - .65, c.y + 1.05, c.z), new V3(c.x + .65, c.y - 1.05, c.z), '#ffffff', .22, .22);
+            slashLine(new V3(c.x - .65, c.y + 1.05, c.z), new V3(c.x + .65, c.y - 1.05, c.z), COL, .3, .36);
+            impactStar(c, COL, 1.8, .22);
+            burst(c, 14, COL, 6, .12, .35, 0);
+            popText(c, '¡DETERMINACIÓN!', '#ff4d6d', 17);
+          }
+        },
+      });
+      sfx('slash', f.pos, .85);
+    } }],
   });
+});
