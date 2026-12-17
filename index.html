@@ -50,7 +50,7 @@
 
 <!-- Estilos modulares del juego -->
 <link rel="stylesheet" href="css/style.css?v=8.0">
-<link rel="stylesheet" href="css/cuentas.css?v=8">
+<link rel="stylesheet" href="css/cuentas.css?v=9">
 <link rel="stylesheet" href="css/perfil.css?v=4">
 <link rel="stylesheet" href="css/zzz_menu.css?v=3">
 <link rel="stylesheet" href="css/tema_bg.css?v=9">
@@ -238,6 +238,7 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
   <div id="trays"></div><div id="tdof"></div><div id="tgrain"></div><i class="tfl a"></i><i class="tfl b"></i><i class="tfl c"></i><i class="tfl d"></i>
   <div class="tlogo"><img src="assets/calfight_logo.png" alt="CalFight"><p id="tchar"></p></div><div id="tsun"></div>
   <button type="button" id="title-fullscreen" class="mobile-fullscreen">⛶ Pantalla completa</button>
+  <button type="button" id="cf-lang-btn" aria-label="Cambiar idioma">🌐 ES</button>
   <button type="button" id="tplay">▶ JUGAR</button>
   <button type="button" id="tscene">CAMBIAR ESCENA ⟳</button><button type="button" id="tset">⚙ AJUSTES</button><button type="button" id="tamigos">♧ AMIGOS</button><button type="button" id="acctbtn" aria-label="Tu cuenta"><span class="ab-bg"></span><img class="ab-av" alt="" src="assets/calfight_icon.png"><span class="ab-t"><b>INICIAR SESIÓN</b><small>CREÁ TU CUENTA</small></span></button><div id="tspeed"></div>
   <nav id="cf-legal" aria-label="Información del sitio" style="position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:24;display:flex;gap:14px;font:600 11px/1 'Chakra Petch',system-ui,sans-serif;letter-spacing:.06em;white-space:nowrap"><a href="sobre-calfight.html" style="color:#9fb3c8;text-decoration:none">Sobre CalFight</a><a href="guia.html" style="color:#9fb3c8;text-decoration:none">Guía</a><a href="privacidad.html" style="color:#9fb3c8;text-decoration:none">Privacidad</a><a href="terminos.html" style="color:#9fb3c8;text-decoration:none">Términos</a><a href="contacto.html" style="color:#9fb3c8;text-decoration:none">Contacto</a></nav>
@@ -843,6 +844,15 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
       </section>
       <section data-cat="misc" class="hidden" aria-labelledby="misc-title">
         <h3 id="misc-title">PARTIDA Y EVENTOS MARINOS</h3>
+        <div class="field">
+          <label for="opt-lang">Idioma / Language</label>
+          <select id="opt-lang">
+            <option value="es">🇪🇸 Español</option>
+            <option value="en">🇺🇸 English</option>
+            <option value="pt">🇧🇷 Português (BR)</option>
+          </select>
+          <small class="set-note">Cambia el idioma de los menús, opciones y notificaciones.</small>
+        </div>
         <div class="audio-actions" style="margin:0 0 10px">
           <button type="button" id="btn-whale-now">🐋 Evento marino: ¡Salto de Ballena!</button>
         </div>
@@ -1022,6 +1032,7 @@ addEventListener('resize',function(){seed();draw()});seed();draw()})();
 <script defer src="js/ui/controles.js?v=1"></script>
 <script defer src="js/ui/mcp_puente.js?v=1"></script>
 <script defer src="js/game.js?v=15.82"></script>
+<script defer src="js/ui/idioma.js?v=1"></script>
   <script defer src="js/ui/rango_especial.js?v=6"></script>
   <script defer src="js/ui/aviso_actualizacion.js?v=1"></script>
 

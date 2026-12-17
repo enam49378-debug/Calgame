@@ -145,3 +145,8 @@ body.cf-reducir{#acctdlg .box:has(.cardp),#acctdlg .box:has(.profile-editor),#ac
 .cf-notif-btn.pri{background:var(--n-acc,#ffd400);color:#0b0c10}
 .cf-notif-btn:disabled{opacity:.65;cursor:wait}
 @media (max-width:650px){#cf-notif-stack{top:8px;right:8px;width:min(300px,calc(100vw - 16px))}}
+
+/* ---- Botón rápido de idioma en pantalla de inicio (estilo CalFight) ---- */
+#cf-lang-btn{position:absolute;right:18px;bottom:52px;z-index:26;padding:6px 12px;border-radius:0;border:2px solid #050608;background:#12141d;color:#ffd400;font:italic 900 12px var(--display,'Chakra Petch',sans-serif);letter-spacing:.08em;cursor:pointer;transform:skewX(-8deg);box-shadow:3px 3px 0 #000;transition:transform .14s,box-shadow .14s,background .14s,color .14s}
+#cf-lang-btn:hover{background:#ffd400;color:#0b0c10;transform:skewX(-8deg) translate(-1px,-1px);box-shadow:4px 4px 0 #000}
+@media (max-width:1024px) and (max-height:560px){#cf-lang-btn{right:12px;bottom:44px;padding:4px 9px;font-size:11px}}
