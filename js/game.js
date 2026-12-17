@@ -3584,7 +3584,7 @@ function doM1(f, upVariant, slamArg) {
   if (f.action && f.action.soft) endAction(f);
   if (f.m1cd > 0 || f.action || f.mount) return;
   if (typeof tryTrashAction === 'function' && tryTrashAction(f)) return;
-  if (f.spear && !f.spearOut && !f.remote && !ownsMissingSpear(f)) { drawSpear(f); return; }
+  if (f.spear && !f.spearOut && !f.remote && !ownsMissingSpear(f) && !(f.ch.chara && f.awak <= 0)) { drawSpear(f); return; }
   if (f.comboTimer <= 0) f.comboIdx = 0;
   const i = f.comboIdx, fin = i === 3;
   // Tras tres golpes, el cuarto puede cambiar (como en los battlegrounds de Roblox):
@@ -3776,7 +3776,7 @@ function prepWeapon(f) {
   if (ownsMissingSpear(f)) return;
   if (f.action && f.action.soft) endAction(f);
   f.atkT = 0;
-  if (f.spear && !f.spearOut && !f.remote) { glideSpear(f, true, .09); f.anim.v.arx -= 20; sfx('draw', f.pos); animeSlash(f, f.ch.color, { tilt: -1.15, r: 1.75, w: .42, len: 2.2, dir: -1, dur: .2 }); }
+  if (f.spear && !f.spearOut && !f.remote && !(f.ch.chara && f.awak <= 0)) { glideSpear(f, true, .09); f.anim.v.arx -= 20; sfx('draw', f.pos); animeSlash(f, f.ch.color, { tilt: -1.15, r: 1.75, w: .42, len: 2.2, dir: -1, dur: .2 }); }
 }
 function spawnSpearProj(f, o) {
   const F = fwd(f.yaw), mesh = buildSpear(1.25);

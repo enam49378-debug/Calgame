@@ -115,6 +115,12 @@ CF.mover('rocketDespertar', function (f) {
           sfx('draw', f.pos, 1.0);
           sfx('slash', f.pos, .95);
           popText(new V3(c.x, c.y + .55, c.z), 'Desde ahora... YO tengo el control.', '#ff1e38', 22);
+          try {
+            const tt = $('cinetitle'); tt.style.setProperty('--cc', COL);
+            $('ctwho').textContent = `${f.ch.name.toUpperCase()} · ${f.ch.title.toUpperCase()}`;
+            $('ctult').textContent = f.ch.ult.n.toUpperCase();
+            if (local) { tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show'); }
+          } catch (e) { }
         }
       } else {
         if (once('boom', t, T_BOOM)) {
@@ -143,7 +149,7 @@ CF.mover('rocketDespertar', function (f) {
         brillo(.22 * (1 - k));
       }
     },
-    end() {
+    onEnd() {
       f._charaHeart = false;
       f._charaFace = false;
       f._charaKnife = false;
@@ -152,10 +158,14 @@ CF.mover('rocketDespertar', function (f) {
         HEMI.intensity = atm.hemi;
         sun.intensity = atm.sun;
         document.body.classList.remove('cine');
+        try { $('cinetitle').classList.remove('show'); } catch (e) { }
         if (G.camScript) G.camScript = null;
         cam.yaw = f.yaw; cam.pitch = .22;
       }
-      if (f.alive) doAwaken(f, true);
+      if (f.alive) {
+        runUlt(f, true);
+        G.fovKick = Math.max(G.fovKick || 0, 7);
+      }
     },
   });
 });

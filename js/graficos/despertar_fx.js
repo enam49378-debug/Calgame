@@ -303,6 +303,7 @@ function updateCharaFx(f, m, dt, T) {
     const knifeOn = !!(f.alive && (f.awak > 0 || f._charaKnife));
     w.visible = knifeOn;
     if (knifeOn && !f.spearOut && D.setSpear) D.setSpear(f, true);
+    else if (!knifeOn && f.spearOut && D.setSpear) D.setSpear(f, false);
     if (w.material && w.material.emissive) {
       if (knifeOn) w.material.emissive.set('#ff1133').multiplyScalar(.45 + .22 * Math.sin(T * 16));
       else w.material.emissive.setRGB(0, 0, 0);
