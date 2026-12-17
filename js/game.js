@@ -375,10 +375,16 @@ if (IS_TEST_ARENA && window.CF_MUNDO && CF_MUNDO.buildTestArena) {
   const batches = new Map(), matrix = new THREE.Matrix4(), rotation = new THREE.Quaternion(), xyz = new V3(), size = new V3();
   // Vista privada (CF_BETA): lo que se construye con BETA_ON = true va en lotes aparte y solo lo ve el Owner hasta su lanzamiento (CITY.betaApply)
   let BETA_ON = false, MAPTAG = 'A', PUBOWN = 'A'; const betaCols = [], betaObjs = [], betaMeshes = [], pubCols = [], pubMeshes = [], pubObjs = [];   // MAPTAG: a qué mapa pertenece lo que se construye ('B' = Valle Sakura)   // BETA_ON = -1: solo para el público (lo que la novedad sustituye)
+  const _isWinCol = c => c === '#77b3c6' || c === '#7fb5c5' || c === '#aac5d1';
+  const _isRoadCol = c => c === '#46515d' || c === '#56616a' || c === '#958e7c';
+  const _bCol = new THREE.Color();
   const box = (x,y,z,w,h,d,color,tex=null,tower=null) => {
-    const key = color + ':' + (tex || '') + ':' + Math.floor(x / 44) + ',' + Math.floor(z / 44) + (BETA_ON ? (BETA_ON < 0 ? ':pub' : ':beta') : '') + (MAPTAG !== 'A' ? ':m' + MAPTAG : '') + (BETA_ON < 0 ? PUBOWN : '');   // un lote por color y por zona de 44 m
-    if (!batches.has(key)) batches.set(key, { color, tex, items: [], beta: BETA_ON > 0, pub: BETA_ON < 0, map: MAPTAG, own: PUBOWN });
-    batches.get(key).items.push([x,y,z,w,h,d,tower]);
+    const road = _isRoadCol(color), win = _isWinCol(color), lamp = color === '#fff0b1' || tex === 'lamp', fac = facadeColors.includes(color);
+    const kind = road ? ('road:' + color) : win ? ('win:' + color) : lamp ? ('lamp:' + color) : (tex ? ('t:' + tex) : fac ? 'fac' : 'plain');
+    const perColor = !road && !win && !lamp;
+    const key = kind + ':' + Math.floor(x / 88) + ',' + Math.floor(z / 88) + (BETA_ON ? (BETA_ON < 0 ? ':pub' : ':beta') : '') + (MAPTAG !== 'A' ? ':m' + MAPTAG : '') + (BETA_ON < 0 ? PUBOWN : '');
+    if (!batches.has(key)) batches.set(key, { color: perColor ? '#ffffff' : color, perColor, road, win, lamp, fac, tex, items: [], beta: BETA_ON > 0, pub: BETA_ON < 0, map: MAPTAG, own: PUBOWN });
+    batches.get(key).items.push([x,y,z,w,h,d,color,tower]);
   };
   const solid = (x,z,w,d,h,y0=0,ceiling=false) => { const c = {x,z,hx:w/2,hz:d/2,h,y0,ceiling,map:MAPTAG,bm:BETA_ON?1:0,own:PUBOWN}; if (BETA_ON) (BETA_ON < 0 ? pubCols : betaCols).push(c); else COL.push(c); };
   const flat = (x,z,w,d,color,y=.013) => box(x,y,z,w,.018,d,color);
@@ -1255,16 +1261,24 @@ if (IS_TEST_ARENA && window.CF_MUNDO && CF_MUNDO.buildTestArena) {
   CITY_BG.finalizeTsbTrees();
 
   for(const batch of batches.values()){
-    const road=['#46515d','#56616a','#958e7c'].includes(batch.color),facade=facadeColors.includes(batch.color);
+    const road=!!batch.road, facade=!!batch.fac;
     const texture=batch.tex?BLOCK_TEX[batch.tex]:road?asphalt:facade?plaster:null;
     const matOpts={color:batch.color,emissive:batch.tex==='lamp'?batch.color:0x000000};
     if(texture) matOpts.map=texture;
     const mat=road?new THREE.MeshPhongMaterial(Object.assign(matOpts,{shininess:8,specular:0x15202a})):new THREE.MeshLambertMaterial(matOpts);
     if(road)CITY.wetMaterials.push(mat);
-    if(['#77b3c6','#7fb5c5','#aac5d1'].includes(batch.color))CITY.windowMaterials.push(mat);
-    if(batch.color==='#fff0b1')CITY.lampMaterials.push(mat);
+    if(batch.win)CITY.windowMaterials.push(mat);
+    if(batch.lamp)CITY.lampMaterials.push(mat);
     const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),mat,batch.items.length);
-    batch.items.forEach((p,i)=>{matrix.compose(xyz.set(p[0],p[1],p[2]),rotation,size.set(p[3],p[4],p[5]));mesh.setMatrixAt(i,matrix);const tower=p.pop();if(tower)tower.parts.push({mesh,index:i});if(!road&&!batch.beta&&!batch.pub&&p[4]>.15&&p[4]<70&&Math.max(p[3],p[5])<45&&p[3]*p[4]*p[5]<=7000)(window.DESTR||(window.DESTR=[])).push({m:mesh,i,p,col:batch.color,isBuilding:true});});
+    batch.items.forEach((p,i)=>{
+      matrix.compose(xyz.set(p[0],p[1],p[2]),rotation,size.set(p[3],p[4],p[5]));
+      mesh.setMatrixAt(i,matrix);
+      const col = p[6], tower = p[7];
+      if (batch.perColor) mesh.setColorAt(i, _bCol.set(col));
+      if(tower)tower.parts.push({mesh,index:i});
+      if(!road&&!batch.beta&&!batch.pub&&p[4]>.15&&p[4]<70&&Math.max(p[3],p[5])<45&&p[3]*p[4]*p[5]<=7000)(window.DESTR||(window.DESTR=[])).push({m:mesh,i,p,col,isBuilding:true});
+    });
+    if (batch.perColor && mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     cityAnimeMaterial(mat);mesh.castShadow=true;mesh.receiveShadow=true;mesh.updateMatrix();mesh.matrixAutoUpdate=false;mesh.frustumCulled=false;scene.add(mesh);
     if(batch.beta){mesh.userData.betaN=batch.items.length;mesh.count=0;betaMeshes.push(mesh);}
     if(batch.pub){mesh.userData.betaN=batch.items.length;mesh.userData.own=batch.own;pubMeshes.push(mesh);}
@@ -9763,7 +9777,7 @@ loadFaceLib(); feInit();
 // ================= Multijugador con amigos (sala en tiempo real) =================
 // Cada jugador simula solo a su personaje y publica su estado en su "presence";
 // los golpes viajan dentro de ese estado y cada víctima se aplica el daño a sí misma.
-const GAME_VERSION = '1.19.8';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
+const GAME_VERSION = '1.19.9';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
 window.CF_VERSION = GAME_VERSION;
 // SERVIDOR GLOBAL: si la pagina esta en un sitio y el servidor de salas en otro (por ejemplo la pagina en Vercel y el servidor en Oracle),
 // la direccion del servidor sale de config/servidor.js (window.CF_SERVIDOR) o de ?srv=https://... en el link. En localhost se usa el servidor local salvo que pongas ?srv=.
