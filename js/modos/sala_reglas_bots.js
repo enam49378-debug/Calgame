@@ -11,7 +11,7 @@ CF_MODOS.crearSalaReglasBots = function (dep) {
     clamp, rand, fwd, rightOf, groundAt, dist2d, chestOf, enemiesOf,
     burst, ringAt, popText, sfx, runUlt, destRestore,
     botCharIds, respawn, applyAiLevels, aiParams,
-    unlock, requestLock, NETPUB,
+    unlock, requestLock,
   } = dep;
 
   // ================= Reglas de la partida (panel del anfitrión) =================
@@ -146,7 +146,7 @@ CF_MODOS.crearSalaReglasBots = function (dep) {
 
   let roomBotT = 0;
   function roomBotsSync(dt) {
-    const isPub = NETPUB();
+    const isPub = dep.NETPUB();
     const on = G.mp && NET.named && NET.cfg && (isPub || NET.cfg.bots) && amCoord() && NET.named.pubAs && NET.named.dropAs && G.state === 'play' && G.player;
     if (!on) { for (const b of roomBots()) dropRoomBot(b); return; }
     roomBotT -= dt; if (roomBotT > 0) return; roomBotT = 1;

@@ -9,9 +9,11 @@ window.CF_COMBATE = window.CF_COMBATE || {};
 
 CF_COMBATE.crearVerityMontura = function (dep) {
   const {
-    THREE, V3, G, scene, rand, clamp, angLerp, fwd, groundAt, clampArena,
+    THREE, V3, scene, rand, clamp, angLerp, fwd, groundAt,
     addFx, emit, burst, ringAt, shakeFrom, screenFlash, impactFrame, popText, sfx,
   } = dep;
+
+  const clampArena = (p, m) => dep.clampArena(p, m);
 
   const front = (f, d, y) => dep.front(f, d, y);
   const chestOf = f => dep.chestOf(f);
@@ -96,7 +98,7 @@ CF_COMBATE.crearVerityMontura = function (dep) {
 
   function mountUpdate(f, c, dt) {
     const M = f.mount; if (!M) return; M.t += dt;
-    if (!f.alive || G.state !== 'play') { mountEnd(f); return; }
+    if (!f.alive || dep.G.state !== 'play') { mountEnd(f); return; }
     const ob = u => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2); };
     if (M.phase === 'morph') {
       const u = clamp(M.t / 1.5, 0, 1), e = Math.max(.02, ob(u));
@@ -109,14 +111,14 @@ CF_COMBATE.crearVerityMontura = function (dep) {
     if (M.phase === 'climb') {
       const u = clamp(M.t / 1.0, 0, 1), e = u * u * (3 - 2 * u), seat = new V3(M.pos.x, 9.05, M.pos.z);
       f.pos.lerpVectors(M.from, seat, e); f.pos.y += Math.sin(Math.PI * u) * 5; f.vel.set(0, 0, 0); f.onGround = true; M.mv = 0; mountPose(M); f.yaw = M.yaw;
-      if (u >= 1) { M.phase = 'ride'; M.t = 0; if (f.action && f.action.name === 'sebMount') endAction(f); G.shake = Math.max(G.shake, .6); sfx('heavy', M.pos); ringAt(new V3(M.pos.x, .1, M.pos.z), '#ffd91a', 8, .5); popText(chestOf(f), '¡Arre, Verity!', '#ffd91a', 26); }
+      if (u >= 1) { M.phase = 'ride'; M.t = 0; if (f.action && f.action.name === 'sebMount') endAction(f); dep.G.shake = Math.max(dep.G.shake, .6); sfx('heavy', M.pos); ringAt(new V3(M.pos.x, .1, M.pos.z), '#ffd91a', 8, .5); popText(chestOf(f), '¡Arre, Verity!', '#ffd91a', 26); }
       return;
     }
     // Cabalgando: Seb0lla conduce a Verity con el teclado
     M.chargeCd -= dt;
     const moving = c.mx || c.mz;
     if (moving && M.charge <= 0) M.yaw = angLerp(M.yaw, Math.atan2(c.mx, c.mz), Math.min(1, 3.2 * dt));
-    if (c.dash && M.chargeCd <= 0 && M.charge <= 0) { M.charge = .9; M.chargeCd = 3.2; popText(chestOf(f), '¡EMBESTIDA!', '#ffd91a', 26); sfx('dash', M.pos); G.shake = Math.max(G.shake, .5); }
+    if (c.dash && M.chargeCd <= 0 && M.charge <= 0) { M.charge = .9; M.chargeCd = 3.2; popText(chestOf(f), '¡EMBESTIDA!', '#ffd91a', 26); sfx('dash', M.pos); dep.G.shake = Math.max(dep.G.shake, .5); }
     let sp = 0;
     if (M.charge > 0) { M.charge -= dt; sp = 26; } else if (moving) sp = 9.5;
     M.mv += ((sp > 0 ? Math.min(1.6, sp / 9.5) : 0) - M.mv) * Math.min(1, 6 * dt);
@@ -143,8 +145,8 @@ CF_COMBATE.crearVerityMontura = function (dep) {
     const gy = groundAt(R.pos.x, R.pos.z); R.pos.y = clamp(R.pos.y + vy * 8 * dt, gy + .7, gy + 7);
     const dx = R.pos.x - f.pos.x, dz = R.pos.z - f.pos.z, dd = Math.hypot(dx, dz);
     if (dd > 22) { R.pos.x = f.pos.x + dx / dd * 22; R.pos.z = f.pos.z + dz / dd * 22; }
-    for (const t of enemiesOf(f)) if (chestOf(t).distanceTo(R.pos) < 1.9 && G.time - (R.hit.get(t) || -9) > .5) {
-      R.hit.set(t, G.time);
+    for (const t of enemiesOf(f)) if (chestOf(t).distanceTo(R.pos) < 1.9 && dep.G.time - (R.hit.get(t) || -9) > .5) {
+      R.hit.set(t, dep.G.time);
       if (applyHit(f, t, { dmg: R.dmg, kb: 6, up: 4, stun: .25, color: '#ffd91a', hitstop: .04 }) && f.verity) f.verity.angryT = .4;
     }
     emit(R.pos.x, R.pos.y, R.pos.z, rand(-1, 1), rand(0, 1), rand(-1, 1), '#ffd91a', .12, .3, 0, 1);
@@ -155,7 +157,7 @@ CF_COMBATE.crearVerityMontura = function (dep) {
   function sebCounter(t, att) {
     endAction(t); t.iframes = Math.max(t.iframes, .6); t.hp = Math.min(t.maxHp, t.hp + 6);
     popText(chestOf(t), '¡TE VI VENIR!', '#ffd91a', 26); sfx('counter', t.pos); impactFrame('#ffd91a', .1);
-    if (t.isPlayer || att.isPlayer) G.slowT = .3;
+    if (t.isPlayer || att.isPlayer) dep.G.slowT = .3;
     verityGo(t, () => front(att, 1.6, 1.8), .8, 2, 'open');
     ringAt(new V3(att.pos.x, att.pos.y + .1, att.pos.z), '#ffd91a', 3, .4);
     startAction(t, {

@@ -10,15 +10,18 @@ window.CF_COMBATE = window.CF_COMBATE || {};
 
 CF_COMBATE.crearElRandiFx = function (dep) {
   const {
-    THREE, V3, TAU, $, G, CHARS, DMG_GLOBAL, Animator,
-    scene, camera, rand, clamp, fwd, rightOf, groundAt, clampArena, dist2d,
+    THREE, V3, TAU, $,
+    scene, camera, rand, clamp, fwd, rightOf, groundAt, dist2d,
     addFx, emit, burst, ringAt, glowMat, warnCircle, lightColumn, impactStar,
     cineGrade, screenFlash, shakeFrom,
-    makeSkinCanvas, copyCanvas, buildModel, disposeModel, setupFace,
+    makeSkinCanvas, buildModel, disposeModel,
     headPortrait, popText, showBanner, sfx,
   } = dep;
 
   // Helpers tardíos (se resuelven al momento de ejecutarse porque se declaran más abajo en game.js)
+  const clampArena = (p, m) => dep.clampArena(p, m);
+  const copyCanvas = c => dep.copyCanvas(c);
+  const setupFace = (f, c, p) => dep.setupFace(f, c, p);
   const chestOf = f => dep.chestOf(f);
   const enemiesOf = f => dep.enemiesOf(f);
   const ndt = () => dep.ndt();
@@ -74,18 +77,18 @@ CF_COMBATE.crearElRandiFx = function (dep) {
         end(); return;
       }
       if (life > 2.6 || groundAt(pos.x, pos.z) > pos.y) { burst(pos.clone(), 5, '#e8ecf0', 4, .1, .3, 0); end(); return; }
-      if (G.state === 'play') later(0, tick); else end();
+      if (dep.G.state === 'play') later(0, tick); else end();
     };
     later(0, tick);
   }
 
   // Cambia el personaje de un peleador sin crear otro (la invocación: ElRandi <-> Capitán Perú)
   function morphFighter(f, key) {
-    const ch = CHARS[key]; if (!ch) return;
+    const ch = dep.CHARS[key]; if (!ch) return;
     const skin = ch.skinCanvas || makeSkinCanvas(Object.assign({}, ch.skin)), faceC = copyCanvas(skin);
     if (f.wheel) { scene.remove(f.wheel.mesh); f.wheel.mesh.geometry.dispose(); f.wheel.mat.dispose(); f.wheel.tex.dispose(); f.wheel = null; }
     try { disposeModel(f.model); } catch (e) { }
-    f.model = buildModel(faceC, !!ch.slim, scene); f.ch = ch; f.skin = skin; setupFace(f, faceC, true); f.anim = new Animator(f.model);
+    f.model = buildModel(faceC, !!ch.slim, scene); f.ch = ch; f.skin = skin; setupFace(f, faceC, true); f.anim = new dep.Animator(f.model);
     f.model.root.visible = true;
     if (f.plate) f.plate.querySelector('span').style.color = ch.color;
     if (f.isPlayer) { buildSkillBar(f); $('hud').style.setProperty('--c', ch.color); headPortrait(f.skin, $('hface')); }
@@ -218,7 +221,7 @@ CF_COMBATE.crearElRandiFx = function (dep) {
         burst(c, 16, '#c8955f', 8, .18, .5, .3); burst(c, 8, '#ffd23f', 6, .14, .4, .3); sfx('hit', c, .7);
         end(); return;
       }
-      if (G.state === 'play') later(0, tick); else end();
+      if (dep.G.state === 'play') later(0, tick); else end();
     };
     later(0, tick);
   }
@@ -264,7 +267,7 @@ CF_COMBATE.crearElRandiFx = function (dep) {
         tt += dt; g.position.y += 16 * dt; g.position.x += F.x * 8 * dt; g.position.z += F.z * 8 * dt;
         if (victims.length && tt > .12) {
           for (const q of victims) if (q.alive && !q.remote && q.onGround) {
-            q.hp -= 5 * DMG_GLOBAL; q.flashT = .12;
+            q.hp -= 5 * dep.DMG_GLOBAL; q.flashT = .12;
             ringAt(new V3(q.pos.x, q.pos.y + .1, q.pos.z), '#e8ecf0', 3, .4);
             burst(new V3(q.pos.x, q.pos.y + .3, q.pos.z), 18, '#e8ecf0', 9, .2, .5, .5);
             sfx('heavy', q.pos);
@@ -274,7 +277,7 @@ CF_COMBATE.crearElRandiFx = function (dep) {
         }
         if (tt > 1.0) { end(); return; }
       }
-      if (G.state === 'play') later(0, tick); else end();
+      if (dep.G.state === 'play') later(0, tick); else end();
     };
     later(0, tick);
   }
@@ -316,7 +319,7 @@ CF_COMBATE.crearElRandiFx = function (dep) {
           popText(chestOf(best), '¡Grrr!', '#e6b8b8', 16); sfx('hit', pos, .6);
         }
       }
-      if (life > T || !f.alive || G.state !== 'play') { end(); return; }
+      if (life > T || !f.alive || dep.G.state !== 'play') { end(); return; }
       later(0, tick);
     };
     later(0, tick);
@@ -329,7 +332,7 @@ CF_COMBATE.crearElRandiFx = function (dep) {
     f.tinku = T; sfx('break', c);
     ringAt(new V3(c.x, c.y + .1, c.z), '#ffd23f', R, .7);
     ringAt(new V3(c.x, c.y + .1, c.z), '#ff7a1a', R * .6, .5);
-    G.shake = Math.max(G.shake, .4);
+    dep.G.shake = Math.max(dep.G.shake, .4);
     const grp = new THREE.Group(), geo = new THREE.BoxGeometry(.8, 1.8, .8), mat = new THREE.MeshLambertMaterial({ color: '#8a7a63' }), N = 28, rocks = [];
     for (let i = 0; i < N; i++) {
       const a = i / N * TAU, r = new THREE.Mesh(geo, mat);
@@ -353,7 +356,7 @@ CF_COMBATE.crearElRandiFx = function (dep) {
         const a = rand(0, TAU);
         emit(c.x + Math.cos(a) * R, c.y + .2, c.z + Math.sin(a) * R, 0, rand(2, 5), 0, '#ffd23f', .14, .6, -.1, 1);
       }
-      if (t < T && f.alive && G.state === 'play') later(0, tick); else f.tinku = 0;
+      if (t < T && f.alive && dep.G.state === 'play') later(0, tick); else f.tinku = 0;
     };
     later(0, tick);
   }
@@ -402,7 +405,7 @@ CF_COMBATE.crearElRandiFx = function (dep) {
   const _domM4 = new THREE.Matrix4(), _domE = new THREE.Euler(), _domQ = new THREE.Quaternion(), _domP = new THREE.Vector3(), _domS = new THREE.Vector3(), _domC = new THREE.Color();
 
   function domShatter(c, R) {
-    sfx('break', c); sfx('heavy', c); G.shake = Math.max(G.shake, .8);
+    sfx('break', c); sfx('heavy', c); dep.G.shake = Math.max(dep.G.shake, .8);
     ringAt(new V3(c.x, c.y + .1, c.z), '#cfd8ff', R, .7);
     burst(new V3(c.x, c.y + 1, c.z), 40, '#cfd8ff', 12, .25, .8, .5);
     const N = 90;
@@ -475,7 +478,7 @@ CF_COMBATE.crearElRandiFx = function (dep) {
       flag.scale.setScalar(Math.max(.01, ob(uf)) * (1 + .03 * Math.sin(t * 5)));
       glow.scale.setScalar(Math.max(.01, uf) * (1 + .1 * Math.sin(t * 4)));
       flag.quaternion.copy(camera.quaternion); glow.quaternion.copy(camera.quaternion);
-      for (const q of G.fighters) {
+      for (const q of dep.G.fighters) {
         if (q === f || q === tg || q.remote || !q.alive) continue;
         const dx = q.pos.x - C.x, dz = q.pos.z - C.z, d = Math.hypot(dx, dz) || .01;
         if (d < 18) { q.frozen = Math.max(q.frozen, .3); if (d < 15.8) { const kk = 15.8 / d; q.pos.x = C.x + dx * kk; q.pos.z = C.z + dz * kk; } }
@@ -490,7 +493,7 @@ CF_COMBATE.crearElRandiFx = function (dep) {
   }
 
   function randiRelease(f) {
-    if (G.state !== 'play' || !f.alive) return;
+    if (dep.G.state !== 'play' || !f.alive) return;
     const F = fwd(f.yaw), P = new V3(f.pos.x - F.x * 3.4, f.pos.y, f.pos.z - F.z * 3.4); clampArena(P, 2);
     f.iframes = Math.max(f.iframes, 3);
     startAction(f, { name: 'randiSummon', dur: 2.2, noControl: true, armor: true, speedMul: 0, aim: false, anim: [[0, 'castUp', 600], [.7, 'vpose', 1200]] });
@@ -500,15 +503,15 @@ CF_COMBATE.crearElRandiFx = function (dep) {
     addFx(ring, 2.0, (o, k) => { o.scale.setScalar(Math.min(1, k * 6)); o.material.opacity = .75 * (k > .8 ? (1 - k) / .2 : 1); });
     let cap = null;
     later(.1, () => {
-      if (G.state !== 'play') return;
-      cap = new dep.Fighter({ name: 'Capitán Perú', ch: CHARS.capitan, lvlVar: 0 });
+      if (dep.G.state !== 'play') return;
+      cap = new dep.Fighter({ name: 'Capitán Perú', ch: dep.CHARS.capitan, lvlVar: 0 });
       cap.dummy = 'cap'; cap.iframes = 1e9; cap.flourT = 1e9; cap.ai.P = aiParams(1);
-      cap.pos.set(P.x, groundAt(P.x, P.z), P.z); cap.yaw = cap.prevYaw = Math.atan2(f.pos.x - P.x, f.pos.z - P.z); G.fighters.push(cap);
+      cap.pos.set(P.x, groundAt(P.x, P.z), P.z); cap.yaw = cap.prevYaw = Math.atan2(f.pos.x - P.x, f.pos.z - P.z); dep.G.fighters.push(cap);
       lightColumn(P, '#e63946', 18); ringAt(new V3(P.x, P.y + .1, P.z), '#ffffff', 6, .6); burst(new V3(P.x, P.y + 1, P.z), 40, '#e63946', 10, .22, .7, .3); shakeFrom(P, .5); sfx('boom', P);
       popText(new V3(P.x, P.y + 2.6, P.z), '¡CAPITÁN PERÚ!', '#ffffff', 30);
     });
     later(.65, () => {
-      if (!cap || G.state !== 'play') return;
+      if (!cap || dep.G.state !== 'play') return;
       startAction(cap, { name: 'capKick', dur: .7, speedMul: 0, anim: [[0, 'kickRush', 600], [.15, 'kick', 700]] });
       later(.18, () => {
         if (!cap) return;
@@ -519,13 +522,13 @@ CF_COMBATE.crearElRandiFx = function (dep) {
       });
     });
     later(1.55, () => {
-      if (G.state !== 'play') return;
+      if (dep.G.state !== 'play') return;
       const at = cap ? cap.pos.clone() : P.clone();
-      if (cap) { cap.dispose(); const k = G.fighters.indexOf(cap); if (k >= 0) G.fighters.splice(k, 1); cap = null; }
+      if (cap) { cap.dispose(); const k = dep.G.fighters.indexOf(cap); if (k >= 0) dep.G.fighters.splice(k, 1); cap = null; }
       if (f.remote || !f.alive) return;
-      const key = Object.keys(CHARS).find(k => CHARS[k] === f.ch);
+      const key = Object.keys(dep.CHARS).find(k => dep.CHARS[k] === f.ch);
       f.capRandi = { key, hp: f.hp, maxHp: f.maxHp, cd: f.cd.slice() };
-      morphFighter(f, 'capitan'); f.maxHp = CHARS.capitan.hp; f.hp = f.maxHp; f.cd = [0, 0, 0, 0]; f.capT = 22; f.adapt = {}; f.adaptLvl = 0; f.capDef = 0;
+      morphFighter(f, 'capitan'); f.maxHp = dep.CHARS.capitan.hp; f.hp = f.maxHp; f.cd = [0, 0, 0, 0]; f.capT = 22; f.adapt = {}; f.adaptLvl = 0; f.capDef = 0;
       if (f.action) endAction(f);
       f.pos.set(at.x, groundAt(at.x, at.z), at.z); f.vel.set(0, 0, 0); f.ragdoll = 0; f.stun = 0; f.iframes = Math.max(f.iframes, .8);
       lightColumn(f.pos, '#e63946', 16); ringAt(new V3(f.pos.x, f.pos.y + .1, f.pos.z), '#e63946', 7, .6); burst(chestOf(f), 40, '#ffffff', 11, .24, .7, .3); sfx('ult', f.pos);
