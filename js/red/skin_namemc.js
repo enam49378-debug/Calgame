@@ -9,19 +9,25 @@ CF_RED.crearSkinNameMC = function (dep) {
   const { $, G, normalizeSkin, detectSlim, setCustomSkin, sfx } = dep;
 
   // NameMC no deja que otras webs lean sus imágenes directamente, así que la
-  // skin se descarga desde servicios compatibles (mc-heads, crafatar, minotar, mineskin).
+  // skin se descarga desde servicios compatibles con CORS (mc-heads, visage, crafatar, minotar, mineskin).
   const MC_FUENTES = (n, id) => [
-    ...(id ? [`https://mc-heads.net/skin/${id}`, `https://crafatar.com/skins/${id}`] : []),
+    ...(id ? [
+      `https://mc-heads.net/skin/${id}`,
+      `https://visage.surgeplay.com/processedskin/${id}`,
+      `https://crafatar.com/skins/${id}`,
+    ] : []),
     `https://mc-heads.net/skin/${n}`,
     `https://minotar.net/skin/${n}`,
     `https://mineskin.eu/skin/${n}`,
+    `https://visage.surgeplay.com/processedskin/${n}`,
   ];
 
-  // Comprueba que la cuenta de Minecraft Java exista (devuelve nombre real e id).
-  // null = no existe; {} = no se pudo comprobar por red.
+  // Comprueba el perfil de Minecraft Java (devuelve nombre real e id si existe).
+  // Si playerdb falla o no encuentra la cuenta (por ej. skin cacheada o servidor ocupado), devolvemos {}
+  // para intentar igualmente los servidores de skins antes de rendirse.
   async function mcPerfil(n) {
     try {
-      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000);
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 5000);
       const r = await fetch('https://playerdb.co/api/player/minecraft/' + encodeURIComponent(n), { signal: ctl.signal });
       clearTimeout(t);
       const j = await r.json().catch(() => null);
@@ -29,18 +35,21 @@ CF_RED.crearSkinNameMC = function (dep) {
         return {
           nombre: j.data.player.username,
           id: String(j.data.player.raw_id || j.data.player.id || '').replace(/-/g, ''),
+          ok: true,
         };
       }
-      if (j && /invalid_username|not.?found/i.test(j.code || '')) return null;
+      if (j && /invalid_username|not.?found/i.test(j.code || '')) return { notFound: true };
     } catch (e) { }
     return {};
   }
 
-  // Extrae un nombre válido de Minecraft desde texto plano o desde una URL de NameMC.
+  // Extrae un nombre válido de Minecraft o UUID desde texto plano o desde cualquier URL de NameMC.
   function mcNombreDe(txt) {
     txt = (txt || '').trim();
-    const m = /namemc\.com\/(?:[a-z]{2}\/)?profile\/([A-Za-z0-9_]{1,16})/i.exec(txt);
+    const m = /namemc\.com\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?profile\/([A-Za-z0-9_]{1,16})(?:\.\d+)?/i.exec(txt);
     if (m) return m[1];
+    const uuid = /^([0-9a-f]{8})-?([0-9a-f]{4})-?([0-9a-f]{4})-?([0-9a-f]{4})-?([0-9a-f]{12})$/i.exec(txt);
+    if (uuid) return uuid.slice(1).join('');
     return /^[A-Za-z0-9_]{1,16}$/.test(txt) ? txt : null;
   }
 
@@ -103,22 +112,20 @@ CF_RED.crearSkinNameMC = function (dep) {
     $('skinmsg').textContent = `Buscando la skin de ${n}…`;
     const perfil = await mcPerfil(n);
     if (id !== mcBuscando) return;
-    if (!perfil) {
-      btn.disabled = false; btn.textContent = 'Buscar';
-      $('skinmsg').textContent = `No existe ninguna cuenta de Minecraft llamada "${n}". Revisa cómo se escribe.`;
-      $('mcname').classList.add('bad');
-      return;
-    }
-    if (perfil.nombre) n = perfil.nombre;
+    if (perfil && perfil.nombre) n = perfil.nombre;
+    const cleanId = /^[0-9a-f]{32}$/i.test((perfil && perfil.id) || n) ? ((perfil && perfil.id) || n) : '';
     let c = null;
-    for (const url of MC_FUENTES(encodeURIComponent(n), /^[0-9a-f]{32}$/i.test(perfil.id || '') ? perfil.id : '')) {
-      try { c = normalizeSkin(await mcCargarImg(url)); if (c) break; } catch (e) { }
+    for (const url of MC_FUENTES(encodeURIComponent(n), cleanId)) {
+      try { c = normalizeSkin(await mcCargarImg(url, 6500)); if (c) break; } catch (e) { }
       if (id !== mcBuscando) return;
     }
     if (id !== mcBuscando) return;
     btn.disabled = false; btn.textContent = 'Buscar';
     if (!c) {
-      $('skinmsg').textContent = `No encontramos la skin de "${n}". Revisa el nombre (cuenta de Java) o sube el PNG.`;
+      $('skinmsg').textContent = perfil && perfil.notFound
+        ? `No existe ninguna cuenta de Minecraft Java llamada "${n}". Revisa el nombre o sube el PNG.`
+        : `No pudimos descargar la skin de "${n}". Revisa el nombre (cuenta de Java) o sube el PNG.`;
+      $('mcname').classList.add('bad');
       return;
     }
     G.mcName = n;

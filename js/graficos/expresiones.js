@@ -247,34 +247,41 @@ function bbsEyesUpdate(f, st, neutral) {
 //     fila 4 (y 5 si son de Alex) columnas 1 y 6 = blanco del ojo, columnas 2 y 5 = pupila
 // Así la skin guardada, los outfits y la skin que ven los demás jugadores ya llevan los ojos puestos.
 const OJOS_MARCA = [207, 231, 1], OJOS_FILA = 4;
+const ojosFila = o => {
+  const alto = o && o.alto === 1 ? 1 : 2;
+  const f = o && Number.isInteger(o.fila) ? o.fila : OJOS_FILA;
+  return Math.max(2, Math.min(8 - alto, f));
+};
 function ojosLeer(cv) {
   try {
     const d = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, 8, 8).data, px = (x, y) => { const i = (y * 8 + x) * 4; return [d[i], d[i + 1], d[i + 2], d[i + 3]]; };
     const m = px(0, 0); if (m[3] !== 255 || m[0] !== OJOS_MARCA[0] || m[1] !== OJOS_MARCA[1] || m[2] !== OJOS_MARCA[2]) return null;
-    const alto = px(1, 0)[0] === 1 ? 1 : 2, celdas = {};
-    for (let y = 3; y <= 5; y++) for (let x = 0; x < 8; x++) celdas[x + ',' + y] = px(x, y);
-    return { alto, parpado: px(2, 0), hueco: px(3, 0), celdas };
+    const alto = px(1, 0)[0] === 1 ? 1 : 2, rawFila = px(1, 0)[1], fila = rawFila >= 2 && rawFila <= 8 - alto ? rawFila : OJOS_FILA, celdas = {};
+    for (let y = 1; y <= 7; y++) for (let x = 0; x < 8; x++) celdas[x + ',' + y] = px(x, y);
+    return { alto, fila, parpado: px(2, 0), hueco: px(3, 0), celdas };
   } catch (e) { return null; }
 }
 function ojosEscribir(cv, o) {
   const g = cv.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, 8, 8);
   if (!o) return;
+  const fila = ojosFila(o);
   const put = (x, y, c) => { if (!c || c[3] === 0) return; g.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${(c[3] == null ? 255 : c[3]) / 255})`; g.fillRect(x, y, 1, 1); };
-  put(0, 0, [...OJOS_MARCA, 255]); put(1, 0, [o.alto === 1 ? 1 : 2, 0, 0, 255]); put(2, 0, o.parpado); put(3, 0, o.hueco);
-  for (const k in o.celdas) { const [x, y] = k.split(',').map(Number); put(x, y, o.celdas[k]); }
+  put(0, 0, [...OJOS_MARCA, 255]); put(1, 0, [o.alto === 1 ? 1 : 2, fila, 0, 255]); put(2, 0, o.parpado); put(3, 0, o.hueco);
+  for (const k in o.celdas) { const [x, y] = k.split(',').map(Number); if (y >= 1 && y <= 7) put(x, y, o.celdas[k]); }
 }
 // Diseño inicial a partir de la cara de la skin (se ve igual que antes, pero ya animado)
-function ojosDesdeSkin(cv, alto) {
+function ojosDesdeSkin(cv, alto, filaIn) {
+  const fila = ojosFila({ alto, fila: filaIn });
   const g = cv.getContext('2d', { willReadFrequently: true }), base = g.getImageData(8, 8, 8, 8).data, hat = g.getImageData(40, 8, 8, 8).data;
-  const at = (x, y) => { const i = (y * 8 + x) * 4; return hat[i + 3] > 128 ? [hat[i], hat[i + 1], hat[i + 2], 255] : [base[i], base[i + 1], base[i + 2], 255]; };
-  const cnt = {}; let piel = at(3, 6), best = 0;
+  const at = (x, y) => { const cy = Math.max(0, Math.min(7, y)), i = (cy * 8 + x) * 4; return hat[i + 3] > 128 ? [hat[i], hat[i + 1], hat[i + 2], 255] : [base[i], base[i + 1], base[i + 2], 255]; };
+  const cnt = {}; let piel = at(3, Math.min(7, fila + alto)), best = 0;
   // la piel se toma de entre los ojos y de debajo de ellos (casi siempre es piel; el resto de la cara puede ser pelo o barba)
-  for (const [x, y, w] of [[3, 4, 3], [4, 4, 3], [3, 5, 2], [4, 5, 2], [3, 3, 1], [4, 3, 1], [0, 5, 1], [7, 5, 1], [1, 6, 1], [6, 6, 1]]) { const p = at(x, y), k = p.slice(0, 3).join(); cnt[k] = (cnt[k] || 0) + w; if (cnt[k] > best) { best = cnt[k]; piel = p; } }
+  for (const [x, y, w] of [[3, fila, 3], [4, fila, 3], [3, fila + 1, 2], [4, fila + 1, 2], [3, fila - 1, 1], [4, fila - 1, 1], [0, fila + 1, 1], [7, fila + 1, 1], [1, fila + 2, 1], [6, fila + 2, 1]]) { const p = at(x, y), k = p.slice(0, 3).join(); cnt[k] = (cnt[k] || 0) + w; if (cnt[k] > best) { best = cnt[k]; piel = p; } }
   const celdas = {};
-  for (const x of [1, 2, 5, 6]) celdas[x + ',3'] = at(x, 3);
-  celdas['0,4'] = [0, 0, 0, 0]; celdas['7,4'] = [0, 0, 0, 0];
-  for (let r = 0; r < alto; r++) for (const x of [1, 2, 5, 6]) celdas[x + ',' + (OJOS_FILA + r)] = at(x, OJOS_FILA + r);
-  return { alto, parpado: piel, hueco: [piel[0] * .38 | 0, piel[1] * .34 | 0, piel[2] * .34 | 0, 255], celdas };
+  for (const x of [1, 2, 5, 6]) celdas[x + ',' + (fila - 1)] = at(x, fila - 1);
+  celdas['0,' + fila] = [0, 0, 0, 0]; celdas['7,' + fila] = [0, 0, 0, 0];
+  for (let r = 0; r < alto; r++) for (const x of [1, 2, 5, 6]) celdas[x + ',' + (fila + r)] = at(x, fila + r);
+  return { alto, fila, parpado: piel, hueco: [piel[0] * .38 | 0, piel[1] * .34 | 0, piel[2] * .34 | 0, 255], celdas };
 }
 // arma la textura 16×16 de los cubos de ojos con el diseño
 function ojosAtlas(o, out) {
@@ -282,7 +289,8 @@ function ojosAtlas(o, out) {
   const g = c.getContext('2d'); g.clearRect(0, 0, 16, 16);
   const col = p => p && p[3] ? `rgba(${p[0]},${p[1]},${p[2]},${p[3] / 255})` : null;
   const cel = (x, y) => o.celdas[x + ',' + y] || [0, 0, 0, 0];
-  const fila = r => OJOS_FILA + Math.min(r, o.alto - 1);   // con ojos de 1 de alto, las dos filas del cubo usan la misma
+  const f0 = ojosFila(o);
+  const fila = r => f0 + Math.min(r, o.alto - 1);   // con ojos de 1 de alto, las dos filas del cubo usan la misma
   const caras = ['left', 'right', 'top', 'bottom', 'back'];
   const llenar = (r, c2) => { if (!r) return; const x0 = Math.min(r[0], r[2]), y0 = Math.min(r[1], r[3]), w = Math.abs(r[2] - r[0]), h = Math.abs(r[3] - r[1]); g.clearRect(x0, y0, w, h); const cc = col(c2); if (cc) { g.fillStyle = cc; g.fillRect(x0, y0, w, h); } };
   const frente = (r, fn) => { if (!r) return; const x0 = Math.min(r[0], r[2]), y0 = Math.min(r[1], r[3]), w = Math.abs(r[2] - r[0]), h = Math.abs(r[3] - r[1]); for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) { g.clearRect(x0 + u, y0 + v, 1, 1); const cc = col(fn(u, v)); if (cc) { g.fillStyle = cc; g.fillRect(x0 + u, y0 + v, 1, 1); } } };
@@ -292,10 +300,10 @@ function ojosAtlas(o, out) {
     else if (n === 'eye_l') { main = cel(6, fila(0)); fn = (u, v) => cel(6, fila(v)); }
     else if (n === 'pupil_r') { main = cel(2, fila(0)); fn = (u, v) => cel(2, fila(v)); }
     else if (n === 'pupil_l') { main = cel(5, fila(0)); fn = (u, v) => cel(5, fila(v)); }
-    else if (n === 'eyebrow_r') { main = cel(1, 3); fn = u => cel(1 + u, 3); }
-    else if (n === 'eyebrow_l') { main = cel(5, 3); fn = u => cel(5 + u, 3); }
-    else if (n === 'eyebrow_er') { main = cel(0, 4); fn = () => cel(0, 4); }
-    else if (n === 'eyebrow_el') { main = cel(7, 4); fn = () => cel(7, 4); }
+    else if (n === 'eyebrow_r') { main = cel(1, f0 - 1); fn = u => cel(1 + u, f0 - 1); }
+    else if (n === 'eyebrow_l') { main = cel(5, f0 - 1); fn = u => cel(5 + u, f0 - 1); }
+    else if (n === 'eyebrow_er') { main = cel(0, f0); fn = () => cel(0, f0); }
+    else if (n === 'eyebrow_el') { main = cel(7, f0); fn = () => cel(7, f0); }
     else if (n.startsWith('eyelid')) { main = o.parpado; fn = () => o.parpado; }
     else { for (const k in cb.uv) llenar(cb.uv[k], o.parpado || o.hueco); continue; }   // paredes del hueco: color de la piel, así no se ve un borde
     for (const k of caras) llenar(cb.uv[k], main);
@@ -314,6 +322,7 @@ function ojosAjuste(n, s, alto) {
 function ojosAttach(f, o) {
   const m = f.model; if (!m || !m.head || m.skinModelo) return;
   if (f.eyes3d) { f.eyes3d.grp.parent && f.eyes3d.grp.parent.remove(f.eyes3d.grp); try { for (const mt of f.eyes3d.mats) { const i = m.mats.indexOf(mt); if (i >= 0) m.mats.splice(i, 1); mt.dispose(); } f.eyes3d.tex.dispose(); } catch (e) { } f.eyes3d = null; }
+  const f0 = ojosFila(o), df = OJOS_FILA - f0;
   const atlas = ojosAtlas(o), tex = new THREE.CanvasTexture(atlas);
   tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
   // dentro de la cuenca (ojo, pupila, párpados y paredes del hueco) la luz llega menos: más oscuro y sin brillo.
@@ -331,26 +340,27 @@ function ojosAttach(f, o) {
     const lado = c.n !== 'anchor' && !c.n.startsWith('eyebrow');   // costados de ojo/pupila/párpados: un píxel de pared (color piel)
     face.forEach((k, i) => { const r = lado && i < 4 ? OJO_PARED_UV : c.uv[k] || [0, 0, 1, 1]; uv.setXY(i * 4, r[0] / 16, 1 - r[1] / 16); uv.setXY(i * 4 + 1, r[2] / 16, 1 - r[1] / 16); uv.setXY(i * 4 + 2, r[0] / 16, 1 - r[3] / 16); uv.setXY(i * 4 + 3, r[2] / 16, 1 - r[3] / 16); });
     const mesh = new THREE.Mesh(g, mat === matIn ? ojoCaras(matIn, matPared) : mat); mesh.renderOrder = 7;
-    mesh.position.set(-(c.f[0] + c.s[0] / 2) * PX, (c.f[1] + c.s[1] / 2 - 1 + aj.dy + (bajo ? 1 : 0)) * PX, -(c.f[2] + c.s[2] / 2) * PX);
+    mesh.position.set(-(c.f[0] + c.s[0] / 2) * PX, (c.f[1] + c.s[1] / 2 - 1 + df + aj.dy + (bajo ? 1 : 0)) * PX, -(c.f[2] + c.s[2] / 2) * PX);
     mesh.scale.y = aj.sy; mesh.userData.base = mesh.position.clone(); mesh.userData.sy0 = aj.sy;
     grp.add(mesh); (parts[c.n] = parts[c.n] || []).push(mesh);
   }
   const hm = m.head.children.find(x => x.isMesh); if (hm) { hm.material.alphaTest = .5; hm.material.needsUpdate = true; }
-  m.head.add(grp); f.eyes3d = { grp, parts, tex, mats: [matIn, matOut, matPared], atlas, alto: o.alto };
+  m.head.add(grp); f.eyes3d = { grp, parts, tex, mats: [matIn, matOut, matPared], atlas, alto: o.alto, fila: f0 };
   if (m.mats) for (const mt of [matIn, matOut, matPared]) if (!m.mats.includes(mt)) m.mats.push(mt);   // recibe la misma luz, brillo al recibir golpes y aura que el resto del cuerpo (antes se veía encendido en el mapa)
   ojosHuecos(f, o);
 }
 // abre los agujeros de los ojos en la cara (capa base y sombrero) para que se vean los cubos de detrás
 function ojosHuecos(f, o) {
   const g = f.faceCtx; if (!g) return;
+  const f0 = ojosFila(o);
   g.putImageData(f.faceOrig, 8, 8); g.putImageData(f.hatOrig, 40, 8);
-  for (let r = 0; r < o.alto; r++) for (const cx of [1, 2, 5, 6]) { g.clearRect(8 + cx, 8 + OJOS_FILA + r, 1, 1); g.clearRect(40 + cx, 8 + OJOS_FILA + r, 1, 1); }
+  for (let r = 0; r < o.alto; r++) for (const cx of [1, 2, 5, 6]) { g.clearRect(8 + cx, 8 + f0 + r, 1, 1); g.clearRect(40 + cx, 8 + f0 + r, 1, 1); }
   f.model.tex.needsUpdate = true;
 }
 // cambia los colores de los ojos sin rehacer los cubos (para el editor: se ve al instante mientras pintas)
 function ojosRepintar(f, o) {
   if (!f || !f.eyes3d) return;
-  if (f.eyes3d.alto !== o.alto) { f.ojosCF = o; ojosAttach(f, o); return; }
+  if (f.eyes3d.alto !== o.alto || f.eyes3d.fila !== ojosFila(o)) { f.ojosCF = o; ojosAttach(f, o); return; }
   f.ojosCF = o; ojosAtlas(o, f.eyes3d.atlas); f.eyes3d.tex.needsUpdate = true;
 }
 // animación de los ojos según lo que pasa: parpadeo, mirada, cejas fruncidas al atacar, ojos entrecerrados al recibir golpes

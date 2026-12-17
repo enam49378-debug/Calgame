@@ -18,9 +18,15 @@ CF_GRAFICOS.crearOjosSkin = function (dep) {
   const rgbHex = c => '#' + [c[0], c[1], c[2]].map(v => (v | 0).toString(16).padStart(2, '0')).join('');
   const hexRgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16), 255];
 
-  function ojoCeldaTipo(x, y, alto) {
-    if (y === 3 && [1, 2, 5, 6].includes(x)) return 'ceja';
-    if (y >= OJOS_FILA && y < OJOS_FILA + alto) {
+  const ojoFilaDe = o => {
+    const alto = o && o.alto === 1 ? 1 : 2;
+    const f = o && Number.isInteger(o.fila) ? o.fila : OJOS_FILA;
+    return Math.max(2, Math.min(8 - alto, f));
+  };
+
+  function ojoCeldaTipo(x, y, alto, fila = OJOS_FILA) {
+    if (y === fila - 1 && [1, 2, 5, 6].includes(x)) return 'ceja';
+    if (y >= fila && y < fila + alto) {
       if (x === 1 || x === 6) return 'blanco';
       if (x === 2 || x === 5) return 'pupila';
     }
@@ -62,16 +68,17 @@ CF_GRAFICOS.crearOjosSkin = function (dep) {
     if (!sk || !o) return;
     g.drawImage(sk, 8, 8, 8, 8, 0, 0, 256, 256);
     g.drawImage(sk, 40, 8, 8, 8, 0, 0, 256, 256);
+    const fila = ojoFilaDe(o);
     // lo que no se pinta queda apagado
     g.fillStyle = 'rgba(3,8,20,.22)';
-    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if (!ojoCeldaTipo(x, y, o.alto)) g.fillRect(x * S, y * S, S, S);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if (!ojoCeldaTipo(x, y, o.alto, fila)) g.fillRect(x * S, y * S, S, S);
     g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1;
     for (let i = 1; i < 8; i++) {
       g.beginPath(); g.moveTo(i * S + .5, 0); g.lineTo(i * S + .5, 256);
       g.moveTo(0, i * S + .5); g.lineTo(256, i * S + .5); g.stroke();
     }
     for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
-      const t = ojoCeldaTipo(x, y, o.alto); if (!t) continue;
+      const t = ojoCeldaTipo(x, y, o.alto, fila); if (!t) continue;
       const c = o.celdas[x + ',' + y];
       if (t !== 'ceja' || (c && c[3])) {
         g.fillStyle = c && c[3] ? `rgb(${c[0]},${c[1]},${c[2]})` : '#000';
@@ -121,7 +128,16 @@ CF_GRAFICOS.crearOjosSkin = function (dep) {
       ? 'Primero pon tu skin (con tu usuario de Minecraft o subiendo el PNG) y luego elige sus ojos.'
       : 'Elige el tamaño de los ojos de tu skin: Steve tiene ojos de 1 píxel de alto y Alex de 2.';
     $('ojoed').classList.toggle('hidden', !OJO.o);
-    if (OJO.o) { $('ojolid').value = rgbHex(OJO.o.parpado); ojoPaleta(); }
+    if (OJO.o) {
+      const fila = ojoFilaDe(OJO.o);
+      OJO.o.fila = fila;
+      $('ojolid').value = rgbHex(OJO.o.parpado);
+      const fl = $('ojofila-lbl');
+      if (fl) fl.textContent = 'Fila ' + fila;
+      if ($('ojo-up')) $('ojo-up').disabled = fila <= 2;
+      if ($('ojo-dn')) $('ojo-dn').disabled = fila >= 8 - OJO.o.alto;
+      ojoPaleta();
+    }
     ojoDibujar();
   }
 
@@ -133,11 +149,11 @@ CF_GRAFICOS.crearOjosSkin = function (dep) {
       ojoGuardar('Ojos quitados: tu skin vuelve a tener la cara quieta.');
     } else if (!prev || prev.alto !== alto) {
       // cambia de tamaño: la cara se lee de la skin (sin los agujeros) y se conservan las cejas y colores pintados
-      const nuevo = ojosDesdeSkin(G.customSkin, alto);
+      const fPrev = prev ? ojoFilaDe(prev) : OJOS_FILA;
+      const nuevo = ojosDesdeSkin(G.customSkin, alto, fPrev);
       if (prev) {
         nuevo.parpado = prev.parpado;
         nuevo.hueco = prev.hueco;
-        for (const k of ['1,3', '2,3', '5,3', '6,3', '0,4', '7,4']) if (prev.celdas[k]) nuevo.celdas[k] = prev.celdas[k];
       }
       OJO.o = nuevo;
       ojoGuardar(`Ojos de ${alto === 1 ? 'Steve (1×)' : 'Alex (2×)'} puestos. Ahora píntalos para que queden como tu skin.`);
@@ -177,7 +193,7 @@ CF_GRAFICOS.crearOjosSkin = function (dep) {
     const x = Math.floor((e.clientX - r.left) / r.width * 8);
     const y = Math.floor((e.clientY - r.top) / r.height * 8);
     if (x < 0 || x > 7 || y < 0 || y > 7) return;
-    const t = ojoCeldaTipo(x, y, o.alto);
+    const t = ojoCeldaTipo(x, y, o.alto, ojoFilaDe(o));
     if (!t) {
       if (OJO.borrar) return;
       const c = hexRgb($('ojocol').value), key = 'p' + x + ',' + y + ':' + c.join();
@@ -227,10 +243,11 @@ CF_GRAFICOS.crearOjosSkin = function (dep) {
   $('ojolid').addEventListener('change', () => ojoGuardar());
   $('ojolimpia').addEventListener('click', () => {
     if (!OJO.o || !G.customSkin) return;
-    const piel = OJO.o.parpado;
+    const piel = OJO.o.parpado, fila = ojoFilaDe(OJO.o);
     for (let r = -1; r <= OJO.o.alto; r++) for (let x = 0; x < 8; x++) {
-      const y = OJOS_FILA + r;
-      if (ojoCeldaTipo(x, y, OJO.o.alto)) continue;
+      const y = fila + r;
+      if (y < 0 || y > 7) continue;
+      if (ojoCeldaTipo(x, y, OJO.o.alto, fila)) continue;
       if (r === -1 && x !== 3 && x !== 4) continue; // la fila de las cejas solo entre ellas (el pelo de los lados se respeta)
       ojoPiel(x, y, piel);
     }
@@ -239,11 +256,26 @@ CF_GRAFICOS.crearOjosSkin = function (dep) {
   });
   $('ojoauto').addEventListener('click', () => {
     if (!OJO.o || !G.customSkin) return;
-    OJO.o = ojosDesdeSkin(G.customSkin, OJO.o.alto);
+    OJO.o = ojosDesdeSkin(G.customSkin, OJO.o.alto, ojoFilaDe(OJO.o));
     ojoGuardar('Ojos copiados de la cara de tu skin.');
     ojosUI();
     ojoVista();
   });
+  function moverFilaOjos(delta) {
+    if (!OJO.o || !G.customSkin) return;
+    const cur = ojoFilaDe(OJO.o), next = Math.max(2, Math.min(8 - OJO.o.alto, cur + delta));
+    if (next === cur) return;
+    const nuevo = ojosDesdeSkin(G.customSkin, OJO.o.alto, next);
+    nuevo.parpado = OJO.o.parpado;
+    nuevo.hueco = OJO.o.hueco;
+    OJO.o = nuevo;
+    ojoGuardar(`Altura de ojos ajustada (fila ${next}).`);
+    sfx('select');
+    ojosUI();
+    ojoVista();
+  }
+  if ($('ojo-up')) $('ojo-up').addEventListener('click', () => moverFilaOjos(-1));
+  if ($('ojo-dn')) $('ojo-dn').addEventListener('click', () => moverFilaOjos(1));
   // La cámara del menú se acerca a la cara mientras pintas los ojos
   $('ojoed').addEventListener('pointerenter', () => { SH.faceZoom = true; });
   $('ojoed').addEventListener('pointerleave', () => { if (!OJO.pintando) SH.faceZoom = false; });
