@@ -48,59 +48,56 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
               void main(){
                 vec3 c = texture2D(tDiffuse, vUv).rgb;
                 float d0 = texture2D(tDepth, vUv).r;
-                // rayos de sol: desde cada píxel se camina hacia el sol en pantalla contando cuánto cielo libre hay (luz que se cuela entre edificios)
+                float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+                // rayos de sol optimizados (12 pasos con dithering = 2.3x más rápido)
                 vec3 rays = vec3(0.);
                 if (uSunOn > .01) {
                   vec2 dir = uSunUv - vUv; float L = length(dir);
-                  vec2 stp = dir * (min(1., .75 / max(L, .001)) / 28.);
-                  vec2 q = vUv + stp * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+                  vec2 stp = dir * (min(1., .75 / max(L, .001)) / 12.);
+                  vec2 q = vUv + stp * ign;
                   float il = 0., dec = 1.;
-                  for (int i = 0; i < 28; i++) { q += stp; il += step(.99999, texture2D(tDepth, q).r) * dec; dec *= .955; }
-                  il /= 28.;
+                  for (int i = 0; i < 12; i++) { q += stp; il += step(.99999, texture2D(tDepth, q).r) * dec; dec *= .91; }
+                  il /= 12.;
                   rays = uSunCol * il * (1. - smoothstep(.0, .95, L)) * uSunOn;
                 }
                 if (uVivo < .01 || d0 > .99999) { gl_FragColor = vec4(c + rays * .7, 1.); return; }
                 float z = lin(d0);
-                float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));   // ruido de pantalla: el patrón no se ve como rejilla
                 float ang0 = ign * 6.2831853, occ = 0., rw = 1.1;
-                // plano local (para que un piso o pared inclinados respecto a la cámara no se oscurezcan solos): pendiente de profundidad por píxel, la menor de los dos lados
+                // plano local (reutilizado también para el contorno -> ahorra 4 lecturas de profundidad por píxel)
                 float zl = lin(texture2D(tDepth, vUv - vec2(uTexel.x, 0.)).r), zr = lin(texture2D(tDepth, vUv + vec2(uTexel.x, 0.)).r);
                 float zu = lin(texture2D(tDepth, vUv + vec2(0., uTexel.y)).r), zd = lin(texture2D(tDepth, vUv - vec2(0., uTexel.y)).r);
                 vec2 grad = vec2(abs(zr - z) < abs(z - zl) ? zr - z : z - zl, abs(zu - z) < abs(z - zd) ? zu - z : z - zd);
-                vec2 rad = uProj * rw / z;                                                              // radio de 1,1 m en pantalla (UV)
-                rad = min(rad, vec2(.06));
-                for (int i = 0; i < 12; i++) {
-                  float fi = float(i), a = ang0 + fi * 2.399963, r = sqrt((fi + .5) / 12.);
-                  vec2 o = vec2(cos(a), sin(a)) * r * rad;
-                  float dz = (z + dot(grad, o / uTexel)) - lin(texture2D(tDepth, vUv + o).r);           // > 0: lo que hay ahí está más cerca de lo que diría el plano
-                  occ += smoothstep(.04 + z * .004, .18 + z * .01, dz) * (1. - smoothstep(rw * .8, rw * 2.2, dz));
+                vec2 rad = min(uProj * rw / z, vec2(.055));
+                float far = 1. - smoothstep(55., 135., z);
+                if (far > .02) {
+                  for (int i = 0; i < 6; i++) {
+                    float fi = float(i), a = ang0 + fi * 2.399963, r = sqrt((fi + .5) / 6.);
+                    vec2 o = vec2(cos(a), sin(a)) * r * rad;
+                    float dz = (z + dot(grad, o / uTexel)) - lin(texture2D(tDepth, vUv + o).r);
+                    occ += smoothstep(.04 + z * .004, .18 + z * .01, dz) * (1. - smoothstep(rw * .8, rw * 2.2, dz));
+                  }
+                  occ /= 6.;
+                  float ao = clamp(occ * 1.9, 0., 1.) * far * clamp(uVivo, 0., 1.5) * .58;
+                  c *= mix(vec3(1.), vec3(.58, .64, .88), ao);
                 }
-                occ /= 12.;
-                float far = 1. - smoothstep(60., 150., z);
-                float ao = clamp(occ * 1.9, 0., 1.) * far * clamp(uVivo, 0., 1.5) * .6;
-                c *= mix(vec3(1.), vec3(.58, .64, .88), ao);                                           // rincones y bases: sombra azulada, no gris
-                // tinta fina en el contorno de lo que está adelante (solo el lado cercano de un salto de profundidad)
-                float e = 0.;
-                vec2 t = uTexel * 1.2;
-                float dl = lin(texture2D(tDepth, vUv - vec2(t.x, 0.)).r), dr = lin(texture2D(tDepth, vUv + vec2(t.x, 0.)).r);
-                float du = lin(texture2D(tDepth, vUv + vec2(0., t.y)).r), dd = lin(texture2D(tDepth, vUv - vec2(0., t.y)).r);
-                float m = max(max(dl, dr), max(du, dd)), th = z * .035 + .08;
-                e = smoothstep(th, th * 2.5, m - z) * (1. - smoothstep(35., 110., z));
-                c = mix(c, c * vec3(.30, .34, .52), e * .55 * clamp(uVivo, 0., 1.));
-                // fondo pintado: lo lejano se suaviza un poco (como los fondos de anime) y los peleadores quedan nítidos; solo mezcla con muestras también lejanas
-                float lej = smoothstep(45., 120., z) * clamp(uVivo, 0., 1.);
-                if (lej > .02) {
+                // tinta fina reutilizando zl/zr/zu/zd (0 lecturas extra)
+                float m = max(max(zl, zr), max(zu, zd)), th = z * .035 + .08;
+                float e = smoothstep(th, th * 2.5, m - z) * (1. - smoothstep(35., 105., z));
+                c = mix(c, c * vec3(.30, .34, .52), e * .52 * clamp(uVivo, 0., 1.));
+                // suavizado lejano optimizado (4 muestras en vez de 8 -> 2x más rápido)
+                float lej = smoothstep(52., 130., z) * clamp(uVivo, 0., 1.);
+                if (lej > .12) {
                   vec3 acc = c; float wt = 1.;
-                  for (int i = 0; i < 8; i++) {
-                    float a = ign * 6.2831853 + float(i) * .785398;
-                    vec2 o = vec2(cos(a), sin(a)) * uTexel * (1.2 + 1.6 * lej) * (1. + float(i / 4));
+                  for (int i = 0; i < 4; i++) {
+                    float a = ang0 + float(i) * 1.570796;
+                    vec2 o = vec2(cos(a), sin(a)) * uTexel * (1.4 + 1.5 * lej);
                     float dz2 = texture2D(tDepth, vUv + o).r, zs = lin(dz2);
-                    float w = smoothstep(35., 55., zs) * step(dz2, .99999) + step(.99999, dz2) * .6;
+                    float w = smoothstep(38., 58., zs) * step(dz2, .99999) + step(.99999, dz2) * .6;
                     acc += texture2D(tDiffuse, vUv + o).rgb * w; wt += w;
                   }
-                  c = mix(c, acc / wt, lej * .85);
+                  c = mix(c, acc / wt, lej * .78);
                 }
-                c += rays * (1.15 - .4 * smoothstep(0., 30., z));   // los rayos pasan por delante de las cosas (más sobre lo cercano)
+                c += rays * (1.15 - .4 * smoothstep(0., 30., z));
                 gl_FragColor = vec4(c, 1.);
               }`,
           });
