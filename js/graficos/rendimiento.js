@@ -157,25 +157,61 @@ window.CF_PERF = (function () {
     }
   }
   // de paso, en cada barrido se marcan solos los hijos de la escena que el culling de la ciudad maneja
+  // y se aplican optimizaciones 3D reales: Backface Culling (no dibujar caras interiores de sólidos)
+  // y Frustum Culling con boundingSphere exacto para no renderizar lo que está detrás de la cámara.
+  const SOLID_GEO_RE = /^(Box|Cylinder|Sphere|Cone|Torus|Octahedron|Icosahedron|Dodecahedron|Lathe)/;
   let marcaScan = 0;
+  function optimizarSolido(o) {
+    if (!o || !o.isMesh || o.userData._cfOpt) return;
+    o.userData._cfOpt = 1;
+    const g = o.geometry;
+    const m = o.material;
+    // 1) Backface Culling: en geometrías cerradas opacas nunca hace falta dibujar caras internas
+    if (g && m && !Array.isArray(m) && !m.transparent && !(m.alphaTest > 0) && m.side === THREE.DoubleSide) {
+      if (SOLID_GEO_RE.test(g.type || '')) {
+        m.side = THREE.FrontSide;
+        m.needsUpdate = true;
+      }
+    }
+    // 2) Frustum Culling en mallas estáticas con boundingSphere válida
+    if (g && !g.boundingSphere && g.attributes && g.attributes.position) {
+      try { g.computeBoundingSphere(); } catch (e) { }
+    }
+    if (o.isInstancedMesh && o.count > 0 && o.frustumCulled === false && typeof o.computeBoundingSphere === 'function') {
+      // Solo activar frustumCulled si no es una malla dinámica que cambia matrices cada frame (partículas/peces/kelp)
+      const u = o.userData || {};
+      if (!u.dynamicInstances && o.matrixAutoUpdate === false) {
+        try {
+          o.computeBoundingSphere();
+          if (o.boundingSphere && isFinite(o.boundingSphere.radius) && o.boundingSphere.radius > 0) {
+            o.frustumCulled = true;
+          }
+        } catch (e) { }
+      }
+    }
+  }
   function marcarCiudad(scene) {
     if (--marcaScan > 0) return;
     marcaScan = 300;
     for (const o of scene.children) {
       const u = o.userData;
       if (u && (u.cull || u.propCull || u.isProp || u.mapItem || u.atmosphere)) o.cfSkip = true;
+      if (o.isMesh) optimizarSolido(o);
     }
     if (window.BBM) estatico(window.BBM);
   }
 
-  // ------------------------------------------------------------------ fusión de mallas estáticas por material
-  // Reduce drásticamente los draw calls sin cambiar un solo píxel visual.
+  // ------------------------------------------------------------------ fusión de mallas estáticas por material Y sector espacial (64m)
+  // Agrupar por celda espacial 64x64m reduce draw calls Y mantiene Frustum Culling real:
+  // si la cámara mira al Norte, los sectores detrás (Sur/Este/Oeste) ni se mandan a la GPU.
+  const _tmpPos = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
   function fusionarEstaticos(root, onlyDirect = false) {
     if (!root || typeof THREE === 'undefined') return 0;
     root.updateMatrixWorld(true);
     const invRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
     const rel = new THREE.Matrix4();
     const buckets = new Map();
+    const CHUNK = 64;
     const collect = (node, blocked) => {
       const stop = blocked || !!(node.userData && node.userData.noMerge);
       const list = node.children ? node.children.slice() : [];
@@ -185,9 +221,16 @@ window.CF_PERF = (function () {
         const cStop = stop || !!(c.userData && c.userData.noMerge);
         if (!cStop && c.isMesh && !c.isInstancedMesh && !c.isSkinnedMesh && (!c.children || !c.children.length) && c.geometry && c.geometry.attributes && c.geometry.attributes.position && c.material && !Array.isArray(c.material)) {
           const a = c.geometry.attributes;
-          const key = c.material.uuid + '|' + (c.castShadow ? 1 : 0) + '|' + (c.receiveShadow ? 1 : 0) + '|' + (a.uv ? 1 : 0) + '|' + (a.color ? 1 : 0) + '|' + (c.frustumCulled ? 1 : 0);
+          // Backface Culling en sólidos cerrados antes de fusionar
+          if (!c.material.transparent && !(c.material.alphaTest > 0) && c.material.side === THREE.DoubleSide && SOLID_GEO_RE.test(c.geometry.type || '')) {
+            c.material.side = THREE.FrontSide;
+          }
+          _tmpPos.setFromMatrixPosition(c.matrixWorld);
+          const cx = Math.floor(_tmpPos.x / CHUNK);
+          const cz = Math.floor(_tmpPos.z / CHUNK);
+          const key = cx + ',' + cz + '|' + c.material.uuid + '|' + (c.castShadow ? 1 : 0) + '|' + (c.receiveShadow ? 1 : 0) + '|' + (a.uv ? 1 : 0) + '|' + (a.color ? 1 : 0);
           let b = buckets.get(key);
-          if (!b) { b = { mat: c.material, cast: c.castShadow, recv: c.receiveShadow, uv: !!a.uv, col: !!a.color, fc: c.frustumCulled, meshes: [] }; buckets.set(key, b); }
+          if (!b) { b = { mat: c.material, cast: c.castShadow, recv: c.receiveShadow, uv: !!a.uv, col: !!a.color, fc: true, meshes: [] }; buckets.set(key, b); }
           b.meshes.push(c);
         } else if (!onlyDirect && !cStop && c.children && c.children.length) {
           collect(c, cStop);

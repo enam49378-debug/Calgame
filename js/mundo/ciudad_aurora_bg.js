@@ -394,7 +394,8 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     lawn.rotation.x = -Math.PI / 2;
     lawn.position.set(0, -0.025, -31);
     lawn.receiveShadow = true;
-    lawn.frustumCulled = false;
+    lawn.frustumCulled = true;
+    lawn.geometry.computeBoundingSphere();
     lawn.updateMatrix();
     lawn.matrixAutoUpdate = false;
     scene.add(lawn);
@@ -606,9 +607,9 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     const out = [];
     if (!lp || lp.length < 2) return out;
     const closed = !!def.closed, w = Math.max(1, def.w || 6);
-    const road = new THREE.Mesh(ribbonGeo(lp, closed, -w / 2, w / 2, 0.06, 8), roadMat(def.mat)); road.receiveShadow = true; road.frustumCulled = false; out.push(road);
-    if (def.edge) for (const [a, b] of [[-w / 2 - 0.1, -w / 2 + 0.3], [w / 2 - 0.3, w / 2 + 0.1]]) { const m = new THREE.Mesh(ribbonGeo(lp, closed, a, b, 0.075, 8), roadEdgeMat); m.frustumCulled = false; out.push(m); }
-    if (def.marks) { const g = dashGeo(lp, closed, 0.076); if (g) { const m = new THREE.Mesh(g, roadMarkMat); m.frustumCulled = false; out.push(m); } }
+    const road = new THREE.Mesh(ribbonGeo(lp, closed, -w / 2, w / 2, 0.06, 8), roadMat(def.mat)); road.receiveShadow = true; road.frustumCulled = true; road.geometry.computeBoundingSphere(); out.push(road);
+    if (def.edge) for (const [a, b] of [[-w / 2 - 0.1, -w / 2 + 0.3], [w / 2 - 0.3, w / 2 + 0.1]]) { const m = new THREE.Mesh(ribbonGeo(lp, closed, a, b, 0.075, 8), roadEdgeMat); m.frustumCulled = true; m.geometry.computeBoundingSphere(); out.push(m); }
+    if (def.marks) { const g = dashGeo(lp, closed, 0.076); if (g) { g.computeBoundingSphere(); const m = new THREE.Mesh(g, roadMarkMat); m.frustumCulled = true; out.push(m); } }
     return out;
   }
   CITY.roadBuild = roadMeshes;
@@ -702,7 +703,9 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       const im = new THREE.InstancedMesh(geo, mat, list.length);
       list.forEach((it, i) => { Q.setFromAxisAngle(UP, it.rot || 0); P.set(it.x, it.y, it.z); S.set(it.sx, it.sy, it.sz); M4.compose(P, Q, S); im.setMatrixAt(i, M4); if (it.c) im.setColorAt(i, it.c); });
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
-      im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true; auroraRoot.add(im); return im;
+      im.instanceMatrix.needsUpdate = true; im.matrixAutoUpdate = false;
+      if (typeof im.computeBoundingSphere === 'function') { im.computeBoundingSphere(); im.frustumCulled = true; } else { im.frustumCulled = false; }
+      im.castShadow = false; im.receiveShadow = true; auroraRoot.add(im); return im;
     };
     const ring = (off, y, sx, sy, sz, every = 1, skip = 0) => {
       const l = [];
@@ -762,7 +765,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     // camino perimetral (solo en la parte de tierra: la costa queda libre) con bordes de neon
     const a0 = 0, len = TAU;
     const roadMat = applyShader(new THREE.MeshLambertMaterial({ color: 0x525a68 }));
-    const strip = (r0, r1, mat, y) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 96, 1, a0, len), mat); m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; m.frustumCulled = false; auroraRoot.add(m); };
+    const strip = (r0, r1, mat, y) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 64, 1, a0, len), mat); m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; m.geometry.computeBoundingSphere(); m.frustumCulled = true; auroraRoot.add(m); };
 
     // farolas a lo largo del camino perimetral (desfasadas para no caer en los cruces con las calles)
     for (let i = 0; i < 16; i++) { const a = (i + 0.5) / 16 * TAU; lamp(Math.cos(a) * 94.6, -Math.sin(a) * 94.6); }
@@ -998,7 +1001,9 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     const instE = (geo, mat, list, sh = true) => {
       const im = new THREE.InstancedMesh(geo, mat, list.length);
       list.forEach((it, i) => { E.set(it.rx || 0, it.ry || 0, it.rz || 0); Q.setFromEuler(E); P.set(it.x, it.y, it.z); S.set(it.sx, it.sy, it.sz); M4.compose(P, Q, S); im.setMatrixAt(i, M4); });
-      im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; im.castShadow = sh; im.receiveShadow = true; auroraRoot.add(im); return im;
+      im.instanceMatrix.needsUpdate = true; im.matrixAutoUpdate = false;
+      if (typeof im.computeBoundingSphere === 'function') { im.computeBoundingSphere(); im.frustumCulled = true; } else { im.frustumCulled = false; }
+      im.castShadow = sh; im.receiveShadow = true; auroraRoot.add(im); return im;
     };
     const imT2 = instE(new THREE.CylinderGeometry(0.42, 0.72, 1, 7), barkMat, trunkL);
     const imR2 = instE(new THREE.CylinderGeometry(0.68, 1.08, 1, 6), barkMat, rootL);
@@ -1021,9 +1026,9 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     const gm = applyShader(grassMat.clone());
     if (gm.map) { gm.map = gm.map.clone(); gm.map.needsUpdate = true; gm.map.repeat.set(gm.map.repeat.x, gm.map.repeat.y * 72 / 186); }
     const fill = new THREE.Mesh(new THREE.PlaneGeometry(244, 74), gm);
-    fill.rotation.x = -Math.PI / 2; fill.position.set(0, -0.02, 98); fill.receiveShadow = true; fill.frustumCulled = false; auroraRoot.add(fill);
+    fill.rotation.x = -Math.PI / 2; fill.position.set(0, -0.02, 98); fill.receiveShadow = true; fill.geometry.computeBoundingSphere(); fill.frustumCulled = true; auroraRoot.add(fill);
     // Red de caminos: paseo sur y calles este/oeste salen de la plaza y desembocan en el camino perimetral (nada choca con la muralla)
-    const blvd = (w, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), mat); m.position.set(x, y, z); m.receiveShadow = true; m.frustumCulled = false; auroraRoot.add(m); };
+    const blvd = (w, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), mat); m.position.set(x, y, z); m.receiveShadow = true; m.geometry.computeBoundingSphere(); m.frustumCulled = true; auroraRoot.add(m); };
     buildRoads();   // paseo sur, calles este y oeste y camino perimetral: ahora son caminos editables (y se pueden crear mas desde CalFight Studio)
     for (let z = 66; z <= 96; z += 12) for (const sx of [-1, 1]) lamp(sx * 7.6, z);
     for (const sx of [-1, 1]) {   // este y oeste: x 62.5..97
@@ -1389,7 +1394,8 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
         if (onAdd) onAdd(im, idx, it);
       });
       im.instanceMatrix.needsUpdate = true;
-      im.castShadow = castSh; im.receiveShadow = true; im.matrixAutoUpdate = false; im.frustumCulled = false;
+      im.castShadow = castSh; im.receiveShadow = true; im.matrixAutoUpdate = false;
+      if (typeof im.computeBoundingSphere === 'function') { im.computeBoundingSphere(); im.frustumCulled = true; } else { im.frustumCulled = false; }
       im.userData.betaN = items.length;
       im.userData.own = 'A';
       im.userData.map = 'A';
