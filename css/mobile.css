@@ -74,29 +74,41 @@
   html body.cf-beta #title #tamigos {
     left: max(18px, env(safe-area-inset-left)) !important;
     bottom: auto !important;
-    width: min(200px, 28vw) !important;
-    min-width: 165px !important;
+    width: min(195px, 28vw) !important;
+    min-width: 155px !important;
     font-size: 11px !important;
-    letter-spacing: .22em !important;
-    padding: 6px 10px 6px 34px !important;
-    min-height: 30px !important;
-    height: 30px !important;
+    letter-spacing: .16em !important;
+    padding: 6px 10px !important;
+    min-height: 32px !important;
+    height: 32px !important;
     line-height: 1 !important;
-    opacity: 1 !important;
-    visibility: visible !important;
+    border-radius: 6px !important;
+    background: rgba(16, 20, 32, .72) !important;
+    border: 1px solid rgba(255, 255, 255, .16) !important;
     z-index: 26 !important;
   }
-  html body.cf-beta #title #tset    { top: clamp(136px, 39vh, 160px) !important; }
-  html body.cf-beta #title #tscene  { top: clamp(172px, 49vh, 196px) !important; }
-  html body.cf-beta #title #tamigos { top: clamp(208px, 59vh, 232px) !important; }
+  html body.cf-beta #title #tset::before,
+  html body.cf-beta #title #tscene::before,
+  html body.cf-beta #title #tamigos::before {
+    display: none !important;
+  }
+  html body.cf-beta #title #tscene { display: none !important; } /* en teléfono se ahorra espacio: sin hueco entre Ajustes y Amigos */
+  html body.cf-beta #title #tset    { top: clamp(138px, 40vh, 162px) !important; }
+  html body.cf-beta #title #tamigos { top: clamp(178px, 51vh, 202px) !important; }
   html body.cf-beta #dclink {
     left: max(18px, env(safe-area-inset-left)) !important;
-    top: clamp(248px, 70vh, 276px) !important;
+    top: clamp(218px, 62vh, 242px) !important;
     bottom: auto !important;
     right: auto !important;
-    padding: 5px 12px !important;
-    font-size: 10.5px !important;
-    min-height: 28px !important;
+    width: min(195px, 28vw) !important;
+    min-width: 155px !important;
+    box-sizing: border-box !important;
+    justify-content: flex-start !important;
+    padding: 6px 10px !important;
+    font-size: 11px !important;
+    min-height: 32px !important;
+    height: 32px !important;
+    border-radius: 6px !important;
     opacity: 1 !important;
     z-index: 26 !important;
   }
@@ -117,11 +129,11 @@
     right: max(12px, env(safe-area-inset-right)) !important;
     top: max(8px, env(safe-area-inset-top)) !important;
     left: auto !important;
-    min-width: 215px !important;
+    min-width: 230px !important;
     width: auto !important;
-    max-width: 260px !important;
-    padding-right: 16px !important;
-    transform: scale(0.84);
+    max-width: 280px !important;
+    padding: 6px 18px 6px 8px !important;
+    transform: scale(0.82);
     transform-origin: top right;
   }
   html body.cf-beta #title #acctbtn .ab-t b {
@@ -326,53 +338,39 @@
 }
 
 /* ---- 4. Combate táctil (#touch-controls + #hud) estilo Battlegrounds ---- */
-body.touch-play #topl {
-  top: max(8px, env(safe-area-inset-top)) !important;
-  left: max(8px, env(safe-area-inset-left)) !important;
-  gap: 5px !important;
-  max-width: 44vw !important;
-  flex-wrap: nowrap !important;
-}
-body.touch-play #topl #bookbtn,
-body.touch-play #topl #weatherbtn,
-body.touch-play #topl #ailchip {
+/* En móvil táctil ocultamos los chips de PC y el minimapa para dejar la pantalla limpia */
+body.touch-play #topl,
+body.touch-play #minimap,
+body.touch-play #mmframe {
   display: none !important;
 }
-body.touch-play #topl .chip {
-  padding: 5px 9px !important;
-  font-size: 10px !important;
-  min-height: 30px !important;
-  background: rgba(14, 18, 28, .86) !important;
-  border: 1.5px solid rgba(255, 255, 255, .24) !important;
-  border-radius: 7px !important;
-}
 
-/* Barra de vida y avatar arriba a la izquierda (nunca estorba al joystick) */
+/* Barra de vida y avatar arriba a la izquierda (compacta, nunca estorba al joystick) */
 body.touch-play #vitals {
   position: fixed !important;
-  top: max(42px, calc(env(safe-area-inset-top) + 38px)) !important;
+  top: max(10px, env(safe-area-inset-top)) !important;
   bottom: auto !important;
   left: max(10px, env(safe-area-inset-left)) !important;
-  width: min(215px, 44vw) !important;
+  width: min(205px, 42vw) !important;
   display: flex !important;
   align-items: center !important;
   gap: 8px !important;
   padding: 5px 8px !important;
-  background: rgba(10, 14, 24, .72) !important;
-  border: 1.5px solid rgba(255, 255, 255, .22) !important;
+  background: rgba(10, 14, 24, .76) !important;
+  border: 1.5px solid rgba(255, 255, 255, .24) !important;
   border-radius: 10px !important;
   backdrop-filter: blur(6px);
 }
 body.touch-play #vitals #hface {
-  width: 34px !important;
-  height: 34px !important;
+  width: 32px !important;
+  height: 32px !important;
   border: 2px solid #fff !important;
   border-radius: 6px !important;
   flex: none !important;
 }
 body.touch-play #vitals .vbody { flex: 1; min-width: 0; }
 body.touch-play #vitals #pname {
-  font-size: 12px !important;
+  font-size: 11.5px !important;
   font-weight: 800 !important;
   line-height: 1.1 !important;
   margin-bottom: 3px !important;
@@ -382,50 +380,72 @@ body.touch-play #vitals #pname {
 }
 body.touch-play #vitals #pname small { display: none !important; }
 body.touch-play #vitals .bar.hp {
-  height: 12px !important;
+  height: 11px !important;
   border-radius: 4px !important;
   background: rgba(0, 0, 0, .65) !important;
   border: 1px solid rgba(255, 255, 255, .25) !important;
   overflow: hidden !important;
 }
 body.touch-play #vitals #hptxt {
-  font-size: 9.5px !important;
-  line-height: 12px !important;
+  font-size: 9px !important;
+  line-height: 11px !important;
   font-weight: 800 !important;
 }
 
-/* Minimapa compacto debajo de los botones superiores derechos */
-body.touch-play #minimap {
-  top: max(48px, calc(env(safe-area-inset-top) + 44px)) !important;
-  right: max(10px, env(safe-area-inset-right)) !important;
-  width: 68px !important;
-  height: 68px !important;
-  border-radius: 10px !important;
-  border: 1.5px solid rgba(255, 255, 255, .3) !important;
-  opacity: .88 !important;
-}
-body.touch-play #mmframe { display: none !important; }
-
-/* Barra superior táctil (Ajustar / Emotes / Jugadores / Amigos / Pausa) */
+/* Solo 2 botones arriba a la derecha: ☰ (desplegable con Emotes/Amigos/Sala/Ajustar) y ⏸ Pausa */
 body.touch-play .touch-top {
-  top: max(8px, env(safe-area-inset-top)) !important;
+  top: max(10px, env(safe-area-inset-top)) !important;
   right: max(10px, env(safe-area-inset-right)) !important;
   display: flex !important;
-  gap: 5px !important;
+  gap: 6px !important;
   z-index: 30;
 }
-body.touch-play .touch-top button {
-  min-height: 32px !important;
-  padding: 5px 10px !important;
-  border-radius: 8px !important;
+body.touch-play .touch-top > button {
+  width: 38px !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 !important;
+  border-radius: 10px !important;
   background: rgba(14, 18, 28, .85) !important;
-  border: 1.5px solid rgba(255, 255, 255, .26) !important;
+  border: 1.5px solid rgba(255, 255, 255, .28) !important;
   color: #f1f5f9 !important;
-  font: 700 10.5px/1 var(--body) !important;
-  letter-spacing: .04em;
+  font: 800 16px/1 system-ui !important;
+  display: grid !important;
+  place-items: center !important;
   backdrop-filter: blur(6px);
 }
-body.touch-play .touch-top button:active {
+body.touch-play .touch-top > button:active {
+  background: #38bdf8 !important;
+  color: #061220 !important;
+}
+body.touch-play #touch-drawer {
+  display: none;
+  position: absolute;
+  top: 44px;
+  right: 0;
+  min-width: 150px;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(10, 14, 24, .94);
+  border: 1.5px solid rgba(95, 240, 255, .38);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .6);
+  pointer-events: auto;
+}
+body.touch-play #touch-drawer.open { display: flex !important; }
+body.touch-play #touch-drawer button {
+  width: 100%;
+  min-height: 34px !important;
+  padding: 6px 10px !important;
+  border-radius: 7px !important;
+  background: rgba(255, 255, 255, .07) !important;
+  border: 1px solid rgba(255, 255, 255, .16) !important;
+  color: #f1f5f9 !important;
+  font: 700 11.5px/1 var(--body) !important;
+  text-align: left !important;
+}
+body.touch-play #touch-drawer button:active {
   background: #38bdf8 !important;
   color: #061220 !important;
 }
