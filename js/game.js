@@ -1276,7 +1276,6 @@ if (IS_TEST_ARENA && window.CF_MUNDO && CF_MUNDO.buildTestArena) {
       const col = p[6], tower = p[7];
       if (batch.perColor) mesh.setColorAt(i, _bCol.set(col));
       if(tower)tower.parts.push({mesh,index:i});
-      if(!road&&!batch.beta&&!batch.pub&&p[4]>.15&&p[4]<70&&Math.max(p[3],p[5])<45&&p[3]*p[4]*p[5]<=7000)(window.DESTR||(window.DESTR=[])).push({m:mesh,i,p,col,isBuilding:true});
     });
     if (batch.perColor && mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     cityAnimeMaterial(mat);mesh.castShadow=true;mesh.receiveShadow=true;mesh.updateMatrix();mesh.matrixAutoUpdate=false;mesh.frustumCulled=false;scene.add(mesh);
@@ -1761,36 +1760,20 @@ function destUpdate(dt) {
 }
 function worldDamage(c, r, power, dmg, dest, dir) {
   if (typeof cityPropsImpulse === 'function') cityPropsImpulse(c, r, power || 14);
-  if (window.DESTRUCTION && window.DESTRUCTION.impactMarks && G.state === 'play' && !G.guide) window.DESTRUCTION.impactMarks(c, r, power, dmg, dest, G.rules ? G.rules.dest : 1);   // losas + humo del material
-  return window.DESTRUCTION ? window.DESTRUCTION.worldDamage(c, r, power, dmg, dest, dir) : undefined;
+  if (window.DESTRUCTION && window.DESTRUCTION.impactMarks && G.state === 'play' && !G.guide) window.DESTRUCTION.impactMarks(c, r, power, dmg, dest, G.rules ? G.rules.dest : 1);   // losas + cráteres + humo del suelo (TSB)
+  if (c && c.y < 2.2 && (r || 0) >= 1.1 && window.DESTRUCTION && window.DESTRUCTION.scarDecal) window.DESTRUCTION.scarDecal(c, Math.min(3.5, r * .75), null, 0, power);
 }
-function worldBreak(c, r, maxVol, carve, dir) {
-  return window.DESTRUCTION ? window.DESTRUCTION.worldBreak(c, r, maxVol, carve, dir) : 0;
-}
-function colCarve(c, r) {
-  return window.DESTRUCTION ? window.DESTRUCTION.colCarve(c, r) : undefined;
-}
+function worldBreak() { return 0; }
+function colCarve() {}
 function scarDecal(p, r, n) {
   return window.DESTRUCTION ? window.DESTRUCTION.scarDecal(p, r, n) : undefined;
 }
-function bbRegister(mesh, geo) {
-  return window.DESTRUCTION ? window.DESTRUCTION.bbRegister(mesh, geo) : undefined;
-}
-function destRestore(all, comp) {
-  return window.DESTRUCTION ? window.DESTRUCTION.destRestore(all, comp) : undefined;
-}
-function destHide(d) {
-  return window.DESTRUCTION ? window.DESTRUCTION.destHide(d) : undefined;
-}
-function holesUpdate() {
-  return window.DESTRUCTION ? window.DESTRUCTION.holesUpdate() : undefined;
-}
-function bbHole(c, r) {
-  return window.DESTRUCTION ? window.DESTRUCTION.bbHole(c, r) : undefined;
-}
-function applyNetDest(e) {
-  return window.DESTRUCTION ? window.DESTRUCTION.applyNetDest(e) : undefined;
-}
+function bbRegister() {}
+function destRestore() {}
+function destHide() {}
+function holesUpdate() {}
+function bbHole() {}
+function applyNetDest() {}
 
 // ===== Expansión de dominio de ElRandi (cinemática 3D): llevan a la víctima y a ElRandi a un lugar oscuro, aparecen los animales del Perú, se juntan, sale la bandera y el domo se rompe como cristal =====
 const bxg = parts => { const g = new THREE.Group(); for (const [w, h, d, c, x, y, z] of parts) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: c })); m.position.set(x, y, z); g.add(m); } return g; };
@@ -9777,7 +9760,7 @@ loadFaceLib(); feInit();
 // ================= Multijugador con amigos (sala en tiempo real) =================
 // Cada jugador simula solo a su personaje y publica su estado en su "presence";
 // los golpes viajan dentro de ese estado y cada víctima se aplica el daño a sí misma.
-const GAME_VERSION = '1.19.9';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
+const GAME_VERSION = '1.19.10';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
 window.CF_VERSION = GAME_VERSION;
 // SERVIDOR GLOBAL: si la pagina esta en un sitio y el servidor de salas en otro (por ejemplo la pagina en Vercel y el servidor en Oracle),
 // la direccion del servidor sale de config/servidor.js (window.CF_SERVIDOR) o de ?srv=https://... en el link. En localhost se usa el servidor local salvo que pongas ?srv=.
