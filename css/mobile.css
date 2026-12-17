@@ -1,101 +1,497 @@
 /* ============================================================================
-   CalFight · capa de TELÉFONO / TABLET (se carga después de style.css)
-   Idea: que TODO se pueda usar con el dedo desde el navegador del celular:
-     - nada se sale de la pantalla ni obliga a hacer zoom (el viewport queda fijo);
-     - los botones de los menús (Jugar, Volver, Guardar…) siempre quedan a la vista, aunque el menú sea más alto que la pantalla;
-     - los botones tienen tamaño de dedo (≥ 40 px) y no se selecciona texto ni aparece el brillo azul al tocar;
-     - el celular de lado (horizontal) usa menos relleno y letras algo más chicas; en vertical se apila todo.
-   Las reglas están agrupadas por pantalla.
+   CalFight · Rediseño completo para TELÉFONO / TABLET (cargado al final)
+   Cubre:
+     1) Pantalla de inicio (#title) en horizontal y vertical
+     2) Selector de personajes (#menu) con lista táctil y botón PELEAR visible
+     3) Combate táctil (#touch-controls + #hud) estilo Battlegrounds móvil
+     4) Ventanas modales (#tmodal, #pause, #over, #book, #acctdlg, #socialdlg)
    ============================================================================ */
 
-/* ---- base táctil -------------------------------------------------------- */
-@media (pointer: coarse) {
+/* ---- 1. Base táctil y pantallas pequeñas -------------------------------- */
+@media (pointer: coarse), (max-width: 900px) and (max-height: 520px) {
   html { -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
   body { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; overscroll-behavior: none; }
-  #hud, #touch-controls, #skills, #wrap, .tm-big, .slot, .tab, #roster, #title { -webkit-user-select: none; user-select: none; }   /* sin selección de texto al mantener el dedo en el juego y los botones (el chat y los códigos sí se pueden copiar) */
+  #hud, #touch-controls, #skills, #wrap, .tm-big, .slot, .tab, #roster, #title { -webkit-user-select: none; user-select: none; }
   button, select, summary, .tm-big, .slot, .tab, label { touch-action: manipulation; }
-  button:not(.sw):not(.touch-btn):not([data-touch]):not(.tm-x) { min-height: 40px; }
-  select, input[type=text], input[type=password], input[type=email], input[type=search], input[type=number], textarea { font-size: 16px; min-height: 40px; }   /* 16 px: iOS no hace zoom al escribir */
+  select, input[type=text], input[type=password], input[type=email], input[type=search], input[type=number], textarea { font-size: 16px; min-height: 40px; }
   input[type=range] { min-height: 30px; }
   input[type=checkbox] { width: 22px; height: 22px; }
   .tm-x { min-width: 44px; min-height: 44px; }
-  #banner { overflow: visible; max-width: 100vw; }
+  #banner { overflow: visible; max-width: 96vw; font-size: clamp(18px, 4.5vw, 30px); }
+  #tpc-banner { display: none !important; }
 }
 
-/* ---- ventanas del título (Jugar, Jugar solo, Salas públicas, Crear sala) --- */
-@media (pointer: coarse) and (max-height: 520px) {
+/* ---- 2. Pantalla de inicio (#title) en teléfono ------------------------- */
+@media (pointer: coarse) and (max-height: 540px), (max-width: 920px) and (max-height: 500px) {
+  /* Teléfono en HORIZONTAL (landscape) */
+  #title .tlogo {
+    left: max(18px, env(safe-area-inset-left)) !important;
+    top: max(10px, env(safe-area-inset-top)) !important;
+    transform: none !important;
+    width: auto !important;
+    max-width: 42vw !important;
+    text-align: left !important;
+  }
+  #title .tlogo img {
+    height: clamp(46px, 16vh, 78px) !important;
+    width: auto !important;
+    max-width: 38vw !important;
+    object-fit: contain !important;
+  }
+  #title #tchar {
+    font-size: 10px !important;
+    letter-spacing: .12em !important;
+    margin-top: 2px !important;
+  }
+  #title #tplay {
+    left: max(18px, env(safe-area-inset-left)) !important;
+    top: auto !important;
+    bottom: max(92px, calc(env(safe-area-inset-bottom) + 86px)) !important;
+    min-width: 170px !important;
+    padding: 10px 22px !important;
+    font-size: clamp(18px, 5.2vh, 24px) !important;
+    min-height: 44px !important;
+  }
+  #title #tscene,
+  #title #tset,
+  #title #tamigos {
+    left: max(18px, env(safe-area-inset-left)) !important;
+    font-size: 11px !important;
+    padding: 6px 12px !important;
+    min-height: 32px !important;
+    width: auto !important;
+  }
+  #title #tset { bottom: max(56px, calc(env(safe-area-inset-bottom) + 52px)) !important; top: auto !important; }
+  #title #tscene { bottom: max(22px, calc(env(safe-area-inset-bottom) + 18px)) !important; top: auto !important; }
+  #title #tamigos {
+    left: auto !important;
+    right: max(14px, env(safe-area-inset-right)) !important;
+    top: auto !important;
+    bottom: max(56px, calc(env(safe-area-inset-bottom) + 52px)) !important;
+  }
+  #title #title-fullscreen {
+    display: inline-flex !important;
+    align-items: center;
+    position: absolute !important;
+    right: max(14px, env(safe-area-inset-right)) !important;
+    bottom: max(18px, calc(env(safe-area-inset-bottom) + 14px)) !important;
+    top: auto !important;
+    left: auto !important;
+    padding: 6px 12px !important;
+    font-size: 11px !important;
+    min-height: 32px !important;
+    z-index: 26 !important;
+  }
+  #title #acctbtn {
+    right: max(14px, env(safe-area-inset-right)) !important;
+    top: max(10px, env(safe-area-inset-top)) !important;
+    left: auto !important;
+    transform: scale(0.88);
+    transform-origin: top right;
+  }
+  #title #cf-legal {
+    bottom: 4px !important;
+    font-size: 9px !important;
+    gap: 8px !important;
+    opacity: .72;
+  }
+}
+
+@media (max-width: 680px) and (orientation: portrait) {
+  /* Teléfono en VERTICAL (portrait) */
+  #title .tlogo {
+    left: 50% !important;
+    top: max(68px, calc(env(safe-area-inset-top) + 58px)) !important;
+    transform: translateX(-50%) !important;
+    text-align: center !important;
+    width: 88vw !important;
+  }
+  #title .tlogo img {
+    height: auto !important;
+    width: min(260px, 68vw) !important;
+  }
+  #title #acctbtn {
+    top: max(10px, env(safe-area-inset-top)) !important;
+    right: max(10px, env(safe-area-inset-right)) !important;
+    left: auto !important;
+    transform: scale(0.9);
+    transform-origin: top right;
+  }
+  #title #tplay {
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    top: auto !important;
+    bottom: max(168px, calc(env(safe-area-inset-bottom) + 160px)) !important;
+    width: min(280px, 78vw) !important;
+    padding: 13px 24px !important;
+    font-size: 22px !important;
+    text-align: center !important;
+  }
+  #title #tset,
+  #title #tscene,
+  #title #tamigos {
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    top: auto !important;
+    width: min(240px, 70vw) !important;
+    text-align: center !important;
+    justify-content: center !important;
+    min-height: 36px !important;
+    font-size: 12px !important;
+  }
+  #title #tset { bottom: max(124px, calc(env(safe-area-inset-bottom) + 116px)) !important; }
+  #title #tscene { bottom: max(82px, calc(env(safe-area-inset-bottom) + 74px)) !important; }
+  #title #tamigos { bottom: max(40px, calc(env(safe-area-inset-bottom) + 32px)) !important; }
+  #title #cf-legal {
+    bottom: 6px !important;
+    font-size: 9.5px !important;
+    gap: 8px !important;
+    max-width: 96vw;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+
+/* ---- 3. Selector de personajes (#menu) en teléfono ---------------------- */
+@media (pointer: coarse), (max-width: 900px) {
+  html body #menu {
+    padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)) !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  html body #menu .mtop {
+    padding: 4px 0 !important;
+    gap: 6px !important;
+    flex-wrap: wrap !important;
+  }
+  html body #menu .tab {
+    padding: 6px 12px !important;
+    font-size: 12px !important;
+    min-height: 36px !important;
+  }
+  html body #menu #touchnote {
+    display: none !important;
+  }
+  /* Fila de peleadores deslizable con el dedo */
+  html body #menu #roster {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    gap: 8px !important;
+    padding: 6px 2px 10px !important;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x !important;
+  }
+  html body #menu #roster > * {
+    flex: 0 0 auto !important;
+    scroll-snap-align: start;
+  }
+  /* Botón principal PELEAR siempre bien visible y tocable */
+  html body #menu #play {
+    min-height: 46px !important;
+    padding: 10px 24px !important;
+    font-size: 18px !important;
+    position: sticky !important;
+    bottom: max(6px, env(safe-area-inset-bottom)) !important;
+    z-index: 20 !important;
+  }
+  body:has(#menu:not(.hidden)) #friendsbtn { display: none !important; }
+}
+
+@media (pointer: coarse) and (max-height: 520px), (max-width: 920px) and (max-height: 500px) {
+  html body #menu .mhead h1,
+  html body #menu #cname {
+    font-size: clamp(20px, 6vh, 30px) !important;
+    line-height: 1.05 !important;
+  }
+  html body #menu #cdesc {
+    font-size: 11px !important;
+    line-height: 1.3 !important;
+    max-height: 3.9em;
+    overflow: hidden;
+  }
+}
+
+/* ---- 4. Combate táctil (#touch-controls + #hud) estilo Battlegrounds ---- */
+body.touch-play #topl {
+  top: max(8px, env(safe-area-inset-top)) !important;
+  left: max(8px, env(safe-area-inset-left)) !important;
+  gap: 5px !important;
+  max-width: 44vw !important;
+  flex-wrap: nowrap !important;
+}
+body.touch-play #topl #bookbtn,
+body.touch-play #topl #weatherbtn,
+body.touch-play #topl #ailchip {
+  display: none !important;
+}
+body.touch-play #topl .chip {
+  padding: 5px 9px !important;
+  font-size: 10px !important;
+  min-height: 30px !important;
+  background: rgba(14, 18, 28, .86) !important;
+  border: 1.5px solid rgba(255, 255, 255, .24) !important;
+  border-radius: 7px !important;
+}
+
+/* Barra de vida y avatar arriba a la izquierda (nunca estorba al joystick) */
+body.touch-play #vitals {
+  position: fixed !important;
+  top: max(42px, calc(env(safe-area-inset-top) + 38px)) !important;
+  bottom: auto !important;
+  left: max(10px, env(safe-area-inset-left)) !important;
+  width: min(215px, 44vw) !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 5px 8px !important;
+  background: rgba(10, 14, 24, .72) !important;
+  border: 1.5px solid rgba(255, 255, 255, .22) !important;
+  border-radius: 10px !important;
+  backdrop-filter: blur(6px);
+}
+body.touch-play #vitals #hface {
+  width: 34px !important;
+  height: 34px !important;
+  border: 2px solid #fff !important;
+  border-radius: 6px !important;
+  flex: none !important;
+}
+body.touch-play #vitals .vbody { flex: 1; min-width: 0; }
+body.touch-play #vitals #pname {
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  line-height: 1.1 !important;
+  margin-bottom: 3px !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body.touch-play #vitals #pname small { display: none !important; }
+body.touch-play #vitals .bar.hp {
+  height: 12px !important;
+  border-radius: 4px !important;
+  background: rgba(0, 0, 0, .65) !important;
+  border: 1px solid rgba(255, 255, 255, .25) !important;
+  overflow: hidden !important;
+}
+body.touch-play #vitals #hptxt {
+  font-size: 9.5px !important;
+  line-height: 12px !important;
+  font-weight: 800 !important;
+}
+
+/* Minimapa compacto debajo de los botones superiores derechos */
+body.touch-play #minimap {
+  top: max(48px, calc(env(safe-area-inset-top) + 44px)) !important;
+  right: max(10px, env(safe-area-inset-right)) !important;
+  width: 68px !important;
+  height: 68px !important;
+  border-radius: 10px !important;
+  border: 1.5px solid rgba(255, 255, 255, .3) !important;
+  opacity: .88 !important;
+}
+body.touch-play #mmframe { display: none !important; }
+
+/* Barra superior táctil (Ajustar / Emotes / Jugadores / Amigos / Pausa) */
+body.touch-play .touch-top {
+  top: max(8px, env(safe-area-inset-top)) !important;
+  right: max(10px, env(safe-area-inset-right)) !important;
+  display: flex !important;
+  gap: 5px !important;
+  z-index: 30;
+}
+body.touch-play .touch-top button {
+  min-height: 32px !important;
+  padding: 5px 10px !important;
+  border-radius: 8px !important;
+  background: rgba(14, 18, 28, .85) !important;
+  border: 1.5px solid rgba(255, 255, 255, .26) !important;
+  color: #f1f5f9 !important;
+  font: 700 10.5px/1 var(--body) !important;
+  letter-spacing: .04em;
+  backdrop-filter: blur(6px);
+}
+body.touch-play .touch-top button:active {
+  background: #38bdf8 !important;
+  color: #061220 !important;
+}
+
+/* Joystick virtual suave (izquierda abajo) */
+body.touch-play #touch-joystick {
+  left: max(16px, env(safe-area-inset-left)) !important;
+  bottom: max(16px, env(safe-area-inset-bottom)) !important;
+  width: clamp(108px, 16vw, 138px) !important;
+  height: clamp(108px, 16vw, 138px) !important;
+  border: 2px solid rgba(255, 255, 255, .36) !important;
+  background: radial-gradient(circle, rgba(14, 22, 38, .35), rgba(10, 16, 28, .68)) !important;
+  box-shadow: inset 0 0 22px rgba(0, 0, 0, .45), 0 4px 16px rgba(0, 0, 0, .35) !important;
+}
+body.touch-play #touch-stick {
+  width: 44% !important;
+  height: 44% !important;
+  background: radial-gradient(circle at 35% 35%, #ffffff, #7dd3fc 70%, #0284c7) !important;
+  border: 2px solid rgba(255, 255, 255, .92) !important;
+  box-shadow: 0 2px 10px rgba(56, 189, 248, .55) !important;
+}
+
+/* Barra de 4 habilidades + barra de Despertar centrada abajo */
+body.touch-play #bg-dock {
+  position: fixed !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: max(10px, env(safe-area-inset-bottom)) !important;
+  transform: translateX(-50%) !important;
+  width: min(44vw, 320px) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 4px !important;
+  z-index: 26 !important;
+  pointer-events: auto !important;
+}
+body.touch-play #bg-ult-head { display: none !important; }
+body.touch-play #ultwrap {
+  width: 100% !important;
+  height: 11px !important;
+  border-radius: 6px !important;
+  background: rgba(8, 12, 22, .85) !important;
+  border: 1.5px solid rgba(95, 240, 255, .45) !important;
+  overflow: hidden !important;
+  pointer-events: auto !important;
+}
+body.touch-play #ultwrap.full {
+  border-color: #ffd54f !important;
+  box-shadow: 0 0 14px rgba(255, 213, 79, .75) !important;
+}
+body.touch-play #ulttxt { font-size: 9px !important; line-height: 11px !important; }
+body.touch-play #skills {
+  width: 100% !important;
+  display: flex !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  pointer-events: auto !important;
+}
+body.touch-play #skills .slot {
+  flex: 1 1 0 !important;
+  min-width: 44px !important;
+  max-width: 66px !important;
+  height: 50px !important;
+  border-radius: 10px !important;
+  background: rgba(14, 18, 28, .88) !important;
+  border: 1.5px solid rgba(255, 255, 255, .3) !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .45) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 2px !important;
+}
+body.touch-play #skills .slot:active { transform: scale(.92); border-color: #5ff0ff !important; }
+body.touch-play #skills .slot.ult { display: none !important; } /* La ulti tiene su botón dedicado en el arco derecho */
+body.touch-play #skills .slot .key { font-size: 11px !important; font-weight: 800 !important; color: #5ff0ff !important; position: static !important; }
+body.touch-play #skills .slot .sn { font-size: 8.5px !important; line-height: 1.05 !important; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Arco ergonómico de combate (pulgar derecho) */
+body.touch-play .touch-actions {
+  right: max(12px, env(safe-area-inset-right)) !important;
+  bottom: max(12px, env(safe-area-inset-bottom)) !important;
+  width: 218px !important;
+  height: 196px !important;
+}
+body.touch-play .touch-actions button {
+  width: 52px !important;
+  height: 52px !important;
+  border-radius: 50% !important;
+  background: rgba(14, 20, 34, .82) !important;
+  border: 2px solid rgba(255, 255, 255, .55) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .5) !important;
+  color: #f8fafc !important;
+  font: 800 8.5px/1 var(--body) !important;
+  transition: transform .07s ease, background .1s ease;
+  backdrop-filter: blur(4px);
+}
+body.touch-play .touch-actions button .ti { font-size: 18px !important; line-height: 1 !important; }
+body.touch-play .touch-actions button.touch-attack {
+  width: 72px !important;
+  height: 72px !important;
+  right: 4px !important;
+  bottom: 42px !important;
+  background: linear-gradient(145deg, rgba(239, 68, 68, .92), rgba(185, 28, 28, .92)) !important;
+  border: 2.5px solid #fecaca !important;
+  box-shadow: 0 0 18px rgba(239, 68, 68, .5), 0 4px 14px rgba(0, 0, 0, .55) !important;
+}
+body.touch-play .touch-actions [data-touch=jump]  { right: 78px !important; bottom: 0 !important; }
+body.touch-play .touch-actions [data-touch=dash]  { right: 82px !important; bottom: 72px !important; border-color: #7dd3fc !important; }
+body.touch-play .touch-actions [data-touch=block] { right: 142px !important; bottom: 26px !important; border-color: #fde047 !important; }
+body.touch-play .touch-actions [data-touch=shift] { right: 6px !important; bottom: 132px !important; width: 46px !important; height: 46px !important; }
+body.touch-play .touch-actions [data-touch=ult]   { right: 66px !important; bottom: 134px !important; width: 48px !important; height: 48px !important; border-color: rgba(255, 213, 79, .45) !important; opacity: .52; }
+body.touch-play .touch-actions [data-touch=ult].ready {
+  opacity: 1 !important;
+  background: linear-gradient(145deg, #f59e0b, #eab308) !important;
+  border-color: #fff !important;
+  color: #111 !important;
+  box-shadow: 0 0 20px rgba(250, 204, 21, .85) !important;
+  animation: cfUltPulse 1s ease-in-out infinite;
+}
+@keyframes cfUltPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.09); } }
+body.touch-play .touch-actions [data-touch=special] { right: 142px !important; bottom: 94px !important; width: 48px !important; height: 48px !important; background: rgba(49, 91, 139, .9) !important; }
+body.touch-play .touch-actions [data-touch=down]    { right: 142px !important; bottom: 148px !important; width: 44px !important; height: 44px !important; }
+body.touch-play .touch-actions button.touch-held,
+body.touch-play .touch-actions button:active {
+  transform: scale(.9) !important;
+  background: #5ff0ff !important;
+  color: #061220 !important;
+  border-color: #fff !important;
+}
+body.touch-play .touch-actions [data-touch=shift].on {
+  border-color: #5ff0ff !important;
+  color: #5ff0ff !important;
+  background: rgba(14, 116, 144, .55) !important;
+  box-shadow: 0 0 12px rgba(95, 240, 255, .6) !important;
+}
+body.touch-play .touch-hint { display: none !important; }
+
+/* Ajuste extra para teléfonos en VERTICAL durante combate */
+@media (orientation: portrait) {
+  body.touch-play #bg-dock {
+    bottom: max(198px, calc(env(safe-area-inset-bottom) + 190px)) !important;
+    width: min(88vw, 340px) !important;
+  }
+  body.touch-play #vitals { width: min(200px, 52vw) !important; }
+}
+
+/* ---- 5. Ventanas modales (#tmodal, #pause, #over, #book, cuenta) -------- */
+@media (pointer: coarse) and (max-height: 540px), (max-width: 900px) and (max-height: 500px) {
   #tmodal { padding: 6px max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left)); align-items: start; }
-  .tm-box { width: min(620px, 100%); padding: 10px 16px 0; border-width: 3px; border-top-width: 4px; box-shadow: 5px 5px 0 #000; max-height: calc(100dvh - 12px); }
-  .tm-box h2 { margin: 0 44px 8px 0; font-size: 24px; text-shadow: 2px 2px 0 #000; }
+  .tm-box { width: min(600px, 100%); padding: 10px 16px 0; border-width: 3px; border-top-width: 4px; box-shadow: 5px 5px 0 #000; max-height: calc(100dvh - 12px); }
+  .tm-box h2 { margin: 0 44px 8px 0; font-size: 22px; text-shadow: 2px 2px 0 #000; }
   .tm-view { gap: 8px; }
   .tm-big { padding: 8px 14px; }
-  .tm-big b { font-size: 18px; }
-  .tm-big small { font-size: 12px; }
-  .tm-field { gap: 2px; }
-  .tm-field label { font-size: 12px; }
-  .tm-field input[type=text], .tm-field select { padding: 6px 10px; }
-  .tm-chk { font-size: 13px; }
-  .tm-seg button { padding: 7px 10px; }
-  .tm-x { top: 4px; right: 6px; }
-  /* los botones de abajo (Volver / ¡Jugar!) se quedan pegados abajo mientras se desplaza el contenido */
+  .tm-big b { font-size: 17px; }
+  .tm-big small { font-size: 11.5px; }
   .tm-row { position: sticky; bottom: 0; margin: 4px -16px 0; padding: 8px 16px; background: linear-gradient(#0d0f1900, #0d0f19 28%); z-index: 3; }
-  .tm-sec, .tm-go { padding: 8px 18px; font-size: 16px; }
+  .tm-sec, .tm-go { padding: 8px 18px; font-size: 15px; }
   #tm-list { max-height: 34vh; }
-}
 
-/* ---- pausa, fin de partida, paneles y cuadros de diálogo ------------------ */
-@media (pointer: coarse) and (max-height: 520px) {
   .overlay { padding-block: 8px; }
-  .obox { padding: 12px 18px; gap: 8px; max-height: calc(100dvh - 16px); }
-  .obox h2 { font-size: clamp(26px, 9vh, 44px); }
-  .big { padding: 7px 18px; font-size: 18px; }
-  .btns { gap: 8px; }
-  table th, table td { padding: 3px 8px; font-size: 13px; }
-  #pause .obox { gap: 6px; }
-  #pause .obox .btns, #over .obox .btns { position: sticky; bottom: -12px; background: linear-gradient(#0000, var(--panel) 30%); padding: 6px 0 4px; }
+  .obox { padding: 10px 16px; gap: 6px; max-height: calc(100dvh - 16px); }
+  .obox h2 { font-size: clamp(22px, 8vh, 36px); margin: 0; }
+  .big { padding: 7px 16px; font-size: 16px; }
+  #pause .obox .btns, #over .obox .btns { position: sticky; bottom: -10px; background: linear-gradient(#0000, var(--panel) 30%); padding: 6px 0 4px; }
+  #pause [role=tab] { padding: 5px 12px; font-size: 13px; min-height: 32px; }
   #board { max-height: calc(100dvh - 12px); }
   #socialdlg, #acctdlg, #playerdlg, #uidlg { padding: 6px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left)); }
 }
 
-/* ---- teléfono vertical ----------------------------------------------------- */
-@media (pointer: coarse) and (orientation: portrait) {
-  .tm-box { padding: 16px 16px 0; }
-  .tm-row { position: sticky; bottom: 0; margin: 8px -16px 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(#0d0f1900, #0d0f19 24%); z-index: 3; }
+@media (max-width: 680px) and (orientation: portrait) {
+  .tm-box { padding: 16px 14px 0; }
+  .tm-row { position: sticky; bottom: 0; margin: 8px -14px 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(#0d0f1900, #0d0f19 24%); z-index: 3; }
   .tm-seg { grid-template-columns: 1fr; }
   .obox .btns { flex-direction: column; align-items: stretch; width: 100%; }
   .obox .btns > button, .obox .btns > a { width: 100%; }
-}
-
-/* ---- durante la partida: controles táctiles respetan las esquinas del celular ---- */
-@media (pointer: coarse) {
-  body.touch-play .touch-actions { right: max(10px, env(safe-area-inset-right)); }
-  body.touch-play .touch-top { right: max(8px, env(safe-area-inset-right)); top: max(6px, env(safe-area-inset-top)); }
-  body.touch-play #skills { max-width: calc(100vw - 20px); }
-}
-
-/* ---- el botón flotante AMIGOS no tapa los menús en pantallas bajas ---- */
-@media (pointer: coarse) and (max-height: 520px) {
-  body.has-match #friendsbtn { top: auto; bottom: max(8px, env(safe-area-inset-bottom)); right: max(8px, env(safe-area-inset-right)); padding: 6px 12px; }
-  body.has-match.touch-play #friendsbtn { display: none; }   /* ya está en la barra táctil de arriba */
-}
-
-/* ---- Opciones (pausa) en pantallas bajas: el encabezado ocupa poco y queda más sitio para los ajustes ---- */
-@media (pointer: coarse) and (max-height: 520px) {
-  #pause .obox h2 { font-size: 26px; margin: 0; text-shadow: 2px 2px 0 #000; }
-  #pause [role=tablist] { gap: 4px; margin: 0; }
-  #pause [role=tab] { padding: 5px 14px; font-size: 14px; min-height: 34px; }
-  #pause .pause-back { padding: 4px 16px; font-size: 16px; min-height: 36px; }
-  #pause .obox { padding: 8px 14px; }
-  #pause select, #pause input[type=range] { max-width: 100%; }
-}
-
-/* en el menú de peleadores (pantalla baja) el botón flotante AMIGOS tapaba PELEAR: ahí se oculta (los amigos siguen en CUENTA y en la barra táctil de la partida) */
-@media (pointer: coarse) and (max-height: 520px) {
-  body:has(#menu:not(.hidden)) #friendsbtn { display: none; }
-}
-
-/* el aviso largo de "En celular…" ocupaba media pantalla en horizontal */
-@media (pointer: coarse) and (max-height: 520px) {
-  #touchnote { font-size: 11px; line-height: 1.25; padding: 3px 8px; margin: 0 0 4px; }
-  html body #menu .mtop { padding-block: 2px; }
+  #tm-home.tm-mode-grid { grid-template-columns: 1fr !important; }
 }

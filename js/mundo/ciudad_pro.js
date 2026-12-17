@@ -312,12 +312,13 @@ window.CF_MUNDO.crearCiudadPro = function crearCiudadPro(D) {
       makeBox(g, 0.14, 0.14, 0.14, '#ffe066', -0.14, 0.86, -0.10);
     } else {
       // Silla / banquito de café
-      makeBox(g, 0.54, 0.08, 0.54, '#c78c52', 0, 0.50, 0, { shadow: true });
+      makeBox(g, 0.54, 0.08, 0.54, '#c78c52', 0, 0.50, 0);
       for (const sx of [-0.21, 0.21]) for (const sz of [-0.21, 0.21]) {
         makeBox(g, 0.06, 0.50, 0.06, '#394652', sx, 0.25, sz);
       }
       makeBox(g, 0.54, 0.42, 0.07, '#c78c52', 0, 0.74, -0.24);
     }
+    if (window.CF_PERF && window.CF_PERF.fusionarEstaticos) window.CF_PERF.fusionarEstaticos(g, false);
     return g;
   }
 

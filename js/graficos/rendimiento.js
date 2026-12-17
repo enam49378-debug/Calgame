@@ -22,14 +22,14 @@ window.CF_PERF = (function () {
   // fx = multiplicador de partículas/efectos, dest = destrucción, dist = distancia de dibujado (m)
   // prMax = tope de densidad de píxeles, shEvery = cada cuántos cuadros se recalculan las sombras
   const PRESETS = {
-    pcdx:  { nombre: 'PC DirectX', shadows: 'pcdx', bloom: 'anime', scale: 1.0, outlines: true, speedlines: true, godrays: true, auras: true, dust: true, contactShadows: true, dist: 360, fx: 1.1, dest: 1.1, prMax: 1.25, shEvery: 3 },
-    ultra: { nombre: 'Ultra', shadows: 'ultra', bloom: 'anime', scale: 1.0, outlines: true, speedlines: true, godrays: true, auras: true, dust: true, contactShadows: true, dist: 380, fx: 1.25, dest: 1.15, prMax: 1.5, shEvery: 3 },
-    comp: { nombre: 'Competitivo', shadows: 'off', bloom: 'off', scale: 1.0, outlines: true, speedlines: true, godrays: false, auras: true, dust: false, contactShadows: true, dist: 260, fx: 0.75, dest: 0.85, prMax: 1.0, shEvery: 5 },
-    0: { nombre: 'Alta', shadows: 'soft', bloom: 'anime', scale: 1.0, outlines: true, speedlines: true, godrays: true, auras: true, dust: true, contactShadows: true, dist: 340, fx: 1.0, dest: 1, prMax: 1.25, shEvery: 4 },
-    1: { nombre: 'Media', shadows: 'hard', bloom: 'subtle', scale: 1.0, outlines: true, speedlines: true, godrays: true, auras: true, dust: true, contactShadows: true, dist: 260, fx: 0.8, dest: 1, prMax: 1.0, shEvery: 4 },
-    2: { nombre: 'Baja', shadows: 'off', bloom: 'off', scale: 1.0, outlines: false, speedlines: true, godrays: false, auras: true, dust: true, contactShadows: true, dist: 190, fx: 0.55, dest: 0.8, prMax: 1.0, shEvery: 5 },
-    3: { nombre: 'Mínima', shadows: 'off', bloom: 'off', scale: 0.80, outlines: false, speedlines: false, godrays: false, auras: false, dust: false, contactShadows: false, dist: 135, fx: 0.30, dest: 0.45, prMax: 0.9, shEvery: 6 },
-    4: { nombre: 'Ultra baja', shadows: 'off', bloom: 'off', scale: 0.68, outlines: false, speedlines: false, godrays: false, auras: false, dust: false, contactShadows: false, dist: 100, fx: 0.15, dest: 0.25, prMax: 0.75, shEvery: 6 },
+    pcdx:  { nombre: 'PC DirectX', shadows: 'pcdx', bloom: 'anime', scale: 1.0, outlines: true, speedlines: true, godrays: true, auras: true, dust: true, contactShadows: true, dist: 340, fx: 1.05, dest: 1.1, prMax: 1.25, shEvery: 4 },
+    ultra: { nombre: 'Ultra', shadows: 'ultra', bloom: 'anime', scale: 1.0, outlines: true, speedlines: true, godrays: true, auras: true, dust: true, contactShadows: true, dist: 360, fx: 1.15, dest: 1.15, prMax: 1.35, shEvery: 4 },
+    comp: { nombre: 'Competitivo', shadows: 'off', bloom: 'off', scale: 1.0, outlines: true, speedlines: true, godrays: false, auras: true, dust: false, contactShadows: true, dist: 240, fx: 0.75, dest: 0.85, prMax: 1.0, shEvery: 6 },
+    0: { nombre: 'Alta', shadows: 'soft', bloom: 'anime', scale: 1.0, outlines: true, speedlines: true, godrays: true, auras: true, dust: true, contactShadows: true, dist: 310, fx: 0.95, dest: 1, prMax: 1.2, shEvery: 5 },
+    1: { nombre: 'Media', shadows: 'hard', bloom: 'subtle', scale: 1.0, outlines: true, speedlines: true, godrays: false, auras: true, dust: true, contactShadows: true, dist: 230, fx: 0.75, dest: 1, prMax: 1.0, shEvery: 5 },
+    2: { nombre: 'Baja', shadows: 'off', bloom: 'off', scale: 0.95, outlines: false, speedlines: true, godrays: false, auras: true, dust: false, contactShadows: true, dist: 170, fx: 0.50, dest: 0.8, prMax: 1.0, shEvery: 6 },
+    3: { nombre: 'Mínima', shadows: 'off', bloom: 'off', scale: 0.80, outlines: false, speedlines: false, godrays: false, auras: false, dust: false, contactShadows: false, dist: 125, fx: 0.30, dest: 0.45, prMax: 0.9, shEvery: 6 },
+    4: { nombre: 'Ultra baja', shadows: 'off', bloom: 'off', scale: 0.68, outlines: false, speedlines: false, godrays: false, auras: false, dust: false, contactShadows: false, dist: 95, fx: 0.15, dest: 0.25, prMax: 0.75, shEvery: 6 },
   };
 
   // ------------------------------------------------------------------ detección
@@ -73,6 +73,7 @@ window.CF_PERF = (function () {
     if (px > 8.5e6 && !INFO.fuerte) { s -= 10; M.push('pantalla de muy alta resolución'); }
     INFO.puntaje = s;
     INFO.nivel = s >= 108 ? 'ultra' : s >= 82 ? 0 : s >= 62 ? 1 : s >= 42 ? 2 : s >= 20 ? 3 : 4;
+    if (INFO.movil && (INFO.nivel === 'ultra' || INFO.nivel < 2)) INFO.nivel = 2; // en teléfono arranca sin sombras ni post-procesado pesado (60 FPS estables)
     return INFO;
   }
 

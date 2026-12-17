@@ -1310,6 +1310,7 @@ if (IS_TEST_ARENA && window.CF_MUNDO && CF_MUNDO.buildTestArena) {
       top.position.set((((seed+k*1.9)%1)-.5)*w*.7,1.0+bh/2,(((seed+k*4.3)%1)-.5)*d*.5);g.add(top);
     }
     const a=i*2.4+(i%2)*.7,r=60+((i*37)%190);
+    if(window.CF_PERF&&window.CF_PERF.fusionarEstaticos)window.CF_PERF.fusionarEstaticos(g,true);
     g.position.set(Math.cos(a)*r,52+(i%5)*4.5,Math.sin(a)*r);g.rotation.y=(i%4)*.4;scene.add(g);CLOUDS.push(g);
   }
   const sunQ=new THREE.Mesh(new THREE.PlaneGeometry(16,16),new THREE.MeshBasicMaterial({color:0xfff6c4,fog:false}));
@@ -6051,22 +6052,22 @@ function cityCull0() {
     const dSq = cp.distanceToSquared(c.center);
     const vis = dSq < (c.radius + range) ** 2 && (CULL.fr.intersectsSphere(CULL.sp) || dSq < (c.radius + nearKeep) ** 2);
     mesh.visible = vis;
-    mesh.castShadow = vis && cullShOn && dSq < (c.radius + 52) ** 2;
+    mesh.castShadow = vis && cullShOn && dSq < (c.radius + 34) ** 2;
   }
   if (lod) lod.mesh.visible = !meOpen;
   let lodDirty = false;
   if (window.BBM && !meOpen) {
     const propShDistSq = beta
-      ? (shMode === 'off' ? 0 : (shMode === 'ultra' ? 54 * 54 : (shMode === 'hard' ? 40 * 40 : 48 * 48)))
-      : (GFX.level === 0 ? 75 * 75 : (GFX.level === 1 ? 48 * 48 : 0));
-    const smallShDistSq = (beta && shMode === 'ultra') ? 28 * 28 : 0;
+      ? (shMode === 'off' ? 0 : (shMode === 'ultra' ? 38 * 38 : (shMode === 'hard' ? 28 * 28 : 34 * 34)))
+      : (GFX.level === 0 ? 48 * 48 : (GFX.level === 1 ? 34 * 34 : 0));
+    const smallShDistSq = 0;
     const bldgShDistSq = beta
-      ? (shMode === 'off' ? 0 : (shMode === 'ultra' ? 54 * 54 : (shMode === 'hard' ? 36 * 36 : 42 * 42)))
+      ? (shMode === 'off' ? 0 : (shMode === 'ultra' ? 40 * 40 : (shMode === 'hard' ? 28 * 28 : 34 * 34)))
       : propShDistSq;
-    const propRangeSq = (range * 0.72) ** 2;
-    const smallPropRangeSq = Math.min(propRangeSq, ([105, 82, 62, 48, 36][GFX.level] || 62) ** 2);
-    const bldgRangeSq = (range + 18) ** 2;
-    const bldgLodSq = ([82, 68, 54, 42, 32][GFX.level] || 54) ** 2;
+    const propRangeSq = (range * 0.62) ** 2;
+    const smallPropRangeSq = Math.min(propRangeSq, ([82, 66, 52, 40, 30][GFX.level] || 52) ** 2);
+    const bldgRangeSq = (range + 12) ** 2;
+    const bldgLodSq = ([64, 52, 42, 32, 24][GFX.level] || 42) ** 2;
     for (let i = 0; i < window.BBM.length; i++) {
       const m = window.BBM[i];
       if (!m || (m.userData.mapItem && m.userData.mapItem.del)) continue;
@@ -6131,12 +6132,12 @@ function cityCull0() {
     }
   }
   if (CITY.propsCull) {
-    const propK = GFX.level >= 3 ? 0.6 : GFX.level >= 2 ? 0.8 : 1;   // bancos, conos, carteles: más cerca en calidades bajas
+    const propK = GFX.level >= 3 ? 0.45 : GFX.level >= 2 ? 0.6 : 0.72;   // bancos, conos, carteles: culling más agresivo para bajar Draw Calls
     for (let i = 0; i < CITY.propsCull.length; i++) {
       const m = CITY.propsCull[i], c = m.userData.propCull;
       const dSq = cp.distanceToSquared(c.center);
-      CULL.sp.center.copy(c.center); CULL.sp.radius = c.radius + 8;
-      m.visible = !m.userData.edDel && dSq < (c.radius + range * propK * c.rangeMul) ** 2 && (CULL.fr.intersectsSphere(CULL.sp) || dSq < (c.radius + 6) ** 2);
+      CULL.sp.center.copy(c.center); CULL.sp.radius = c.radius + 6;
+      m.visible = !m.userData.edDel && dSq < (c.radius + range * propK * c.rangeMul) ** 2 && (CULL.fr.intersectsSphere(CULL.sp) || dSq < (c.radius + 5) ** 2);
     }
   }
   if (CITY.ground) CITY.ground.visible = CULL.fr.intersectsBox(CULL.groundBox);
@@ -7898,15 +7899,15 @@ body.inplay,body.inplay *{cursor:none!important}
 const TOUCH = { enabled: matchMedia('(pointer: coarse)').matches, moveId: null, lookId: null, x: 0, y: 0, lx: 0, ly: 0, held: new Map() };
 function touchActive(){return TOUCH.enabled&&G.state==='play'&&!G.paused&&!G.over&&!G.viewer&&!G.cine&&!G.panelOpen&&!roomInputBlocked();}
 function touchReset(){TOUCH.moveId=TOUCH.lookId=null;TOUCH.x=TOUCH.y=0;for(const [id,key] of TOUCH.held){if(key==='attack')mouse.left=false;else if(key==='block')mouse.right=false;else if(key==='jump')keys.Space=false;if(key==='down')keys.KeyC=false;}TOUCH.held.clear();pressed.clear();document.querySelectorAll('.touch-held').forEach(b=>b.classList.remove('touch-held'));const stick=$('touch-stick');if(stick)stick.style.transform='translate(-50%,-50%)';}
-function touchUpdate(){const on=touchActive();if(!on&&touchEdit)touchEditMode(false);const sh=TOUCH.shiftButton;if(sh){const active=!!G.shiftLock;sh.classList.toggle("on",active);if(sh.getAttribute("aria-pressed")!==String(active))sh.setAttribute("aria-pressed",String(active));}document.body.classList.toggle('touch-play',on);if(!on&&(TOUCH.moveId!==null||TOUCH.lookId!==null||TOUCH.held.size))touchReset();const r=$('touch-special');if(r)r.hidden=!G.player||G.player.ch!==CHARS.sekza;const down=$('touch-down');if(down)down.hidden=!G.player||G.player.ch!==CHARS.sekza||G.player.rFlightT<=0;}
+function touchUpdate(){const on=touchActive();if(!on&&touchEdit)touchEditMode(false);const sh=TOUCH.shiftButton;if(sh){const active=!!G.shiftLock;sh.classList.toggle("on",active);if(sh.getAttribute("aria-pressed")!==String(active))sh.setAttribute("aria-pressed",String(active));}const ub=TOUCH.ultButton;if(ub&&G.player){const ready=G.player.ult>=100&&G.player.awak<=0;ub.classList.toggle("ready",ready);}document.body.classList.toggle('touch-play',on);if(!on&&(TOUCH.moveId!==null||TOUCH.lookId!==null||TOUCH.held.size))touchReset();const r=$('touch-special');if(r)r.hidden=!G.player||G.player.ch!==CHARS.sekza;const down=$('touch-down');if(down)down.hidden=!G.player||G.player.ch!==CHARS.sekza||G.player.rFlightT<=0;}
 function touchInit(){
  if(!TOUCH.enabled)return;
- const ui=document.createElement('div');ui.id='touch-controls';ui.innerHTML='<div id="touch-joystick" aria-label="Mover personaje"><span id="touch-stick"></span></div><div class="touch-actions"><button type="button" data-touch="attack" class="touch-attack">GOLPE</button><button type="button" data-touch="block">BLOQUEAR</button><button type="button" data-touch="jump">SALTAR</button><button type="button" data-touch="dash">ESQUIVAR</button><button type="button" data-touch="special" id="touch-special">R · VUELO / ×2 GAVIOTAS</button><button type="button" data-touch="down" id="touch-down" hidden>BAJAR</button></div><div class="touch-top"><button type="button" data-touch="friends">Amigos</button><button type="button" data-touch="board">Jugadores</button><button type="button" data-touch="pause">Pausa</button></div><div class="touch-hint">Arrastrá el lado derecho para mirar</div>';document.body.appendChild(ui);
- const joy=$('touch-joystick');function move(e){const r=joy.getBoundingClientRect(),radius=r.width*.38,dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),scale=len>radius?radius/len:1;TOUCH.x=dx*scale/radius;TOUCH.y=-dy*scale/radius;$('touch-stick').style.transform=`translate(calc(-50% + ${dx*scale}px),calc(-50% + ${dy*scale}px))`;}
+ const ui=document.createElement('div');ui.id='touch-controls';ui.innerHTML='<div id="touch-joystick" aria-label="Mover personaje"><span id="touch-stick"></span></div><div class="touch-actions"><button type="button" data-touch="attack" class="touch-attack">GOLPE</button><button type="button" data-touch="block">BLOQUEAR</button><button type="button" data-touch="jump">SALTAR</button><button type="button" data-touch="dash">ESQUIVAR</button><button type="button" data-touch="ult" id="touch-ult">ULTI</button><button type="button" data-touch="special" id="touch-special">R · VUELO / ×2 GAVIOTAS</button><button type="button" data-touch="down" id="touch-down" hidden>BAJAR</button></div><div class="touch-top"><button type="button" data-touch="emotes">Emotes</button><button type="button" data-touch="friends">Amigos</button><button type="button" data-touch="board">Sala</button><button type="button" data-touch="pause">Pausa</button></div><div class="touch-hint">Arrastrá el lado derecho para mirar</div>';document.body.appendChild(ui);
+ const joy=$('touch-joystick');function move(e){const r=joy.getBoundingClientRect(),radius=r.width*.38,dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),scale=len>radius?radius/len:1;if(len<radius*.12){TOUCH.x=0;TOUCH.y=0;}else{TOUCH.x=dx*scale/radius;TOUCH.y=-dy*scale/radius;}$('touch-stick').style.transform=`translate(calc(-50% + ${dx*scale}px),calc(-50% + ${dy*scale}px))`;}
  joy.addEventListener('pointerdown',e=>{if(!touchActive()||TOUCH.moveId!==null)return;e.preventDefault();e.stopPropagation();TOUCH.moveId=e.pointerId;joy.setPointerCapture(e.pointerId);move(e);});
  joy.addEventListener('pointermove',e=>{if(e.pointerId===TOUCH.moveId){e.preventDefault();move(e);}});
  const endMove=e=>{if(e.pointerId===TOUCH.moveId){TOUCH.moveId=null;TOUCH.x=TOUCH.y=0;$('touch-stick').style.transform='translate(-50%,-50%)';}};joy.addEventListener('pointerup',endMove);joy.addEventListener('pointercancel',endMove);joy.addEventListener('lostpointercapture',endMove);
- ui.addEventListener('pointerdown',e=>{const b=e.target.closest('button[data-touch]');if(!b||!touchActive())return;e.preventDefault();e.stopPropagation();initAudio();const key=b.dataset.touch;if(key==='pause'){touchReset();setPause(true);return;}if(key==='board'){touchReset();setRoomBoard(true);return;}if(key==='friends'){touchReset();socialOpen();return;}if(key==='special'){sekzaSpecialKey(G.player);return;}if(key==='dash'){pressed.add('KeyQ');return;}if(key==='attack')mouse.left=true;if(key==='block')mouse.right=true;if(key==='jump')keys.Space=true;if(key==='down')keys.KeyC=true;TOUCH.held.set(e.pointerId,key);b.classList.add('touch-held');b.setPointerCapture(e.pointerId);});
+ ui.addEventListener('pointerdown',e=>{const b=e.target.closest('button[data-touch]');if(!b||!touchActive())return;e.preventDefault();e.stopPropagation();initAudio();const key=b.dataset.touch;if(key==='pause'){touchReset();setPause(true);return;}if(key==='board'){touchReset();setRoomBoard(true);return;}if(key==='friends'){touchReset();socialOpen();return;}if(key==='emotes'){touchReset();if(window.CF_EMOTES&&CF_EMOTES.toggleWheel)CF_EMOTES.toggleWheel();else pressed.add('KeyB');return;}if(key==='ult'){pressed.add('KeyG');return;}if(key==='special'){sekzaSpecialKey(G.player);return;}if(key==='dash'){pressed.add('KeyQ');return;}if(key==='attack')mouse.left=true;if(key==='block')mouse.right=true;if(key==='jump')keys.Space=true;if(key==='down')keys.KeyC=true;TOUCH.held.set(e.pointerId,key);b.classList.add('touch-held');b.setPointerCapture(e.pointerId);});
  const release=e=>{const key=TOUCH.held.get(e.pointerId);if(!key)return;TOUCH.held.delete(e.pointerId);if(![...TOUCH.held.values()].includes(key)){if(key==='attack')mouse.left=false;if(key==='block')mouse.right=false;if(key==='jump')keys.Space=false;if(key==='down')keys.KeyC=false;}e.target.closest('button')?.classList.remove('touch-held');};ui.addEventListener('pointerup',release);ui.addEventListener('pointercancel',release);ui.addEventListener('lostpointercapture',release);
  // La zona libre de la pantalla mueve la cámara, incluso cuando hay capas del HUD encima.
  const cameraTarget=t=>t instanceof Element&&!t.closest('#touch-controls button,#touch-joystick,#skills,button,input,select,textarea,a,[role="button"],[role="dialog"],#book,#board,#panel,#uidlg');
@@ -7923,12 +7924,14 @@ const TOUCH_LAYOUT_KEY='cf_touch_layout_v1';
 let touchEdit=false,touchDrag=null,touchPositions={};
 try{const p=JSON.parse(localStorage.getItem(TOUCH_LAYOUT_KEY)||'{}');if(p&&typeof p==='object'&&!Array.isArray(p))touchPositions=p;}catch(e){}
 function touchItem(id){return id==='joystick'?$('touch-joystick'):document.querySelector('#touch-controls [data-touch="'+id+'"]');}
-function touchApplyLayout(){for(const [id,p] of Object.entries(touchPositions)){if(!['joystick','attack','block','jump','dash','shift','special','down'].includes(id)||!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))continue;const el=touchItem(id);if(!el)continue;el.style.position='fixed';const hw=(el.offsetWidth||54)/2,hh=(el.offsetHeight||54)/2;el.style.left=clamp(p.x*innerWidth,hw+4,innerWidth-hw-4)+'px';el.style.top=clamp(p.y*innerHeight,hh+4,innerHeight-hh-4)+'px';el.style.right='auto';el.style.bottom='auto';el.style.transform='translate(-50%,-50%)';}}
+function touchApplyLayout(){for(const [id,p] of Object.entries(touchPositions)){if(!['joystick','attack','block','jump','dash','shift','ult','special','down'].includes(id)||!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))continue;const el=touchItem(id);if(!el)continue;el.style.position='fixed';const hw=(el.offsetWidth||54)/2,hh=(el.offsetHeight||54)/2;el.style.left=clamp(p.x*innerWidth,hw+4,innerWidth-hw-4)+'px';el.style.top=clamp(p.y*innerHeight,hh+4,innerHeight-hh-4)+'px';el.style.right='auto';el.style.bottom='auto';el.style.transform='translate(-50%,-50%)';}}
 function touchEditMode(on){touchReset();touchEdit=on;touchDrag=null;const ui=$('touch-controls');ui.classList.toggle('touch-editing',on);ui.querySelector('[data-touch=edit]').textContent=on?'Listo':'Ajustar';}
 function touchLayoutSetup(){
  const ui=$('touch-controls'),actions=ui.querySelector('.touch-actions'),top=ui.querySelector('.touch-top');
  const shift=document.createElement('button');shift.type='button';shift.dataset.touch='shift';shift.setAttribute('aria-label','Bloqueo de cámara');shift.innerHTML='<span class="ti">⌖</span><span>FIJAR</span>';TOUCH.shiftButton=shift;shift.classList.toggle('on',!!G.shiftLock);shift.setAttribute('aria-pressed',String(!!G.shiftLock));actions.appendChild(shift);
- for(const [id,icon,label] of [['attack','✊','GOLPE'],['block','⬡','BLOQUEO'],['jump','↑','SALTO'],['dash','➜','ESQUIVA'],['special','✦','R'],['down','↓','BAJAR']]){const el=touchItem(id);el.innerHTML='';const i=document.createElement('span'),t=document.createElement('span');i.className='ti';i.textContent=icon;t.textContent=label;el.append(i,t);if(id==='special')el.setAttribute('aria-label','Especial de Sekza: vuelo; doble toque en la playa para gaviotas');}
+ TOUCH.ultButton=touchItem('ult');
+ for(const [id,icon,label] of [['attack','⚔','GOLPE'],['block','🛡','BLOQUEO'],['jump','↑','SALTO'],['dash','⚡','ESQUIVA'],['ult','★','ULTI'],['special','✦','R'],['down','↓','BAJAR']]){const el=touchItem(id);if(!el)continue;el.innerHTML='';const i=document.createElement('span'),t=document.createElement('span');i.className='ti';i.textContent=icon;t.textContent=label;el.append(i,t);if(id==='special')el.setAttribute('aria-label','Especial de Sekza: vuelo; doble toque en la playa para gaviotas');}
+ $('ultwrap')?.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||!touchActive())return;e.preventDefault();e.stopPropagation();pressed.add('KeyG');});
  for(const [id,text] of [['edit','Ajustar'],['reset','Restablecer']]){const b=document.createElement('button');b.type='button';b.dataset.touch=id;b.textContent=text;top.prepend(b);}
  const info=document.createElement('div');info.className='touch-edit-label';info.textContent='Arrastrá los controles. Tocá Listo al terminar.';ui.appendChild(info);touchApplyLayout();
  ui.addEventListener('pointerdown',e=>{
@@ -10511,7 +10514,7 @@ $('tomenu2').addEventListener('click', toMenu);
 $('again').addEventListener('click', startMatch);
 try {
   const slRaw = localStorage.getItem('bsb_sl');
-  G.shiftLock = slRaw === null ? IS_TEST_ARENA : (slRaw === '1');
+  G.shiftLock = slRaw === null ? (IS_TEST_ARENA || TOUCH.enabled) : (slRaw === '1');
   $('slchip').classList.toggle('hidden', !G.shiftLock);
   $('crosshair')?.classList.toggle('sl', !!G.shiftLock);
   G.camSens = clamp(parseFloat(localStorage.getItem('bsb_cam_sens') || '1') || 1, 0.3, 2.5);
