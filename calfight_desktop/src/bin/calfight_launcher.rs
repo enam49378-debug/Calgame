@@ -16,6 +16,7 @@ use wry::{WebContext, WebViewBuilder};
 
 const EMBEDDED_LAUNCHER_HTML: &str = include_str!("../../../launcher.html");
 const GITHUB_API_LATEST: &str = "https://api.github.com/repos/enam49378-debug/Calgame/releases/latest";
+const WEB_ASSET_BASE: &str = "https://calfight.vercel.app";
 
 enum WinCmd {
     Min,
@@ -23,7 +24,7 @@ enum WinCmd {
     Drag,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 struct DlState {
     busy: bool,
     pct: u32,
@@ -33,38 +34,36 @@ struct DlState {
     download_url: String,
 }
 
-impl Default for DlState {
-    fn default() -> Self {
-        Self {
-            busy: false,
-            pct: 0,
-            msg: String::new(),
-            err: String::new(),
-            remote_ver: String::new(),
-            download_url: String::new(),
-        }
-    }
-}
-
-fn find_root() -> PathBuf {
+fn launcher_root() -> PathBuf {
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            if dir.join("index.html").is_file() || dir.join("CalFight_Rust.exe").is_file() {
-                return dir.to_path_buf();
-            }
-            if let Some(p) = dir.parent() {
-                if p.join("index.html").is_file() {
-                    return p.to_path_buf();
-                }
-            }
             return dir.to_path_buf();
         }
     }
     std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
 }
 
-fn read_local_version(root: &Path) -> String {
-    if let Ok(raw) = fs::read_to_string(root.join("js").join("game.js")) {
+// Carpeta ordenada del juego: usa <raiz>/game/ para usuarios (mantiene su carpeta limpia con solo el Launcher).
+// Si está corriendo dentro de la carpeta dev con index.html al lado, la detecta también.
+fn resolve_game_dir(root: &Path) -> PathBuf {
+    let sub = root.join("game");
+    if sub.join("CalFight_Rust.exe").is_file() && sub.join("index.html").is_file() {
+        return sub;
+    }
+    if root.join("CalFight_Rust.exe").is_file() && root.join("index.html").is_file() {
+        return root.to_path_buf();
+    }
+    sub
+}
+
+fn read_local_version(game_dir: &Path) -> String {
+    if let Ok(v) = fs::read_to_string(game_dir.join("version.txt")) {
+        let s = v.trim();
+        if !s.is_empty() && s.len() < 24 {
+            return s.to_string();
+        }
+    }
+    if let Ok(raw) = fs::read_to_string(game_dir.join("js").join("game.js")) {
         if let Some(idx) = raw.find("GAME_VERSION = '") {
             let rest = &raw[idx + 16..];
             if let Some(end) = rest.find('\'') {
@@ -152,32 +151,34 @@ fn fetch_latest_release() -> Option<(String, String)> {
 
 fn start_download(root: PathBuf, dl: Arc<Mutex<DlState>>) {
     thread::spawn(move || {
-        let url = {
+        let (mut remote_ver, mut url) = {
             let st = dl.lock().unwrap();
-            st.download_url.clone()
+            (st.remote_ver.clone(), st.download_url.clone())
         };
-        let url = if url.is_empty() {
+        if url.is_empty() {
             if let Some((ver, u)) = fetch_latest_release() {
+                remote_ver = ver.clone();
+                url = u.clone();
                 if let Ok(mut st) = dl.lock() {
                     st.remote_ver = ver;
-                    st.download_url = u.clone();
+                    st.download_url = u;
                 }
-                u
             } else {
                 if let Ok(mut st) = dl.lock() {
                     st.busy = false;
-                    st.err = "No se encontró ningún Release publicado todavía en GitHub.".to_string();
+                    st.err = "No se encontró un Release oficial con CalFight-PC.zip en GitHub.".to_string();
                 }
                 return;
             }
-        } else {
-            url
-        };
+        }
 
-        let zip_path = root.join("CalFight-PC-update.zip");
+        let target_dir = root.join("game");
+        let _ = fs::create_dir_all(&target_dir);
+        let zip_path = root.join("CalFight-PC-download.zip");
+
         if let Ok(mut st) = dl.lock() {
-            st.pct = 20;
-            st.msg = "Descargando CalFight-PC.zip...".to_string();
+            st.pct = 18;
+            st.msg = "Descargando CalFight desde GitHub...".to_string();
         }
         let dl_cmd = format!(
             "$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -Uri '{}' -OutFile '{}' -UseBasicParsing",
@@ -193,19 +194,19 @@ fn start_download(root: PathBuf, dl: Arc<Mutex<DlState>>) {
         if !ok_dl || !zip_path.is_file() {
             if let Ok(mut st) = dl.lock() {
                 st.busy = false;
-                st.err = "Error al descargar el archivo oficial desde GitHub.".to_string();
+                st.err = "Error al descargar el juego desde GitHub. Revisa tu conexión.".to_string();
             }
             return;
         }
 
         if let Ok(mut st) = dl.lock() {
-            st.pct = 75;
-            st.msg = "Extrayendo archivos del juego...".to_string();
+            st.pct = 74;
+            st.msg = "Instalando archivos en carpeta game/...".to_string();
         }
         let ex_cmd = format!(
             "Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory('{}', '{}', $true)",
             zip_path.display().to_string().replace('\'', "''"),
-            root.display().to_string().replace('\'', "''")
+            target_dir.display().to_string().replace('\'', "''")
         );
         let ok_ex = Command::new("powershell")
             .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &ex_cmd])
@@ -214,11 +215,15 @@ fn start_download(root: PathBuf, dl: Arc<Mutex<DlState>>) {
             .unwrap_or(false);
         let _ = fs::remove_file(&zip_path);
 
+        if ok_ex && !remote_ver.is_empty() {
+            let _ = fs::write(target_dir.join("version.txt"), &remote_ver);
+        }
+
         if let Ok(mut st) = dl.lock() {
             st.busy = false;
             if ok_ex {
                 st.pct = 100;
-                st.msg = "¡Actualización completada!".to_string();
+                st.msg = "¡Juego instalado y listo!".to_string();
                 st.err.clear();
             } else {
                 st.err = "No se pudo extraer el paquete (cierra el juego si está abierto).".to_string();
@@ -250,6 +255,7 @@ fn handle_req(
     let mut sp = raw_target.splitn(2, '?');
     let path_only = sp.next().unwrap_or("/");
     let query = sp.next().unwrap_or("");
+    let game_dir = resolve_game_dir(&root);
 
     if path_only == "/__launcher/win" {
         if query.contains("act=min") {
@@ -275,15 +281,16 @@ fn handle_req(
     }
 
     if path_only == "/__launcher/open_dir" {
-        let _ = Command::new("explorer").arg(&*root).spawn();
+        let dir = if game_dir.is_dir() { game_dir } else { (*root).clone() };
+        let _ = Command::new("explorer").arg(&dir).spawn();
         send_json(&mut stream, "{\"ok\":true}");
         return;
     }
 
     if path_only == "/__launcher/launch" {
-        let exe = root.join("CalFight_Rust.exe");
+        let exe = game_dir.join("CalFight_Rust.exe");
         if exe.is_file() {
-            let _ = Command::new(&exe).current_dir(&*root).spawn();
+            let _ = Command::new(&exe).current_dir(&game_dir).spawn();
             let _ = proxy.send_event(WinCmd::Min);
             send_json(&mut stream, "{\"ok\":true}");
         } else {
@@ -293,8 +300,8 @@ fn handle_req(
     }
 
     if path_only == "/__launcher/status" {
-        let installed = root.join("CalFight_Rust.exe").is_file() && root.join("index.html").is_file();
-        let local_ver = read_local_version(&root);
+        let installed = game_dir.join("CalFight_Rust.exe").is_file() && game_dir.join("index.html").is_file();
+        let local_ver = if installed { read_local_version(&game_dir) } else { "—".to_string() };
         let mut remote_ver = String::new();
         if let Some((rv, url)) = fetch_latest_release() {
             remote_ver = rv.clone();
@@ -303,7 +310,7 @@ fn handle_req(
                 st.download_url = url;
             }
         }
-        let update_avail = !remote_ver.is_empty() && remote_ver != local_ver;
+        let update_avail = installed && !remote_ver.is_empty() && remote_ver != local_ver;
         let body = format!(
             "{{\"ok\":true,\"installed\":{},\"updateAvail\":{},\"localVer\":\"{}\",\"remoteVer\":\"{}\"}}",
             installed,
@@ -320,7 +327,7 @@ fn handle_req(
             if !st.busy {
                 st.busy = true;
                 st.pct = 5;
-                st.msg = "Preparando descarga...".to_string();
+                st.msg = "Conectando con GitHub Releases...".to_string();
                 st.err.clear();
                 true
             } else {
@@ -361,31 +368,45 @@ fn handle_req(
         return;
     }
 
+    // Buscar primero en game_dir, luego en root; si el usuario aún no descargó el juego, redirigir imágenes a la web oficial
     let rel = percent_decode(path_only).trim_start_matches('/').to_string();
-    let mut safe = (*root).clone();
-    for c in Path::new(&rel).components() {
-        if let std::path::Component::Normal(seg) = c {
-            safe.push(seg);
+    for base in [&game_dir, root.as_ref()] {
+        let mut safe = base.clone();
+        for c in Path::new(&rel).components() {
+            if let std::path::Component::Normal(seg) = c {
+                safe.push(seg);
+            }
+        }
+        if safe.is_file() {
+            if let Ok(data) = fs::read(&safe) {
+                let hdr = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: public, max-age=60\r\nConnection: close\r\n\r\n",
+                    mime_for(&safe),
+                    data.len()
+                );
+                let _ = stream.write_all(hdr.as_bytes());
+                let _ = stream.write_all(&data);
+                return;
+            }
         }
     }
-    if safe.is_file() {
-        if let Ok(data) = fs::read(&safe) {
-            let hdr = format!(
-                "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: public, max-age=60\r\nConnection: close\r\n\r\n",
-                mime_for(&safe),
-                data.len()
-            );
-            let _ = stream.write_all(hdr.as_bytes());
-            let _ = stream.write_all(&data);
-            return;
-        }
+
+    if rel.starts_with("assets/") || rel.starts_with("itch_promo/") {
+        let loc = format!("{}/{}", WEB_ASSET_BASE, rel);
+        let hdr = format!(
+            "HTTP/1.1 302 Found\r\nLocation: {}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            loc
+        );
+        let _ = stream.write_all(hdr.as_bytes());
+        return;
     }
+
     let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\nConnection: close\r\n\r\nNot Found");
 }
 
 fn main() -> wry::Result<()> {
-    let root = find_root();
-    let data_dir = root.join("CalFight_Desktop_Data").join("launcher");
+    let root = launcher_root();
+    let data_dir = root.join("data").join("launcher");
     let _ = fs::create_dir_all(&data_dir);
 
     let event_loop = EventLoopBuilder::<WinCmd>::with_user_event().build();

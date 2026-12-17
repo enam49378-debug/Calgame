@@ -4,12 +4,9 @@ $outZip = Join-Path $root 'CalFight-PC.zip'
 $stage = Join-Path $env:TEMP ('calfight_pc_stage_' + [guid]::NewGuid().ToString('N').Substring(0,8))
 
 $files = @(
-  'CalFight_Launcher.exe',
   'CalFight_Rust.exe',
   'WebView2Loader.dll',
   'index.html',
-  'descargar.html',
-  'launcher.html',
   'manifest.webmanifest'
 )
 
