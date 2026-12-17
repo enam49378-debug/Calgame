@@ -6,10 +6,11 @@ window.CF_MUNDO = window.CF_MUNDO || {};
 window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) {
   'use strict';
   const {
-    scene, V3, TAU, CITY, addPropCull,
+    scene, V3, TAU, CITY, addPropCull, cityAnimeMaterial,
     box, flat, solid, sign, ARENA,
     getBetaState, pushPubMesh
   } = D;
+  const applyShader = (m, opts) => (typeof cityAnimeMaterial === 'function' ? cityAnimeMaterial(m, opts) : m);
   const SPAWNS = D.SPAWN_POINTS || [];
 
   // Generador determinista reproducible para vetas, piedras, árboles y rascacielos
@@ -22,15 +23,13 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
   }
   const rng = rngOf(4207);
 
-  // Textura PBR suave estilo Roblox (LinearMipmapLinearFilter + supersampling HD 2x en PCs normales/altas)
+  // Textura nítida estilo Roblox (sin supersampling 2x pesado -> 4x menos VRAM y carga instantánea)
   const HD_TEX = !(window.CF_PERF && window.CF_PERF.INFO && window.CF_PERF.INFO.nivel >= 2);
   function makeCanvasTex(w, h, draw, repX = 1, repY = 1, isColor = true) {
-    const ss = (HD_TEX && w <= 512 && h <= 512) ? 2 : 1;
     const c = document.createElement('canvas');
-    c.width = w * ss;
-    c.height = h * ss;
+    c.width = w;
+    c.height = h;
     const g = c.getContext('2d');
-    if (ss > 1) g.scale(ss, ss);
     draw(g, w, h);
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
@@ -39,7 +38,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     tex.magFilter = THREE.LinearFilter;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.generateMipmaps = true;
-    tex.anisotropy = HD_TEX ? 8 : 2;
+    tex.anisotropy = HD_TEX ? 4 : 2;
     if (isColor && 'colorSpace' in tex && THREE.SRGBColorSpace) {
       tex.colorSpace = THREE.SRGBColorSpace;
     }
@@ -59,12 +58,12 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     return tex;
   }
 
-  // ===== 1. Texturas PBR idénticas al mapa de pruebas (arena_pruebas.js) =====
+  // ===== 1. Texturas estilo Roblox Battlegrounds (TSB Future: concreto luminoso y césped vibrante) =====
   const concreteColor = makeCanvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = '#9aa1aa';
+    g.fillStyle = '#b6bcc4';
     g.fillRect(0, 0, w, h);
     const half = w / 2;
-    const tints = ['#979ea7', '#9fa6af', '#9299a2', '#9ca3ac'];
+    const tints = ['#b3b9c2', '#bbc1c9', '#aeb4bd', '#b8bec6'];
     for (let ty = 0; ty < 2; ty++) {
       for (let tx = 0; tx < 2; tx++) {
         const ox = tx * half, oy = ty * half;
@@ -116,18 +115,18 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
   }, 12, 12, true);
 
   const grassColor = makeCanvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = '#3b8220';
+    g.fillStyle = '#4c9b2b';
     g.fillRect(0, 0, w, h);
     for (let p = 0; p < 48; p++) {
       const x = rng() * w, y = rng() * h, r = 20 + rng() * 48;
       const gr = g.createRadialGradient(x, y, 4, x, y, r);
-      gr.addColorStop(0, rng() < 0.5 ? 'rgba(72,148,38,0.28)' : 'rgba(38,94,20,0.28)');
+      gr.addColorStop(0, rng() < 0.5 ? 'rgba(98,184,56,0.28)' : 'rgba(52,120,28,0.26)');
       gr.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = gr;
       g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
     }
-    const cols = ['#2b6616', '#35781c', '#459425', '#52a32d', '#245812'];
-    for (let i = 0; i < 16000; i++) {
+    const cols = ['#3c8220', '#489628', '#5aad34', '#68be3e', '#327019'];
+    for (let i = 0; i < 9000; i++) {
       g.fillStyle = cols[(rng() * cols.length) | 0];
       g.fillRect(rng() * w, rng() * h, 1.4, 2.2 + rng() * 2.8);
     }
@@ -213,36 +212,33 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     }
   }, 2, 3, true);
 
-  // ===== 2. Materiales PBR estilo Roblox =====
-  // Superficies mate (roughness 0.82-0.96): MeshLambertMaterial con las mismas texturas albedo ahorra el shader PBR+bump en 100% de la pantalla
-  const plazaMat = new THREE.MeshLambertMaterial({ map: concreteColor });
-  const walkMat = new THREE.MeshLambertMaterial({ map: walkColor });
-  const stepMat = new THREE.MeshLambertMaterial({ map: walkColor, color: 0xbac0c8 });
-  const stepDarkMat = new THREE.MeshLambertMaterial({ map: walkColor, color: 0x8e959f });
-  const grassMat = new THREE.MeshLambertMaterial({ map: grassColor });
-  const dirtMat = new THREE.MeshLambertMaterial({ map: dirtColor });
-  const rockMat = new THREE.MeshLambertMaterial({ map: rockColor });
-  const barkMat = new THREE.MeshLambertMaterial({ map: barkColor });
-  const leafMat = new THREE.MeshLambertMaterial({ map: leafColor });
-  const bushMat = new THREE.MeshLambertMaterial({ map: leafColor, color: 0xc2d8b4 });
-  const wallMat = new THREE.MeshLambertMaterial({ map: walkColor, color: 0xafb5be });
-  const trimMat = new THREE.MeshLambertMaterial({ map: rockColor, color: 0x8b929c });
-  const woodMat = new THREE.MeshLambertMaterial({ map: woodColor });
-  const metalMat = new THREE.MeshStandardMaterial({
-    color: 0x363e48, roughness: 0.65, metalness: 0.35
-  });
+  // ===== 2. Materiales con Shader Anime / Future (cityAnimeMaterial) optimizados =====
+  const plazaMat = applyShader(new THREE.MeshLambertMaterial({ map: concreteColor }));
+  const walkMat = applyShader(new THREE.MeshLambertMaterial({ map: walkColor }));
+  const stepMat = applyShader(new THREE.MeshLambertMaterial({ map: walkColor, color: 0xc8ced6 }));
+  const stepDarkMat = applyShader(new THREE.MeshLambertMaterial({ map: walkColor, color: 0x9aa2ad }));
+  const grassMat = applyShader(new THREE.MeshLambertMaterial({ map: grassColor }));
+  const dirtMat = applyShader(new THREE.MeshLambertMaterial({ map: dirtColor }));
+  const rockMat = applyShader(new THREE.MeshLambertMaterial({ map: rockColor }));
+  const barkMat = applyShader(new THREE.MeshLambertMaterial({ map: barkColor }));
+  const leafMat = applyShader(new THREE.MeshLambertMaterial({ map: leafColor }));
+  const bushMat = applyShader(new THREE.MeshLambertMaterial({ map: leafColor, color: 0xcbe4be }));
+  const wallMat = applyShader(new THREE.MeshLambertMaterial({ map: walkColor, color: 0xc2c8d0 }));
+  const trimMat = applyShader(new THREE.MeshLambertMaterial({ map: rockColor, color: 0x7e8794 }));
+  const woodMat = applyShader(new THREE.MeshLambertMaterial({ map: woodColor }));
+  const metalMat = applyShader(new THREE.MeshLambertMaterial({ color: 0x434d5a }));
   const bldgMats = [
-    new THREE.MeshLambertMaterial({ map: winLightTex }),
-    new THREE.MeshStandardMaterial({ map: winGlassTex, roughness: 0.26, metalness: 0.36 }),
-    new THREE.MeshLambertMaterial({ map: winLightTex, color: 0x8f99a4 })
+    applyShader(new THREE.MeshLambertMaterial({ map: winLightTex })),
+    applyShader(new THREE.MeshLambertMaterial({ map: winGlassTex, color: 0xdbe6f2 })),
+    applyShader(new THREE.MeshLambertMaterial({ map: winLightTex, color: 0x9ba6b2 }))
   ];
-  // Acentos de los muros de la arena: franja azul Aurora con brillo suave
-  const wallStripeMat = new THREE.MeshStandardMaterial({
-    color: 0x2d7df6, emissive: 0x1d5fd0, emissiveIntensity: 0.65, roughness: 0.5, metalness: 0.2
-  });
-  const wallStripeGoldMat = new THREE.MeshStandardMaterial({
-    color: 0xf4c844, emissive: 0xc8921c, emissiveIntensity: 0.5, roughness: 0.45, metalness: 0.3
-  });
+  // Acentos limpios Battlegrounds (Lambert + shader -> 3x más rápido que StandardMaterial)
+  const wallStripeMat = applyShader(new THREE.MeshLambertMaterial({
+    color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.45
+  }));
+  const wallStripeGoldMat = applyShader(new THREE.MeshLambertMaterial({
+    color: 0xf4c844, emissive: 0xc8921c, emissiveIntensity: 0.35
+  }));
   // Marcas de la cancha: bordes, círculos, esquinas y juntas de losas (se dibuja una sola vez)
   const courtMarksTex = makeCanvasTex(1024, 1024, (g, w, h) => {
     g.clearRect(0, 0, w, h);
@@ -292,7 +288,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     }
   }, 1, 1, true);
 
-  const roofTrimMat = new THREE.MeshStandardMaterial({ color: 0x4b535e, roughness: 0.8, metalness: 0.12 });
+  const roofTrimMat = applyShader(new THREE.MeshLambertMaterial({ color: 0x56606d }));
 
   const centerEmblemTex = makeDecalTex(512, 512, g => {
     g.clearRect(0, 0, 512, 512);
@@ -371,7 +367,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     const seat = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, d), woodMat);
-    seat.position.y = 0.78; seat.castShadow = true; seat.receiveShadow = true; g.add(seat);
+    seat.position.y = 0.78; seat.castShadow = false; seat.receiveShadow = true; g.add(seat);
     for (const sg of [-1, 1]) {
       const lx = turn ? 0 : sg * (w * 0.36), lz = turn ? sg * (d * 0.36) : 0;
       const leg = new THREE.Mesh(new THREE.BoxGeometry(turn ? w * 0.8 : 0.2, 0.72, turn ? 0.2 : d * 0.8), metalMat);
@@ -379,7 +375,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     }
     const back = new THREE.Mesh(new THREE.BoxGeometry(turn ? 0.16 : w, 0.85, turn ? d : 0.16), woodMat);
     back.position.set(turn ? 0.5 : 0, 1.3, turn ? 0 : 0.5);
-    back.castShadow = true; back.receiveShadow = true; g.add(back);
+    back.castShadow = false; back.receiveShadow = true; g.add(back);
     g.updateMatrixWorld(true);
     if (window.CF_PERF && window.CF_PERF.fusionarEstaticos) window.CF_PERF.fusionarEstaticos(g);
     g.traverse(o => { o.matrixAutoUpdate = false; });
@@ -501,11 +497,11 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       const grp = new THREE.Group();
       grp.position.set(lx, 0, lz);
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 0.5, 8), trimMat);
-      base.position.y = 0.25; base.castShadow = true; grp.add(base);
+      base.position.y = 0.25; base.castShadow = false; grp.add(base);
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.17, 5.6, 8), metalMat);
-      pole.position.y = 3.1; pole.castShadow = true; grp.add(pole);
+      pole.position.y = 3.1; pole.castShadow = false; grp.add(pole);
       const cap = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.2, 1.0), metalMat);
-      cap.position.y = 5.95; cap.castShadow = true; grp.add(cap);
+      cap.position.y = 5.95; cap.castShadow = false; grp.add(cap);
       const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.4, 0.64), lampGlassMat);
       bulb.position.y = 5.65; grp.add(bulb);
       if (EDIT_MODE && window.CF_PERF && window.CF_PERF.fusionarEstaticos) window.CF_PERF.fusionarEstaticos(grp);
@@ -554,12 +550,12 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
   const roadMatCache = {};
   function roadMat(name) {
     if (roadMatCache[name]) return roadMatCache[name];
-    const base = { asfalto: new THREE.MeshStandardMaterial({ color: 0x4a5160, roughness: 0.55, metalness: 0.15 }), losas: plazaMat, concreto: walkMat, tierra: dirtMat, cesped: grassMat }[name] || plazaMat;
-    const m = base.clone(); m.side = THREE.DoubleSide; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2;
+    const base = { asfalto: new THREE.MeshLambertMaterial({ color: 0x525a68 }), losas: plazaMat, concreto: walkMat, tierra: dirtMat, cesped: grassMat }[name] || plazaMat;
+    const m = applyShader(base.clone()); m.side = THREE.DoubleSide; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2;
     return (roadMatCache[name] = m);
   }
-  const roadEdgeMat = new THREE.MeshStandardMaterial({ color: 0x6ce8ff, emissive: 0x2fb8ff, emissiveIntensity: 1.2, roughness: 0.25, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-  const roadMarkMat = new THREE.MeshStandardMaterial({ color: 0xf4c844, emissive: 0xd9a21c, emissiveIntensity: 0.9, roughness: 0.3, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  const roadEdgeMat = applyShader(new THREE.MeshLambertMaterial({ color: 0xd8dee6, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  const roadMarkMat = applyShader(new THREE.MeshLambertMaterial({ color: 0xf4c844, emissive: 0xc8921c, emissiveIntensity: 0.25, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
   // cinta entre dos desplazamientos laterales a y b (en metros) de la linea central; uvs en metros / uvs
   function ribbonGeo(lp, closed, a, b, y, uvs) {
     const n = lp.length, pos = [], uv = [], idx = [], nrm = [], cum = [0];
@@ -643,143 +639,57 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     const tickFns = [];
     CITY.tick = t => { for (let i = 0; i < tickFns.length; i++) tickFns[i](t); };
 
-    const glowBlue = new THREE.MeshStandardMaterial({ color: 0x6ce8ff, emissive: 0x2fb8ff, emissiveIntensity: 1.2, roughness: 0.25, metalness: 0.1 });
-    const glowGold = new THREE.MeshStandardMaterial({ color: 0xf4c844, emissive: 0xd9a21c, emissiveIntensity: 0.95, roughness: 0.3, metalness: 0.5 });
-    const plastic = new THREE.MeshStandardMaterial({ color: 0x2a3344, roughness: 0.42, metalness: 0.2 });
-    const plasticLight = new THREE.MeshStandardMaterial({ color: 0xcfd8e6, roughness: 0.45, metalness: 0.1 });
-    const crystalMat = new THREE.MeshStandardMaterial({ color: 0x9af0ff, emissive: 0x39c6ff, emissiveIntensity: 1.3, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.93 });
-    const glowBasic = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    // Materiales Battlegrounds limpios con shader Anime/Future (sin PBR pesado ni neón excesivo)
+    const glowBlue = applyShader(new THREE.MeshLambertMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.55 }));
+    const glowGold = applyShader(new THREE.MeshLambertMaterial({ color: 0xf4c844, emissive: 0xd9a21c, emissiveIntensity: 0.4 }));
+    const plastic = applyShader(new THREE.MeshLambertMaterial({ color: 0x3b4454 }));
+    const plasticLight = applyShader(new THREE.MeshLambertMaterial({ color: 0xd5dce6 }));
+    const crystalMat = applyShader(new THREE.MeshLambertMaterial({ color: 0x7dd3fc, emissive: 0x0ea5e9, emissiveIntensity: 0.55, transparent: true, opacity: 0.9 }));
     const put = (geo, mat, x, y, z, sh = false) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = sh; m.receiveShadow = true; cur.add(m); return m; };
-    const gem = (r, h, seg = 8) => new THREE.LatheGeometry([[0, -h], [r, -h * 0.28], [r * 0.9, h * 0.28], [0, h]].map(p => new THREE.Vector2(p[0], p[1])), seg);
+    const gem = (r, h, seg = 6) => new THREE.LatheGeometry([[0, -h], [r, -h * 0.28], [r * 0.9, h * 0.28], [0, h]].map(p => new THREE.Vector2(p[0], p[1])), seg);
 
-    // Lineas de energia en el suelo
-    const energyTex = makeDecalTex(512, 512, g => {
+    // Centro de la plaza 100% ABIERTO estilo Roblox Battlegrounds (TSB): sin pilar/cristal ni láser estorbando combos 1v1.
+    // Solo un sello táctico limpio a ras del suelo.
+    const arenaSealTex = makeDecalTex(512, 512, g => {
       g.clearRect(0, 0, 512, 512);
       g.translate(256, 256);
-      const ring = (r, w, a) => { g.strokeStyle = 'rgba(108,232,255,' + a + ')'; g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); };
-      ring(236, 5, 0.9); ring(226, 2, 0.5); ring(150, 3, 0.7); ring(80, 8, 0.9);
+      g.strokeStyle = 'rgba(255,255,255,0.42)'; g.lineWidth = 7;
+      g.beginPath(); g.arc(0, 0, 224, 0, TAU); g.stroke();
+      g.strokeStyle = 'rgba(56,189,248,0.48)'; g.lineWidth = 4;
+      g.beginPath(); g.arc(0, 0, 176, 0, TAU); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 3;
+      g.beginPath(); g.arc(0, 0, 74, 0, TAU); g.stroke();
       for (let i = 0; i < 4; i++) {
         g.save(); g.rotate(i * Math.PI / 2);
-        const gr = g.createLinearGradient(0, -80, 0, -240);
-        gr.addColorStop(0, 'rgba(108,232,255,0.95)'); gr.addColorStop(1, 'rgba(108,232,255,0.25)');
-        g.fillStyle = gr; g.fillRect(-7, -240, 14, 160);
-        g.fillStyle = 'rgba(244,200,68,0.95)'; g.beginPath(); g.moveTo(0, -236); g.lineTo(-16, -206); g.lineTo(16, -206); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(244,200,68,0.65)';
+        g.beginPath(); g.moveTo(0, -214); g.lineTo(-12, -190); g.lineTo(12, -190); g.closePath(); g.fill();
         g.restore();
       }
-      for (let i = 0; i < 24; i++) {
-        g.save(); g.rotate(i / 24 * TAU); g.fillStyle = i % 2 ? 'rgba(244,200,68,0.9)' : 'rgba(108,232,255,0.8)';
-        g.fillRect(-3, -196, 6, i % 2 ? 14 : 24); g.restore();
-      }
     });
-    const energy = addDecal(energyTex, 0, 0.034, 0, 30, 30, 0);
-    tickFns.push(t => { energy.material.opacity = 0.78 + Math.sin(t * 1.8) * 0.22; });
+    addDecal(arenaSealTex, 0, 0.034, 0, 24, 24, 0);
 
-    // Estrado circular y pedestal liso
-    const cyl = (rt, rb, h, mat, y, seg = 40, sh = false) => put(new THREE.CylinderGeometry(rt, rb, h, seg), mat, 0, y, 0, sh);
-    cyl(6.4, 6.8, 0.18, plastic, 0.09);
-    cyl(5.1, 5.5, 0.18, plasticLight, 0.27);
-    cyl(4.8, 4.8, 0.06, glowBlue, 0.37);
-    cyl(3.7, 4.1, 0.2, plastic, 0.46, 32);
-    const col = put(new THREE.LatheGeometry([[1.7, 0], [1.25, 0.5], [0.95, 1.6], [1.1, 2.9], [1.5, 3.2]].map(p => new THREE.Vector2(p[0], p[1])), 24), plastic, 0, 0.5, 0, true);
-    cyl(1.3, 1.3, 0.1, glowBlue, 1.9, 24);
-    cyl(1.62, 1.62, 0.16, glowGold, 3.6, 24);
-    solid(0, 0, 3.0, 3.0, 9.5);   // pedestal + cristal: no se atraviesa
-
-    // Cristal flotante, caparazon de energia y anillos orbitales
-    const crystal = put(gem(1.6, 3.0, 8), crystalMat, 0, 6.6, 0); crystal.userData.noMerge = true;
-    const core = put(new THREE.SphereGeometry(0.75, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0, 6.6, 0); core.userData.noMerge = true;
-    const shell = put(new THREE.SphereGeometry(3.0, 22, 14), glowBasic(0x7fe8ff, 0.13), 0, 6.6, 0); shell.userData.noMerge = true;
-    const rings = [[3.4, 0.1, 0x6ce8ff, 0.0, 0.0, 0.9], [4.2, 0.08, 0xf4c844, 1.05, 0.5, -0.7], [5.0, 0.07, 0x6ce8ff, -1.0, 1.1, 0.5]].map(([r, tb, c, rx, rz, sp]) => {
-      const g = new THREE.Group(); g.position.set(0, 6.6, 0);
-      g.add(new THREE.Mesh(new THREE.TorusGeometry(r, tb, 8, 42), new THREE.MeshBasicMaterial({ color: c, fog: false })));
-      const bead = new THREE.Mesh(new THREE.SphereGeometry(tb * 3.2, 10, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }));
-      bead.position.set(r, 0, 0); g.add(bead);
-      const tilt = new THREE.Group(); tilt.userData.noMerge = true; tilt.rotation.set(Math.PI / 2 + rx, 0, rz); tilt.position.set(0, 6.6, 0); tilt.add(g); g.position.set(0, 0, 0);
-      auroraRoot.add(tilt);
-      return { g, sp };
-    });
-    // Haz de luz y particulas de energia
-    const beam = put(new THREE.CylinderGeometry(1.1, 2.4, 120, 16, 1, true), glowBasic(0x7fe8ff, 0.16), 0, 60, 0); beam.frustumCulled = false;
-    const beam2 = put(new THREE.CylinderGeometry(0.45, 0.8, 120, 12, 1, true), glowBasic(0xffffff, 0.2), 0, 60, 0); beam2.frustumCulled = false;
-    // Fragmentos que orbitan
-    const orbit = new THREE.Group(); orbit.userData.noMerge = true; auroraRoot.add(orbit);
-    const rr = rngOf(4242), frag = [];
-    for (let i = 0; i < 12; i++) {
-      const a = i / 12 * TAU, r = 7 + rr() * 2.2;
-      const f = new THREE.Mesh(gem(0.22 + rr() * 0.22, 0.6 + rr() * 0.4, 6), crystalMat);
-      f.userData = { a, r, y: 2 + rr() * 5, ph: rr() * TAU };
-      orbit.add(f); frag.push(f);
-    }
-    tickFns.push(t => {
-      crystal.rotation.y = t * 0.8; crystal.position.y = core.position.y = shell.position.y = 6.6 + Math.sin(t * 1.3) * 0.35;
-      shell.scale.setScalar(1 + Math.sin(t * 2.1) * 0.04);
-      core.scale.setScalar(1 + Math.sin(t * 3.4) * 0.12);
-      for (const o of rings) { o.g.rotation.z = t * o.sp; o.g.parent.position.y = crystal.position.y; }
-      beam.material.opacity = 0.14 + Math.sin(t * 1.6) * 0.04; beam2.material.opacity = 0.18 + Math.sin(t * 2.7) * 0.05;
-      orbit.rotation.y = t * 0.25;
-      for (const f of frag) { const d = f.userData; f.position.set(Math.cos(d.a) * d.r, d.y + Math.sin(t * 1.2 + d.ph) * 0.5, Math.sin(d.a) * d.r); f.rotation.y = t * 1.5 + d.ph; }
-    });
-
-    // Arcos redondeados en las 4 puertas de la plaza
-    const arch = (cx, cz, alongX) => grp('Arco de acceso', cx, cz, () => {
-      const span = 7.0, ph = 5.4, ry = alongX ? 0 : Math.PI / 2;
+    // Portales arquitectónicos sobrios de concreto estilo Battlegrounds (sin aros neón sci-fi)
+    const arch = (cx, cz, alongX) => grp('Portal de plaza', cx, cz, () => {
+      const span = 7.4, ph = 5.2;
       for (const s of [-1, 1]) {
         const px = alongX ? cx + s * span : cx, pz = alongX ? cz : cz + s * span;
-        put(new THREE.CylinderGeometry(1.35, 1.5, 0.4, 24), plasticLight, px, 0.2, pz, true);
-        put(new THREE.CylinderGeometry(0.85, 0.95, ph, 24), plastic, px, ph / 2 + 0.2, pz, true);
-        put(new THREE.CylinderGeometry(0.97, 0.97, 0.22, 24), glowGold, px, 1.3, pz);
-        put(new THREE.CylinderGeometry(0.97, 0.97, 0.22, 24), glowBlue, px, ph - 0.4, pz);
-        put(new THREE.SphereGeometry(0.62, 16, 12), glowBlue, px, ph + 0.7, pz);
-        solid(px, pz, 1.9, 1.9, 9);
+        put(new THREE.BoxGeometry(2.1, 0.55, 2.1), trimMat, px, 0.275, pz, false);
+        put(new THREE.BoxGeometry(1.55, ph, 1.55), wallMat, px, ph * 0.5 + 0.55, pz, true);
+        put(new THREE.BoxGeometry(1.75, 0.34, 1.75), trimMat, px, ph + 0.65, pz, false);
+        put(new THREE.BoxGeometry(1.62, 0.16, 1.62), glowBlue, px, ph + 0.15, pz, false);
+        solid(px, pz, 1.9, 1.9, ph + 1.2);
       }
-      const arc = (r, tb, mat, y) => { const m = put(new THREE.TorusGeometry(r, tb, 12, 48, Math.PI), mat, cx, y, cz, true); m.rotation.y = ry; return m; };
-      arc(span, 0.55, plastic, ph + 0.2); arc(span - 0.35, 0.13, glowBlue, ph + 0.2); arc(span + 0.5, 0.1, glowGold, ph + 0.2);
-      put(gem(0.55, 1.05, 6), crystalMat, cx, ph + 0.2 + span + 1.1, cz);
     });
     arch(0, -33.5, true); arch(0, 33.5, true); arch(-33.5, 0, false); arch(33.5, 0, false);
 
-    // Obeliscos lisos de cristal en las esquinas
-    const obs = [];
-    [[-24, -24], [24, -24], [-24, 24], [24, 24]].forEach(([x, z]) => grp('Obelisco de cristal', x, z, () => {
-      put(new THREE.CylinderGeometry(1.2, 1.4, 0.5, 20), plasticLight, x, 0.25, z, true);
-      put(new THREE.LatheGeometry([[0.95, 0], [0.62, 1.4], [0.5, 2.6]].map(p => new THREE.Vector2(p[0], p[1])), 20), plastic, x, 0.5, z, true);
-      put(new THREE.CylinderGeometry(0.7, 0.7, 0.14, 20), glowGold, x, 3.15, z);
-      const c = put(gem(0.5, 1.0, 6), crystalMat, x, 4.4, z); c.userData.noMerge = true; obs.push(c);
-      solid(x, z, 1.9, 1.9, 3.1);
+    // Pilares limpios de esquina para Wall Combo (sin obeliscos flotantes que tapen la cámara)
+    [[-24.5, -24.5], [24.5, -24.5], [-24.5, 24.5], [24.5, 24.5]].forEach(([x, z]) => grp('Pilar de esquina', x, z, () => {
+      put(new THREE.BoxGeometry(2.0, 0.45, 2.0), trimMat, x, 0.225, z, false);
+      put(new THREE.BoxGeometry(1.45, 3.2, 1.45), wallMat, x, 2.0, z, true);
+      put(new THREE.BoxGeometry(1.68, 0.28, 1.68), trimMat, x, 3.74, z, false);
+      put(new THREE.BoxGeometry(1.52, 0.14, 1.52), glowGold, x, 3.35, z, false);
+      solid(x, z, 1.8, 1.8, 3.9);
     }));
-    tickFns.push(t => { for (const c of obs) { c.rotation.y = t * 1.1; c.position.y = 4.4 + Math.sin(t * 1.5 + c.position.x) * 0.18; } });
-
-    // Cintas de aurora boreal en el cielo (se desplazan)
-    const ribbonTex = makeDecalTex(1024, 256, g => {
-      g.clearRect(0, 0, 1024, 256);
-      for (let i = 0; i < 1024; i += 4) {
-        const t = i / 1024, h = 90 + Math.sin(t * 14 * Math.PI * 2 / 2 / Math.PI * Math.PI) * 40 + Math.sin(t * TAU * 5) * 35;
-        const gr = g.createLinearGradient(0, 256, 0, 256 - h * 1.6);
-        gr.addColorStop(0, 'rgba(60,255,200,0)'); gr.addColorStop(0.25, 'rgba(60,255,200,0.55)');
-        gr.addColorStop(0.7, 'rgba(120,120,255,0.35)'); gr.addColorStop(1, 'rgba(200,100,255,0)');
-        g.fillStyle = gr; g.fillRect(i, 256 - h * 1.6, 4, h * 1.6);
-      }
-    });
-    ribbonTex.wrapS = THREE.RepeatWrapping;
-    const ribbonMats = [];
-    [[0, 95, -150, 0, 260, 50], [-120, 105, -60, Math.PI / 2.4, 230, 46], [120, 100, -80, -Math.PI / 2.4, 230, 46]].forEach(([x, y, z, ry, w, h], i) => {
-      const mat = new THREE.MeshBasicMaterial({ map: ribbonTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, opacity: 0.85 });
-      ribbonMats.push(mat);
-      const m = put(new THREE.PlaneGeometry(w, h), mat, x, y, z); m.rotation.y = ry; m.frustumCulled = false;
-    });
-    tickFns.push(t => { ribbonTex.offset.x = t * 0.012; ribbonMats.forEach((m, i) => { m.opacity = 0.7 + Math.sin(t * 0.5 + i * 2) * 0.18; }); });
-
-    // Luciernagas de energia flotando por la plaza
-    const NP = 160, pp = new Float32Array(NP * 3), seeds = [];
-    const rp = rngOf(777);
-    for (let i = 0; i < NP; i++) seeds.push({ x: (rp() - 0.5) * 120, y: 0.6 + rp() * 9, z: -(rp() * 100) + 30, ph: rp() * TAU, sp: 0.3 + rp() * 0.6 });
-    const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3));
-    const pts = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0x9af0ff, size: 0.35, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-    pts.frustumCulled = false; auroraRoot.add(pts);
-    tickFns.push(t => {
-      for (let i = 0; i < NP; i++) { const s = seeds[i]; pp[i * 3] = s.x + Math.sin(t * s.sp + s.ph) * 2.2; pp[i * 3 + 1] = s.y + Math.sin(t * s.sp * 1.7 + s.ph) * 0.8; pp[i * 3 + 2] = s.z + Math.cos(t * s.sp + s.ph) * 2.2; }
-      pg.attributes.position.needsUpdate = true;
-    });
 
     buildWorldBoundary(tickFns, plastic, plasticLight, glowBlue, glowGold, crystalMat, put, gem, arch);
   }
@@ -825,7 +735,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       g.strokeStyle = 'rgba(108,232,255,0.35)'; g.lineWidth = 2; g.strokeRect(26, 40, 204, 432);
       g.fillStyle = 'rgba(108,232,255,0.55)'; g.fillRect(122, 60, 12, 120); g.fillRect(122, 332, 12, 120);
     }, 1, 1, true);
-    const worldWallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.6, metalness: 0.2 });
+    const worldWallMat = applyShader(new THREE.MeshLambertMaterial({ map: wallTex }));
 
     inst(unit, worldWallMat, ring(0, 14, segLen, 40, 6));                       // cuerpo -6..34
     inst(unit, plastic, ring(-0.5, 1.2, segLen + 0.3, 3.2, 7.4));         // zocalo
@@ -851,7 +761,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
 
     // camino perimetral (solo en la parte de tierra: la costa queda libre) con bordes de neon
     const a0 = 0, len = TAU;
-    const roadMat = new THREE.MeshStandardMaterial({ color: 0x4a5160, roughness: 0.55, metalness: 0.15 });
+    const roadMat = applyShader(new THREE.MeshLambertMaterial({ color: 0x525a68 }));
     const strip = (r0, r1, mat, y) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 96, 1, a0, len), mat); m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; m.frustumCulled = false; auroraRoot.add(m); };
 
     // farolas a lo largo del camino perimetral (desfasadas para no caer en los cruces con las calles)
@@ -884,7 +794,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     for (let z = 70; z <= 94; z += 8) for (const sx of [-1, 1]) plant(sx * 12.6, z, 0.95);
     for (let z = 72; z <= 92; z += 10) for (const sx of [-1, 1]) plant(sx * 30, z, 1.0);
     const sakuraLeaf = [];
-    const sakuraMat = new THREE.MeshStandardMaterial({ color: 0xffbfd9, roughness: 0.8 });
+    const sakuraMat = applyShader(new THREE.MeshLambertMaterial({ color: 0xffbfd9 }));
     // ===== Destinos de los caminos y claros del bosque (v1.15) =====
     // Todo con los materiales de la ciudad (losas, piedra de ruinas, madera, cubos TSB). Las zonas quedan reservadas en onRoad().
     const bx = (w, h, d, mat, x, y, z, ry = 0, sh = true) => { const m = put(new THREE.BoxGeometry(w, h, d), mat, x, y, z, sh); m.rotation.y = ry; return m; };
@@ -1100,15 +1010,15 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       for (let k = 0; k < 5; k++) parts.push({ im: imLeaf, idx: r.li + k, b: r.leaves[r.li + k] });
       regTree(r.x, r.z, parts, r.cols);
     }
-    const plasticVC = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0.02 });
+    const plasticVC = applyShader(new THREE.MeshLambertMaterial({ color: 0xffffff }));
 
     // lomas verdes al pie de la muralla: suavizan el borde del mundo
     const hills = [];
-    for (let i = 0; i < 28; i++) { const a = i / 28 * TAU + 0.07, r = R + 7 + (i % 3) * 2; hills.push({ x: Math.cos(a) * r, y: -1.0, z: Math.sin(a) * r, sx: 10 + (i % 4) * 2, sy: 5 + (i % 3), sz: 10 + (i % 5), c: new THREE.Color(i % 2 ? 0x4aa64a : 0x3b9448) }); }
-    inst(new THREE.SphereGeometry(1, 20, 12), plasticVC, hills);
+    for (let i = 0; i < 28; i++) { const a = i / 28 * TAU + 0.07, r = R + 7 + (i % 3) * 2; hills.push({ x: Math.cos(a) * r, y: -1.0, z: Math.sin(a) * r, sx: 10 + (i % 4) * 2, sy: 5 + (i % 3), sz: 10 + (i % 5), c: new THREE.Color(i % 2 ? 0x52ad3c : 0x439634) }); }
+    inst(new THREE.SphereGeometry(1, 14, 10), plasticVC, hills);
 
     // sin playa: el sur se rellena de cesped y un estanque con isla (solo en la partida; en el titulo sigue la playa)
-    const gm = grassMat.clone();
+    const gm = applyShader(grassMat.clone());
     if (gm.map) { gm.map = gm.map.clone(); gm.map.needsUpdate = true; gm.map.repeat.set(gm.map.repeat.x, gm.map.repeat.y * 72 / 186); }
     const fill = new THREE.Mesh(new THREE.PlaneGeometry(244, 74), gm);
     fill.rotation.x = -Math.PI / 2; fill.position.set(0, -0.02, 98); fill.receiveShadow = true; fill.frustumCulled = false; auroraRoot.add(fill);
