@@ -412,14 +412,14 @@ function updateCityWeather(dt,instant=false){
       for(const m of CITY.windowMaterials){m.emissive.set(0xffcf88).multiplyScalar(lights*1.12);}
       for(const m of CITY.signMaterials){const se=.20+lights*1.12;m.emissive.setRGB(se,se,se*1.04);}
       for(const m of CITY.lampMaterials){m.emissive.set(0xffd699).multiplyScalar(lights*2.15);}
-      for(const m of CITY.wetMaterials){m.shininess=20+WX.wet*125;m.specular.setRGB(.14+WX.wet*.38,.17+WX.wet*.44,.24+WX.wet*.54);}
+      for(const m of CITY.wetMaterials){if(!m.specular)continue;m.shininess=20+WX.wet*125;m.specular.setRGB(.14+WX.wet*.38,.17+WX.wet*.44,.24+WX.wet*.54);}
       WX.lampPoolMat.opacity=lampB?0:lights*(.34+WX.wet*.22);WX.lampHaloMat.opacity=lampB?0:lights*(.38+WX.rain*.20);
     }else{
       for(const m of CITY.bbEmissiveMaterials){m.emissive.setHex(0xffffff);}
       for(const m of CITY.windowMaterials){m.emissive.set(0xffc57c).multiplyScalar(lights*(zzz?.88:.65));}
       for(const m of CITY.signMaterials){const se=(zzz?.22:.13)+lights*(zzz?.86:.65);m.emissive.setRGB(se,se,se);}
       for(const m of CITY.lampMaterials){m.emissive.set(0xffd095).multiplyScalar(lights*(zzz?1.75:1.4));}
-      for(const m of CITY.wetMaterials){m.shininess=(zzz?18:8)+WX.wet*95;m.specular.setRGB((zzz?.14:.08)+WX.wet*.28,(zzz?.16:.10)+WX.wet*.32,(zzz?.22:.12)+WX.wet*.38);}
+      for(const m of CITY.wetMaterials){if(!m.specular)continue;m.shininess=(zzz?18:8)+WX.wet*95;m.specular.setRGB((zzz?.14:.08)+WX.wet*.28,(zzz?.16:.10)+WX.wet*.32,(zzz?.22:.12)+WX.wet*.38);}
       WX.lampPoolMat.opacity=lampB?0:lights*((zzz?.28:.2)+WX.wet*.16);WX.lampHaloMat.opacity=lampB?0:lights*((zzz?.32:.24)+WX.rain*.17);
     }
   }else if(betaNow&&zzz){

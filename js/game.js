@@ -1259,7 +1259,7 @@ if (IS_TEST_ARENA && window.CF_MUNDO && CF_MUNDO.buildTestArena) {
     const texture=batch.tex?BLOCK_TEX[batch.tex]:road?asphalt:facade?plaster:null;
     const matOpts={color:batch.color,emissive:batch.tex==='lamp'?batch.color:0x000000};
     if(texture) matOpts.map=texture;
-    const mat=new THREE.MeshLambertMaterial(matOpts);
+    const mat=road?new THREE.MeshPhongMaterial(Object.assign(matOpts,{shininess:8,specular:0x15202a})):new THREE.MeshLambertMaterial(matOpts);
     if(road)CITY.wetMaterials.push(mat);
     if(['#77b3c6','#7fb5c5','#aac5d1'].includes(batch.color))CITY.windowMaterials.push(mat);
     if(batch.color==='#fff0b1')CITY.lampMaterials.push(mat);
@@ -9763,7 +9763,7 @@ loadFaceLib(); feInit();
 // ================= Multijugador con amigos (sala en tiempo real) =================
 // Cada jugador simula solo a su personaje y publica su estado en su "presence";
 // los golpes viajan dentro de ese estado y cada víctima se aplica el daño a sí misma.
-const GAME_VERSION = '1.19.7';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
+const GAME_VERSION = '1.19.8';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
 window.CF_VERSION = GAME_VERSION;
 // SERVIDOR GLOBAL: si la pagina esta en un sitio y el servidor de salas en otro (por ejemplo la pagina en Vercel y el servidor en Oracle),
 // la direccion del servidor sale de config/servidor.js (window.CF_SERVIDOR) o de ?srv=https://... en el link. En localhost se usa el servidor local salvo que pongas ?srv=.
