@@ -8,9 +8,10 @@ window.CF_RED = window.CF_RED || {};
 CF_RED.crearSkinNameMC = function (dep) {
   const { $, G, normalizeSkin, detectSlim, setCustomSkin, sfx } = dep;
 
-  // NameMC no deja que otras webs lean sus imágenes directamente, así que la
-  // skin se descarga desde servicios compatibles con CORS (mc-heads, visage, crafatar, minotar, mineskin).
-  const MC_FUENTES = (n, id) => [
+  // NameMC no deja que otras webs lean sus imágenes directamente, así que priorizamos
+  // la textura oficial de Mojang (textures.minecraft.net) y servicios compatibles con CORS.
+  const MC_FUENTES = (n, id, skinUrl) => [
+    ...(skinUrl ? [skinUrl] : []),
     ...(id ? [
       `https://mc-heads.net/skin/${id}`,
       `https://visage.surgeplay.com/processedskin/${id}`,
@@ -22,9 +23,7 @@ CF_RED.crearSkinNameMC = function (dep) {
     `https://visage.surgeplay.com/processedskin/${n}`,
   ];
 
-  // Comprueba el perfil de Minecraft Java (devuelve nombre real e id si existe).
-  // Si playerdb falla o no encuentra la cuenta (por ej. skin cacheada o servidor ocupado), devolvemos {}
-  // para intentar igualmente los servidores de skins antes de rendirse.
+  // Comprueba el perfil de Minecraft Java (devuelve nombre real, UUID y URL oficial de textura).
   async function mcPerfil(n) {
     try {
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 5000);
@@ -32,13 +31,16 @@ CF_RED.crearSkinNameMC = function (dep) {
       clearTimeout(t);
       const j = await r.json().catch(() => null);
       if (j && j.code === 'player.found' && j.data && j.data.player) {
+        const pl = j.data.player;
+        const skinUrl = typeof pl.skin_texture === 'string' && /^https:\/\/textures\.minecraft\.net\//i.test(pl.skin_texture) ? pl.skin_texture : '';
         return {
-          nombre: j.data.player.username,
-          id: String(j.data.player.raw_id || j.data.player.id || '').replace(/-/g, ''),
+          nombre: pl.username,
+          id: String(pl.raw_id || pl.id || '').replace(/-/g, ''),
+          skin: skinUrl,
           ok: true,
         };
       }
-      if (j && /invalid_username|not.?found/i.test(j.code || '')) return { notFound: true };
+      if (j && /invalid_username|not.?found|api_failure/i.test(j.code || '')) return { notFound: true };
     } catch (e) { }
     return {};
   }
@@ -112,10 +114,28 @@ CF_RED.crearSkinNameMC = function (dep) {
     $('skinmsg').textContent = `Buscando la skin de ${n}…`;
     const perfil = await mcPerfil(n);
     if (id !== mcBuscando) return;
+    if (perfil && perfil.notFound) {
+      // No existe en Mojang Java: probamos Ely.by (solo devuelve 200 si tiene skin real, nunca Steve por defecto)
+      let cEly = null;
+      try { cEly = normalizeSkin(await mcCargarImg(`https://skinsystem.ely.by/skins/${encodeURIComponent(n)}.png`, 5000)); } catch (e) { }
+      if (id !== mcBuscando) return;
+      if (!cEly) {
+        btn.disabled = false; btn.textContent = 'Buscar';
+        $('skinmsg').textContent = `No existe la cuenta original de Minecraft Java "${n}" (NameMC solo funciona con cuentas Java). Descarga tu skin en PNG y usa "Subir PNG".`;
+        $('mcname').classList.add('bad');
+        return;
+      }
+      btn.disabled = false; btn.textContent = 'Buscar';
+      G.mcName = n; $('mcname').value = n;
+      try { localStorage.setItem('bsb_skin', cEly.toDataURL()); localStorage.setItem('bsb_mc', n); } catch (e) { }
+      setCustomSkin(cEly, `¡Skin de ${n} puesta${detectSlim(cEly) ? ' (brazos finos)' : ''}! Se usa con el peleador elegido.`);
+      mcPintarRecientes(); sfx('select');
+      return;
+    }
     if (perfil && perfil.nombre) n = perfil.nombre;
     const cleanId = /^[0-9a-f]{32}$/i.test((perfil && perfil.id) || n) ? ((perfil && perfil.id) || n) : '';
     let c = null;
-    for (const url of MC_FUENTES(encodeURIComponent(n), cleanId)) {
+    for (const url of MC_FUENTES(encodeURIComponent(n), cleanId, perfil && perfil.skin)) {
       try { c = normalizeSkin(await mcCargarImg(url, 6500)); if (c) break; } catch (e) { }
       if (id !== mcBuscando) return;
     }

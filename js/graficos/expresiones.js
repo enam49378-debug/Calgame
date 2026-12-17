@@ -325,26 +325,26 @@ function ojosAttach(f, o) {
   const f0 = ojosFila(o), df = OJOS_FILA - f0;
   const atlas = ojosAtlas(o), tex = new THREE.CanvasTexture(atlas);
   tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-  // dentro de la cuenca (ojo, pupila, párpados y paredes del hueco) la luz llega menos: más oscuro y sin brillo.
-  // Las cejas van sobre la cara (capa de afuera) y se iluminan como la piel.
-  const matIn = fighterToonMaterial(tex, 0.5, THREE.FrontSide, { color: 0xa9a9a9, spec: 0.08, sinRim: true });
+  // Ojos 3D con brillo completo (misma luz y reflejo anime que los ojos oficiales de Javi)
+  const matIn = fighterToonMaterial(tex, 0.5, THREE.FrontSide, { spec: 0.45, sinRim: true });
   const matOut = fighterToonMaterial(tex, 0.5, THREE.FrontSide, { spec: 0.22, sinRim: true });
   // paredes del hueco y costados de ojo/pupila/párpados: luz de piel, sin brillos (así no se nota ningún borde)
   const matPared = fighterToonMaterial(tex, 0.5, THREE.FrontSide, { spec: 0, sinRim: true });
   const grp = new THREE.Group(), parts = {}, face = ['left', 'right', 'top', 'bottom', 'front', 'back'];
   for (const c of BBS_EYES.cubes) {
-    const mat = c.n === 'anchor' ? matPared : c.n.startsWith('eyebrow') ? matOut : matIn;
+    const isLid = c.n.startsWith('eyelid');
+    const mat = c.n === 'anchor' ? matPared : (c.n.startsWith('eyebrow') || isLid) ? matOut : matIn;
     // las paredes de abajo del hueco suben 1 px con ojos de Steve
     const aj = ojosAjuste(c.n, c.s, o.alto), bajo = o.alto === 1 && c.n === 'anchor' && c.s[1] === 0 && c.f[1] === 3;
     const sz = c.s.map(v => Math.max(v, .02)), g = new THREE.BoxGeometry(sz[0] * PX, sz[1] * PX, sz[2] * PX), uv = g.attributes.uv;
     const lado = c.n !== 'anchor' && !c.n.startsWith('eyebrow');   // costados de ojo/pupila/párpados: un píxel de pared (color piel)
     face.forEach((k, i) => { const r = lado && i < 4 ? OJO_PARED_UV : c.uv[k] || [0, 0, 1, 1]; uv.setXY(i * 4, r[0] / 16, 1 - r[1] / 16); uv.setXY(i * 4 + 1, r[2] / 16, 1 - r[1] / 16); uv.setXY(i * 4 + 2, r[0] / 16, 1 - r[3] / 16); uv.setXY(i * 4 + 3, r[2] / 16, 1 - r[3] / 16); });
-    const mesh = new THREE.Mesh(g, mat === matIn ? ojoCaras(matIn, matPared) : mat); mesh.renderOrder = 7;
+    const mesh = new THREE.Mesh(g, (mat === matIn || isLid) ? ojoCaras(mat, matPared) : mat); mesh.renderOrder = 7;
     mesh.position.set(-(c.f[0] + c.s[0] / 2) * PX, (c.f[1] + c.s[1] / 2 - 1 + df + aj.dy + (bajo ? 1 : 0)) * PX, -(c.f[2] + c.s[2] / 2) * PX);
     mesh.scale.y = aj.sy; mesh.userData.base = mesh.position.clone(); mesh.userData.sy0 = aj.sy;
     grp.add(mesh); (parts[c.n] = parts[c.n] || []).push(mesh);
   }
-  const hm = m.head.children.find(x => x.isMesh); if (hm) { hm.material.alphaTest = .5; hm.material.needsUpdate = true; }
+  for (const ch of m.head.children) if (ch.isMesh && ch.material && ch.material.side !== THREE.BackSide) { ch.material.alphaTest = .5; ch.material.needsUpdate = true; }
   m.head.add(grp); f.eyes3d = { grp, parts, tex, mats: [matIn, matOut, matPared], atlas, alto: o.alto, fila: f0 };
   if (m.mats) for (const mt of [matIn, matOut, matPared]) if (!m.mats.includes(mt)) m.mats.push(mt);   // recibe la misma luz, brillo al recibir golpes y aura que el resto del cuerpo (antes se veía encendido en el mapa)
   ojosHuecos(f, o);
@@ -353,6 +353,9 @@ function ojosAttach(f, o) {
 function ojosHuecos(f, o) {
   const g = f.faceCtx; if (!g) return;
   const f0 = ojosFila(o);
+  if (f.model && f.model.head) {
+    for (const ch of f.model.head.children) if (ch.isMesh && ch.material && ch.material.side !== THREE.BackSide && ch.material.alphaTest < .5) { ch.material.alphaTest = .5; ch.material.needsUpdate = true; }
+  }
   g.putImageData(f.faceOrig, 8, 8); g.putImageData(f.hatOrig, 40, 8);
   for (let r = 0; r < o.alto; r++) for (const cx of [1, 2, 5, 6]) { g.clearRect(8 + cx, 8 + f0 + r, 1, 1); g.clearRect(40 + cx, 8 + f0 + r, 1, 1); }
   f.model.tex.needsUpdate = true;
@@ -376,12 +379,12 @@ function ojosUpdate(f, dt) {
   E.s.lid += (cerrar - E.s.lid) * k; E.s.ceja += (ceja - E.s.ceja) * k; E.s.gx += (gx - E.s.gx) * k; E.s.gy += (gy - E.s.gy) * k;
   const lidMov = alto === 1 ? .55 : 1, ea = ojosAnim(f);
   for (const n in E.parts) E.parts[n].forEach(o => {
-    let dx = 0, dy = 0;
-    if (n === 'eyelid_rt' || n === 'eyelid_lt') dy = -E.s.lid * lidMov;
-    else if (n === 'eyelid_rb' || n === 'eyelid_lb') dy = E.s.lid * lidMov;
+    let dx = 0, dy = 0, sy = o.userData.sy0 != null ? o.userData.sy0 : 1;
+    if (n === 'eyelid_rt' || n === 'eyelid_lt') { dy = -E.s.lid * lidMov; sy *= 1 + E.s.lid * .24; }
+    else if (n === 'eyelid_rb' || n === 'eyelid_lb') { dy = E.s.lid * lidMov; sy *= 1 + E.s.lid * .24; }
     else if (n === 'pupil_l' || n === 'pupil_r') { dx = E.s.gx; dy = E.s.gy; }
     else if (n.startsWith('eyebrow')) dy = E.s.ceja;
-    let sy = 1; const g = ea && n !== 'anchor' && ojosAnimDe(ea, n); if (g) { dx = g[0]; dy = g[1]; sy = g[2]; }
+    const g = ea && n !== 'anchor' && ojosAnimDe(ea, n); if (g) { dx = g[0]; dy = g[1]; sy = g[2]; }
     o.position.set(o.userData.base.x + dx * PX, o.userData.base.y + dy * PX, o.userData.base.z); o.scale.y = sy;
   });
   E.grp.visible = true;
