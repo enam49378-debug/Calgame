@@ -92,14 +92,14 @@
     tentaculos: { l: L([0, 'malvado']) },
     thriller: { l: L([0, 'zombi']), baile: 1, sinParpadeo: 1 },
     travesura: { l: L([0, 'burla'], [.5, 'malvado']) },
-    verguenza: { l: L([0, 'verguenza']) },
-    victoria: { l: L([0, 'feliz'], [.5, 'risa']) },
-    vuelta_con_pose: { l: L([0, 'feliz'], [.7, 'guino']) },
-    aura: { l: L([0, 'cerrados'], [.18, 'presumido'], [.48, 'malvado'], [.78, 'presumido']) },
-    wait: { l: L([0, 'duda'], [.32, 'abajo'], [.62, 'presumido'], [.84, 'guino']), baile: 1 },
+    verguenza: { l: L([0, 'verguenza'], [.45, 'abajo'], [.8, 'verguenza']) },
+    victoria: { l: L([0, 'sonrisa'], [.25, 'feliz'], [.65, 'risa'], [.88, 'feliz']) },
+    vuelta_con_pose: { l: L([0, 'concentrado'], [.55, 'feliz'], [.75, 'guino'], [.92, 'sonrisa']) },
+    aura: { l: L([0, 'cerrados'], [.22, 'cerrados'], [.38, 'presumido'], [.62, 'malvado'], [.85, 'presumido']), sinParpadeo: 1 },
+    wait: { l: L([0, 'duda'], [.28, 'abajo'], [.55, 'presumido'], [.8, 'guino'], [.92, 'sonrisa']), baile: 1 },
     teto_birdbrain: { l: L([0, 'feliz'], [.4, 'guino'], [.7, 'risa']), baile: 1 },
   };
-  const FALLBACK = { l: L([0, 'sonrisa'], [.5, 'feliz']), baile: 1 };
+  const FALLBACK = { l: L([0, 'sonrisa'], [.5, 'feliz']) };
   const BOCA_CARA = { risa: .75, furia: .8, susto: .85, susto2: .95, feliz: .35, sonrisa: .2, malvado: .4, llanto: .55, enojado: .35, burla: .25 };
   // gesto de acento: cada tanto la cara exagera su expresión un momento (feliz → risa, enojado → furia...)
   const ACENTO = { normal: 'arriba', sonrisa: 'feliz', feliz: 'risa', risa: 'feliz', enojado: 'furia', furia: 'enojado', triste: 'llanto', llanto: 'cerrados',
@@ -112,63 +112,50 @@
   const hash = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
   // mezcla de dos caras
   const mezcla = (A, B, w, k, lado, def) => v(A, k, lado, def) + (v(B, k, lado, def) - v(A, k, lado, def)) * w;
-  // mov (opcional): velocidades del cuerpo { by, hy, hx } para que los ojos reaccionen a saltos, caídas y giros de cabeza
+  // mov (opcional): velocidades del cuerpo { by, hy, hx } para que los ojos acompañen suavemente saltos y giros
   function muestra(carpeta, t, len, mov) {
     const D = LINEAS[carpeta] || FALLBACK;
     const key = typeof carpeta === 'string' && carpeta ? carpeta : 'baile';
-    const lin = D.l, u = len > 0 ? (t % len) / len : 0, tr = Math.min(.08, 0.25 / Math.max(.5, len)), sem = key.length * 1.37 + key.charCodeAt(0);
+    const lin = D.l, u = len > 0 ? (t % len) / len : 0, tr = Math.min(.1, 0.28 / Math.max(.5, len)), sem = key.length * 1.37 + key.charCodeAt(0);
     let i = 0; while (i < lin.length - 1 && lin[i + 1][0] <= u) i++;
     const nom = lin[i][1], A0 = CARAS[nom] || {}, prev = i > 0 ? CARAS[lin[i - 1][1]] || {} : A0, w = i > 0 ? suave((u - lin[i][0]) / tr) : 1;
-    // acentos: duran ~0,45 s y aparecen cada 1,1–2,3 s (en los bailes, a tiempo con el ritmo)
-    let acW = 0, ac = {};
-    if (!SIN_MOVER[nom] && ACENTO[nom]) {
-      const per = D.baile ? 2.1 : 1.1 + hash(sem, Math.floor(t / 1.7)) * 1.2, k = Math.floor(t / per), ph = t - k * per, dur = .45;
-      if (hash(sem + 3, k) > .3 && ph < dur) { acW = Math.sin(Math.min(1, ph / dur) * Math.PI); ac = CARAS[ACENTO[nom]] || {}; acW = Math.min(1, acW * 1.4); }
-    }
-    const get = (k, lado, def = 0) => { const base = mezcla(prev, A0, w, k, lado, def); return acW ? base + (v(ac, k, lado, def) - base) * acW : base; };
-    // parpadeo irregular (a veces doble); no con los ojos ya cerrados
+    // Sin acentos ni saltos de mirada aleatorios: sigue fielmente la línea de tiempo coreografiada del emote
+    const get = (k, lado, def = 0) => mezcla(prev, A0, w, k, lado, def);
+    // parpadeo natural espaciado (~3.2 s) solo cuando los ojos están abiertos
     let parp = 0;
     if (!D.sinParpadeo && !SIN_MOVER[nom]) {
-      let tb = 0, n = 0; while (tb <= t && n < 400) { tb += 1.5 + hash(sem, n) * 2.2; n++; }
-      const ini = tb - (1.5 + hash(sem, n - 1) * 2.2), ph = t - ini;
+      const per = 3.2 + (hash(sem, 1) * .9), ph = (t + hash(sem, 2) * 1.2) % per;
       if (ph < .13) parp = Math.sin(ph / .13 * Math.PI);
-      else if (hash(sem + 9, n) > .7 && ph > .2 && ph < .33) parp = Math.sin((ph - .2) / .13 * Math.PI);
     }
-    // miradas: la vista salta a otro punto cada 0,5–1,4 s (movimiento rápido, como los ojos de verdad)
-    let gx = 0, gy = 0;
-    if (!SIN_MOVER[nom]) {
-      let ts = 0, n = 0; while (n < 400) { const d = .5 + hash(sem + 1, n) * .9; if (ts + d > t) break; ts += d; n++; }
-      const tgt = k => [(hash(sem + 2, k) - .5) * .9, (hash(sem + 5, k) - .5) * .5], a = tgt(n - 1), b = tgt(n), ww = suave((t - ts) / .07);
-      gx = a[0] + (b[0] - a[0]) * ww; gy = a[1] + (b[1] - a[1]) * ww;
-      if (D.baile) gx = gx * .5 + Math.sin(t * Math.PI * 2 * .95) * .3;   // en los bailes también siguen el ritmo
-    }
-    // el cuerpo: subir rápido abre los ojos, caer o aterrizar los aprieta; las pupilas se atrasan al girar la cabeza
-    let abre = 0, aprieta = 0;
-    if (mov) {
-      const vy = mov.by || 0; abre = Math.max(0, Math.min(1, (vy - 6) / 14)); aprieta = Math.max(0, Math.min(1, (-vy - 8) / 14));
-      gx -= Math.max(-.4, Math.min(.4, (mov.hy || 0) * .05)); gy += Math.max(-.3, Math.min(.3, (mov.hx || 0) * .04));
+    // en bailes las pupilas acompañan muy suavemente el compás; en el resto miran exactamente donde dicta la pose del emote
+    const gx = !SIN_MOVER[nom] && D.baile ? Math.sin(t * Math.PI * 2 * .75) * .14 : 0;
+    const gy = 0;
+    // acompañamiento sutil al movimiento físico del clip (saltos/giros)
+    let abre = 0, aprieta = 0, mx = 0, my = 0;
+    if (mov && !SIN_MOVER[nom]) {
+      const vy = mov.by || 0; abre = Math.max(0, Math.min(1, (vy - 8) / 16)); aprieta = Math.max(0, Math.min(1, (-vy - 10) / 16));
+      mx = -Math.max(-.18, Math.min(.18, (mov.hy || 0) * .025)); my = Math.max(-.12, Math.min(.12, (mov.hx || 0) * .02));
     }
     const out = {};
     for (const [lado, s] of [['_d', 'r'], ['_i', 'l']]) {
-      let a0 = get('arriba', lado); a0 = a0 + (Math.min(.25, a0 + .25) - a0) * abre * .6; a0 = a0 + (-.5 - a0) * aprieta * .5;
-      const arriba = Math.max(-.92, Math.min(.25, a0 + (-.92 - a0) * parp));
-      // evita que el párpado superior y el inferior se choquen o se solapen (especialmente al parpadear o reír)
-      let abajo = Math.max(0, Math.min(.65, (get('abajo', lado) + aprieta * .2) * (1 - parp * .7)));
+      let a0 = get('arriba', lado); a0 = a0 + (Math.min(.22, a0 + .2) - a0) * abre * .5; a0 = a0 + (-.45 - a0) * aprieta * .45;
+      const arriba = Math.max(-.92, Math.min(.22, a0 + (-.92 - a0) * parp));
+      // evita que el párpado superior y el inferior se choquen o se solapen
+      let abajo = Math.max(0, Math.min(.62, (get('abajo', lado) + aprieta * .15) * (1 - parp * .75)));
       const cierreSup = Math.max(0, -arriba);
       if (cierreSup + abajo > .92) abajo = Math.max(0, .92 - cierreSup);
       out['eyelid_' + s + 't'] = [0, arriba, 1];
       out['eyelid_' + s + 'b'] = [0, abajo, 1];
-      // pupilas contenidas dentro de la cuenca del ojo para que nunca se choquen ni se salgan
-      const px = Math.max(-.45, Math.min(.45, (get('px', lado) + gx * .65)));
-      const py = Math.max(-.32, Math.min(.32, (get('py', lado) + gy * .55)));
+      // pupilas fijas en la dirección coreografiada del emote (sin saltar de un lado a otro)
+      const px = Math.max(-.45, Math.min(.45, get('px', lado) + gx + mx));
+      const py = Math.max(-.32, Math.min(.32, get('py', lado) + gy + my));
       out['pupil_' + s] = [px, py, Math.max(.7, Math.min(1.05, get('pupila', lado, 1)))];
-      const resp = SIN_MOVER[nom] ? Math.sin(t * 1.4 + (s === 'r' ? 0 : .5)) * .07 : 0;   // con los ojos cerrados las cejas respiran
-      out['eyebrow_' + s] = [0, Math.max(-.45, Math.min(.45, get('ceja', lado) * .8 + abre * .2 - aprieta * .12 + resp)), 1];
-      out['eyebrow_e' + s] = [0, Math.max(-.42, Math.min(.42, get('punta', lado) * .55)), 1];
+      const resp = SIN_MOVER[nom] ? Math.sin(t * 1.3 + (s === 'r' ? 0 : .4)) * .05 : 0;
+      out['eyebrow_' + s] = [0, Math.max(-.45, Math.min(.45, get('ceja', lado) * .8 + abre * .15 - aprieta * .1 + resp)), 1];
+      out['eyebrow_e' + s] = [0, Math.max(-.4, Math.min(.4, get('punta', lado) * .55)), 1];
     }
     const b0 = BOCA_CARA[nom] || 0, bPrev = i > 0 ? (BOCA_CARA[lin[i - 1][1]] || 0) : b0;
-    const bAc = acW ? (BOCA_CARA[ACENTO[nom]] || b0) : b0;
-    out.boca = (bPrev + (b0 - bPrev) * w) * (1 - acW) + bAc * acW;
+    out.boca = bPrev + (b0 - bPrev) * w;
     return out;
   }
   window.CF_EMOTE_OJOS = { muestra, CARAS, LINEAS };
