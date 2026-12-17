@@ -75,9 +75,18 @@ window.CF_RED.crearEstadisticas = function crearEstadisticas(dep) {
 
   function stForget() { stPub('u', ''); stPub('on', ''); }
   function statsMatch(id, mp) { if (!stCount()) return; stDy()[1]++; const c = stC(id); if (c) c[0]++; ST.d.mo[mp ? 1 : 0]++; stSave(); stPush(); }
-  function statsEnd(won) { if (!stCount() || !G.player) return; if (won) { ST.d.w++; const c = stC(G.player.ch.id); if (c) c[1]++; } stSave(); stPush(); }
-  function statsKill() { if (!stCount() || !G.player) return; const c = stC(G.player.ch.id); if (c) c[2]++; }
-  function statsUlt(f) { if (!stCount()) return; const c = stC(f.ch.id); if (c) c[3]++; }
+  function statsEnd(won) {
+    if (window.CF_PROGRESO) { window.CF_PROGRESO.recordEvent('match', 1); if (won) window.CF_PROGRESO.recordEvent('win', 1); }
+    if (!stCount() || !G.player) return; if (won) { ST.d.w++; const c = stC(G.player.ch.id); if (c) c[1]++; } stSave(); stPush();
+  }
+  function statsKill() {
+    if (window.CF_PROGRESO) window.CF_PROGRESO.recordEvent('ko', 1);
+    if (!stCount() || !G.player) return; const c = stC(G.player.ch.id); if (c) c[2]++;
+  }
+  function statsUlt(f) {
+    if (f && f.isPlayer && window.CF_PROGRESO) window.CF_PROGRESO.recordEvent('ult', 1);
+    if (!stCount()) return; const c = stC(f.ch.id); if (c) c[3]++;
+  }
 
   stLoad();
   if (stCount()) { ST.d.s++; stDy()[0]++; stSave(); setTimeout(() => stPush(), 4000); }

@@ -565,8 +565,22 @@ function acctRender() {
     let games = 0, mins = 0, fav = '', favCol = '', fv = 0; try { for (const id in ST.d.c) { const c = ST.d.c[id]; games += c[0] || 0; if (CHARS[id] && c[0] > fv) { fv = c[0]; fav = CHARS[id].name; favCol = CHARS[id].color || ''; } } for (const k in ST.d.dy) mins += (ST.d.dy[k][2] || 0); } catch (e) { }
     let ficha = 0; for (const ch of (u.uid || 'x')) ficha = (ficha * 31 + ch.charCodeAt(0)) % 9973;
     const google = u.providerData[0] && u.providerData[0].providerId === 'google.com';
+    const prog = window.CF_PROGRESO ? window.CF_PROGRESO.getInfo() : null;
+    const xpHtml = prog ? `<div class="acct-xp-box">
+      <div class="acct-xp-top"><span class="acct-rank-pill" style="--rc:${prog.rank.color}">${prog.rank.icon} ${prog.rank.name}</span><b>NV. ${prog.level}</b><small>${prog.inLevel} / ${prog.need} XP</small><span class="acct-cloud ${prog.cloudStatus}">${prog.cloudStatus === 'synced' ? '☁ Nube' : '💾 Local'}</span></div>
+      <div class="acct-xp-bar"><i style="width:${prog.pct}%;background:${prog.rank.color}"></i></div>
+    </div>` : '';
+    const misHtml = prog ? `<div class="acct-missions"><h4>MISIONES DIARIAS ${prog.readyClaims ? `<span class="acct-m-badge">${prog.readyClaims} lista${prog.readyClaims > 1 ? 's' : ''}</span>` : ''}</h4>${prog.missions.map(m => {
+      const done = m.cur >= m.goal;
+      return `<div class="acct-m-row${m.claimed ? ' claimed' : done ? ' ready' : ''}">
+        <div class="acct-m-info"><b>${m.title}</b><small>${m.cur} / ${m.goal} · +${m.xp} XP</small><div class="acct-m-bar"><i style="width:${Math.round(m.cur / m.goal * 100)}%"></i></div></div>
+        ${m.claimed ? '<span class="acct-m-done">✓ Hecha</span>' : done ? `<button type="button" class="acct-m-claim" data-claim="${m.id}">Reclamar +${m.xp}</button>` : `<span class="acct-m-pct">${Math.round(m.cur / m.goal * 100)}%</span>`}
+      </div>`;
+    }).join('')}</div>` : '';
     // Ficha de usuario estilo Discord: unificada, compacta y sin cortes toscos
     b.innerHTML = `<div class="acct-discord-wrap"><article class="public-card profile-showcase acct-card acct-discord-card" aria-label="Tu perfil">${profileCardContent('acct-user-name')}
+      ${xpHtml}
+      ${misHtml}
       <div class="acct-discord-actions">
         <button type="button" class="acct-btn-primary" id="acct-customize"><span class="btn-icon">✏️</span><span>Editar perfil</span></button>
         <button type="button" class="acct-btn-secondary" id="acct-editname-btn"><span class="btn-icon">🏷️</span><span>Cambiar nombre</span></button>
@@ -604,6 +618,9 @@ function acctRender() {
     decorateProfile(card, pub);
     $('acct-customize').onclick = acctCustomize;
     $('acct-bn').addEventListener('click', acctBannerPick);
+    b.querySelectorAll('[data-claim]').forEach(btn => btn.addEventListener('click', () => {
+      if (window.CF_PROGRESO && window.CF_PROGRESO.claimMission(btn.dataset.claim)) { sfx('select'); acctRender(); }
+    }));
     const nameBox = $('acct-name-box'), nameIn = $('acct-name'); nameIn.value = (u.displayName || '').slice(0, 16);
     $('acct-editname-btn').onclick = () => { nameBox.classList.toggle('hidden'); if (!nameBox.classList.contains('hidden')) { nameIn.focus(); nameIn.select(); } };
     $('acct-cancelname').onclick = () => nameBox.classList.add('hidden');
@@ -618,11 +635,30 @@ function acctRender() {
   }
   const up = ACCT.mode === 'up';
   b.innerHTML = `<h3>${up ? 'CREAR CUENTA' : 'INICIAR SESIÓN'}</h3><div class="tabs"><button type="button" data-m="in" class="${up ? '' : 'on'}">Entrar</button><button type="button" data-m="up" class="${up ? 'on' : ''}">Crear cuenta</button></div>
-    ${up ? '<label>Tu nombre<input id="acct-nm" maxlength="16" autocomplete="nickname"></label>' : ''}
-    <label>Correo<input id="acct-em" type="email" autocomplete="email" inputmode="email"></label><label>Contraseña<input id="acct-pw" type="password" maxlength="128" autocomplete="${up ? 'new-password' : 'current-password'}"></label>${up ? '<small style="opacity:.75;display:block;margin:-4px 0 6px">Mínimo 8 caracteres, con letras y números.</small>' : ''}<label style="display:flex;gap:8px;align-items:center;font-size:12px;opacity:.85"><input id="acct-rem" type="checkbox" checked> Recordarme en este equipo <small>(desmarcalo si es una PC compartida)</small></label>
+    ${up ? '<label>Tu nombre / @usuario<input id="acct-nm" maxlength="16" autocomplete="nickname" placeholder="Ej: JesulutoXD"></label>' : ''}
+    <label>Correo<input id="acct-em" type="email" autocomplete="email" inputmode="email" placeholder="tu@correo.com"></label>
+    <label>Contraseña<div class="acct-pw-wrap"><input id="acct-pw" type="password" maxlength="128" autocomplete="${up ? 'new-password' : 'current-password'}"><button type="button" class="acct-pw-eye" id="acct-eye" aria-label="Mostrar u ocultar contraseña" title="Mostrar contraseña">👁</button></div></label>
+    ${up ? '<div class="acct-pw-meter"><i id="acct-pw-bar"></i></div><small id="acct-pw-hint" style="opacity:.75;display:block;margin:2px 0 8px">Mínimo 8 caracteres, con letras y números.</small>' : ''}
+    <label style="display:flex;gap:8px;align-items:center;font-size:12px;opacity:.85"><input id="acct-rem" type="checkbox" checked> Recordarme en este equipo <small>(desmarcalo si es una PC compartida)</small></label>
     <button type="button" class="go" id="acct-go">${up ? 'CREAR CUENTA' : 'ENTRAR'}</button>
     <button type="button" class="gg" id="acct-gg"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.2 5.5-4.7 7.2l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.6z"/><path fill="#FBBC05" d="M10.5 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.9-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>Continuar con Google</button>
-    ${up ? '' : '<button type="button" class="lnk" id="acct-reset">Olvidé mi contraseña</button>'}`;
+    ${up ? '' : '<button type="button" class="lnk" id="acct-reset">¿Olvidaste tu contraseña? Recuperar aquí</button>'}`;
+  $('acct-eye')?.addEventListener('click', () => {
+    const p = $('acct-pw'); if (!p) return;
+    const show = p.type === 'password'; p.type = show ? 'text' : 'password';
+    $('acct-eye').classList.toggle('on', show);
+  });
+  if (up && $('acct-pw')) {
+    $('acct-pw').addEventListener('input', () => {
+      const v = $('acct-pw').value || '', bar = $('acct-pw-bar'), hint = $('acct-pw-hint');
+      if (!bar || !hint) return;
+      let sc = 0; if (v.length >= 8) sc++; if (/[a-zA-Z]/.test(v) && /[0-9]/.test(v)) sc++; if (v.length >= 12 || /[^a-zA-Z0-9]/.test(v)) sc++;
+      const cols = ['#ef4444', '#f59e0b', '#38bdf8', '#22c55e'];
+      const txts = ['Mínimo 8 caracteres, con letras y números.', 'Débil: agrega letras y números.', 'Buena contraseña.', '¡Contraseña fuerte!'];
+      bar.style.width = (v.length ? Math.max(20, sc * 33.4) : 0) + '%'; bar.style.background = cols[sc];
+      hint.textContent = txts[v.length ? sc : 0];
+    });
+  }
   b.querySelectorAll('.tabs button').forEach(x => x.addEventListener('click', () => { ACCT.mode = x.dataset.m; acctMsg(''); acctRender(); }));
   const run = async fn => { if (ACCT.busy) return; ACCT.busy = true; acctMsg('Un momento…', true); try { await fn(); acctMsg(''); } catch (e) { acctMsg(acctErr(e)); } ACCT.busy = false; };
   const em = () => ($('acct-em').value || '').trim(), pw = () => $('acct-pw').value;
@@ -667,6 +703,7 @@ async function socialAuthChanged(){
     if(localStorage.getItem(cosmeticKey())===null){const saved=await socialWait(SOC.db.collection('cf_profiles').doc(u.uid).get({source:'server'}));if(epoch!==SOC.epoch)return;if(saved.exists){const p=cleanPublicProfile(saved.data());if(p){cosmeticSave(p);localStorage.setItem(bannerKey(),JSON.stringify(p.b));if(p.a.startsWith('data:'))localStorage.setItem(cosmeticKey()+'_avatar',p.a);acctPaint();}}}
     if(!await socialSaveProfile(true))throw Error(SOC.error);if(epoch!==SOC.epoch)return;
     SOC.ready=true;SOC.error='';acctPaint();
+    if(window.CF_PROGRESO)window.CF_PROGRESO.bindAccount(u.uid,SOC.db).then(()=>{if($('acctdlg')&&!$('acctdlg').classList.contains('hidden'))acctRender();}).catch(()=>{});
     if(SOC.owner){
       await SOC.db.collection('cf_roles').doc(u.uid).set({role:'owner',by:u.uid,updated:socialStamp()});
       SOC.off.push(SOC.db.collection('cf_roles').onSnapshot(s=>{if(epoch!==SOC.epoch)return;s.forEach(d=>{const r=d.data()?.role||'';SOC.roles.set(d.id,['owner','calsito'].includes(r)?r:'');});ROOM_UI.signature='';socialRefreshVisible();if(SOC.open)socialRender();},()=>{}));
@@ -756,12 +793,30 @@ function socialProfileActions(e){
   if(SOC.owner&&uid!==SOC.uid&&SOC.roles.get(uid)!=='owner')add(SOC.roles.get(uid)==='calsito'?'Quitar Calsito':'Dar rol Calsito',()=>socialSetRole(uid,SOC.roles.get(uid)==='calsito'?'none':'calsito'),'owner-role-action');
 }
 async function socialRequire(){if(!ACCT.user){if(SOC.open)socialClose();await acctOpen();return false;}if(!ACCT.user.emailVerified){SOC.error='Verificá tu correo para usar amigos y mensajes.';socialRender();return false;}if(!SOC.ready)await socialAuthChanged();return SOC.ready;}
-async function socialRequest(uid){
-  if(!uid)return socialStatus('Pegá el código de amigo de alguien.');
-  if(uid===ACCT.user?.uid||uid===SOC.uid)return socialStatus('Ese es tu propio código 🙂');
-  if(!validAccountId(uid)||uid.length<20)return socialStatus('Ese código no es válido. Revisá que esté completo.');   // los códigos (uid de Firebase) tienen 28 caracteres
+async function socialRequest(raw){
+  const q=(raw||'').trim();
+  if(!q)return socialStatus('Escribí un @usuario o pegá el código de amigo.');
   if(!await socialRequire())return;
-  try{const target=await socialGetProfile(uid);if(!target)throw Error('No encontré ese código de amigo.');const id=socialPair(SOC.uid,uid),ref=SOC.db.collection('cf_links').doc(id),prev=SOC.links.get(id);
+  let uid=q;
+  if(!validAccountId(q)||q.length<20){
+    const needle=q.replace(/^@/,'').toLowerCase();
+    if(needle.length<2)return socialStatus('Escribí al menos 2 letras del @usuario o pegá el código completo.');
+    socialStatus('Buscando @'+needle+'…');
+    try{
+      const snap=await SOC.db.collection('cf_profiles').limit(20).get();
+      let found=null;
+      snap.forEach(d=>{
+        if(found)return;
+        const data=d.data()||{};
+        const nm=(data.n||'').toLowerCase(), slug=nm.replace(/\s+/g,'');
+        if(d.id!==SOC.uid&&(nm===needle||slug===needle||nm.includes(needle)))found={uid:d.id,data};
+      });
+      if(!found)return socialStatus('No encontré a "@'+needle+'". Probá con su código de amigo.');
+      uid=found.uid;
+    }catch(e){return socialError(e);}
+  }
+  if(uid===ACCT.user?.uid||uid===SOC.uid)return socialStatus('Ese es tu propio usuario 🙂');
+  try{const target=await socialGetProfile(uid);if(!target)throw Error('No encontré ese usuario.');const id=socialPair(SOC.uid,uid),ref=SOC.db.collection('cf_links').doc(id),prev=SOC.links.get(id);
     if(prev?.status==='accepted'){if($('friend-code'))$('friend-code').value='';return socialOpen(uid);}
     if(prev?.status==='pending'){if(prev.by!==SOC.uid){if($('friend-code'))$('friend-code').value='';return socialLinkAction(id,'accepted');}return socialStatus('Ya le mandaste una solicitud. Esperá que la acepte.');}
     await ref.set({members:[SOC.uid,uid].sort(),by:SOC.uid,status:'pending',updated:socialStamp()});SOC.error='';if($('friend-code'))$('friend-code').value='';socialStatus('Solicitud enviada a '+(target.n||'ese jugador')+'.');socialRefreshVisible();
@@ -787,7 +842,7 @@ function socialBuild(){
   d.innerHTML='<div class="social-shell soc2"><button type="button" id="social-close" aria-label="Cerrar amigos">✕</button>'
     +'<aside class="soc-lado"><header><small>TU GENTE, TU PARTIDA</small><h2 id="social-title">Amigos</h2><p class="soc-cuenta"><b id="friend-count">0</b> amigos</p></header><div class="soc-gran" aria-hidden="true">AMIGOS</div>'
     +'<div class="soc-codigo"><small>TU CÓDIGO</small><code id="friend-mine">—</code><button type="button" id="friend-mycode">Copiar</button></div>'
-    +'<form id="friend-form"><label for="friend-code">Añadir por código</label><div><input id="friend-code" maxlength="128" placeholder="Pegá el código" autocomplete="off" spellcheck="false"><button type="submit" aria-label="Enviar solicitud">＋</button></div></form>'
+    +'<form id="friend-form"><label for="friend-code">Añadir por @usuario o código</label><div><input id="friend-code" maxlength="128" placeholder="@nombre o código" autocomplete="off" spellcheck="false"><button type="submit" aria-label="Enviar solicitud">＋</button></div></form>'
     +'<p id="social-status" role="status"></p>'
     +'<section class="soc-lista"><div class="soc-lista-top"><label class="friend-search-label" for="friend-search">TU LISTA</label><button type="button" id="friend-blocks">Bloqueados</button></div><input id="friend-search" type="search" maxlength="40" placeholder="Buscar por nombre…" autocomplete="off"><div id="friend-list"></div></section></aside>'
     +'<section class="social-chat"><div id="dm-head">Elegí un amigo para conversar</div><div id="dm-messages" role="log" aria-live="polite"></div><form id="dm-form"><textarea id="dm-text" rows="2" maxlength="1000" placeholder="Escribí un mensaje…" aria-label="Mensaje privado"></textarea><button type="submit" id="dm-send">Enviar ↗</button></form><div class="dm-footer"><small class="dm-privacy">Solo entre amigos · Enter envía en PC</small><small id="dm-count">0 / 1000</small></div></section></div>';
@@ -822,7 +877,9 @@ async function socialRender(){
     if(!items.length)continue;
     const h=document.createElement('h3');h.className='friend-group'+(cls?' '+cls:'');h.textContent=titulo;const cnt=document.createElement('span');cnt.textContent=items.length;h.appendChild(cnt);list.appendChild(h);
     for(const {l,uid,p} of items){shown++;
-    const row=document.createElement('div');row.className='friend-row'+(l.status==='pending'?' pending':'')+(cls?' '+cls:'')+(SOC.thread===l.id?' active':'');const av=document.createElement('img');av.src=p?.a||'assets/calfight_icon.png';av.alt='';const info=document.createElement('button');info.className='friend-info';const b=document.createElement('b'),s=document.createElement('small');b.textContent=p?.n||'Jugador';const role=SOC.roles.get(uid);if(role)b.appendChild(roleBadge(role));s.textContent=l.status==='accepted'?'Amigo · abrir chat':l.by===SOC.uid?'Solicitud enviada':'Quiere ser tu amigo';info.append(b,s);info.onclick=()=>l.status==='accepted'?socialChat(uid):socialViewAccount(uid);row.append(av,info);
+    const row=document.createElement('div');row.className='friend-row'+(l.status==='pending'?' pending':'')+(cls?' '+cls:'')+(SOC.thread===l.id?' active':'');const av=document.createElement('img');av.src=p?.a||'assets/calfight_icon.png';av.alt='';const info=document.createElement('button');info.className='friend-info';const b=document.createElement('b'),s=document.createElement('small');    const updatedMs=p?.updated?.toMillis?p.updated.toMillis():0, ageMin=updatedMs?Math.floor((Date.now()-updatedMs)/60000):9999;
+    const onlineTxt=ageMin<5?'🟢 En línea':ageMin<60?`Hace ${ageMin}m`:ageMin<1440?`Hace ${Math.floor(ageMin/60)}h`:'Abrir chat';
+    b.textContent=p?.n||'Jugador';const role=SOC.roles.get(uid);if(role)b.appendChild(roleBadge(role));s.textContent=l.status==='accepted'?onlineTxt:l.by===SOC.uid?'Solicitud enviada':'Quiere ser tu amigo';info.append(b,s);info.onclick=()=>l.status==='accepted'?socialChat(uid):socialViewAccount(uid);row.append(av,info);
     const action=(label,fn,cls='')=>{const bt=document.createElement('button');bt.textContent=label;if(cls)bt.className=cls;bt.onclick=fn;row.appendChild(bt);};
     if(SOC.owner&&uid!==SOC.uid&&role!=='owner')action(role==='calsito'?'Quitar Calsito':'Dar Calsito',()=>socialSetRole(uid,role==='calsito'?'none':'calsito'),'owner-role-action');
     if(l.status==='pending'){if(l.by!==SOC.uid)action('Aceptar',()=>socialLinkAction(l.id,'accepted'),'ok');action(l.by===SOC.uid?'Cancelar':'Rechazar',()=>socialLinkAction(l.id,'declined'));}
@@ -867,9 +924,21 @@ async function socialRender(){
 function socialRenderMessages(){
   if(!SOC.open||!$('dm-messages'))return;const box=$('dm-messages'),nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<80,first=!box.children.length;box.replaceChildren();
   const friend=SOC.profiles.get(SOC.chatUid);$('dm-head').replaceChildren();$('dm-head').appendChild(document.createTextNode(SOC.thread?(friend?.n||'Amigo'):'Elegí un amigo para conversar'));
-  if(SOC.thread){const profile=document.createElement('button');profile.textContent='Ver perfil';profile.onclick=()=>socialViewAccount(SOC.chatUid);const block=document.createElement('button');block.textContent='Bloquear';block.onclick=()=>socialBlock(SOC.chatUid);$('dm-head').append(profile,block);}
+  if(SOC.thread){
+    if(G.mp&&NET.code){const inv=document.createElement('button');inv.className='dm-invite-btn';inv.textContent='📨 Invitar a sala';inv.onclick=()=>socialSend(`[[CALFIGHT_INVITE:${NET.code}]]`);$('dm-head').append(inv);}
+    const profile=document.createElement('button');profile.textContent='Ver perfil';profile.onclick=()=>socialViewAccount(SOC.chatUid);const block=document.createElement('button');block.textContent='Bloquear';block.onclick=()=>socialBlock(SOC.chatUid);$('dm-head').append(profile,block);
+  }
   $('dm-text').disabled=$('dm-send').disabled=!SOC.ready||!SOC.thread;
-  let lastDay='';for(const m of SOC.messages){const date=m.at?.toDate?.(),day=date?date.toLocaleDateString('es',{day:'numeric',month:'long',year:'numeric'}):'';if(day&&day!==lastDay){const sep=document.createElement('div');sep.className='dm-day';sep.textContent=day;box.appendChild(sep);lastDay=day;}const row=document.createElement('div');row.className='dm-message'+(m.from===SOC.uid?' mine':'');const text=document.createElement('p');text.textContent=m.text;const t=document.createElement('time');t.textContent=date?date.toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'}):'Enviando…';row.append(text,t);box.appendChild(row);}
+  let lastDay='';for(const m of SOC.messages){const date=m.at?.toDate?.(),day=date?date.toLocaleDateString('es',{day:'numeric',month:'long',year:'numeric'}):'';if(day&&day!==lastDay){const sep=document.createElement('div');sep.className='dm-day';sep.textContent=day;box.appendChild(sep);lastDay=day;}const row=document.createElement('div');row.className='dm-message'+(m.from===SOC.uid?' mine':'');
+    const invM=/^\[\[CALFIGHT_INVITE:([A-Za-z0-9_-]{3,20})\]\]$/.exec((m.text||'').trim());
+    if(invM){
+      const card=document.createElement('div');card.className='dm-invite-card';
+      card.innerHTML=`<b>⚔️ INVITACIÓN A SALA</b><small>Código: <code>${invM[1]}</code></small>`;
+      const jb=document.createElement('button');jb.type='button';jb.textContent='▶ UNIRSE A LA SALA';
+      jb.onclick=()=>{location.hash='sala='+encodeURIComponent(invM[1]);location.reload();};
+      card.appendChild(jb);row.append(card);
+    }else{const text=document.createElement('p');text.textContent=m.text;row.append(text);}
+    const t=document.createElement('time');t.textContent=date?date.toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'}):'Enviando…';row.append(t);box.appendChild(row);}
   if(!SOC.messages.length){const e=document.createElement('p');e.className='social-empty';e.textContent=SOC.thread?'Todavía no hay mensajes. Saludá a tu amigo.':'Las conversaciones aparecen acá.';box.appendChild(e);}if(nearBottom||first)box.scrollTop=box.scrollHeight;
 }
 async function socialViewAccount(uid){const p=(await socialGetProfile(uid).catch(()=>null))||{v:1,uid,n:'Jugador',a:'',b:{k:'pre:sunset'},acct:true,g:0,m:0,f:''};SOC.verified.set('account-'+uid,{uid,until:Date.now()+60000});SOC.viewEntry={key:'account-'+uid,me:uid===SOC.uid,bot:false,pr:{pf:p,uid},f:{name:p.n||'Jugador',ch:CHARS[p.f]||CHARS.javi,kills:0,deaths:0,remote:true}};socialWatchRole(uid);socialClose();playerProfileOpen(SOC.viewEntry.key,document.activeElement);}

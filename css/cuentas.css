@@ -83,3 +83,38 @@ body.cf-reducir{#acctdlg .box:has(.cardp),#acctdlg .box:has(.profile-editor),#ac
 #acctdlg input[type=checkbox]{display:inline-block;width:18px!important;height:18px!important;min-height:0!important;flex:none;margin:0;accent-color:#ffd400}
 #acctdlg label:has(#acct-rem){display:flex!important;flex-wrap:wrap;gap:4px 8px;text-transform:none;letter-spacing:0}
 .pe-workspace>.pe-tabs{grid-column:1/-1;margin:0}   /* la barra de pestañas ahora va fuera de .pe-controls (js/red/cuentas_social.js) */
+
+/* ---- Nivel, XP, Rango, Misiones Diarias, Ojo de contraseña e Invitaciones a Sala ---- */
+.acct-xp-box{margin:10px 14px 4px;padding:10px 12px;border-radius:10px;background:rgba(12,17,30,.72);border:1px solid rgba(95,240,255,.25)}
+.acct-xp-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font:700 12px var(--body,system-ui);color:#eef4ff;margin-bottom:6px}
+.acct-rank-pill{padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid var(--rc,#5ff0ff);color:var(--rc,#5ff0ff);font-size:11px;letter-spacing:.04em}
+.acct-xp-top small{color:#9fb2cc;font-weight:600}
+.acct-cloud{margin-left:auto;font-size:10.5px;padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.07);color:#9fb2cc}
+.acct-cloud.synced{background:rgba(34,197,94,.16);color:#86efac;border:1px solid rgba(34,197,94,.35)}
+.acct-xp-bar{height:7px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
+.acct-xp-bar i{display:block;height:100%;border-radius:99px;transition:width .35s ease}
+.acct-missions{margin:8px 14px 10px;padding:10px 12px;border-radius:10px;background:rgba(12,17,30,.62);border:1px solid rgba(255,255,255,.12);display:grid;gap:7px}
+.acct-missions h4{margin:0;font:800 11px var(--body,system-ui);letter-spacing:.14em;color:#9fb2cc;display:flex;align-items:center;justify-content:space-between}
+.acct-m-badge{background:#facc15;color:#111;padding:1px 7px;border-radius:99px;font-size:10px;letter-spacing:.04em}
+.acct-m-row{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)}
+.acct-m-row.ready{border-color:rgba(250,204,21,.55);background:rgba(250,204,21,.08)}
+.acct-m-row.claimed{opacity:.58}
+.acct-m-info{flex:1;min-width:0;display:grid;gap:2px}
+.acct-m-info b{font-size:12px;color:#eef4ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acct-m-info small{font-size:10.5px;color:#9fb2cc}
+.acct-m-bar{height:4px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:2px}
+.acct-m-bar i{display:block;height:100%;background:linear-gradient(90deg,#38bdf8,#5ff0ff)}
+.acct-m-claim{background:linear-gradient(135deg,#f59e0b,#facc15);color:#111;border:0;border-radius:6px;padding:5px 10px;font:800 11px var(--body,system-ui);cursor:pointer;white-space:nowrap}
+.acct-m-done{font:700 11px var(--body,system-ui);color:#86efac;white-space:nowrap}
+.acct-m-pct{font:700 11px var(--body,system-ui);color:#9fb2cc;white-space:nowrap}
+.acct-pw-wrap{position:relative;display:flex;align-items:center}
+.acct-pw-wrap input{width:100%;padding-right:40px !important}
+.acct-pw-eye{position:absolute;right:6px;background:transparent;border:0;color:#9fb2cc;font-size:16px;cursor:pointer;padding:4px 6px;min-height:0 !important}
+.acct-pw-eye.on{color:#5ff0ff}
+.acct-pw-meter{height:4px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;margin:-2px 0 4px}
+.acct-pw-meter i{display:block;height:100%;width:0;transition:width .2s ease,background .2s ease}
+.dm-invite-btn{background:linear-gradient(135deg,#0284c7,#38bdf8)!important;color:#04111e!important;font-weight:800!important;border:0!important}
+.dm-invite-card{display:grid;gap:5px;padding:9px 12px;border-radius:9px;background:linear-gradient(135deg,rgba(14,32,58,.95),rgba(18,24,42,.95));border:1.5px solid rgba(95,240,255,.55);color:#eef6ff}
+.dm-invite-card b{font-size:12px;letter-spacing:.08em;color:#5ff0ff}
+.dm-invite-card small{font-size:11px;color:#cbd5e1}
+.dm-invite-card button{margin-top:3px;padding:6px 12px;border-radius:6px;border:0;background:linear-gradient(135deg,#2bb8ff,#5ff0ff);color:#061220;font:800 11.5px var(--body,system-ui);cursor:pointer;letter-spacing:.06em}

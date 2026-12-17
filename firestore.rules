@@ -121,6 +121,10 @@ service cloud.firestore {
       allow read: if true;
       allow create, update: if month.matches('20[0-9]{4}') && lbOk(uid, ['uid','n','k','t','m']);
     }
+    // guardado en la nube (Cross-Save): cada jugador verificado solo lee y escribe su propio progreso (XP, misiones, cosméticos)
+    match /cf_saves/{uid} {
+      allow read, write: if verified() && request.auth.uid == uid;
+    }
     // todo lo que no esta escrito arriba queda prohibido
     match /{document=**} { allow read, write: if false; }
   }
