@@ -355,6 +355,7 @@ function ojosAttach(f, o) {
   ojosHuecos(f, o);
 }
 // abre los agujeros de los ojos en la cara (capa base y sombrero) para que se vean los cubos de detrás
+// y limpia automáticamente la fila de cejas/pestañas 2D detrás de las cejas 3D sin destruir la skin original
 function ojosHuecos(f, o) {
   const g = f.faceCtx; if (!g) return;
   const f0 = ojosFila(o);
@@ -362,6 +363,16 @@ function ojosHuecos(f, o) {
     for (const ch of f.model.head.children) if (ch.isMesh && ch.material && ch.material.side !== THREE.BackSide && ch.material.alphaTest < .5) { ch.material.alphaTest = .5; ch.material.needsUpdate = true; }
   }
   g.putImageData(f.faceOrig, 8, 8); g.putImageData(f.hatOrig, 40, 8);
+  // auto-borra la textura 2D de las cejas/pestañas viejas (fila f0 - 1) con color de piel para que no queden fantasmas al moverse las cejas 3D
+  if (f0 >= 1 && o.parpado) {
+    const p = o.parpado;
+    g.fillStyle = `rgb(${p[0]},${p[1]},${p[2]})`;
+    for (const cx of [1, 2, 5, 6]) {
+      g.fillRect(8 + cx, 8 + f0 - 1, 1, 1);
+      g.clearRect(40 + cx, 8 + f0 - 1, 1, 1);
+    }
+  }
+  // abre el hueco transparente exacto de los ojos (base y sombrero) para que se vean los ojos 3D desde adentro
   for (let r = 0; r < o.alto; r++) for (const cx of [1, 2, 5, 6]) { g.clearRect(8 + cx, 8 + f0 + r, 1, 1); g.clearRect(40 + cx, 8 + f0 + r, 1, 1); }
   f.model.tex.needsUpdate = true;
 }
