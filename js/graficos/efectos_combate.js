@@ -25,6 +25,10 @@ window.CF_GRAFICOS.crearEfectosCombate = function crearEfectosCombate(dep) {
       for (let i = 0; i < max; i++) { this.mesh.setMatrixAt(i, z); this.mesh.setColorAt(i, _c.set(0xffffff)); }this.mesh.count=0;
     }
     emit(x, y, z, vx, vy, vz, col, size, life, grav = 1, drag = 2) {
+      if (camera && camera.position) {
+        const dx = x - camera.position.x, dz = z - camera.position.z;
+        if (dx * dx + dz * dz > 4624) return; // > 68m: no spawnear partículas lejanas
+      }
       const PERF_FX = dep.getPerfFx(); if (PERF_FX < 1 && Math.random() > PERF_FX) return;
       const i = this.next; this.next = (this.next + 1) % this.max;
       this.x[i] = x; this.y[i] = y; this.z[i] = z; this.vx[i] = vx; this.vy[i] = vy; this.vz[i] = vz;
@@ -39,7 +43,9 @@ window.CF_GRAFICOS.crearEfectosCombate = function crearEfectosCombate(dep) {
       }
     }
     update(dt) {
-      const { m, q, e, p, s } = this; let draw=0;
+      const { m, q, e, p, s } = this; let draw = 0;
+      const cp = camera && camera.position;
+      const FADE_S = 36, FADE_E = 62, FADE_S2 = FADE_S * FADE_S, FADE_E2 = FADE_E * FADE_E, FADE_SPAN = FADE_E - FADE_S;
       for (let i = 0; i < this.max; i++) {
         let L = this.L[i]; if (L === -1) continue;
         L -= dt;
@@ -50,7 +56,18 @@ window.CF_GRAFICOS.crearEfectosCombate = function crearEfectosCombate(dep) {
         this.x[i] += this.vx[i] * dt; this.y[i] += this.vy[i] * dt; this.z[i] += this.vz[i] * dt;
         if (this.y[i] < .05) { this.y[i] = .05; this.vy[i] *= -.3; this.vx[i] *= .7; this.vz[i] *= .7; }
         this.rot[i] += dt * 4;
-        const sc = this.size[i] * Math.sqrt(L / this.LM[i]);
+        let fade = 1;
+        if (cp) {
+          const dx = this.x[i] - cp.x, dy = this.y[i] - cp.y, dz = this.z[i] - cp.z;
+          const d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 >= FADE_E2) continue;
+          if (d2 > FADE_S2) {
+            const t = (Math.sqrt(d2) - FADE_S) / FADE_SPAN;
+            fade = 1 - t * t * (3 - 2 * t);
+            if (fade <= 0.02) continue;
+          }
+        }
+        const sc = this.size[i] * Math.sqrt(L / this.LM[i]) * fade;
         e.set(this.rot[i], this.rot[i] * 1.3, 0); q.setFromEuler(e);
         m.compose(p.set(this.x[i], this.y[i], this.z[i]), q, s.set(sc, sc, sc)); this.mesh.setMatrixAt(draw,m);this.mesh.setColorAt(draw,_c.setRGB(this.cr[i],this.cg[i],this.cb[i]));draw++;
       }

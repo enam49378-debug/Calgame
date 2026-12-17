@@ -78,10 +78,24 @@ window.CF_GRAFICOS.crearEmisorRbx = function (D) {
     scene.add(mesh); b.mesh = mesh; b.cap = cap;
   }
   function flush() {
+    const cp = camera && camera.position;
+    const FADE_S = 36, FADE_E = 62, FADE_S2 = FADE_S * FADE_S, FADE_E2 = FADE_E * FADE_E, FADE_SPAN = FADE_E - FADE_S;
     for (const b of BATCH.values()) b.list.length = 0;
     for (let i = 0; i < LIVE.length; i++) {
       const m = LIVE[i].m;
       if (!m.visible || !m.material.map) continue;
+      let fade = 1;
+      if (cp) {
+        const dx = m.position.x - cp.x, dy = m.position.y - cp.y, dz = m.position.z - cp.z;
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 >= FADE_E2) continue;
+        if (d2 > FADE_S2) {
+          const t = (Math.sqrt(d2) - FADE_S) / FADE_SPAN;
+          fade = 1 - t * t * (3 - 2 * t);
+          if (fade <= 0.02) continue;
+        }
+      }
+      m.userData._dfade = fade;
       batchFor(m.material.map, m.material.blending === THREE.AdditiveBlending, m.renderOrder).list.push(m);
     }
     for (const b of BATCH.values()) {
@@ -92,7 +106,7 @@ window.CF_GRAFICOS.crearEmisorRbx = function (D) {
       for (let i = 0; i < n; i++) {
         const m = b.list[i], c = m.material.color, fo = m.userData.fo, k = 1 / (m.userData.cols || 1), j = i * 4;
         m.updateMatrix(); mesh.setMatrixAt(i, m.matrix);
-        ca[j] = c.r; ca[j + 1] = c.g; ca[j + 2] = c.b; ca[j + 3] = m.material.opacity;
+        ca[j] = c.r; ca[j + 1] = c.g; ca[j + 2] = c.b; ca[j + 3] = m.material.opacity * (m.userData._dfade != null ? m.userData._dfade : 1);
         ua[j] = fo[0]; ua[j + 1] = fo[1]; ua[j + 2] = k; ua[j + 3] = k;
       }
       mesh.count = n; mesh.visible = true;
