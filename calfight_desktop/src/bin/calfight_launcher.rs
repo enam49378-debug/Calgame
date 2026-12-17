@@ -3,10 +3,13 @@
 use std::fs;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::thread;
+
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
@@ -141,6 +144,7 @@ fn fetch_latest_release() -> Option<(String, String)> {
     );
     let out = Command::new("powershell")
         .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script])
+        .creation_flags(CREATE_NO_WINDOW)
         .output()
         .ok()?;
     if !out.status.success() {
@@ -179,25 +183,39 @@ fn start_download(root: PathBuf, dl: Arc<Mutex<DlState>>) {
         }
 
         let target_dir = root.join("game");
+        let data_dir = root.join("data");
         let _ = fs::create_dir_all(&target_dir);
-        let zip_path = root.join("CalFight-PC-download.zip");
+        let _ = fs::create_dir_all(&data_dir);
+        let zip_path = data_dir.join("CalFight-PC-download.zip");
 
         if let Ok(mut st) = dl.lock() {
             st.pct = 18;
             st.msg = "Descargando CalFight desde GitHub...".to_string();
         }
-        let dl_cmd = format!(
-            "$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -Uri '{}' -OutFile '{}' -UseBasicParsing",
-            url.replace('\'', "''"),
-            zip_path.display().to_string().replace('\'', "''")
-        );
-        let ok_dl = Command::new("powershell")
-            .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &dl_cmd])
+        let mut ok_dl = Command::new("curl.exe")
+            .args(["-fsSL", "-o"])
+            .arg(&zip_path)
+            .arg(&url)
+            .creation_flags(CREATE_NO_WINDOW)
             .status()
             .map(|s| s.success())
             .unwrap_or(false);
+        if !ok_dl || !zip_path.is_file() {
+            let dl_cmd = format!(
+                "$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -Uri '{}' -OutFile '{}' -UseBasicParsing",
+                url.replace('\'', "''"),
+                zip_path.display().to_string().replace('\'', "''")
+            );
+            ok_dl = Command::new("powershell")
+                .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &dl_cmd])
+                .creation_flags(CREATE_NO_WINDOW)
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false);
+        }
 
         if !ok_dl || !zip_path.is_file() {
+            let _ = fs::remove_file(&zip_path);
             if let Ok(mut st) = dl.lock() {
                 st.busy = false;
                 st.err = "Error al descargar el juego desde GitHub. Revisa tu conexión.".to_string();
@@ -209,16 +227,28 @@ fn start_download(root: PathBuf, dl: Arc<Mutex<DlState>>) {
             st.pct = 74;
             st.msg = "Instalando archivos en carpeta game/...".to_string();
         }
-        let ex_cmd = format!(
-            "Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory('{}', '{}', $true)",
-            zip_path.display().to_string().replace('\'', "''"),
-            target_dir.display().to_string().replace('\'', "''")
-        );
-        let ok_ex = Command::new("powershell")
-            .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &ex_cmd])
+        let mut ok_ex = Command::new("tar.exe")
+            .arg("-xf")
+            .arg(&zip_path)
+            .arg("-C")
+            .arg(&target_dir)
+            .creation_flags(CREATE_NO_WINDOW)
             .status()
             .map(|s| s.success())
             .unwrap_or(false);
+        if !ok_ex || !target_dir.join("CalFight_Rust.exe").is_file() {
+            let ex_cmd = format!(
+                "$ProgressPreference='SilentlyContinue'; Expand-Archive -LiteralPath '{}' -DestinationPath '{}' -Force",
+                zip_path.display().to_string().replace('\'', "''"),
+                target_dir.display().to_string().replace('\'', "''")
+            );
+            ok_ex = Command::new("powershell")
+                .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &ex_cmd])
+                .creation_flags(CREATE_NO_WINDOW)
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false);
+        }
         let _ = fs::remove_file(&zip_path);
 
         if ok_ex && !remote_ver.is_empty() {
@@ -279,7 +309,10 @@ fn handle_req(
         if let Some(u) = query.strip_prefix("u=") {
             let url = percent_decode(u);
             if url.starts_with("https://") || url.starts_with("http://") {
-                let _ = Command::new("cmd").args(["/C", "start", "", &url]).spawn();
+                let _ = Command::new("cmd")
+                    .args(["/C", "start", "", &url])
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .spawn();
             }
         }
         send_json(&mut stream, "{\"ok\":true}");
