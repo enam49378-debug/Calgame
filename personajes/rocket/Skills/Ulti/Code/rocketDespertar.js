@@ -14,7 +14,7 @@ CF.mover('rocketDespertar', function (f) {
   const T_TRANS = 194 / 20;           // 9.70s (tick 194): transición 3D del Corazón de Undertale
   const T_WORLD = T_TRANS + .78;      // 10.48s: reaparece el mundo real y la cámara retrocede
   const DUR = D ? T_WORLD + 1.08 : 2.8; // 11.56s total
-  const T_MUS = Math.max(.5, DUR - 6.5); // 5.06s: arranca la intro de ulti.mp3 para que el drop (6.5s) caiga EXACTO al liberar a Chara (11.56s)
+  const T_MUS = Math.max(.5, DUR - .36); // 11.20s: termina la pista editada (11.30s) y entra el drop de ulti.mp3 directo al gameplay
   const local = !!f.isPlayer;
   f.vel.x = f.vel.z = 0; f.blocking = false;
   f.iframes = Math.max(f.iframes, DUR + .5);
@@ -28,28 +28,8 @@ CF.mover('rocketDespertar', function (f) {
 
   // Silencio total del resto del juego (ambiente, emotes, música, voces, otros SFX) durante la cinemática (solo cliente local)
   const SFX_BASE = 'personajes/rocket/Skills/Ulti/Sound/';
-  const SFX_PRELOAD_LIST = [
-    '01_apagon_vacio_subbass.mp3', '04_caida_rocket_golpe.mp3', '04b_rocket_quejido_caida.mp3',
-    '06_chara_pasos_lentos.mp3', '08_agarre_cuello_impacto.mp3', '09_rocket_ahorcado_lucha.mp3',
-    '12_botones_undertale_caen_glitcheo.mp3', '14_lanzamiento_tela_whoosh.mp3', '14b_rocket_grito_lanzado.mp3',
-    '15_cristal_roto_impacto.mp3', '18_transicion_mundo_real_boom.mp3', '19_chara_risa_suave_aparicion.mp3',
-    '21_chara_risa_psicopata_cuchillo.mp3', 'ut_slash_hit.mp3', 'ut_battle_start.mp3', 'ut_impact_break.mp3',
-    'ut_glitch_hit.mp3', 'ut_save_chime.mp3', 'ut_void_choir.mp3', 'ut_menu_blip.mp3',
-    'ut_ui_pop.mp3', 'ut_tension_ring.mp3',
-  ];
-  const sfxPool = Object.create(null);
   const cineAudios = [];
-  let savedAudio = null, audioMuted = false, voidDrone = null, tensionDrone = null;
-  if (local) {
-    for (const fn of SFX_PRELOAD_LIST) {
-      try {
-        const pa = new Audio(SFX_BASE + fn);
-        pa.preload = 'auto';
-        pa.load();
-        sfxPool[fn] = pa;
-      } catch (e) { }
-    }
-  }
+  let savedAudio = null, audioMuted = false;
   const muteGameAudio = on => {
     if (!local || typeof AUDIO_LEVELS !== 'object' || on === audioMuted) return;
     audioMuted = on;
@@ -70,17 +50,15 @@ CF.mover('rocketDespertar', function (f) {
   const stopCineAudios = () => {
     for (const a of cineAudios) { try { a.pause(); a.currentTime = 0; } catch (e) { } }
     cineAudios.length = 0;
-    voidDrone = null;
-    tensionDrone = null;
   };
-  const playCineSfx = (file, vol = .95) => {
+  const playCineTrack = (file, vol = 1.0) => {
     if (!local) return null;
     try {
       const gen = (savedAudio ? savedAudio.general : (typeof AUDIO_LEVELS === 'object' ? AUDIO_LEVELS.general : 100)) / 100;
       const gmv = (savedAudio ? savedAudio.game : (typeof AUDIO_LEVELS === 'object' ? AUDIO_LEVELS.game : 100)) / 100;
-      const a = sfxPool[file] || new Audio(SFX_BASE + file);
-      try { a.currentTime = 0; } catch (e) { }
-      a.volume = clamp(vol * gen * Math.max(.65, gmv), 0, 1);
+      const a = new Audio(SFX_BASE + file);
+      a.preload = 'auto';
+      a.volume = clamp(vol * gen * Math.max(.75, gmv), 0, 1);
       cineAudios.push(a);
       a.play().catch(() => { });
       return a;
@@ -91,6 +69,7 @@ CF.mover('rocketDespertar', function (f) {
     if (typeof ULT_MUS === 'object' && ULT_MUS && ULT_MUS.track && ULT_MUS.track.el) {
       try { ULT_MUS.track.el.pause(); ULT_MUS.track.el.currentTime = 0; } catch (e) { }
     }
+    playCineTrack('cine_ulti_final.mp3', 1.0);
   }
 
   // Ocultar HUD sin poner barras negras de cine (.cine)
@@ -194,8 +173,6 @@ CF.mover('rocketDespertar', function (f) {
     if (!local || glassEl) return;
     G.shake = Math.max(G.shake || 0, .85);
     CAMFX.ca = Math.max(CAMFX.ca || 0, .48);
-    playCineSfx('15_cristal_roto_impacto.mp3', .98);
-    playCineSfx('ut_impact_break.mp3', .82);
 
     const wrap = document.createElement('div');
     wrap.id = 'cf-glass-crack';
@@ -541,7 +518,7 @@ CF.mover('rocketDespertar', function (f) {
       f.vel.x = f.vel.z = 0;
 
       // 11 sonidos personalizados de ElevenLabs sincronizados a los ticks exactos de la cinemática BBS
-      // Música de Chara: retenida al inicio para no tapar el foley; entra en T_MUS (5.06s) y el drop (6.5s) cae EXACTO al soltar al personaje (11.56s)
+      // Música de Chara: espera a que termine la pista editada (11.20s) y entra directo en el drop (6.35s) al liberar a Chara
       if (local && typeof ULT_MUS === 'object' && ULT_MUS) {
         if (t < T_MUS) {
           if (ULT_MUS.track && ULT_MUS.track.el && !ULT_MUS.track.el.paused) {
@@ -555,56 +532,10 @@ CF.mover('rocketDespertar', function (f) {
           }
           if (!ULT_MUS.track && typeof ultMusic === 'function') ultMusic('rocket');
           if (ULT_MUS.track && ULT_MUS.track.el) {
-            try { ULT_MUS.track.el.currentTime = 0; ULT_MUS.track.el.play().catch(() => { }); } catch (e) { }
+            try { ULT_MUS.track.el.currentTime = 6.35; ULT_MUS.track.el.play().catch(() => { }); } catch (e) { }
           }
         }
       }
-
-      if (!sfxFlags.void && t >= 8 / 20) {
-        sfxFlags.void = true;
-        playCineSfx('01_apagon_vacio_subbass.mp3', .65);
-        voidDrone = playCineSfx('ut_void_choir.mp3', .50);
-      }
-      if (!sfxFlags.chara && t >= 2.45) {
-        sfxFlags.chara = true;
-        playCineSfx('ut_glitch_hit.mp3', .76);
-        playCineSfx('19_chara_risa_suave_aparicion.mp3', .70);
-      }
-      if (!sfxFlags.fallHit && t >= 3.60) {
-        sfxFlags.fallHit = true;
-        playCineSfx('04_caida_rocket_golpe.mp3', .86);
-        playCineSfx('04b_rocket_quejido_caida.mp3', .84);
-      }
-      fireSfx('steps', t, 4.40, '06_chara_pasos_lentos.mp3', .84);
-      if (!sfxFlags.neck && t >= 5.65) {
-        sfxFlags.neck = true;
-        playCineSfx('08_agarre_cuello_impacto.mp3', .95);
-        tensionDrone = playCineSfx('ut_tension_ring.mp3', .35);
-      }
-      fireSfx('choke', t, 5.90, '09_rocket_ahorcado_lucha.mp3', .86);
-      fireSfx('uiShow', t, 6.35, 'ut_ui_pop.mp3', .86);
-      fireSfx('uiB1', t, 6.40, 'ut_menu_blip.mp3', .82);
-      fireSfx('uiB2', t, 6.50, 'ut_menu_blip.mp3', .82);
-      fireSfx('uiB3', t, 6.60, 'ut_menu_blip.mp3', .82);
-      if (!sfxFlags.throw && t >= 7.80) {
-        sfxFlags.throw = true;
-        playCineSfx('14_lanzamiento_tela_whoosh.mp3', .88);
-        playCineSfx('14b_rocket_grito_lanzado.mp3', .86);
-      }
-      fireSfx('uiDrop', t, 8.55, '12_botones_undertale_caen_glitcheo.mp3', .92);
-      if (!sfxFlags.knife && t >= 9.10) {
-        sfxFlags.knife = true;
-        playCineSfx('ut_slash_hit.mp3', .92);
-        playCineSfx('ut_save_chime.mp3', .66);
-        playCineSfx('21_chara_risa_psicopata_cuchillo.mp3', .78);
-      }
-      if (!sfxFlags.heart && t >= T_TRANS) {
-        sfxFlags.heart = true;
-        if (voidDrone) { try { voidDrone.pause(); } catch (e) { } voidDrone = null; }
-        if (tensionDrone) { try { tensionDrone.pause(); } catch (e) { } tensionDrone = null; }
-        playCineSfx('ut_battle_start.mp3', 1.0);
-      }
-      fireSfx('worldBoom', t, T_WORLD, '18_transicion_mundo_real_boom.mp3', .86);
 
       if (D && t >= D.blackoutAt && t < T_WORLD) setBlackout(true);
       if (!crackedGlass && t >= 164 / 20) {
