@@ -1,33 +1,32 @@
 """Hornea la cinemática completa de Despertar de Rocket/Chara desde BBS (.dat) a js/graficos/rocket_ulti_bbs.js.
-Soporta las nuevas características BBS del juego:
+Usa tools/bbs_a_clip.py (fórmulas exactas del mod bbs-cml-3.0) para los cuerpos y ojos de Rocket y Chara,
+y añade las nuevas funciones BBS del juego:
   - Color y transparencia (ARGB -> r, g, b, a)
-  - Visibilidad animada (visible, 0/visible)
-  - Modelos/props adjuntos con transformaciones animadas (cuchillo BBS de Chara)
-  - Ojos 3D BBS animados de Rocket (0/pose)
+  - Visibilidad y transformación de props adjuntos (Cuchillo BBS de Chara)
   - Imágenes/billboards relativas a la cámara (Relativismo: FIGHT, ACT, ITEM, MERCY)
   - Oscurecimiento total en tick 8 (0.40s) solo para el cliente local
 """
 import bisect
 import json
 import math
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+TOOLS = Path(__file__).resolve().parent
+sys.path.insert(0, str(TOOLS))
 from bbsparse import load
 
 FILM_PATH = Path(r"f:\Modrinth app\profiles\bbs cml 3.0\saves\Calfigts\bbs\films\CalFight\Rocket\Ulti\cinematica_ulti.2026_12_17_20_17_07.2026_12_17_20_53_46.2026_12_17_21_49_35.dat")
 OUT_PATH = Path(r"F:\blockstrike\js\graficos\rocket_ulti_bbs.js")
 
 TPS = 20.0
-FPS = 30.0  # 30 fps suaves (~306 muestras) -> archivo liviano y 100% fiel
-BODY_TRACKS = ("pose", "pose_overlay", "pose_overlay0", "pose_overlay1", "pose_overlay2", "pose_overlay3", "pose_overlay4")
+FPS = 30.0
 TR_TRACKS = ("transform", "transform_overlay", "transform_overlay0", "transform_overlay1", "transform_overlay2", "transform_overlay3", "transform_overlay4")
 PROP0_TR = ("0/transform", "0/transform_overlay", "0/transform_overlay0", "0/transform_overlay1")
 FIELDS = ("t", "r", "s")
 DEFAULT = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0)
-BONES = ("anchor", "low_body", "body", "head", "left_arm", "right_arm", "left_leg", "right_leg")
-EYE_BONES = ("eyelid_lt", "eyelid_lb", "eyelid_rt", "eyelid_rb", "eyebrow_l", "eyebrow_r", "eyebrow_el", "eyebrow_er", "pupil_l", "pupil_r")
 
 UI_TEX_MAP = {
     "assets:fight_normal.png": "assets/ui_undertale/fight_normal.png",
@@ -75,15 +74,13 @@ def ease(kind, u):
     return u
 
 
-def sample_pose_track(frames, tick, bone):
+def sample_pose_track(frames, tick):
     if not frames:
         return DEFAULT
     frames = sorted(frames, key=lambda q: q["tick"])
 
     def get_val(fr):
         v = fr.get("value") or {}
-        if bone is not None:
-            v = (v.get("pose") or {}).get(bone) or {}
         return tuple(val for f, st in zip(FIELDS, (0, 3, 6)) for val in v.get(f, DEFAULT[st:st + 3]))
 
     times = [fr["tick"] for fr in frames]
@@ -143,11 +140,7 @@ def sample_scalar(kfs, tick, default=0.0):
 
 def argb_to_rgba(v):
     iv = int(v) & 0xFFFFFFFF
-    a = ((iv >> 24) & 0xFF) / 255.0
-    r = ((iv >> 16) & 0xFF) / 255.0
-    g = ((iv >> 8) & 0xFF) / 255.0
-    b = (iv & 0xFF) / 255.0
-    return (r, g, b, a)
+    return (((iv >> 16) & 0xFF) / 255.0, ((iv >> 8) & 0xFF) / 255.0, (iv & 0xFF) / 255.0, ((iv >> 24) & 0xFF) / 255.0)
 
 
 def sample_color(kfs, tick, default=-1):
@@ -169,8 +162,25 @@ def sample_color(kfs, tick, default=-1):
     return tuple(max(0.0, min(1.0, x + (y - x) * e)) for x, y in zip(a, b))
 
 
-def rn(v, d=4):
+def rn(v, d=3):
     return 0 if abs(v) < 1e-4 else round(v, d)
+
+
+def run_bbs_clip(replay_idx):
+    with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as tf:
+        tmp = Path(tf.name)
+    try:
+        subprocess.run(
+            [sys.executable, str(TOOLS / "bbs_a_clip.py"), str(FILM_PATH), str(tmp), "once", f"replay={replay_idx}", "avance", "--sin-suelo"],
+            check=True,
+        )
+        c = json.loads(tmp.read_text(encoding="utf-8"))
+    finally:
+        tmp.unlink(missing_ok=True)
+    # Compactar a 30 fps (cada 2 muestras + última) para mantener liviano el JS
+    s = c["samples"]
+    c["samples"] = [[rn(x, 3) for x in row] for row in (s[::2] + ([s[-1]] if (len(s) - 1) % 2 else []))]
+    return c
 
 
 def main():
@@ -183,7 +193,6 @@ def main():
     dur_sec = total_ticks / TPS
     n_frames = int(round(dur_sec * FPS))
 
-    # Marco de referencia: Replay 0 (Rocket base)
     r0 = film["replays"][0]
     rk0 = r0["keyframes"]
     Y0 = float(rk0["yaw"]["keyframes"][0]["value"])
@@ -198,107 +207,48 @@ def main():
         left_v = dx * cy + dz * sy
         return -left_v, wy - OY, fwd_v
 
-    # 1. Cámara
+    # 1. Cámara exacta BBS (mismo marco que bbs_escena.py y game.js case 'bb')
     c_ch = {k: cam_clip[k]["keyframes"] for k in ("x", "y", "z", "yaw", "pitch", "roll", "fov")}
     cam_frames = []
     for fi in range(n_frames + 1):
         tk = fi * TPS / FPS - cam_t0
-        rx, ry, rz = to_local(
-            sample_scalar(c_ch["x"], tk),
-            sample_scalar(c_ch["y"], tk),
-            sample_scalar(c_ch["z"], tk),
-        )
+        rx, ry, rz = to_local(sample_scalar(c_ch["x"], tk), sample_scalar(c_ch["y"], tk), sample_scalar(c_ch["z"], tk))
         cam_frames.append([
-            rn(rx), rn(ry), rn(rz),
-            rn(sample_scalar(c_ch["yaw"], tk) + 180.0 - Y0),
-            rn(sample_scalar(c_ch["pitch"], tk)),
-            rn(sample_scalar(c_ch["roll"], tk)),
-            rn(sample_scalar(c_ch["fov"], tk, 45.0)),
+            rn(rx, 4), rn(ry, 4), rn(rz, 4),
+            rn(sample_scalar(c_ch["yaw"], tk) + 180.0 - Y0, 4),
+            rn(sample_scalar(c_ch["pitch"], tk), 4),
+            rn(sample_scalar(c_ch["roll"], tk), 4),
+            rn(sample_scalar(c_ch["fov"], tk, 45.0), 4),
         ])
 
-    # 2. Actores humanos: Replay 0 (Rocket base) y Replay 1 (Chara)
-    def bake_actor(rp, has_eyes=False, has_knife=False):
-        props = {k: v["keyframes"] for k, v in (rp.get("properties") or {}).items() if isinstance(v, dict) and v.get("keyframes")}
-        rk = rp["keyframes"]
-        ax0 = sample_scalar(rk.get("x", {}).get("keyframes", []), 0, OX)
-        ay0 = sample_scalar(rk.get("y", {}).get("keyframes", []), 0, OY)
-        az0 = sample_scalar(rk.get("z", {}).get("keyframes", []), 0, OZ)
-        ayaw0 = sample_scalar(rk.get("yaw", {}).get("keyframes", []), 0, Y0)
-        lx0, ly0, lz0 = to_local(ax0, ay0, az0)
-        rel_yaw = math.radians(ayaw0 - Y0)
+    # 2. Clips EXACTOS del mod BBS via tools/bbs_a_clip.py (cuerpo entero + huesos + ojos 3D)
+    rkt_clip = run_bbs_clip(0)
+    chr_clip = run_bbs_clip(1)
 
-        pose_layers = {b: [] for b in BONES}
-        for prop in BODY_TRACKS:
-            frames = props.get(prop, [])
-            used = {b for fr in frames for b in ((fr.get("value") or {}).get("pose") or {})}
-            for b in BONES:
-                if b in used:
-                    pose_layers[b].append((frames, b))
+    # 3. Color/Transparencia ARGB y Cuchillo BBS de Chara (Replay 1)
+    r1 = film["replays"][1]
+    p1 = {k: v["keyframes"] for k, v in (r1.get("properties") or {}).items() if isinstance(v, dict) and v.get("keyframes")}
+    k_layers = [p1[k] for k in PROP0_TR if p1.get(k)]
+    k_vis_kfs = p1.get("0/visible", [])
+    col_kfs = p1.get("color", [])
+    chr_rgba, chr_kvis, chr_ktr = [], [], []
+    for fi in range(n_frames + 1):
+        tk = fi * TPS / FPS
+        chr_rgba.append([rn(v, 3) for v in sample_color(col_kfs, tk, -1)])
+        chr_kvis.append(1 if sample_scalar(k_vis_kfs, tk, 1.0) >= 0.5 else 0)
+        kv = DEFAULT
+        for frames in k_layers:
+            kv = combine(kv, sample_pose_track(frames, tk))
+        chr_ktr.append([rn(v, 3) for v in kv])
 
-        tr_layers = [(props[prop], None) for prop in TR_TRACKS if props.get(prop)]
-        bones = {b: [] for b in BONES if pose_layers[b]}
-        tr_out = []
-        rgba_out = []
-        has_color = bool(props.get("color"))
-
-        eye_kfs = props.get("0/pose", []) if has_eyes else []
-        used_eyes = {b for fr in eye_kfs for b in ((fr.get("value") or {}).get("pose") or {})}
-        eyes_out = {b: [] for b in EYE_BONES if b in used_eyes}
-
-        knife_vis = []
-        knife_tr = []
-        k_layers = [(props[prop], None) for prop in PROP0_TR if props.get(prop)] if has_knife else []
-        k_vis_kfs = props.get("0/visible", []) if has_knife else []
-
-        for fi in range(n_frames + 1):
-            tk = fi * TPS / FPS
-            for b in bones:
-                vals = DEFAULT
-                for frames, target in pose_layers[b]:
-                    vals = combine(vals, sample_pose_track(frames, tk, target))
-                bones[b].append([rn(v) for v in vals[:6]])
-            fv = DEFAULT
-            for frames, target in tr_layers:
-                fv = combine(fv, sample_pose_track(frames, tk, target))
-            tr_out.append([rn(v) for v in fv])
-            if has_color:
-                rgba_out.append([rn(v, 3) for v in sample_color(props["color"], tk, -1)])
-            for eb in eyes_out:
-                ev = sample_pose_track(eye_kfs, tk, eb)
-                eyes_out[eb].append([rn(v, 3) for v in ev])
-            if has_knife:
-                vis = 1 if sample_scalar(k_vis_kfs, tk, 1.0) >= 0.5 else 0
-                knife_vis.append(vis)
-                kv = DEFAULT
-                for frames, target in k_layers:
-                    kv = combine(kv, sample_pose_track(frames, tk, target))
-                knife_tr.append([rn(v) for v in kv])
-
-        out = {
-            "base": [rn(lx0), rn(ly0), rn(lz0), rn(rel_yaw)],
-            "tr": tr_out,
-            "bones": bones,
-        }
-        if has_color:
-            out["rgba"] = rgba_out
-        if eyes_out:
-            out["eyes"] = eyes_out
-        if has_knife:
-            out["knifeVis"] = knife_vis
-            out["knifeTr"] = knife_tr
-        return out
-
-    rocket_actor = bake_actor(film["replays"][0], has_eyes=True, has_knife=False)
-    chara_actor = bake_actor(film["replays"][1], has_eyes=False, has_knife=True)
-
-    # 3. Billboards relativos a la cámara (FIGHT, ACT, ITEM, MERCY)
+    # 4. Billboards relativos a la cámara (FIGHT, ACT, ITEM, MERCY)
     billboards = []
     for rp in film["replays"][2:]:
         f = rp.get("form", {})
         if f.get("id") != "bbs:billboard":
             continue
         props = {k: v["keyframes"] for k, v in (rp.get("properties") or {}).items() if isinstance(v, dict) and v.get("keyframes")}
-        tr_layers = [(props[prop], None) for prop in TR_TRACKS if props.get(prop)]
+        tr_layers = [props[k] for k in TR_TRACKS if props.get(k)]
         vis_kfs = props.get("visible", [])
         col_kfs = props.get("color", [])
         ro = rp.get("relativeOffset") or {}
@@ -309,27 +259,30 @@ def main():
             tk = fi * TPS / FPS
             vis = 1 if sample_scalar(vis_kfs, tk, 1.0) >= 0.5 else 0
             fv = DEFAULT
-            for frames, target in tr_layers:
-                fv = combine(fv, sample_pose_track(frames, tk, target))
+            for frames in tr_layers:
+                fv = combine(fv, sample_pose_track(frames, tk))
             a = sample_color(col_kfs, tk, f.get("color", -1))[3] if col_kfs else 1.0
-            frames_out.append([vis, rn(a, 3)] + [rn(v) for v in fv])
+            frames_out.append([vis, rn(a, 3)] + [rn(v, 3) for v in fv])
         billboards.append({"tex": tex, "rel": int(rp.get("relative") or 0), "relOff": rel_off, "frames": frames_out})
 
     payload = {
         "fps": FPS,
         "dur": round(dur_sec, 4),
-        "blackoutAt": 8.0 / TPS,  # tick 8 = 0.40s (solo cliente local)
+        "blackoutAt": 8.0 / TPS,
         "cam": cam_frames,
-        "rocket": rocket_actor,
-        "chara": chara_actor,
+        "rktClip": rkt_clip,
+        "chrClip": chr_clip,
+        "chrRgba": chr_rgba,
+        "chrKnifeVis": chr_kvis,
+        "chrKnifeTr": chr_ktr,
         "ui": billboards,
     }
     OUT_PATH.write_text(
-        "// Cinemática BBS de Despertar de Rocket -> Chara. Generado por tools/bake_rocket_ulti_bbs.py (no editar a mano).\n"
+        "// Cinemática BBS exacta de Despertar de Rocket -> Chara (generado por tools/bake_rocket_ulti_bbs.py).\n"
         "window.CF_ROCKET_ULTI_BBS = " + json.dumps(payload, separators=(",", ":")) + ";\n",
         encoding="utf-8",
     )
-    print(f"OK -> {OUT_PATH} ({OUT_PATH.stat().st_size // 1024} KB), dur={dur_sec:.2f}s, frames={n_frames + 1}, ui={len(billboards)}")
+    print(f"OK -> {OUT_PATH} ({OUT_PATH.stat().st_size // 1024} KB), dur={dur_sec:.2f}s, ui={len(billboards)}")
 
 
 if __name__ == "__main__":
