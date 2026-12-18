@@ -29,19 +29,19 @@ CF.mover('rocketDespertar', function (f) {
   // Silencio total del resto del juego (ambiente, emotes, música, voces, otros SFX) durante la cinemática (solo cliente local)
   const SFX_BASE = 'personajes/rocket/Skills/Ulti/Sound/';
   const SFX_PRELOAD_LIST = [
-    '01_apagon_vacio_subbass.mp3', '02_ambiente_vacio_oscuro.mp3', '03_caida_rocket_viento.mp3',
-    '04_caida_rocket_golpe.mp3', '04b_rocket_quejido_caida.mp3', '05_aparicion_chara_aura.mp3',
-    '06_chara_pasos_lentos.mp3', '07_tela_movimiento_rapido.mp3', '07b_tela_roce_suave.mp3',
-    '08_agarre_cuello_impacto.mp3', '09_rocket_ahorcado_lucha.mp3', '10_rocket_ahorcado_latido_tension.mp3',
-    '11_botones_undertale_aparecen.mp3', '12_botones_undertale_caen_glitcheo.mp3', '13_botones_caen_impacto_pesado.mp3',
+    '01_apagon_vacio_subbass.mp3', '03_caida_rocket_viento.mp3', '04_caida_rocket_golpe.mp3',
+    '04b_rocket_quejido_caida.mp3', '05_aparicion_chara_aura.mp3', '06_chara_pasos_lentos.mp3',
+    '07_tela_movimiento_rapido.mp3', '07b_tela_roce_suave.mp3', '08_agarre_cuello_impacto.mp3',
+    '09_rocket_ahorcado_lucha.mp3', '12_botones_undertale_caen_glitcheo.mp3', '13_botones_caen_impacto_pesado.mp3',
     '14_lanzamiento_tela_whoosh.mp3', '14b_rocket_grito_lanzado.mp3', '15_cristal_roto_impacto.mp3',
     '16_cuchillo_desenvaine_brillo.mp3', '17_corazon_alma_latido_undertale.mp3', '18_transicion_mundo_real_boom.mp3',
     '19_chara_risa_suave_aparicion.mp3', '20_chara_risa_burlona_agarre.mp3', '21_chara_risa_psicopata_cuchillo.mp3',
-    '22_chara_susurro_respiracion.mp3',
+    'ut_slash_hit.mp3', 'ut_battle_start.mp3', 'ut_impact_break.mp3', 'ut_glitch_hit.mp3',
+    'ut_save_chime.mp3', 'ut_void_choir.mp3', 'ut_menu_blip.mp3', 'ut_ui_pop.mp3', 'ut_tension_ring.mp3',
   ];
   const sfxPool = Object.create(null);
   const cineAudios = [];
-  let savedAudio = null, audioMuted = false, voidDrone = null;
+  let savedAudio = null, audioMuted = false, voidDrone = null, tensionDrone = null;
   if (local) {
     for (const fn of SFX_PRELOAD_LIST) {
       try {
@@ -73,6 +73,7 @@ CF.mover('rocketDespertar', function (f) {
     for (const a of cineAudios) { try { a.pause(); a.currentTime = 0; } catch (e) { } }
     cineAudios.length = 0;
     voidDrone = null;
+    tensionDrone = null;
   };
   const playCineSfx = (file, vol = .95) => {
     if (!local) return null;
@@ -196,6 +197,7 @@ CF.mover('rocketDespertar', function (f) {
     G.shake = Math.max(G.shake || 0, .85);
     CAMFX.ca = Math.max(CAMFX.ca || 0, .48);
     playCineSfx('15_cristal_roto_impacto.mp3', .98);
+    playCineSfx('ut_impact_break.mp3', .82);
 
     const wrap = document.createElement('div');
     wrap.id = 'cf-glass-crack';
@@ -563,55 +565,67 @@ CF.mover('rocketDespertar', function (f) {
       if (!sfxFlags.void && t >= 8 / 20) {
         sfxFlags.void = true;
         playCineSfx('01_apagon_vacio_subbass.mp3', .95);
-        voidDrone = playCineSfx('02_ambiente_vacio_oscuro.mp3', .44);
+        voidDrone = playCineSfx('ut_void_choir.mp3', .56);
       }
-      fireSfx('fallWind', t, 20 / 20, '03_caida_rocket_viento.mp3', .78);
+      fireSfx('fallWind', t, 20 / 20, '03_caida_rocket_viento.mp3', .85);
       if (!sfxFlags.fallHit && t >= 25 / 20) {
         sfxFlags.fallHit = true;
-        playCineSfx('04_caida_rocket_golpe.mp3', .86);
-        playCineSfx('04b_rocket_quejido_caida.mp3', .84);
+        playCineSfx('04_caida_rocket_golpe.mp3', .90);
+        playCineSfx('04b_rocket_quejido_caida.mp3', .88);
       }
       if (!sfxFlags.chara && t >= 47 / 20) {
         sfxFlags.chara = true;
-        playCineSfx('05_aparicion_chara_aura.mp3', .90);
-        playCineSfx('19_chara_risa_suave_aparicion.mp3', .72);
+        playCineSfx('05_aparicion_chara_aura.mp3', .88);
+        playCineSfx('ut_glitch_hit.mp3', .68);
+        playCineSfx('19_chara_risa_suave_aparicion.mp3', .78);
       }
       if (!sfxFlags.steps && t >= 73 / 20) {
         sfxFlags.steps = true;
-        playCineSfx('06_chara_pasos_lentos.mp3', .82);
-        playCineSfx('07b_tela_roce_suave.mp3', .62);
+        playCineSfx('06_chara_pasos_lentos.mp3', .88);
+        playCineSfx('07b_tela_roce_suave.mp3', .72);
       }
-      fireSfx('clothGrab', t, 99 / 20, '07_tela_movimiento_rapido.mp3', .80);
-      fireSfx('neck', t, 104 / 20, '08_agarre_cuello_impacto.mp3', .95);
-      if (!sfxFlags.choke && t >= 111 / 20) {
-        sfxFlags.choke = true;
-        playCineSfx('09_rocket_ahorcado_lucha.mp3', .90);
-        playCineSfx('10_rocket_ahorcado_latido_tension.mp3', .56);
+      fireSfx('clothGrab', t, 99 / 20, '07_tela_movimiento_rapido.mp3', .88);
+      if (!sfxFlags.neck && t >= 104 / 20) {
+        sfxFlags.neck = true;
+        playCineSfx('08_agarre_cuello_impacto.mp3', .98);
+        tensionDrone = playCineSfx('ut_tension_ring.mp3', .42);
       }
-      fireSfx('charaMock', t, 122 / 20, '20_chara_risa_burlona_agarre.mp3', .78);
-      fireSfx('uiShow', t, 126 / 20, '11_botones_undertale_aparecen.mp3', .84);
+      fireSfx('choke', t, 111 / 20, '09_rocket_ahorcado_lucha.mp3', .94);
+      fireSfx('charaMock', t, 122 / 20, '20_chara_risa_burlona_agarre.mp3', .84);
+      if (!sfxFlags.uiShow && t >= 126 / 20) {
+        sfxFlags.uiShow = true;
+        playCineSfx('ut_ui_pop.mp3', .88);
+        playCineSfx('ut_save_chime.mp3', .62);
+      }
+      fireSfx('uiB1', t, 127 / 20, 'ut_menu_blip.mp3', .85);
+      fireSfx('uiB2', t, 129 / 20, 'ut_menu_blip.mp3', .85);
+      fireSfx('uiB3', t, 131 / 20, 'ut_menu_blip.mp3', .85);
       if (!sfxFlags.throw && t >= 152 / 20) {
         sfxFlags.throw = true;
-        playCineSfx('14_lanzamiento_tela_whoosh.mp3', .90);
-        playCineSfx('14b_rocket_grito_lanzado.mp3', .86);
+        playCineSfx('14_lanzamiento_tela_whoosh.mp3', .92);
+        playCineSfx('14b_rocket_grito_lanzado.mp3', .90);
       }
       if (!sfxFlags.uiDrop && t >= 173 / 20) {
         sfxFlags.uiDrop = true;
-        playCineSfx('12_botones_undertale_caen_glitcheo.mp3', .88);
-        playCineSfx('13_botones_caen_impacto_pesado.mp3', .54);
+        playCineSfx('12_botones_undertale_caen_glitcheo.mp3', .95);
+        playCineSfx('13_botones_caen_impacto_pesado.mp3', .68);
+        playCineSfx('ut_impact_break.mp3', .55);
       }
       if (!sfxFlags.knife && t >= 183 / 20) {
         sfxFlags.knife = true;
-        playCineSfx('16_cuchillo_desenvaine_brillo.mp3', .92);
-        playCineSfx('21_chara_risa_psicopata_cuchillo.mp3', .82);
+        playCineSfx('ut_slash_hit.mp3', .95);
+        playCineSfx('16_cuchillo_desenvaine_brillo.mp3', .76);
+        playCineSfx('ut_save_chime.mp3', .68);
+        playCineSfx('21_chara_risa_psicopata_cuchillo.mp3', .84);
       }
       if (!sfxFlags.heart && t >= T_TRANS) {
         sfxFlags.heart = true;
         if (voidDrone) { try { voidDrone.pause(); } catch (e) { } voidDrone = null; }
-        playCineSfx('17_corazon_alma_latido_undertale.mp3', .95);
-        playCineSfx('22_chara_susurro_respiracion.mp3', .60);
+        if (tensionDrone) { try { tensionDrone.pause(); } catch (e) { } tensionDrone = null; }
+        playCineSfx('ut_battle_start.mp3', 1.0);
+        playCineSfx('17_corazon_alma_latido_undertale.mp3', .72);
       }
-      fireSfx('worldBoom', t, T_WORLD, '18_transicion_mundo_real_boom.mp3', .92);
+      fireSfx('worldBoom', t, T_WORLD, '18_transicion_mundo_real_boom.mp3', .94);
 
       if (D && t >= D.blackoutAt && t < T_WORLD) setBlackout(true);
       if (!crackedGlass && t >= 164 / 20) {
