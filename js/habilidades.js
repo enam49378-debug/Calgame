@@ -10344,15 +10344,45 @@ CF.mover('rocketDespertar', function (f) {
   stage.rotation.y = originYaw;
   scene.add(stage);
 
-  // Sonidos personalizados de ElevenLabs sincronizados a los ticks exactos (solo cliente local)
+  // Silencio total del resto del juego (ambiente, emotes, música, voces, otros SFX) durante la cinemática (solo cliente local)
   const SFX_BASE = 'personajes/rocket/Skills/Ulti/Sound/';
-  const playCineSfx = (file, vol = .9) => {
-    if (!local) return;
-    try {
-      if (typeof playHtmlEffect === 'function') playHtmlEffect(SFX_BASE + file, vol, 'game');
-      else { const a = new Audio(SFX_BASE + file); a.volume = vol; a.play().catch(() => { }); }
-    } catch (e) { }
+  const cineAudios = [];
+  let savedAudio = null, audioMuted = false, voidDrone = null;
+  const muteGameAudio = on => {
+    if (!local || typeof AUDIO_LEVELS !== 'object' || on === audioMuted) return;
+    audioMuted = on;
+    if (on) {
+      savedAudio = Object.assign({}, AUDIO_LEVELS);
+      AUDIO_LEVELS.ambient = 0;
+      AUDIO_LEVELS.music = 0;
+      AUDIO_LEVELS.emotes = 0;
+      AUDIO_LEVELS.voices = 0;
+      AUDIO_LEVELS.game = 0;
+      if (typeof applyAudioLevels === 'function') applyAudioLevels();
+    } else if (savedAudio) {
+      Object.assign(AUDIO_LEVELS, savedAudio);
+      savedAudio = null;
+      if (typeof applyAudioLevels === 'function') applyAudioLevels();
+    }
   };
+  const stopCineAudios = () => {
+    for (const a of cineAudios) { try { a.pause(); a.currentTime = 0; } catch (e) { } }
+    cineAudios.length = 0;
+    voidDrone = null;
+  };
+  const playCineSfx = (file, vol = .9) => {
+    if (!local) return null;
+    try {
+      const gen = (savedAudio ? savedAudio.general : (typeof AUDIO_LEVELS === 'object' ? AUDIO_LEVELS.general : 100)) / 100;
+      const gmv = (savedAudio ? savedAudio.game : (typeof AUDIO_LEVELS === 'object' ? AUDIO_LEVELS.game : 100)) / 100;
+      const a = new Audio(SFX_BASE + file);
+      a.volume = clamp(vol * gen * Math.max(.25, gmv), 0, 1);
+      cineAudios.push(a);
+      a.play().catch(() => { });
+      return a;
+    } catch (e) { return null; }
+  };
+  if (local) muteGameAudio(true);
 
   // Ocultar HUD sin poner barras negras de cine (.cine)
   const hudEl = $('hud');
@@ -10779,6 +10809,8 @@ CF.mover('rocketDespertar', function (f) {
       cleanup() {
         setBlackout(false);
         hideGlassCrack();
+        stopCineAudios();
+        muteGameAudio(false);
         if (hudEl) hudEl.style.visibility = savedHudVis;
         cam.yaw = originYaw; cam.pitch = .22;
       },
@@ -10798,12 +10830,24 @@ CF.mover('rocketDespertar', function (f) {
     tick(a, t, dt) {
       f.vel.x = f.vel.z = 0;
 
-      // Sonidos de ElevenLabs sincronizados a los ticks exactos
-      fireSfx('void', t, 8 / 20, 'ulti_apagon_vacio.mp3', .9);
-      fireSfx('fall', t, 25 / 20, 'ulti_caida_rocket.mp3', .8);
-      fireSfx('chara', t, 47 / 20, 'ulti_aparicion_chara.mp3', .9);
+      // 11 sonidos personalizados de ElevenLabs sincronizados a los ticks exactos de la cinemática BBS
+      if (!sfxFlags.void && t >= 8 / 20) {
+        sfxFlags.void = true;
+        playCineSfx('ulti_apagon_vacio.mp3', .95);
+        voidDrone = playCineSfx('ulti_ambiente_vacio.mp3', .48);
+      }
+      fireSfx('fall', t, 25 / 20, 'ulti_caida_rocket.mp3', .82);
+      fireSfx('chara', t, 47 / 20, 'ulti_aparicion_chara.mp3', .92);
+      fireSfx('steps', t, 74 / 20, 'ulti_pasos_tela_chara.mp3', .85);
+      fireSfx('neck', t, 104 / 20, 'ulti_agarre_cuello.mp3', .95);
+      fireSfx('ui', t, 132 / 20, 'ulti_ui_botones.mp3', .85);
+      fireSfx('throw', t, 152 / 20, 'ulti_movimiento_tela_lanzar.mp3', .9);
       fireSfx('knife', t, 186 / 20, 'ulti_cuchillo_giro.mp3', .95);
-      fireSfx('heart', t, T_TRANS, 'ulti_corazon_transicion.mp3', .95);
+      if (!sfxFlags.heart && t >= T_TRANS) {
+        sfxFlags.heart = true;
+        if (voidDrone) { try { voidDrone.pause(); } catch (e) { } voidDrone = null; }
+        playCineSfx('ulti_corazon_transicion.mp3', .95);
+      }
 
       if (D && t >= D.blackoutAt && t < T_WORLD) setBlackout(true);
       if (!crackedGlass && t >= 164 / 20) {
@@ -10977,6 +11021,8 @@ CF.mover('rocketDespertar', function (f) {
     onEnd() {
       setBlackout(false);
       hideGlassCrack();
+      stopCineAudios();
+      muteGameAudio(false);
       f.cineHide = false;
       f._charaFace = false;
       f._charaKnife = false;
