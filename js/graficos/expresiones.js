@@ -165,7 +165,7 @@ const BBS_EYES = {"tex":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQC
 /* BBS_EYES_END */
 // Personajes con los ojos 3D del modelo player/eyes de BBS: textura 16×16 de sus ojos y la altura (dy, en px) que tiene
 // la transformación del form de los ojos en su película de BBS (Javi -1 px, gato -2 px).
-const OJOS_BBS = { javi: { dy: -1 }, gato: { tex: 'personajes/gato/ojos.png', dy: -2 } };
+const OJOS_BBS = { javi: { dy: -1 }, gato: { tex: 'personajes/gato/ojos.png', dy: -2 }, rocket: { tex: 'personajes/rocket/ojos.png', dy: -2 } };
 const BBS_EYES_TEX = {};
 // ojo, pupila y párpados: la cara de adelante con su material; los costados (dentro de la cuenca) con el de las paredes,
 // iluminado como la piel y sin brillos, para que no se note un borde alrededor de cada ojo
@@ -445,6 +445,19 @@ function updateFace(f, dt) {
     const key = f.facePreset + ':' + id2 + ':' + (f.faceVer || 0) + ':' + (f.faceForce != null ? 'f' : ''); if (key === f.faceKey) return;
     f.faceKey = key; paintFacePreset(f, id2);
     if (f.eyes3d && f.eyes3d.grp.visible) { const g = f.faceCtx, r0 = 3 - (f.eyes3d.dy || -1); for (const cx of [1, 2, 5, 6]) for (const ry of [r0, r0 + 1]) { g.clearRect(8 + cx, 8 + ry, 1, 1); g.clearRect(40 + cx, 8 + ry, 1, 1); } f.model.tex.needsUpdate = true; }   // agujeros en la cara y el sombrero: se ven los ojos 3D que están detrás
+    return;
+  }
+  if (OJOS_BBS[f.facePreset] && f.model) {
+    bbsEyesAttach(f);
+    const st = faceState(f, dt);
+    bbsEyesUpdate(f, st, true);
+    if (f.faceKey !== f.facePreset + ':bbs_holes') {
+      f.faceKey = f.facePreset + ':bbs_holes';
+      const g = f.faceCtx, r0 = 3 - (f.eyes3d.dy || -2);
+      g.putImageData(f.faceOrig, 8, 8); g.putImageData(f.hatOrig, 40, 8);
+      for (const cx of [1, 2, 5, 6]) for (const ry of [r0, r0 + 1]) { g.clearRect(8 + cx, 8 + ry, 1, 1); g.clearRect(40 + cx, 8 + ry, 1, 1); }
+      f.model.tex.needsUpdate = true;
+    }
     return;
   }
   const a = f.action, attacking = a && !['flourish', 'stow', 'draw', 'awaken'].includes(a.name);

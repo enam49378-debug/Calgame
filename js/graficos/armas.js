@@ -135,23 +135,32 @@ function buildSword() {
   P(0, 26, '#ffffff'); P(1, 26, '#f7fbff');
   return buildVoxelWeapon(vox, 1);
 }
-// Cuchillo Real (Real Knife · Rocket / Chara): mango oscuro con cinta carmesí, guarda dorada-roja y hoja afilada con filo rojo brillante
+// Cuchillo Real (Rocket / Chara): usa el modelo real de BBS (js/graficos/cuchillo_rocket.js → window.CF_CUCHILLO)
+let _knifeTex = null; const _knifeGeo = new Map();
 function buildKnife(scale = 1) {
-  const vox = [], P = (y, z, c, x = 0) => vox.push([y, z, c, x]);
-  const H1 = '#16141d', H2 = '#2a2433', R1 = '#b91c1c', R2 = '#ff1e38', R3 = '#ff6b81', G1 = '#d4a017', A1 = '#e8edf5', A2 = '#ffffff', A3 = '#8d99ae';
-  P(0, -4, G1);
-  for (let z = -3; z <= 1; z++) P(0, z, z % 2 ? H1 : R1);
-  P(1, -2, H2); P(-1, -2, H2);
-  for (let y = -2; y <= 2; y++) P(y, 2, Math.abs(y) === 2 ? R2 : G1);
-  P(0, 2, R1, 1); P(0, 2, R1, -1);
-  // Hoja ancha de cuchillo con filo carmesí (y = +1/+2 es el filo, y = 0/-1 el lomo)
-  for (let z = 3; z <= 13; z++) {
-    const w = z <= 10 ? 1 : 0;
-    P(0, z, z >= 5 && z <= 11 ? A1 : A2);
-    if (w) { P(1, z, z >= 4 ? R2 : A2); P(-1, z, A3); }
-    if (z >= 4 && z <= 11) P(2, z, z % 2 ? R3 : R2);
+  const D = window.CF_CUCHILLO;
+  if (D && D.p && D.u) {
+    if (!_knifeTex) {
+      _knifeTex = new THREE.TextureLoader().load(D.tex);
+      _knifeTex.magFilter = THREE.NearestFilter; _knifeTex.minFilter = THREE.NearestFilter;
+      _knifeTex.generateMipmaps = false; _knifeTex.colorSpace = THREE.SRGBColorSpace;
+    }
+    let geo = _knifeGeo.get(scale);
+    if (!geo) {
+      geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(D.p.map(v => v * PX * scale), 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(D.u, 2));
+      geo.computeVertexNormals();
+      _knifeGeo.set(scale, geo);
+    }
+    const mat = fighterToonMaterial(_knifeTex, 0.3, THREE.DoubleSide, { color: 0xffffff, spec: .55 });
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true; m.frustumCulled = false;
+    return m;
   }
-  P(0, 14, R3); P(1, 14, A2); P(0, 15, '#ffffff');
+  const vox = [], P = (y, z, c, x = 0) => vox.push([y, z, c, x]);
+  for (let z = -3; z <= 1; z++) P(0, z, '#1e181c');
+  for (let z = 2; z <= 12; z++) P(0, z, '#6b5b66');
   return buildVoxelWeapon(vox, scale);
 }
 const WEAPONS = { spear: buildSpear, scepter: buildScepter, trident: buildScepter, sword: buildSword, daga: buildDaga, knife: buildKnife };
