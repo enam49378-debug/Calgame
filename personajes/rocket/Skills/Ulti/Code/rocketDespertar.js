@@ -1,10 +1,11 @@
 /* Despertar de Rocket: Cinemática completa importada de BBS (js/graficos/rocket_ulti_bbs.js → window.CF_ROCKET_ULTI_BBS)
-   - Cuerpos y ojos 3D animados con Animator + bbs_a_clip.py + bbsEyesAttach (UVs exactos de ojos.png)
-   - Interpolación escalonada (bbs:step_interpolation, step=2 ticks = 10fps) solo en Rocket y Chara (cámara y UI fluidas)
+   - Respeta la skin actual del jugador (si usa skin personalizada/NameMC se ve su skin en Actor 0; si usa Rocket base, usa skin_base_bbs + ojos 3D BBS)
+   - Cuerpos y ojos 3D animados con Animator + bbs_a_clip.py + bbsEyesAttach (con grp.visible = true y userData.base)
+   - Interpolación escalonada (bbs:step_interpolation, Paso = 2 ticks = 10fps) solo en Rocket y Chara
    - Cámara exacta BBS (fórmula de js/game.js case 'bb')
-   - Vacío negro puro garantizado en tick 8 (0.40s) SOLO para el cliente local (esfera negra opaca r=22 + oculta mundo/dummies/carteles)
-   - Color/transparencia ARGB en Chara + Cuchillo BBS animado en mano derecha
-   - 4 botones UI de Undertale (FIGHT, ACT, ITEM, MERCY) en espacio de cámara (Relativismo) */
+   - Vacío negro puro garantizado en tick 8 (0.40s) SOLO cliente local, con iluminación neutra limpia (sun=0, sin luz azul de día)
+   - Efecto de pantalla/cristal roto en el tick 164 (8.20s) cuando Chara arroja a Rocket contra la cámara
+   - Color/transparencia ARGB en Chara + Cuchillo BBS animado + 4 botones UI de Undertale con Relativismo */
 CF.mover('rocketDespertar', function (f) {
   try { javiActivateVoice(f, true); } catch (e) { }
   const D = window.CF_ROCKET_ULTI_BBS;
@@ -20,13 +21,14 @@ CF.mover('rocketDespertar', function (f) {
   stage.rotation.y = originYaw;
   scene.add(stage);
 
-  // Vacío negro puro de Undertale (tick 8 = 0.40s, SOLO cliente local)
-  // Esfera negra opaca (r=22, BackSide, unlit) dentro de stage: tapa 100% el skyDome aunque skyFollow corra después
+  // Estado guardado del entorno e iluminación (para vacío negro puro sin luz de sol ni tintes azules)
   const savedBg = scene.background, savedFog = scene.fog;
   const savedHemi = HEMI.intensity, savedSun = sun.intensity;
+  const savedHemiCol = HEMI.color ? HEMI.color.getHex() : 0xffffff;
+  const savedHemiGnd = HEMI.groundColor ? HEMI.groundColor.getHex() : 0x444444;
   const blackCol = new THREE.Color(0x000000);
   const hiddenScene = new Set();
-  let blackoutOn = false, voidMesh = null, cineLight = null, savedSkyDom = true, savedWxSky = true;
+  let blackoutOn = false, voidMesh = null, cineLight = null, rimLight = null, savedSkyDom = true, savedWxSky = true;
 
   const enforceBlackout = () => {
     if (!local || !blackoutOn) return;
@@ -40,8 +42,11 @@ CF.mover('rocketDespertar', function (f) {
     const pl = $('plates'); if (pl) pl.style.visibility = 'hidden';
     scene.background = blackCol;
     scene.fog = null;
-    HEMI.intensity = 1.2;
-    sun.intensity = .55;
+    // Iluminación neutra limpia de estudio para el vacío negro (apaga totalmente el sol de día)
+    sun.intensity = 0;
+    HEMI.intensity = 1.45;
+    if (HEMI.color) HEMI.color.setHex(0xffffff);
+    if (HEMI.groundColor) HEMI.groundColor.setHex(0x888894);
   };
 
   const setBlackout = on => {
@@ -58,12 +63,18 @@ CF.mover('rocketDespertar', function (f) {
         stage.add(voidMesh);
       }
       if (!cineLight) {
-        cineLight = new THREE.PointLight(0xffffff, 2.1, 28);
-        cineLight.position.set(0, 3.5, 3.0);
+        cineLight = new THREE.PointLight(0xffffff, 1.0, 26);
+        cineLight.position.set(0, 3.6, 3.2);
         stage.add(cineLight);
+      }
+      if (!rimLight) {
+        rimLight = new THREE.PointLight(0xff2244, 0.55, 18);
+        rimLight.position.set(-1.5, 2.2, -3.5);
+        stage.add(rimLight);
       }
       voidMesh.visible = true;
       cineLight.visible = true;
+      rimLight.visible = true;
       enforceBlackout();
     } else {
       for (const ch of hiddenScene) ch.visible = true;
@@ -74,11 +85,86 @@ CF.mover('rocketDespertar', function (f) {
       const pl = $('plates'); if (pl) pl.style.visibility = '';
       scene.background = savedBg;
       scene.fog = savedFog;
-      HEMI.intensity = savedHemi;
       sun.intensity = savedSun;
+      HEMI.intensity = savedHemi;
+      if (HEMI.color) HEMI.color.setHex(savedHemiCol);
+      if (HEMI.groundColor) HEMI.groundColor.setHex(savedHemiGnd);
       if (voidMesh) voidMesh.visible = false;
       if (cineLight) cineLight.visible = false;
+      if (rimLight) rimLight.visible = false;
     }
+  };
+
+  // Efecto de cristal roto en pantalla (tick 164 = 8.20s, solo cliente local)
+  let glassEl = null;
+  const showGlassCrack = () => {
+    if (!local || glassEl) return;
+    G.shake = Math.max(G.shake || 0, .75);
+    sfx('hit', f.pos, 1.0);
+    // Sonido sintético de cristal rompiéndose (WebAudio limpio)
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        const ctx = new AC(), dur = .55, sr = ctx.sampleRate, buf = ctx.createBuffer(1, sr * dur, sr), ch = buf.getChannelData(0);
+        for (let i = 0; i < ch.length; i++) {
+          const t = i / sr;
+          const ping = (Math.sin(t * 5200) * .3 + Math.sin(t * 7850) * .25 + Math.sin(t * 10400) * .2) * Math.exp(-t * 14);
+          const crack = (Math.random() * 2 - 1) * Math.exp(-t * 24) * .75;
+          const tinkle = (Math.sin(t * 6400 + 1) * .2 + Math.sin(t * 8900) * .18) * Math.exp(-Math.max(0, t - .08) * 9) * (t > .06 ? 1 : 0);
+          ch[i] = Math.max(-1, Math.min(1, (ping + crack + tinkle) * .55));
+        }
+        const src = ctx.createBufferSource(); src.buffer = buf;
+        const g = ctx.createGain(); g.gain.value = .65;
+        src.connect(g); g.connect(ctx.destination); src.start();
+        setTimeout(() => { try { ctx.close(); } catch (e) { } }, 700);
+      }
+    } catch (e) { }
+
+    const wrap = document.createElement('div');
+    wrap.id = 'cf-glass-crack';
+    wrap.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:9998;overflow:hidden;opacity:1;transition:opacity .45s ease;';
+    wrap.innerHTML = `
+      <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 48%,rgba(255,255,255,.78),rgba(255,40,70,.22) 38%,transparent 72%);animation:cfGlassFlash .22s ease-out forwards;"></div>
+      <svg viewBox="0 0 1000 562" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 0 4px rgba(0,0,0,.95)) drop-shadow(0 0 2px rgba(200,240,255,.85));">
+        <g stroke="rgba(240,250,255,0.92)" stroke-linecap="round" fill="none">
+          <!-- Impacto central -->
+          <polygon points="485,260 515,255 528,282 502,298 474,284" fill="rgba(255,255,255,0.22)" stroke-width="2.5"/>
+          <!-- Grietas radiales principales -->
+          <path d="M500,275 L420,210 L310,165 L140,60 L0,10" stroke-width="2.8"/>
+          <path d="M500,275 L465,170 L440,85 L410,0" stroke-width="2.4"/>
+          <path d="M500,275 L560,185 L640,95 L760,0" stroke-width="2.8"/>
+          <path d="M500,275 L615,245 L770,195 L930,145 L1000,115" stroke-width="2.6"/>
+          <path d="M500,275 L625,315 L790,375 L960,460 L1000,490" stroke-width="2.8"/>
+          <path d="M500,275 L545,380 L585,485 L615,562" stroke-width="2.5"/>
+          <path d="M500,275 L435,365 L355,470 L265,562" stroke-width="2.7"/>
+          <path d="M500,275 L370,305 L210,340 L65,390 L0,415" stroke-width="2.6"/>
+          <path d="M500,275 L350,250 L185,225 L0,210" stroke-width="2.1"/>
+          <path d="M500,275 L650,285 L845,295 L1000,310" stroke-width="2.0"/>
+          <!-- Anillos concéntricos de fractura -->
+          <path d="M420,210 L465,170 L560,185 L615,245 L625,315 L545,380 L435,365 L370,305 Z" stroke-width="1.9" fill="rgba(210,235,255,0.06)"/>
+          <path d="M310,165 L440,85 L640,95 L770,195 L790,375 L585,485 L355,470 L210,340 L185,225 Z" stroke-width="1.5" stroke-opacity="0.75"/>
+          <!-- Ramificaciones secundarias -->
+          <path d="M420,210 L380,140 M310,165 L270,240 M560,185 L590,110 M615,245 L695,215 M625,315 L695,355 M545,380 L500,455 M435,365 L375,410 M370,305 L310,350" stroke-width="1.3" stroke-opacity="0.8"/>
+        </g>
+        <!-- Esquirlas con brillo -->
+        <polygon points="465,170 500,275 420,210" fill="rgba(255,255,255,0.08)"/>
+        <polygon points="615,245 500,275 625,315" fill="rgba(200,235,255,0.09)"/>
+        <polygon points="435,365 500,275 370,305" fill="rgba(255,255,255,0.07)"/>
+      </svg>`;
+    if (!document.getElementById('cf-glass-kf')) {
+      const st = document.createElement('style');
+      st.id = 'cf-glass-kf';
+      st.textContent = '@keyframes cfGlassFlash{0%{opacity:1}100%{opacity:0}}';
+      document.head.appendChild(st);
+    }
+    document.body.appendChild(wrap);
+    glassEl = wrap;
+  };
+  const hideGlassCrack = () => {
+    if (!glassEl) return;
+    const el = glassEl; glassEl = null;
+    el.style.opacity = '0';
+    setTimeout(() => { try { el.remove(); } catch (e) { } }, 460);
   };
 
   const makeActorCanvas = (url, fallbackCol, onReady) => {
@@ -119,21 +205,36 @@ CF.mover('rocketDespertar', function (f) {
 
   if (D) {
     f.cineHide = true;
-    // Actor 0: Rocket base (con huecos 2px en la cara + ojos 3D BBS con UVs exactos vía bbsEyesAttach)
-    const rktCv = makeActorCanvas('personajes/rocket/skin_base_bbs.png', '#1a1e26', (cv, ctx) => {
-      for (const cx of [1, 2, 5, 6]) for (const ry of [5, 6]) { ctx.clearRect(8 + cx, 8 + ry, 1, 1); ctx.clearRect(40 + cx, 8 + ry, 1, 1); }
-      if (rktM && rktM.tex) rktM.tex.needsUpdate = true;
-    });
-    rktM = buildFighterModel(f.ch, rktCv, rktCv, true, stage);
+    const hasCustom = !!f.customSkin;
+    // Actor 0: respeta la skin actual del jugador (ej. Bobicraft/NameMC) o usa Rocket base con sus ojos 3D BBS
+    let rktCv;
+    if (hasCustom) {
+      rktCv = document.createElement('canvas'); rktCv.width = 64; rktCv.height = 64;
+      const rctx = rktCv.getContext('2d');
+      rctx.drawImage(f.customSkin, 0, 0, 64, 64);
+      if (f.ojosCF && typeof ojosHuecos === 'function') ojosHuecos(rctx, f.ojosCF);
+    } else {
+      rktCv = makeActorCanvas('personajes/rocket/skin_base_bbs.png', '#1a1e26', (cv, ctx) => {
+        for (const cx of [1, 2, 5, 6]) for (const ry of [5, 6]) { ctx.clearRect(8 + cx, 8 + ry, 1, 1); ctx.clearRect(40 + cx, 8 + ry, 1, 1); }
+        if (rktM && rktM.tex) rktM.tex.needsUpdate = true;
+      });
+    }
+    rktM = buildFighterModel(f.ch, rktCv, rktCv, hasCustom ? !!f.customSlim : true, stage);
     stage.add(rktM.root);
     rktAnim = new Animator(rktM); rktAnim.bbR6 = true;
     rktTrack = toTrack(D.rktClip);
 
-    // Usar bbsEyesAttach nativo del motor para tener todos los UVs exactos de personajes/rocket/ojos.png
-    rktProxy = { model: rktM, facePreset: 'rocket', eyes3d: null };
-    if (typeof bbsEyesAttach === 'function') bbsEyesAttach(rktProxy);
+    // Ojos 3D unidos a la cabeza: si es skin custom con ojosCF usa ojosAttach; si es Rocket base usa bbsEyesAttach (con grp.visible = true!)
+    rktProxy = { model: rktM, facePreset: hasCustom ? null : 'rocket', eyes3d: null, ojosCF: hasCustom ? f.ojosCF : null };
+    if (hasCustom && f.ojosCF && typeof ojosAttach === 'function') {
+      ojosAttach(rktProxy, f.ojosCF);
+      if (rktProxy.eyes3d && rktProxy.eyes3d.grp) rktProxy.eyes3d.grp.visible = true;
+    } else if (!hasCustom && typeof bbsEyesAttach === 'function') {
+      bbsEyesAttach(rktProxy);
+      if (rktProxy.eyes3d && rktProxy.eyes3d.grp) rktProxy.eyes3d.grp.visible = true;
+    }
 
-    // Actor 1: Chara (con fade-in ARGB + Cuchillo BBS)
+    // Actor 1: Chara (fade-in ARGB + Cuchillo BBS)
     const chrCv = makeActorCanvas('personajes/rocket/skin_chara.png', '#2e7d32', () => {
       if (chrM && chrM.tex) chrM.tex.needsUpdate = true;
     });
@@ -173,7 +274,7 @@ CF.mover('rocketDespertar', function (f) {
   if (local && D) {
     document.body.classList.add('cine');
     G.camScript = {
-      fn() {
+      fn(dt) {
         const a = f.action;
         if (!f.alive || !a || a.name !== 'rkAwaken') return false;
         const c = sampleArr(D.cam, a.t);
@@ -184,13 +285,17 @@ CF.mover('rocketDespertar', function (f) {
         const dir = fwd(originYaw), perp = rightOf(originYaw);
         const yw = c[3] * Math.PI / 180, pt = c[4] * Math.PI / 180, cp = Math.cos(pt);
         _pos.copy(originPos).addScaledVector(perp, c[0]).addScaledVector(dir, c[2]); _pos.y += c[1];
+        if (G.shake > 0) {
+          const s = G.shake * .18;
+          _pos.x += rand(-s, s); _pos.y += rand(-s, s); _pos.z += rand(-s, s);
+          G.shake = Math.max(0, G.shake - dt * 2.4);
+        }
         _look.copy(_pos).addScaledVector(dir, Math.cos(yw) * cp).addScaledVector(perp, Math.sin(yw) * cp); _look.y -= Math.sin(pt);
         camera.position.copy(_pos); camera.up.set(0, 1, 0); camera.lookAt(_look);
         camera.rotateZ(c[5] * Math.PI / 180 + CAMFX.roll);
         const fov = clamp(c[6] || 45, 18, 105);
         cam.fov = fov; camera.fov = fov; camera.updateProjectionMatrix();
 
-        // Actualizar los 4 botones de Undertale (fluidos, Relativismo a la cámara)
         if (uiRoot && uiMeshes.length) {
           uiRoot.position.copy(camera.position);
           uiRoot.quaternion.copy(camera.quaternion);
@@ -212,43 +317,51 @@ CF.mover('rocketDespertar', function (f) {
       },
       cleanup() {
         setBlackout(false);
+        hideGlassCrack();
         document.body.classList.remove('cine');
         cam.yaw = originYaw; cam.pitch = .22;
       },
     };
   }
 
-  let playedKnifeSfx = false;
+  let playedKnifeSfx = false, crackedGlass = false;
   startAction(f, {
     name: 'rkAwaken', bbClip: 'despertar_accion', bbStart: 0, dur: DUR,
     noControl: true, armor: true, speedMul: 0, eyes: false,
     tick(a, t, dt) {
       f.vel.x = f.vel.z = 0;
       if (D && t >= D.blackoutAt) setBlackout(true);
+      // Tick 164 (8.20s): Chara lanza a Rocket contra la pantalla -> efecto de cristal roto
+      if (!crackedGlass && t >= 164 / 20) {
+        crackedGlass = true;
+        showGlassCrack();
+      }
       if (!D) return;
       // Modificador BBS: bbs:step_interpolation (Paso = 2 ticks = 0.10s / 10fps) SOLO en Rocket y Chara
       const ts = Math.floor(t * 20 / 2.0) * 2.0 / 20;
 
-      // Actor 0: Rocket base con Animator escalonado
       if (rktAnim && rktTrack) {
         rktAnim.bbR6 = true;
         rktAnim.play(rktTrack, Math.min(ts, D.rktClip.length), dt, true);
       }
-      // Ojos 3D BBS de Rocket (con UVs exactos de bbsEyesAttach)
-      if (rktProxy && rktProxy.eyes3d && D.rktClip && D.rktClip.ojos && typeof bbsEyeSample === 'function') {
-        const ev = bbsEyeSample(D.rktClip.ojos, Math.min(ts, D.rktClip.length));
-        if (ev) {
-          for (const [en, arr] of Object.entries(rktProxy.eyes3d.parts)) {
-            const d = ev[en];
-            for (const pm of arr) {
-              const b = pm.userData.b;
-              pm.position.set(b[0] - (d ? d[0] : 0) * PX, b[1] + (d ? d[1] : 0) * PX, b[2]);
-              pm.scale.set(1, d ? d[2] : 1, 1);
+      // Ojos 3D unidos a la cabeza de Rocket (usando pm.userData.base exacto de bbsEyesAttach)
+      if (rktProxy && rktProxy.eyes3d && rktProxy.eyes3d.grp) {
+        rktProxy.eyes3d.grp.visible = true;
+        if (D.rktClip && D.rktClip.ojos && typeof bbsEyeSample === 'function') {
+          const ev = bbsEyeSample(D.rktClip.ojos, Math.min(ts, D.rktClip.length));
+          if (ev) {
+            for (const [en, arr] of Object.entries(rktProxy.eyes3d.parts)) {
+              const d = ev[en];
+              for (const pm of arr) {
+                const b = pm.userData.base;
+                if (!b) continue;
+                pm.position.set(b.x - (d ? d[0] : 0) * PX, b.y + (d ? d[1] : 0) * PX, b.z);
+                pm.scale.set(1, d ? d[2] : 1, 1);
+              }
             }
           }
         }
       }
-      // Actor 1: Chara con Animator escalonado + fade-in ARGB + Cuchillo BBS
       if (chrAnim && chrTrack) {
         chrAnim.bbR6 = true;
         chrAnim.play(chrTrack, Math.min(ts, D.chrClip.length), dt, true);
@@ -287,6 +400,7 @@ CF.mover('rocketDespertar', function (f) {
     },
     onEnd() {
       setBlackout(false);
+      hideGlassCrack();
       f.cineHide = false;
       if (rktM) disposeModel(rktM, stage);
       if (chrM) disposeModel(chrM, stage);
