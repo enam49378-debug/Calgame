@@ -10319,19 +10319,20 @@ CF.mover('rkTraps', function (f, o) {
 /* ===== personajes/rocket/Skills/Ulti/Code/rocketDespertar.js ===== */
 /* Despertar de Rocket: Cinemática completa importada de BBS (js/graficos/rocket_ulti_bbs.js → window.CF_ROCKET_ULTI_BBS)
    - Sin barras negras de cine (pantalla completa limpia, ocultando solo #hud)
-   - En forma base eres Rocket normal; al despertar te conviertes en Chara (skin_chara.png + Cuchillo BBS)
-   - Respeta skin personalizada en Actor 0 (NameMC/custom) o Rocket base + ojos 3D BBS animados (D.rktClip.eyes)
-   - Shader limpio sin luz de sol en vacío negro + contorno rojo uniforme (addOutlineOffset) + aura roja pixelada en Chara
+   - Forma base = Rocket normal; al despertar = Chara (skin_chara.png + Cuchillo BBS)
+   - Respeta skin personalizada en Actor 0 o Rocket base + ojos 3D BBS animados (D.rktClip.eyes)
+   - Shader limpio sin luz solar en vacío negro + contorno rojo uniforme (addOutlineOffset) + aura roja pixelada
    - Interpolación escalonada (Paso = 2 ticks = 10fps) solo en Rocket y Chara
-   - Tick 164 (8.20s): efecto procedural mejorado de cristal roto con filtro óptico detrás
-   - Tick 194 (9.70s → 11.65s): Transición Undertale: aparece el Corazón dentro de Chara → todo pasa a blanco y negro →
-     queda solo el Corazón rojo latiendo → la cámara retrocede suave al mundo real y te libera como Chara */
+   - 6 sonidos personalizados de ElevenLabs sincronizados a los ticks exactos (8, 25, 47, 164, 186, 194)
+   - Tick 164 (8.20s): cristal roto procedural en Canvas con filtro óptico detrás
+   - Tick 194 (9.70s → 11.55s): Transición 100% 3D estilo Undertale (Corazón 3D nace en el pecho de Chara →
+     Chara pasa a silueta blanca/negra y se funde al vacío quedando solo el Corazón 3D latiendo →
+     la esfera negra se desvanece al mundo real mientras la cámara retrocede y el Corazón entra en Chara jugable) */
 CF.mover('rocketDespertar', function (f) {
-  try { javiActivateVoice(f, true); } catch (e) { }
   const D = window.CF_ROCKET_ULTI_BBS;
-  const T_TRANS = 194 / 20;           // 9.70s (tick 194): empieza la transición Undertale
-  const T_WORLD = T_TRANS + .82;      // 10.52s: reaparece el mundo real y la cámara retrocede
-  const DUR = D ? T_WORLD + 1.15 : 2.8; // 11.67s total
+  const T_TRANS = 194 / 20;           // 9.70s (tick 194): transición 3D del Corazón de Undertale
+  const T_WORLD = T_TRANS + .78;      // 10.48s: reaparece el mundo real y la cámara retrocede
+  const DUR = D ? T_WORLD + 1.08 : 2.8; // 11.56s total
   const local = !!f.isPlayer;
   f.vel.x = f.vel.z = 0; f.blocking = false;
   f.iframes = Math.max(f.iframes, DUR + .5);
@@ -10343,6 +10344,16 @@ CF.mover('rocketDespertar', function (f) {
   stage.rotation.y = originYaw;
   scene.add(stage);
 
+  // Sonidos personalizados de ElevenLabs sincronizados a los ticks exactos (solo cliente local)
+  const SFX_BASE = 'personajes/rocket/Skills/Ulti/Sound/';
+  const playCineSfx = (file, vol = .9) => {
+    if (!local) return;
+    try {
+      if (typeof playHtmlEffect === 'function') playHtmlEffect(SFX_BASE + file, vol, 'game');
+      else { const a = new Audio(SFX_BASE + file); a.volume = vol; a.play().catch(() => { }); }
+    } catch (e) { }
+  };
+
   // Ocultar HUD sin poner barras negras de cine (.cine)
   const hudEl = $('hud');
   const savedHudVis = hudEl ? hudEl.style.visibility : '';
@@ -10353,7 +10364,7 @@ CF.mover('rocketDespertar', function (f) {
   const savedHemi = HEMI.intensity, savedSun = sun.intensity;
   const blackCol = new THREE.Color(0x000000);
   const hiddenScene = new Set();
-  let blackoutOn = false, voidMesh = null, savedSkyDom = true, savedWxSky = true;
+  let blackoutOn = false, voidMesh = null, voidMat = null, savedSkyDom = true, savedWxSky = true;
 
   const enforceBlackout = () => {
     if (!local || !blackoutOn) return;
@@ -10379,11 +10390,12 @@ CF.mover('rocketDespertar', function (f) {
       savedWxSky = (WX && WX.sky) ? WX.sky.visible : false;
       if (!voidMesh) {
         const vg = new THREE.SphereGeometry(22, 24, 16);
-        const vm = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide, fog: false });
-        voidMesh = new THREE.Mesh(vg, vm);
+        voidMat = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide, transparent: true, opacity: 1, fog: false });
+        voidMesh = new THREE.Mesh(vg, voidMat);
         voidMesh.frustumCulled = false;
         stage.add(voidMesh);
       }
+      voidMat.opacity = 1;
       voidMesh.visible = true;
       enforceBlackout();
     } else {
@@ -10397,11 +10409,10 @@ CF.mover('rocketDespertar', function (f) {
       scene.fog = savedFog;
       sun.intensity = savedSun;
       HEMI.intensity = savedHemi;
-      if (voidMesh) voidMesh.visible = false;
     }
   };
 
-  // Shader limpio sin luz de sol + contorno rojo uniforme (usando addOutlineOffset por normales, sin desfase!)
+  // Shader limpio sin luz de sol + contorno rojo uniforme (addOutlineOffset por normales)
   const _disposables = [];
   const toVoidShader = (rootObj, matsOut, redOutline) => {
     const mapCache = new Map();
@@ -10438,34 +10449,17 @@ CF.mover('rocketDespertar', function (f) {
     return outlineMat;
   };
 
-  // --- Efecto procedural mejorado de cristal roto (tick 164 = 8.20s) ---
+  // --- Efecto procedural de cristal roto en tick 164 (8.20s) ---
   let glassEl = null, glassRaf = 0;
   const showGlassCrack = () => {
     if (!local || glassEl) return;
     G.shake = Math.max(G.shake || 0, .85);
     CAMFX.ca = Math.max(CAMFX.ca || 0, .48);
-    sfx('hit', f.pos, 1.0);
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) {
-        const ctx = new AC(), dur = .65, sr = ctx.sampleRate, buf = ctx.createBuffer(1, sr * dur, sr), ch = buf.getChannelData(0);
-        for (let i = 0; i < ch.length; i++) {
-          const t = i / sr;
-          const ping = (Math.sin(t * 5400) * .3 + Math.sin(t * 8100) * .25 + Math.sin(t * 10800) * .2) * Math.exp(-t * 13);
-          const crack = (Math.random() * 2 - 1) * Math.exp(-t * 22) * .85;
-          const tinkle = (Math.sin(t * 6500 + 1) * .22 + Math.sin(t * 9200) * .18) * Math.exp(-Math.max(0, t - .07) * 8) * (t > .05 ? 1 : 0);
-          ch[i] = Math.max(-1, Math.min(1, (ping + crack + tinkle) * .62));
-        }
-        const src = ctx.createBufferSource(); src.buffer = buf;
-        const g = ctx.createGain(); g.gain.value = .72;
-        src.connect(g); g.connect(ctx.destination); src.start();
-        setTimeout(() => { try { ctx.close(); } catch (e) { } }, 800);
-      }
-    } catch (e) { }
+    playCineSfx('ulti_golpe_cristal.mp3', .95);
 
     const wrap = document.createElement('div');
     wrap.id = 'cf-glass-crack';
-    wrap.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:9996;overflow:hidden;opacity:1;transition:opacity .35s ease;';
+    wrap.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:9996;overflow:hidden;opacity:1;transition:opacity .32s ease;';
 
     const blur = document.createElement('div');
     blur.style.cssText = 'position:absolute;inset:0;backdrop-filter:blur(2.8px) contrast(1.24) brightness(1.06);-webkit-backdrop-filter:blur(2.8px) contrast(1.24) brightness(1.06);mask-image:radial-gradient(circle at 50% 48%,#000 0%,rgba(0,0,0,.82) 18%,rgba(0,0,0,.22) 48%,transparent 78%);-webkit-mask-image:radial-gradient(circle at 50% 48%,#000 0%,rgba(0,0,0,.82) 18%,rgba(0,0,0,.22) 48%,transparent 78%);';
@@ -10530,7 +10524,6 @@ CF.mover('rocketDespertar', function (f) {
         ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
       }
 
-      // Facetas poligonales con brillo especular de cristal
       for (let ri = 0; ri < 2; ri++) {
         if (prog < (ri === 0 ? .24 : .55)) continue;
         for (let i = 0; i < N_RAYS; i++) {
@@ -10579,7 +10572,7 @@ CF.mover('rocketDespertar', function (f) {
           ctx.restore();
         }
       }
-      if (el < 1.8) glassRaf = requestAnimationFrame(drawFrame);
+      if (el < 1.7) glassRaf = requestAnimationFrame(drawFrame);
     };
     glassRaf = requestAnimationFrame(drawFrame);
   };
@@ -10588,42 +10581,7 @@ CF.mover('rocketDespertar', function (f) {
     if (!glassEl) return;
     const el = glassEl; glassEl = null;
     el.style.opacity = '0';
-    setTimeout(() => { try { el.remove(); } catch (e) { } }, 360);
-  };
-
-  // --- Transición Undertale en tick 194 (Corazón dentro de Chara -> Blanco y Negro -> Solo Corazón -> Vuelta al mundo) ---
-  let utEl = null, utHeart = null, utBlack = null, utBeeped = 0;
-  const gameCanvas = renderer && renderer.domElement;
-  const savedCanvasFilter = gameCanvas ? gameCanvas.style.filter : '';
-  const playUtBeep = (freq = 880, dur = .07) => {
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      const ctx = new AC(), osc = ctx.createOscillator(), g = ctx.createGain();
-      osc.type = 'square'; osc.frequency.value = freq;
-      g.gain.setValueAtTime(.18, ctx.currentTime);
-      g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + dur);
-      osc.connect(g); g.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + dur);
-      setTimeout(() => { try { ctx.close(); } catch (e) { } }, 220);
-    } catch (e) { }
-  };
-  const ensureUtOverlay = () => {
-    if (!local || utEl) return;
-    utEl = document.createElement('div');
-    utEl.id = 'cf-ut-trans';
-    utEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:9999;overflow:hidden;';
-    utBlack = document.createElement('div');
-    utBlack.style.cssText = 'position:absolute;inset:0;background:#000;opacity:0;';
-    utHeart = document.createElement('img');
-    utHeart.src = 'assets/ui_undertale/alma_roja.png';
-    utHeart.style.cssText = 'position:absolute;width:44px;height:44px;image-rendering:pixelated;transform:translate(-50%,-50%) scale(0);filter:drop-shadow(0 0 12px rgba(255,0,34,.95));';
-    utEl.appendChild(utBlack);
-    utEl.appendChild(utHeart);
-    document.body.appendChild(utEl);
-  };
-  const clearUtOverlay = () => {
-    if (gameCanvas) gameCanvas.style.filter = savedCanvasFilter;
-    if (utEl) { try { utEl.remove(); } catch (e) { } utEl = null; utHeart = null; utBlack = null; }
+    setTimeout(() => { try { el.remove(); } catch (e) { } }, 340);
   };
 
   const makeActorCanvas = (url, fallbackCol, onReady) => {
@@ -10662,6 +10620,16 @@ CF.mover('rocketDespertar', function (f) {
   let chrKnife = null, rktProxy = null, uiMeshes = [], uiRoot = null;
   const rktVoidMats = [], chrVoidMats = [];
   let chrOutlineMat = null;
+
+  // Corazón 3D de Determinación para la transición 3D del tick 194
+  const soul3d = typeof makePixelHeart === 'function' ? makePixelHeart(1.15, '#ff0028') : null;
+  if (soul3d) {
+    soul3d.grp.visible = false;
+    soul3d.grp.renderOrder = 950;
+    soul3d.mat.depthTest = false;
+    soul3d.hiMat.depthTest = false;
+    stage.add(soul3d.grp);
+  }
 
   if (D) {
     f.cineHide = true;
@@ -10728,7 +10696,7 @@ CF.mover('rocketDespertar', function (f) {
     }
   }
 
-  // Aura roja pixelada 3D alrededor de Chara (30 cubitos + halo carmesí)
+  // Aura roja pixelada 3D alrededor de Chara
   const auraGeo = new THREE.BoxGeometry(1.0 * PX, 1.0 * PX, 1.0 * PX);
   const auraMat1 = new THREE.MeshBasicMaterial({ color: 0xff1133, transparent: true, opacity: .92, fog: false });
   const auraMat2 = new THREE.MeshBasicMaterial({ color: 0x7a0018, transparent: true, opacity: .88, fog: false });
@@ -10741,9 +10709,9 @@ CF.mover('rocketDespertar', function (f) {
     auraPix.push({ m: pm, ph: i / 30, ang: i * 2.39996, rad: .36 + (i % 5) * .11, spd: .75 + (i % 4) * .22 });
   }
 
-  // Cámara exacta BBS + pullback suave al mundo real tras el tick 194
-  const _pos = new V3(), _look = new V3(), _proj = new V3();
-  let worldRestored = false;
+  // Cámara exacta BBS + pullback 3D suave desde el Corazón al mundo real
+  const _pos = new V3(), _look = new V3(), _heartStart = new V3(), _heartEnd = new V3(0, 1.25, 0);
+  let worldRestored = false, camStartPos = null, camStartLook = null;
   if (local && D) {
     G.camScript = {
       fn(dt) {
@@ -10768,6 +10736,8 @@ CF.mover('rocketDespertar', function (f) {
           camera.rotateZ(c[5] * Math.PI / 180 + CAMFX.roll);
           const fov = clamp(c[6] || 45, 18, 105);
           cam.fov = fov; camera.fov = fov; camera.updateProjectionMatrix();
+          camStartPos = _pos.clone();
+          camStartLook = _look.clone();
 
           if (uiRoot && uiMeshes.length) {
             uiRoot.position.copy(camera.position);
@@ -10787,84 +10757,54 @@ CF.mover('rocketDespertar', function (f) {
             }
           }
         } else {
-          // Fase final (10.52s -> 11.67s): la cámara retrocede suave desde el pecho de Chara al ángulo normal del juego
+          // Pullback 3D suave desde el último plano BBS hasta la cámara de combate detrás de Chara
           const k = clamp((t - T_WORLD) / (DUR - T_WORLD), 0, 1);
           const sm = k * k * (3 - 2 * k);
           const dir = fwd(originYaw);
           const pitch = .22, dG = cam.dist * Math.cos(pitch), hG = 1.65 + Math.sin(pitch) * cam.dist;
-          const dNow = 1.35 + (dG - 1.35) * sm;
-          const hNow = 1.35 + (hG - 1.35) * sm;
-          _pos.set(originPos.x - dir.x * dNow, originPos.y + hNow, originPos.z - dir.z * dNow);
-          _look.set(originPos.x, originPos.y + 1.35 + .3 * sm, originPos.z);
-          camera.position.copy(_pos); camera.up.set(0, 1, 0); camera.lookAt(_look);
-          const fov = 42 + (cam.fov - 42) * sm;
-          camera.fov = fov; camera.updateProjectionMatrix();
-        }
-
-        // Transición Undertale (tick 194 -> fin): Corazón en el pecho de Chara -> Blanco y Negro -> Solo Corazón -> Mundo real
-        if (t >= T_TRANS) {
-          ensureUtOverlay();
-          if (utEl && utHeart && utBlack) {
-            if (t < T_WORLD) {
-              // Proyectar el pecho de Chara a pantalla 2D para que el corazón nazca DENTRO de Chara
-              let sx = 50, sy = 50;
-              if (chrM && chrM.torso) {
-                chrM.root.updateMatrixWorld(true);
-                chrM.torso.getWorldPosition(_proj);
-                _proj.y += .22;
-                _proj.project(camera);
-                sx = clamp((_proj.x * .5 + .5) * 100, 15, 85);
-                sy = clamp((-_proj.y * .5 + .5) * 100, 15, 85);
-              }
-              const u = clamp((t - T_TRANS) / (T_WORLD - T_TRANS), 0, 1);
-              // Blanco y negro progresivo estilo entrada a batalla de Undertale
-              const bw = clamp(u / .55, 0, 1);
-              if (gameCanvas) gameCanvas.style.filter = `grayscale(${(bw * 100).toFixed(0)}%) contrast(${(1 + bw * .65).toFixed(2)})`;
-              // Cortina negra dejando SOLO el corazón rojo latiendo (parpadeo clásico de Undertale)
-              const blk = clamp((u - .42) / .38, 0, 1);
-              utBlack.style.opacity = blk.toFixed(3);
-              const blink = u > .55 ? (Math.floor((t - T_TRANS) * 18) % 2 === 0 ? 1 : .25) : 1;
-              const sc = u < .18 ? (u / .18) * 1.15 : 1.05 + .12 * Math.sin(t * 22);
-              utHeart.style.left = sx.toFixed(2) + '%';
-              utHeart.style.top = sy.toFixed(2) + '%';
-              utHeart.style.opacity = blink.toFixed(2);
-              utHeart.style.transform = `translate(-50%,-50%) scale(${sc.toFixed(3)})`;
-              if (utBeeped === 0) { utBeeped = 1; playUtBeep(784, .06); }
-              else if (utBeeped === 1 && u > .56) { utBeeped = 2; playUtBeep(988, .07); }
-              else if (utBeeped === 2 && u > .74) { utBeeped = 3; playUtBeep(1175, .09); }
-            } else {
-              // Reaparece el mundo real y se desvanece el blanco/negro y el corazón hacia Chara
-              const u = clamp((t - T_WORLD) / (DUR - T_WORLD), 0, 1);
-              const fade = 1 - clamp(u / .45, 0, 1);
-              if (gameCanvas) gameCanvas.style.filter = fade > .01 ? `grayscale(${(fade * 100).toFixed(0)}%) contrast(${(1 + fade * .5).toFixed(2)})` : savedCanvasFilter;
-              utBlack.style.opacity = (fade * .92).toFixed(3);
-              const hFade = 1 - clamp(u / .55, 0, 1);
-              utHeart.style.left = '50%';
-              utHeart.style.top = '50%';
-              utHeart.style.opacity = hFade.toFixed(3);
-              utHeart.style.transform = `translate(-50%,-50%) scale(${(.35 + .85 * hFade).toFixed(3)})`;
-            }
+          const endPos = new V3(originPos.x - dir.x * dG, originPos.y + hG, originPos.z - dir.z * dG);
+          const endLook = new V3(originPos.x, originPos.y + 1.65, originPos.z);
+          if (camStartPos && camStartLook) {
+            _pos.lerpVectors(camStartPos, endPos, sm);
+            _look.lerpVectors(camStartLook, endLook, sm);
+          } else {
+            _pos.copy(endPos); _look.copy(endLook);
           }
+          camera.position.copy(_pos); camera.up.set(0, 1, 0); camera.lookAt(_look);
+          const fov = (cam.fov || 55) + (60 - (cam.fov || 55)) * sm;
+          camera.fov = fov; camera.updateProjectionMatrix();
         }
         return true;
       },
       cleanup() {
         setBlackout(false);
         hideGlassCrack();
-        clearUtOverlay();
         if (hudEl) hudEl.style.visibility = savedHudVis;
         cam.yaw = originYaw; cam.pitch = .22;
       },
     };
   }
 
-  let playedKnifeSfx = false, crackedGlass = false;
+  const sfxFlags = {};
+  const fireSfx = (key, t, atT, file, vol) => {
+    if (!sfxFlags[key] && t >= atT) { sfxFlags[key] = true; playCineSfx(file, vol); }
+  };
+
+  let crackedGlass = false, transStarted = false;
   const _chrWp = new V3();
   startAction(f, {
     name: 'rkAwaken', bbClip: 'despertar_accion', bbStart: 0, dur: DUR,
     noControl: true, armor: true, speedMul: 0, eyes: false,
     tick(a, t, dt) {
       f.vel.x = f.vel.z = 0;
+
+      // Sonidos de ElevenLabs sincronizados a los ticks exactos
+      fireSfx('void', t, 8 / 20, 'ulti_apagon_vacio.mp3', .9);
+      fireSfx('fall', t, 25 / 20, 'ulti_caida_rocket.mp3', .8);
+      fireSfx('chara', t, 47 / 20, 'ulti_aparicion_chara.mp3', .9);
+      fireSfx('knife', t, 186 / 20, 'ulti_cuchillo_giro.mp3', .95);
+      fireSfx('heart', t, T_TRANS, 'ulti_corazon_transicion.mp3', .95);
+
       if (D && t >= D.blackoutAt && t < T_WORLD) setBlackout(true);
       if (!crackedGlass && t >= 164 / 20) {
         crackedGlass = true;
@@ -10872,22 +10812,83 @@ CF.mover('rocketDespertar', function (f) {
       }
       if (t >= T_TRANS && glassEl) hideGlassCrack();
 
-      // Al llegar a T_WORLD (10.52s): volvemos al mundo real ya transformados en Chara (skin_chara.png + Cuchillo BBS)!
-      if (t >= T_WORLD && !worldRestored) {
-        worldRestored = true;
-        setBlackout(false);
+      // Transición 3D en tick 194 (9.70s -> 10.48s): Corazón 3D nace en el pecho de Chara y ella se funde al negro
+      if (t >= T_TRANS && t < T_WORLD) {
+        const u = clamp((t - T_TRANS) / (T_WORLD - T_TRANS), 0, 1);
+        if (!transStarted) {
+          transStarted = true;
+          if (chrM && chrM.torso) {
+            chrM.root.updateMatrixWorld(true);
+            chrM.torso.getWorldPosition(_chrWp);
+            stage.worldToLocal(_chrWp);
+            _heartStart.copy(_chrWp);
+            _heartStart.y += .22;
+          } else {
+            _heartStart.set(0, 1.35, 0);
+          }
+          ringAt(stage.localToWorld(_heartStart.clone()), '#ff0028', 2.6, .45, 'face');
+        }
+        // Chara se vuelve blanca estilo silueta Undertale y se desvanece dejando SOLO el Corazón 3D
+        const fadeOut = 1 - clamp((u - .15) / .55, 0, 1);
         if (rktM) rktM.root.visible = false;
-        if (chrM) chrM.root.visible = false;
+        if (chrM) {
+          chrM.root.visible = fadeOut > .02;
+          for (const mt of chrVoidMats) {
+            mt.opacity = mt === chrOutlineMat ? fadeOut * .9 : fadeOut;
+            if (mt !== chrOutlineMat && mt.color) mt.color.setRGB(1 + u * 2, 1 + u * 2, 1 + u * 2);
+          }
+        }
         for (const p of auraPix) p.m.visible = false;
-        f.cineHide = false;
-        f._charaFace = true;
-        f._charaKnife = true;
-        if (f.model && f.model.root) f.model.root.visible = true;
-        if (f.spear) { f.spear.visible = true; setSpear(f, true); }
-        if (typeof updateCharaFx === 'function') updateCharaFx(f, f.model, dt, t);
+        if (soul3d) {
+          const blink = u > .45 ? (Math.floor((t - T_TRANS) * 16) % 2 === 0 ? 1 : .2) : 1;
+          soul3d.grp.visible = true;
+          soul3d.grp.position.copy(_heartStart);
+          soul3d.grp.rotation.y = Math.sin(t * 5) * .35;
+          const sc = (u < .2 ? (u / .2) * 1.35 : 1.15 + .18 * Math.sin(t * 24));
+          soul3d.grp.scale.setScalar(sc);
+          soul3d.mat.opacity = blink;
+          soul3d.hiMat.opacity = blink;
+        }
+        return;
       }
-      if (!D || worldRestored) return;
 
+      // Fase final 3D (10.48s -> 11.56s): la esfera negra se abre al mundo real y el Corazón 3D entra al pecho de Chara jugable
+      if (t >= T_WORLD) {
+        const u = clamp((t - T_WORLD) / (DUR - T_WORLD), 0, 1);
+        if (!worldRestored) {
+          worldRestored = true;
+          setBlackout(false);
+          if (rktM) rktM.root.visible = false;
+          if (chrM) chrM.root.visible = false;
+          for (const p of auraPix) p.m.visible = false;
+          f.cineHide = false;
+          f._charaFace = true;
+          f._charaKnife = true;
+          if (f.model && f.model.root) f.model.root.visible = true;
+          if (f.spear) { f.spear.visible = true; setSpear(f, true); }
+          if (typeof updateCharaFx === 'function') updateCharaFx(f, f.model, dt, t);
+          ringAt(chestOf(f), '#ff1133', 4.5, .5, 'face');
+          burst(chestOf(f), 26, '#ff1133', 8, .14, .5, 0);
+        }
+        if (voidMesh && voidMat) {
+          const vo = Math.max(0, 1 - u / .42);
+          voidMesh.visible = vo > .01;
+          voidMat.opacity = vo;
+        }
+        if (soul3d) {
+          const hu = clamp(u / .55, 0, 1);
+          const sm = hu * hu * (3 - 2 * hu);
+          soul3d.grp.visible = hu < .98;
+          soul3d.grp.position.lerpVectors(_heartStart, _heartEnd, sm);
+          soul3d.grp.rotation.y += dt * 7;
+          soul3d.grp.scale.setScalar(Math.max(.05, 1.2 * (1 - sm)));
+          soul3d.mat.opacity = 1 - sm;
+          soul3d.hiMat.opacity = 1 - sm;
+        }
+        return;
+      }
+
+      if (!D) return;
       const ts = Math.floor(Math.min(t, D.dur) * 20 / 2.0) * 2.0 / 20;
       if (rktAnim && rktTrack) {
         rktAnim.bbR6 = true;
@@ -10971,21 +10972,17 @@ CF.mover('rocketDespertar', function (f) {
             chrKnife.scale.set(kv[6] || 1, kv[7] || 1, kv[8] || 1);
           }
         }
-        if (!playedKnifeSfx && t >= 186 / 20) {
-          playedKnifeSfx = true;
-          sfx('draw', f.pos, 1.0);
-        }
       }
     },
     onEnd() {
       setBlackout(false);
       hideGlassCrack();
-      clearUtOverlay();
       f.cineHide = false;
       f._charaFace = false;
       f._charaKnife = false;
       if (rktM) disposeModel(rktM, stage);
       if (chrM) disposeModel(chrM, stage);
+      if (soul3d) soul3d.dispose();
       if (voidMesh) { voidMesh.geometry.dispose(); voidMesh.material.dispose(); }
       for (const d of _disposables) { try { d.dispose(); } catch (e) { } }
       scene.remove(stage);
