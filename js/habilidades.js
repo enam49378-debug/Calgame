@@ -10414,68 +10414,70 @@ CF.mover('rocketDespertar', function (f) {
     }
   };
 
-  // Efecto de cristal roto en pantalla (tick 164 = 8.20s, solo cliente local)
+  // Precarga del cristal roto para que aparezca sin retraso exacto en el tick 164 (8.20s)
+  const _preGlass = new Image();
+  _preGlass.src = 'assets/ui_undertale/cristal_roto.png';
+
+  // Efecto realista de cristal roto con filtro óptico detrás + expansión flipbook en 3 cuadros (tick 164 = 8.20s, solo cliente local)
   let glassEl = null;
   const showGlassCrack = () => {
     if (!local || glassEl) return;
-    G.shake = Math.max(G.shake || 0, .75);
+    G.shake = Math.max(G.shake || 0, .8);
+    CAMFX.ca = Math.max(CAMFX.ca || 0, .42);
     sfx('hit', f.pos, 1.0);
     // Sonido sintético de cristal rompiéndose (WebAudio limpio)
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) {
-        const ctx = new AC(), dur = .55, sr = ctx.sampleRate, buf = ctx.createBuffer(1, sr * dur, sr), ch = buf.getChannelData(0);
+        const ctx = new AC(), dur = .65, sr = ctx.sampleRate, buf = ctx.createBuffer(1, sr * dur, sr), ch = buf.getChannelData(0);
         for (let i = 0; i < ch.length; i++) {
           const t = i / sr;
-          const ping = (Math.sin(t * 5200) * .3 + Math.sin(t * 7850) * .25 + Math.sin(t * 10400) * .2) * Math.exp(-t * 14);
-          const crack = (Math.random() * 2 - 1) * Math.exp(-t * 24) * .75;
-          const tinkle = (Math.sin(t * 6400 + 1) * .2 + Math.sin(t * 8900) * .18) * Math.exp(-Math.max(0, t - .08) * 9) * (t > .06 ? 1 : 0);
-          ch[i] = Math.max(-1, Math.min(1, (ping + crack + tinkle) * .55));
+          const ping = (Math.sin(t * 5200) * .3 + Math.sin(t * 7850) * .25 + Math.sin(t * 10400) * .2) * Math.exp(-t * 13);
+          const crack = (Math.random() * 2 - 1) * Math.exp(-t * 22) * .8;
+          const tinkle = (Math.sin(t * 6400 + 1) * .22 + Math.sin(t * 8900) * .18 + Math.sin(t * 11700) * .14) * Math.exp(-Math.max(0, t - .07) * 8) * (t > .05 ? 1 : 0);
+          ch[i] = Math.max(-1, Math.min(1, (ping + crack + tinkle) * .6));
         }
         const src = ctx.createBufferSource(); src.buffer = buf;
-        const g = ctx.createGain(); g.gain.value = .65;
+        const g = ctx.createGain(); g.gain.value = .72;
         src.connect(g); g.connect(ctx.destination); src.start();
-        setTimeout(() => { try { ctx.close(); } catch (e) { } }, 700);
+        setTimeout(() => { try { ctx.close(); } catch (e) { } }, 800);
       }
     } catch (e) { }
+
+    if (!document.getElementById('cf-glass-kf')) {
+      const st = document.createElement('style');
+      st.id = 'cf-glass-kf';
+      st.textContent = [
+        '@keyframes cfGlassFlash{0%{opacity:1}100%{opacity:0}}',
+        '@keyframes cfGlassFlip{0%{clip-path:circle(14% at 50% 48%);transform:scale(1.06)}34%{clip-path:circle(44% at 50% 48%);transform:scale(1.025)}68%{clip-path:circle(100% at 50% 48%);transform:scale(1)}100%{clip-path:circle(100% at 50% 48%);transform:scale(1)}}',
+        '@keyframes cfShardFly{0%{opacity:1;transform:translate(0,0) rotate(0deg) scale(1)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--dr)) scale(.45)}}',
+      ].join('');
+      document.head.appendChild(st);
+    }
 
     const wrap = document.createElement('div');
     wrap.id = 'cf-glass-crack';
     wrap.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:9998;overflow:hidden;opacity:1;transition:opacity .45s ease;';
-    wrap.innerHTML = `
-      <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 48%,rgba(255,255,255,.78),rgba(255,40,70,.22) 38%,transparent 72%);animation:cfGlassFlash .22s ease-out forwards;"></div>
-      <svg viewBox="0 0 1000 562" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 0 4px rgba(0,0,0,.95)) drop-shadow(0 0 2px rgba(200,240,255,.85));">
-        <g stroke="rgba(240,250,255,0.92)" stroke-linecap="round" fill="none">
-          <!-- Impacto central -->
-          <polygon points="485,260 515,255 528,282 502,298 474,284" fill="rgba(255,255,255,0.22)" stroke-width="2.5"/>
-          <!-- Grietas radiales principales -->
-          <path d="M500,275 L420,210 L310,165 L140,60 L0,10" stroke-width="2.8"/>
-          <path d="M500,275 L465,170 L440,85 L410,0" stroke-width="2.4"/>
-          <path d="M500,275 L560,185 L640,95 L760,0" stroke-width="2.8"/>
-          <path d="M500,275 L615,245 L770,195 L930,145 L1000,115" stroke-width="2.6"/>
-          <path d="M500,275 L625,315 L790,375 L960,460 L1000,490" stroke-width="2.8"/>
-          <path d="M500,275 L545,380 L585,485 L615,562" stroke-width="2.5"/>
-          <path d="M500,275 L435,365 L355,470 L265,562" stroke-width="2.7"/>
-          <path d="M500,275 L370,305 L210,340 L65,390 L0,415" stroke-width="2.6"/>
-          <path d="M500,275 L350,250 L185,225 L0,210" stroke-width="2.1"/>
-          <path d="M500,275 L650,285 L845,295 L1000,310" stroke-width="2.0"/>
-          <!-- Anillos concéntricos de fractura -->
-          <path d="M420,210 L465,170 L560,185 L615,245 L625,315 L545,380 L435,365 L370,305 Z" stroke-width="1.9" fill="rgba(210,235,255,0.06)"/>
-          <path d="M310,165 L440,85 L640,95 L770,195 L790,375 L585,485 L355,470 L210,340 L185,225 Z" stroke-width="1.5" stroke-opacity="0.75"/>
-          <!-- Ramificaciones secundarias -->
-          <path d="M420,210 L380,140 M310,165 L270,240 M560,185 L590,110 M615,245 L695,215 M625,315 L695,355 M545,380 L500,455 M435,365 L375,410 M370,305 L310,350" stroke-width="1.3" stroke-opacity="0.8"/>
-        </g>
-        <!-- Esquirlas con brillo -->
-        <polygon points="465,170 500,275 420,210" fill="rgba(255,255,255,0.08)"/>
-        <polygon points="615,245 500,275 625,315" fill="rgba(200,235,255,0.09)"/>
-        <polygon points="435,365 500,275 370,305" fill="rgba(255,255,255,0.07)"/>
-      </svg>`;
-    if (!document.getElementById('cf-glass-kf')) {
-      const st = document.createElement('style');
-      st.id = 'cf-glass-kf';
-      st.textContent = '@keyframes cfGlassFlash{0%{opacity:1}100%{opacity:0}}';
-      document.head.appendChild(st);
+    // 1) Filtro óptico detrás del cristal (distorsión/desenfoque de refracción radial en el punto de impacto)
+    // 2) Destello de impacto blanco-carmesí
+    // 3) Imagen realista de cristal roto con expansión flipbook (3 cuadros) + ligera aberración cromática RGB
+    // 4) Esquirlas volando desde el centro
+    let shards = '';
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + (i % 3) * .18;
+      const dist = 26 + (i % 4) * 14;
+      const dx = Math.round(Math.cos(a) * dist) + 'vw', dy = Math.round(Math.sin(a) * dist) + 'vh';
+      const dr = ((i % 2 ? 1 : -1) * (120 + i * 28)) + 'deg';
+      const sz = 8 + (i % 4) * 5;
+      shards += `<div style="position:absolute;left:50%;top:48%;width:${sz}px;height:${Math.round(sz * .65)}px;background:linear-gradient(135deg,rgba(255,255,255,.92),rgba(170,225,255,.55));clip-path:polygon(15% 0%,100% 30%,72% 100%,0% 78%);--dx:${dx};--dy:${dy};--dr:${dr};animation:cfShardFly ${(.42 + (i % 3) * .14).toFixed(2)}s cubic-bezier(.1,.8,.2,1) forwards;filter:drop-shadow(0 0 4px rgba(180,235,255,.8));"></div>`;
     }
+    wrap.innerHTML = `
+      <div style="position:absolute;inset:0;backdrop-filter:blur(2.6px) contrast(1.22) saturate(1.18);-webkit-backdrop-filter:blur(2.6px) contrast(1.22) saturate(1.18);mask-image:radial-gradient(circle at 50% 48%,#000 0%,rgba(0,0,0,.8) 22%,rgba(0,0,0,.28) 52%,transparent 82%);-webkit-mask-image:radial-gradient(circle at 50% 48%,#000 0%,rgba(0,0,0,.8) 22%,rgba(0,0,0,.28) 52%,transparent 82%);animation:cfGlassFlip .12s steps(3,end) forwards;"></div>
+      <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 48%,rgba(255,255,255,.82),rgba(255,35,70,.24) 34%,transparent 70%);animation:cfGlassFlash .22s ease-out forwards;"></div>
+      <img src="assets/ui_undertale/cristal_roto.png" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;mix-blend-mode:screen;opacity:.38;transform:translate(-2px,1px);filter:sepia(1) hue-rotate(-50deg) saturate(3);animation:cfGlassFlip .12s steps(3,end) forwards;"/>
+      <img src="assets/ui_undertale/cristal_roto.png" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;mix-blend-mode:screen;opacity:.38;transform:translate(2px,-1px);filter:sepia(1) hue-rotate(155deg) saturate(3);animation:cfGlassFlip .12s steps(3,end) forwards;"/>
+      <img src="assets/ui_undertale/cristal_roto.png" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;mix-blend-mode:screen;opacity:.96;animation:cfGlassFlip .12s steps(3,end) forwards;"/>
+      ${shards}`;
     document.body.appendChild(wrap);
     glassEl = wrap;
   };
@@ -10663,19 +10665,24 @@ CF.mover('rocketDespertar', function (f) {
         rktAnim.bbR6 = true;
         rktAnim.play(rktTrack, Math.min(ts, D.rktClip.length), dt, true);
       }
-      // Ojos 3D unidos a la cabeza de Rocket (usando pm.userData.base exacto de bbsEyesAttach)
+      // Ojos 3D unidos a la cabeza de Rocket animados con D.rktClip.eyes (clave real de bbs_a_clip.py)
+      const eyeTrack = D.rktClip && (D.rktClip.eyes || D.rktClip.ojos);
       if (rktProxy && rktProxy.eyes3d && rktProxy.eyes3d.grp) {
         rktProxy.eyes3d.grp.visible = true;
-        if (D.rktClip && D.rktClip.ojos && typeof bbsEyeSample === 'function') {
-          const ev = bbsEyeSample(D.rktClip.ojos, Math.min(ts, D.rktClip.length));
+        if (eyeTrack && typeof bbsEyeSample === 'function') {
+          const ev = bbsEyeSample(eyeTrack, Math.min(ts, D.rktClip.length));
           if (ev) {
+            const PAR = { eyebrow_er: 'eyebrow_r', eyebrow_el: 'eyebrow_l' };
             for (const [en, arr] of Object.entries(rktProxy.eyes3d.parts)) {
-              const d = ev[en];
+              const d = ev[en], pd = PAR[en] ? ev[PAR[en]] : null;
+              const dx = (d ? d[0] : 0) + (pd ? pd[0] : 0);
+              const dy = (d ? d[1] : 0) + (pd ? pd[1] : 0);
+              const sy = d ? d[2] : 1;
               for (const pm of arr) {
                 const b = pm.userData.base;
                 if (!b) continue;
-                pm.position.set(b.x - (d ? d[0] : 0) * PX, b.y + (d ? d[1] : 0) * PX, b.z);
-                pm.scale.set(1, d ? d[2] : 1, 1);
+                pm.position.set(b.x - dx * PX, b.y + dy * PX, b.z);
+                pm.scale.set(1, sy, 1);
               }
             }
           }
