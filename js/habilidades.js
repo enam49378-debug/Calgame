@@ -10485,7 +10485,7 @@ CF.mover('rocketDespertar', function (f) {
     if (!local || glassEl) return;
     G.shake = Math.max(G.shake || 0, .85);
     CAMFX.ca = Math.max(CAMFX.ca || 0, .48);
-    playCineSfx('ulti_golpe_cristal.mp3', .95);
+    playCineSfx('15_cristal_roto_impacto.mp3', .98);
 
     const wrap = document.createElement('div');
     wrap.id = 'cf-glass-crack';
@@ -10833,21 +10833,56 @@ CF.mover('rocketDespertar', function (f) {
       // 11 sonidos personalizados de ElevenLabs sincronizados a los ticks exactos de la cinemática BBS
       if (!sfxFlags.void && t >= 8 / 20) {
         sfxFlags.void = true;
-        playCineSfx('ulti_apagon_vacio.mp3', .95);
-        voidDrone = playCineSfx('ulti_ambiente_vacio.mp3', .48);
+        playCineSfx('01_apagon_vacio_subbass.mp3', .95);
+        voidDrone = playCineSfx('02_ambiente_vacio_oscuro.mp3', .44);
       }
-      fireSfx('fall', t, 25 / 20, 'ulti_caida_rocket.mp3', .82);
-      fireSfx('chara', t, 47 / 20, 'ulti_aparicion_chara.mp3', .92);
-      fireSfx('steps', t, 74 / 20, 'ulti_pasos_tela_chara.mp3', .85);
-      fireSfx('neck', t, 104 / 20, 'ulti_agarre_cuello.mp3', .95);
-      fireSfx('ui', t, 132 / 20, 'ulti_ui_botones.mp3', .85);
-      fireSfx('throw', t, 152 / 20, 'ulti_movimiento_tela_lanzar.mp3', .9);
-      fireSfx('knife', t, 186 / 20, 'ulti_cuchillo_giro.mp3', .95);
+      fireSfx('fallWind', t, 20 / 20, '03_caida_rocket_viento.mp3', .78);
+      if (!sfxFlags.fallHit && t >= 25 / 20) {
+        sfxFlags.fallHit = true;
+        playCineSfx('04_caida_rocket_golpe.mp3', .86);
+        playCineSfx('04b_rocket_quejido_caida.mp3', .84);
+      }
+      if (!sfxFlags.chara && t >= 47 / 20) {
+        sfxFlags.chara = true;
+        playCineSfx('05_aparicion_chara_aura.mp3', .90);
+        playCineSfx('19_chara_risa_suave_aparicion.mp3', .72);
+      }
+      if (!sfxFlags.steps && t >= 73 / 20) {
+        sfxFlags.steps = true;
+        playCineSfx('06_chara_pasos_lentos.mp3', .82);
+        playCineSfx('07b_tela_roce_suave.mp3', .62);
+      }
+      fireSfx('clothGrab', t, 99 / 20, '07_tela_movimiento_rapido.mp3', .80);
+      fireSfx('neck', t, 104 / 20, '08_agarre_cuello_impacto.mp3', .95);
+      if (!sfxFlags.choke && t >= 111 / 20) {
+        sfxFlags.choke = true;
+        playCineSfx('09_rocket_ahorcado_lucha.mp3', .90);
+        playCineSfx('10_rocket_ahorcado_latido_tension.mp3', .56);
+      }
+      fireSfx('charaMock', t, 122 / 20, '20_chara_risa_burlona_agarre.mp3', .78);
+      fireSfx('uiShow', t, 126 / 20, '11_botones_undertale_aparecen.mp3', .84);
+      if (!sfxFlags.throw && t >= 152 / 20) {
+        sfxFlags.throw = true;
+        playCineSfx('14_lanzamiento_tela_whoosh.mp3', .90);
+        playCineSfx('14b_rocket_grito_lanzado.mp3', .86);
+      }
+      if (!sfxFlags.uiDrop && t >= 173 / 20) {
+        sfxFlags.uiDrop = true;
+        playCineSfx('12_botones_undertale_caen_glitcheo.mp3', .88);
+        playCineSfx('13_botones_caen_impacto_pesado.mp3', .54);
+      }
+      if (!sfxFlags.knife && t >= 183 / 20) {
+        sfxFlags.knife = true;
+        playCineSfx('16_cuchillo_desenvaine_brillo.mp3', .92);
+        playCineSfx('21_chara_risa_psicopata_cuchillo.mp3', .82);
+      }
       if (!sfxFlags.heart && t >= T_TRANS) {
         sfxFlags.heart = true;
         if (voidDrone) { try { voidDrone.pause(); } catch (e) { } voidDrone = null; }
-        playCineSfx('ulti_corazon_transicion.mp3', .95);
+        playCineSfx('17_corazon_alma_latido_undertale.mp3', .95);
+        playCineSfx('22_chara_susurro_respiracion.mp3', .60);
       }
+      fireSfx('worldBoom', t, T_WORLD, '18_transicion_mundo_real_boom.mp3', .92);
 
       if (D && t >= D.blackoutAt && t < T_WORLD) setBlackout(true);
       if (!crackedGlass && t >= 164 / 20) {
