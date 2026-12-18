@@ -28,8 +28,30 @@ CF.mover('rocketDespertar', function (f) {
 
   // Silencio total del resto del juego (ambiente, emotes, música, voces, otros SFX) durante la cinemática (solo cliente local)
   const SFX_BASE = 'personajes/rocket/Skills/Ulti/Sound/';
+  const SFX_PRELOAD_LIST = [
+    '01_apagon_vacio_subbass.mp3', '02_ambiente_vacio_oscuro.mp3', '03_caida_rocket_viento.mp3',
+    '04_caida_rocket_golpe.mp3', '04b_rocket_quejido_caida.mp3', '05_aparicion_chara_aura.mp3',
+    '06_chara_pasos_lentos.mp3', '07_tela_movimiento_rapido.mp3', '07b_tela_roce_suave.mp3',
+    '08_agarre_cuello_impacto.mp3', '09_rocket_ahorcado_lucha.mp3', '10_rocket_ahorcado_latido_tension.mp3',
+    '11_botones_undertale_aparecen.mp3', '12_botones_undertale_caen_glitcheo.mp3', '13_botones_caen_impacto_pesado.mp3',
+    '14_lanzamiento_tela_whoosh.mp3', '14b_rocket_grito_lanzado.mp3', '15_cristal_roto_impacto.mp3',
+    '16_cuchillo_desenvaine_brillo.mp3', '17_corazon_alma_latido_undertale.mp3', '18_transicion_mundo_real_boom.mp3',
+    '19_chara_risa_suave_aparicion.mp3', '20_chara_risa_burlona_agarre.mp3', '21_chara_risa_psicopata_cuchillo.mp3',
+    '22_chara_susurro_respiracion.mp3',
+  ];
+  const sfxPool = Object.create(null);
   const cineAudios = [];
   let savedAudio = null, audioMuted = false, voidDrone = null;
+  if (local) {
+    for (const fn of SFX_PRELOAD_LIST) {
+      try {
+        const pa = new Audio(SFX_BASE + fn);
+        pa.preload = 'auto';
+        pa.load();
+        sfxPool[fn] = pa;
+      } catch (e) { }
+    }
+  }
   const muteGameAudio = on => {
     if (!local || typeof AUDIO_LEVELS !== 'object' || on === audioMuted) return;
     audioMuted = on;
@@ -52,13 +74,14 @@ CF.mover('rocketDespertar', function (f) {
     cineAudios.length = 0;
     voidDrone = null;
   };
-  const playCineSfx = (file, vol = .9) => {
+  const playCineSfx = (file, vol = .95) => {
     if (!local) return null;
     try {
       const gen = (savedAudio ? savedAudio.general : (typeof AUDIO_LEVELS === 'object' ? AUDIO_LEVELS.general : 100)) / 100;
       const gmv = (savedAudio ? savedAudio.game : (typeof AUDIO_LEVELS === 'object' ? AUDIO_LEVELS.game : 100)) / 100;
-      const a = new Audio(SFX_BASE + file);
-      a.volume = clamp(vol * gen * Math.max(.25, gmv), 0, 1);
+      const a = sfxPool[file] || new Audio(SFX_BASE + file);
+      try { a.currentTime = 0; } catch (e) { }
+      a.volume = clamp(vol * gen * Math.max(.65, gmv), 0, 1);
       cineAudios.push(a);
       a.play().catch(() => { });
       return a;
