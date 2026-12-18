@@ -260,28 +260,61 @@ function _getCharaFaceTex() {
   tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
   _charaFaceTex = tex; return tex;
 }
+let _charaSkinImg = null;
+function _getCharaSkinImg() {
+  if (_charaSkinImg) return _charaSkinImg;
+  const img = new Image();
+  img.src = 'personajes/rocket/skin_chara.png';
+  _charaSkinImg = img;
+  return img;
+}
 function addCharaFx(model, col) {
   // 1) Corazón pixelado de Determinación flotando frente al pecho
   const heart = makePixelHeart(.72, col || '#ff1133');
   heart.grp.position.set(0, 6.2 * PX, 4.3 * PX);
   heart.grp.visible = false;
   model.torso.add(heart.grp);
-  // 2) Rostro de posesión de Chara (sombra + ojos rojos + sonrisa =) ) sobre la cara de Rocket al despertar
+  // 2) Rostro de posesión de Chara (solo cuando el jugador usa skin personalizada)
   const faceGeo = new THREE.PlaneGeometry(8.15 * PX, 8.15 * PX);
   const faceMat = new THREE.MeshBasicMaterial({ map: _getCharaFaceTex(), transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
   const face = new THREE.Mesh(faceGeo, faceMat);
   face.position.set(0, 4 * PX, 4.18 * PX);
   face.visible = false;
   model.head.add(face);
-  model.chara = { heart, face, faceMat, k: 0 };
+  _getCharaSkinImg();
+  model.chara = { heart, face, faceMat, k: 0, swapped: false, origCv: null };
 }
 function updateCharaFx(f, m, dt, T) {
   const ch = m && m.chara; if (!ch) return;
   const possessed = !!(f.alive && (f.awak > 0 || f._charaFace));
   const showHeart = !!(f.alive && (f.awak > 0 || f._charaHeart || (f.action && /^rk/.test(f.action.name))));
   ch.k = clamp(ch.k + (possessed ? 1 : -1) * dt * 4.5, 0, 1);
-  // Rostro de posesión de Chara
-  ch.face.visible = ch.k > .02;
+
+  // Cambio real de skin: en forma base eres Rocket normal; al despertar eres Chara (skin_chara.png)!
+  if (!f.customSkin && m.tex && m.tex.image && m.tex.image.getContext) {
+    const img = _getCharaSkinImg();
+    if (possessed && !ch.swapped && img.complete && img.naturalWidth > 0) {
+      const cv = m.tex.image, ctx = cv.getContext('2d');
+      if (!ch.origCv) {
+        ch.origCv = document.createElement('canvas'); ch.origCv.width = cv.width; ch.origCv.height = cv.height;
+        ch.origCv.getContext('2d').drawImage(cv, 0, 0);
+      }
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(img, 0, 0, cv.width, cv.height);
+      m.tex.needsUpdate = true;
+      ch.swapped = true;
+    } else if (!possessed && ch.swapped && ch.origCv) {
+      const cv = m.tex.image, ctx = cv.getContext('2d');
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(ch.origCv, 0, 0);
+      m.tex.needsUpdate = true;
+      ch.swapped = false;
+    }
+    if (f.eyes3d && f.eyes3d.grp) f.eyes3d.grp.visible = !ch.swapped;
+  }
+
+  // Rostro de posesión overlay (solo si usa skin personalizada; en Rocket normal ya tiene la skin completa de Chara)
+  ch.face.visible = !!f.customSkin && ch.k > .02;
   if (ch.face.visible) {
     ch.faceMat.opacity = ch.k * (.92 + .08 * Math.sin(T * 26));
     ch.face.position.x = ch.k > .2 && ch.k < .95 ? rand(-.15, .15) * PX : 0;
