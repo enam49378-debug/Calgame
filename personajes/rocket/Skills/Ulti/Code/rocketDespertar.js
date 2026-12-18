@@ -14,6 +14,7 @@ CF.mover('rocketDespertar', function (f) {
   const T_TRANS = 194 / 20;           // 9.70s (tick 194): transición 3D del Corazón de Undertale
   const T_WORLD = T_TRANS + .78;      // 10.48s: reaparece el mundo real y la cámara retrocede
   const DUR = D ? T_WORLD + 1.08 : 2.8; // 11.56s total
+  const T_MUS = Math.max(.5, DUR - 6.5); // 5.06s: arranca la intro de ulti.mp3 para que el drop (6.5s) caiga EXACTO al liberar a Chara (11.56s)
   const local = !!f.isPlayer;
   f.vel.x = f.vel.z = 0; f.blocking = false;
   f.iframes = Math.max(f.iframes, DUR + .5);
@@ -63,7 +64,12 @@ CF.mover('rocketDespertar', function (f) {
       return a;
     } catch (e) { return null; }
   };
-  if (local) muteGameAudio(true);
+  if (local) {
+    muteGameAudio(true);
+    if (typeof ULT_MUS === 'object' && ULT_MUS && ULT_MUS.track && ULT_MUS.track.el) {
+      try { ULT_MUS.track.el.pause(); ULT_MUS.track.el.currentTime = 0; } catch (e) { }
+    }
+  }
 
   // Ocultar HUD sin poner barras negras de cine (.cine)
   const hudEl = $('hud');
@@ -512,6 +518,25 @@ CF.mover('rocketDespertar', function (f) {
       f.vel.x = f.vel.z = 0;
 
       // 11 sonidos personalizados de ElevenLabs sincronizados a los ticks exactos de la cinemática BBS
+      // Música de Chara: retenida al inicio para no tapar el foley; entra en T_MUS (5.06s) y el drop (6.5s) cae EXACTO al soltar al personaje (11.56s)
+      if (local && typeof ULT_MUS === 'object' && ULT_MUS) {
+        if (t < T_MUS) {
+          if (ULT_MUS.track && ULT_MUS.track.el && !ULT_MUS.track.el.paused) {
+            try { ULT_MUS.track.el.pause(); ULT_MUS.track.el.currentTime = 0; } catch (e) { }
+          }
+        } else if (!sfxFlags.ultMus) {
+          sfxFlags.ultMus = true;
+          if (savedAudio && typeof AUDIO_LEVELS === 'object') {
+            AUDIO_LEVELS.music = savedAudio.music;
+            if (typeof applyAudioLevels === 'function') applyAudioLevels();
+          }
+          if (!ULT_MUS.track && typeof ultMusic === 'function') ultMusic('rocket');
+          if (ULT_MUS.track && ULT_MUS.track.el) {
+            try { ULT_MUS.track.el.currentTime = 0; ULT_MUS.track.el.play().catch(() => { }); } catch (e) { }
+          }
+        }
+      }
+
       if (!sfxFlags.void && t >= 8 / 20) {
         sfxFlags.void = true;
         playCineSfx('01_apagon_vacio_subbass.mp3', .95);
