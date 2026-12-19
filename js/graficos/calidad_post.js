@@ -26,7 +26,7 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
   const VIVO = ZZZ_U.vivo; VIVO.value = (() => { try { const v = parseFloat(localStorage.getItem('bsb_vivo')); return v >= 0 && v <= 1.5 ? v : 1; } catch (e) { return 1; } })();
   window.vivoValor = () => VIVO.value;
   window.vivo = v => { const q = Math.max(0, Math.min(1.5, +v || 0)); VIVO.value = q; try { localStorage.setItem('bsb_vivo', String(q)); } catch (e) { } const el = $('gfx-vivo'); if (el) el.value = String(q); return q; };
-  let composer = null, renderPass = null, bloomPass = null, caPass = null, gradePass = null, aoPass = null;
+  let composer = null, renderPass = null, bloomPass = null, caPass = null, gradePass = null, aoPass = null, crackPass = null, cineFxPass = null;
   function initPostProcessing(){if(composer)return;
   try {
     if (THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass) {
@@ -108,6 +108,8 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
             baseR(r, w, rd, dt, m);
           };
           composer.addPass(aoPass);
+          window.CF_CINE_FX_OK = () => !!(cineFxPass && composer && GFX.post);
+          window.CF_PANTALLA_ROTA_OK = () => !!(crackPass && composer && GFX.post);
           window.aoEstado = () => aoPass ? { on: aoPass.enabled, sol: aoPass.uniforms.uSunOn.value, solUv: aoPass.uniforms.uSunUv.value.toArray() } : null;   // para revisar desde la consola
         }
       } catch (e) { aoPass = null; }
@@ -255,6 +257,109 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
             }`,
         });
         composer.addPass(gradePass);
+        // Pantalla rota (cinemáticas): la imagen se parte en trozos de vidrio que refractan, con grietas biseladas,
+        // aberración de color en los bordes y vidrio molido en el impacto. Se activa con window.CF_PANTALLA_ROTA = { t0, x, y, seed, op }
+        crackPass = new THREE.ShaderPass({
+          uniforms: { tDiffuse: { value: null }, uT: { value: 0 }, uC: { value: new THREE.Vector2(.5, .5) }, uAsp: { value: 1.7 }, uSeed: { value: 1 }, uOp: { value: 1 }, uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 720) } },
+          vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+          fragmentShader: `uniform sampler2D tDiffuse; uniform float uT, uAsp, uSeed, uOp; uniform vec2 uC, uTexel; varying vec2 vUv;
+            #define PI 3.14159265
+            float h1(float n){ return fract(sin(n * 12.9898 + uSeed * 78.233) * 43758.5453); }
+            float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)) + uSeed * 17.31) * 43758.5453); }
+            float nz(float x){ float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(h1(i), h1(i + 1.), f) * 2. - 1.; }
+            // grieta radial i: ángulo que serpentea con la distancia
+            float angI(float i, float r){ return (i + .5 + (h1(i) - .5) * .7) / 14. * 2. * PI - PI + nz(r * 9. + i * 7.) * .05 + nz(r * 31. + i * 3.) * .012; }
+            float dAng(float a, float b){ float d = abs(a - b); return min(d, 2. * PI - d); }
+            void main(){
+              vec2 p = (vUv - uC) * vec2(uAsp, 1.);
+              float r = length(p), a = atan(p.y, p.x);
+              float grow = clamp(uT / .09, 0., 1.); grow = 1. - pow(1. - grow, 3.);
+              float reach = .08 + grow * 1.5;
+              // sector y grieta radial más cercana (14 grietas principales)
+              float sec = floor((a + PI) / (2. * PI) * 14.);
+              float dRad = 9., side = 0.; float iBest = 0.;
+              for (int k = -1; k <= 1; k++) {
+                float i = mod(sec + float(k) + 14., 14.); float ai = angI(i, r);
+                float d = dAng(a, ai) * r;
+                float largo = reach * (.4 + .6 * h1(i * 3.7 + 1.));
+                if (r > largo) d += (r - largo) * 2.;   // esa grieta termina antes
+                if (d < dRad) { dRad = d; iBest = i; side = sign(sin(a - ai)); }
+              }
+              // anillos (grietas concéntricas): cortan el sector en trozos; no todos los sectores tienen todos los anillos
+              float cellR = 0., dRing = 9.;
+              for (int k = 0; k < 5; k++) {
+                float fk = float(k); float R = (.05 + fk * fk * .045 + fk * .05) * (.82 + h1(iBest * 5.3 + fk) * .4) + nz(a * 6. + fk * 11.) * .012;
+                float exists = step(.22 + fk * .1, h1(iBest * 3.1 + fk * 9.7)) * step(R, reach);
+                if (exists > .5) { dRing = min(dRing, abs(r - R)); if (r > R) cellR = fk + 1.; }
+              }
+              // ramas finas: grietas secundarias entre las principales, que nacen lejos del centro
+              float sec2 = floor((a + PI) / (2. * PI) * 41.), a2 = (sec2 + .5 + (h1(sec2 * 2.7) - .5) * .8) / 41. * 2. * PI - PI + nz(r * 14. + sec2) * .04;
+              float r0 = .1 + h1(sec2 * 1.9) * .4, r1 = r0 + .05 + h1(sec2 * 4.1) * .18 * step(.35, h1(sec2 * 8.3));
+              float dBr = (r > r0 && r < min(r1, reach)) ? dAng(a, a2) * r : 9.;
+              // trozo de vidrio: cada uno refracta (corre la imagen), se inclina (luz propia) y separa un poco los colores
+              vec2 cell = vec2(iBest, cellR);
+              float hc = h2(cell), hc2 = h2(cell + 7.3);
+              float inside = step(r, reach);
+              vec2 dir = normalize(p + 1e-5);
+              vec2 off = (vec2(hc - .5, hc2 - .5) * .012 + dir * (.003 + .006 * hc)) * inside * (1. - smoothstep(.9, 1.5, r)) * step(.03, r);
+              float tilt = (hc - .5) * .32 * inside * step(.03, r);
+              // vidrio molido en el impacto: muchas muestras desordenadas (borroso y blanquecino)
+              float core = (1. - smoothstep(.015, .075, r)) * inside;
+              vec2 uv = vUv + off;
+              vec3 col;
+              if (core > .01) {
+                vec3 acc = vec3(0.);
+                for (int k = 0; k < 8; k++) { float fk = float(k); vec2 j = vec2(h2(vUv * 913. + fk) - .5, h2(vUv * 577. + fk * 3.) - .5) * .03 * core; acc += texture2D(tDiffuse, uv + j).rgb; }
+                col = mix(texture2D(tDiffuse, uv).rgb, acc / 8. * 1.15 + .12, core);
+              } else col = texture2D(tDiffuse, uv).rgb;
+              // grietas: ancho que se afina hacia afuera, con bisel (un lado brilla, el otro hace sombra) y aberración de color
+              float wR = (.0026 * (1.2 - min(r, 1.)) + .0007) * inside, wRg = .0021 * (1.15 - min(r, 1.)) * inside, wB = .0008;
+              float lRad = 1. - smoothstep(wR * .4, wR, dRad), lRing = (1. - smoothstep(wRg * .5, wRg * 1.3, dRing)) * inside * 1.15, lBr = (1. - smoothstep(wB * .3, wB, dBr)) * .8;
+              float lin = max(max(lRad, lRing), lBr);
+              float halo = max(1. - smoothstep(0., wR * 4., dRad), (1. - smoothstep(0., wRg * 4., dRing)) * inside) * .5;
+              if (halo > .01) {
+                vec2 ca = dir * (.004 + .004 * halo);
+                col.r = mix(col.r, texture2D(tDiffuse, uv + ca).r, halo);
+                col.b = mix(col.b, texture2D(tDiffuse, uv - ca).b, halo);
+              }
+              col *= 1. + tilt;
+              col += vec3(.85, .92, 1.) * pow(max(0., hc - .55), 3.) * 2.2 * inside * (1. - smoothstep(.2, 1.1, r)) * .35;   // reflejo en algunos trozos
+              float var = .45 + .55 * smoothstep(-.3, .6, nz(r * 23. + a * 9.));       // el brillo de la grieta varía a lo largo
+              vec3 bisel = side > 0. ? vec3(.95, .98, 1.) : vec3(.05, .06, .08);
+              col = mix(col, mix(bisel, vec3(.9, .95, 1.), .25), lin * .78 * var);
+              col = mix(col, col * .55, (halo - lin * .5) * .35 * step(side, 0.));
+              // destello del golpe
+              col += vec3(1., .92, .95) * (1. - smoothstep(0., .22, uT)) * (1. - smoothstep(0., .6, r)) * .9;
+              gl_FragColor = vec4(mix(texture2D(tDiffuse, vUv).rgb, col, uOp), 1.);
+            }`,
+        });
+        crackPass.enabled = false; composer.addPass(crackPass);
+        // Efectos de cine (window.CF_CINE_FX = { blur, cx, cy, vig, bars, flash:[r,g,b,a], desat }):
+        // desenfoque de golpe hacia un punto, viñeta, franjas negras y destello de color
+        cineFxPass = new THREE.ShaderPass({
+          uniforms: { tDiffuse: { value: null }, uBlur: { value: 0 }, uCen: { value: new THREE.Vector2(.5, .5) }, uVig: { value: 0 }, uBars: { value: 0 }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uDesat: { value: 0 }, uAsp: { value: 1.7 } },
+          vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+          fragmentShader: `
+            uniform sampler2D tDiffuse; uniform float uBlur, uVig, uBars, uDesat, uAsp; uniform vec2 uCen; uniform vec4 uFlash; varying vec2 vUv;
+            float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+            void main(){
+              vec3 c;
+              if (uBlur > .001) {
+                vec2 d = vUv - uCen; float j = h(vUv * 731.) ;
+                vec3 acc = vec3(0.); float wt = 0.;
+                for (int i = 0; i < 12; i++) { float f = (float(i) + j) / 12.; float w = 1. - f * .6; acc += texture2D(tDiffuse, uCen + d * (1. - uBlur * f * .22)).rgb * w; wt += w; }
+                c = acc / wt;
+                // separación de color hacia afuera mientras dura el golpe
+                c.r = mix(c.r, texture2D(tDiffuse, uCen + d * (1. + uBlur * .02)).r, .5 * min(1., uBlur));
+              } else c = texture2D(tDiffuse, vUv).rgb;
+              float l = dot(c, vec3(.299, .587, .114)); c = mix(c, vec3(l), uDesat);
+              vec2 q = (vUv - .5) * vec2(uAsp, 1.); c *= 1. - uVig * smoothstep(.35, 1.1, length(q));
+              c = mix(c, uFlash.rgb, uFlash.a);
+              float bar = step(vUv.y, uBars) + step(1. - uBars, vUv.y); c *= 1. - bar;
+              gl_FragColor = vec4(c, 1.);
+            }`,
+        });
+        cineFxPass.enabled = false; composer.addPass(cineFxPass);
       }
     }
   } catch (e) { composer = null; }
@@ -732,6 +837,28 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
             }
           }
         }
+        // pantalla rota (window.CF_PANTALLA_ROTA, lo pone la cinemática)
+        if (crackPass) {
+          const pr = window.CF_PANTALLA_ROTA;
+          crackPass.enabled = !!pr;
+          if (pr) {
+            const cu = crackPass.uniforms, dbc = renderer.getDrawingBufferSize(_v2s);
+            cu.uT.value = (performance.now() - pr.t0) / 1000; cu.uC.value.set(pr.x, pr.y); cu.uAsp.value = dbc.x / Math.max(1, dbc.y);
+            cu.uSeed.value = pr.seed || 1; cu.uOp.value = pr.op == null ? 1 : pr.op;
+          }
+        }
+        if (cineFxPass) {
+          const fx = window.CF_CINE_FX;
+          cineFxPass.enabled = !!fx;
+          if (fx) {
+            const fu = cineFxPass.uniforms, dbf = renderer.getDrawingBufferSize(_v2s);
+            fu.uBlur.value = fx.blur || 0; fu.uCen.value.set(fx.cx == null ? .5 : fx.cx, fx.cy == null ? .5 : fx.cy);
+            fu.uVig.value = fx.vig || 0; fu.uBars.value = fx.bars || 0; fu.uDesat.value = fx.desat || 0; fu.uAsp.value = dbf.x / Math.max(1, dbf.y);
+            const fl = fx.flash; if (fl) fu.uFlash.value.set(fl[0], fl[1], fl[2], fl[3]); else fu.uFlash.value.w = 0;
+          }
+        }
+        // cinemáticas que piden más brillo (vacío de la ulti de Rocket/Chara): window.CF_CINE_BLOOM = { strength, radius, threshold }
+        if (bloomPass && window.CF_CINE_BLOOM && GFX_CFG.bloom !== 'off') { const cb = window.CF_CINE_BLOOM; bloomPass.strength = cb.strength; bloomPass.radius = cb.radius; bloomPass.threshold = cb.threshold; }
         if (gradePass && gradePass.uniforms) {
           const u = gradePass.uniforms, db = renderer.getDrawingBufferSize(_v2s);
           if (u.uTexel?.value?.set) u.uTexel.value.set(1 / Math.max(1, db.x), 1 / Math.max(1, db.y));

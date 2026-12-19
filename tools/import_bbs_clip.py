@@ -1,7 +1,7 @@
 """Importa una película BBS (.dat o JSON de bbsparse.py) a un clip CalFight usando todo el sistema BBS de tools/bbs_a_clip.py.
 
 Soporta: pose + pose_overlay/pose_overlay0..N (sumados o con `fix`), transform/transform_overlay*,
-duration por keyframe, interpolaciones exactas BBS (hermite, cubic, akima, makima, back_out, etc.),
+duration por keyframe, las 44 interpolaciones exactas de BBS beta-14 (tools/bbs_interp.py),
 pivote `p`, rotación secundaria `r2`, `anchor`, `low_anchor` y separación opcional de ruta.
 
 Uso:

@@ -7,8 +7,9 @@
 - **Documentación:** En `docs/` (`docs/ORDEN_DEL_PROYECTO.md`, `docs/GRAFICOS.md`, etc.).
 - **Accesorios con física** (bufandas, capas, pelo, plumas, colas): sistema en `js/accesorios.js`; cada accesorio en `personajes/<id>/Accesorios/<nombre>/accesorio.js`. Leer `docs/ACCESORIOS.md` antes de crear uno.
 - **Animaciones estilo anime:** antes de crear o retocar animaciones de personajes (`.bbmodel`), leer `docs/ANIMACION_ANIME.md` (ejes, estilo, generador `tools/autor_javi_ulti_anime.py`, solvers y sincronía con el código).
-- **Skins del juego con modelo (estilo Fortnite, ej. Ali):** `python tools/skin_modelo.py <modelo.bbmodel> <id> "<Nombre>"` (ver `skins_juego/LEEME.md`). Se montan sobre cualquier peleador.
-- **Emotes nuevos:** un solo comando `python tools/emote_rapido.py <Nombre|pelicula.dat> [--musica a.mid b.mid | audio]` (ver `emotes/LEEME.md`). No abrir el `.dat` ni el clip.
+- **Sistema BBS (mod BBS CML → juego):** leer `docs/BBS.md` antes de convertir películas `.dat`. Las 44 interpolaciones exactas del mod están en `tools/bbs_interp.py` (verificadas contra el jar con `python tools/pruebas_bbs/comparar_interp.py`); revisar películas con `python tools/bbs_revisar.py`.
+- **Skins del juego con modelo (estilo Fortnite, ej. Ali, Noa):** `python tools/skin_modelo.py <modelo.bbmodel> <id> "<Nombre>" [--oculta]` (ver `skins_juego/LEEME.md`). Ojos y física salen solos por el nombre de los huesos; no abrir el `.bbmodel` ni tocar JS. Se montan sobre cualquier peleador (y en medio de la pelea con `CF_SKM.montar/quitar`, como Rocket → Chara).
+- **Emotes nuevos:** un solo comando `python tools/emote_rapido.py <Nombre|pelicula.dat> [--nombre "X"] [--ico 😏] [--musica a.mid b.mid | audio]` (ver `emotes/LEEME.md`). La música que la película tiene en BBS entra sola (tramo exacto); con eso basta: no abrir el `.dat`, el clip ni `js/emote_clips.js`. Preguntar siempre si es en bucle o `--una-vez`; si se ve apagado, `--vivo [fuerza]`.
 - **Pruebas:** En JS con `node tests/...`.
 
 ## Ubicación de Carpetas de Assets

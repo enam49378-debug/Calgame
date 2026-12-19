@@ -1,5 +1,5 @@
 """Convierte una animación hecha en el mod BBS (un .dat de película) en un clip del juego (personajes/<id>/.../Animation/<nombre>.json),
-leyendo la película con las MISMAS reglas que usa BBS al reproducirla (sacadas del propio mod: bbs-cml-3.0-beta-5, clases Interpolations,
+leyendo la película con las MISMAS reglas que usa BBS al reproducirla (sacadas del propio mod: bbs-cml-3.0-beta-14, clases Interpolations,
 SplineMath, KeyframeChannel/KeyframeSegment, ModelFormRenderer.applyPose, FormRenderer.createTransform y Transform.setupMatrix).
 
 Uso:  python tools/bbs_a_clip.py <pelicula.dat> <salida.json> [loop|once] [replay=0] [desde=<tick>] [ruta=<archivo.json>] [--sin-suelo]
@@ -10,8 +10,9 @@ Uso:  python tools/bbs_a_clip.py <pelicula.dat> <salida.json> [loop|once] [repla
 
 Qué se respeta (hasta el último detalle):
   - Los 20 ticks por segundo y el tick fraccionario: se muestrea a 60 cuadros por segundo reales.
-  - Cada cuadro clave con SU interpolación (la del cuadro de la izquierda): linear, constant, step, smoothstep, smootherstep, cubic,
-    hermite (Catmull-Rom por índice, no por tiempo), akima y makima (con las fórmulas exactas de BBS), y la "duración" de un cuadro clave.
+  - Cada cuadro clave con SU interpolación (la del cuadro de la izquierda) y sus argumentos: las 44 de BBS beta-14 (linear, constant, step,
+    smooth*, sine/circle/quad/cubic/quart/quint/exp/back/elastic/bounce _in/_out/_inout, cubic, hermite, bezier, bspline, akima, makima,
+    tcb, nurbs, monotone), calculadas por tools/bbs_interp.py, y la "duración" de un cuadro clave.
     Antes del primer cuadro y después del último se mantiene el valor. Lo que falte en un cuadro clave (hueso, rotación…) es neutro.
   - Pistas de pose: `pose`, `pose_overlay`, `pose_overlay0..N` se SUMAN en ese orden (traslación suma, escala suma-1, rotación suma),
     salvo que un hueso tenga `fix` distinto de 0: entonces la capa REEMPLAZA con esa mezcla (igual que ModelFormRenderer.applyPose).
@@ -42,54 +43,15 @@ warn = []
 
 
 # ======================= interpolaciones exactas de BBS =======================
-def hermite(p0, p1, m0, m1, x):                         # SplineMath.hermite
-    x2 = x * x; x3 = x2 * x
-    return (2 * x3 - 3 * x2 + 1) * p0 + (-2 * x3 + 3 * x2) * p1 + (x3 - 2 * x2 + x) * m0 + (x3 - x2) * m1
-
-
-def tangent(a, b, c, d):                                # SplineMath.tangent
-    s = c + d
-    return (a + b) / 2 if s < 1e-9 else (c * a + d * b) / s
-
-
-def akima(a0, a, b, b0, x, modified=False):             # SplineMath.akima(ctx, modified)
-    d0 = a - a0; d1 = b - a; d2 = b0 - b
-    e0 = 2 * d0 - d1; e1 = 2 * d2 - d1
-    if modified:
-        t0 = tangent(d0, d1, abs(d2 - d1) + abs(d2 + d1) / 2, abs(d0 - e0) + abs(d0 + e0) / 2)
-        t1 = tangent(d1, d2, abs(e1 - d2) + abs(e1 + d2) / 2, abs(d1 - d0) + abs(d1 + d0) / 2)
-    else:
-        t0 = tangent(d0, d1, abs(d1 - d0), abs(e0 - d0))
-        t1 = tangent(d1, d2, abs(d2 - d1), abs(d1 - d0))
-    return hermite(a, b, t0, t1, x)
-
-
-def cubic(p0, p1, p2, p3, x):                           # Lerps.cubic
-    A = p3 - p2 - p0 + p1; B = p0 - p1 - A; Cc = p2 - p0
-    return ((A * x + B) * x + Cc) * x + p1
-
-
-def cubic_hermite(p0, p1, p2, p3, x):                   # Lerps.cubicHermite (Catmull-Rom con tension .5)
-    h = -.5 * p0 + 1.5 * p1 - 1.5 * p2 + .5 * p3
-    j = p0 - 2.5 * p1 + 2 * p2 - .5 * p3
-    k = -.5 * p0 + .5 * p2
-    return ((h * x + j) * x + k) * x + p1
+import bbs_interp as BI                                  # las 44 interpolaciones EXACTAS de BBS beta-14 (verificadas contra el jar)
+_avisadas = set()
 
 
 def interp(kind, a0, a, b, b0, x):
-    if kind == 'linear': return a + (b - a) * x
-    if kind in ('constant', 'const', 'step'): return a
-    if kind == 'smoothstep': return a + (b - a) * (x * x * (3 - 2 * x))
-    if kind == 'smootherstep': return a + (b - a) * (x * x * x * (x * (6 * x - 15) + 10))
-    if kind in ('back_in', 'back_out'):                      # Easings.BACK = (s+1)x³ - s x² con s = 1.70158; out(e)(x) = 1 - e(1-x); luego lerp(a, b, e(x))
-        bk = lambda u: (1.70158 + 1) * u * u * u - 1.70158 * u * u
-        return a + (b - a) * (bk(x) if kind == 'back_in' else 1 - bk(1 - x))
-    if kind == 'cubic': return cubic(a0, a, b, b0, x)
-    if kind in ('hermite', 'monotone'): return cubic_hermite(a0, a, b, b0, x)
-    if kind == 'akima': return akima(a0, a, b, b0, x, False)
-    if kind == 'makima': return akima(a0, a, b, b0, x, True)
-    warn.append('interpolación "%s" no soportada: se usa hermite' % kind)
-    return cubic_hermite(a0, a, b, b0, x)
+    """kind = lo guardado en el cuadro clave: 'hermite', {'key': 'tcb', 'args': [...]} o ['step', 4, 0, 0, 0]."""
+    if not BI.conocida(kind) and str(kind) not in _avisadas:
+        _avisadas.add(str(kind)); warn.append('interpolación "%s" desconocida: se usa linear (igual que BBS)' % (kind,))
+    return BI.interp_pose(kind, a0, a, b, b0, x)
 
 
 class Chan:
@@ -367,7 +329,7 @@ for ci, c in enumerate(chan_names):
     for i in range(i0, len(rows)): rows[i][ci + 1] = round(rows[i][ci + 1] - k * 2 * math.pi, 6)
     print('vuelta completa en', c, ': se quita', k, 'vuelta(s) desde t =', rows[i0][0])
 
-# ---- ojos (parte 0 del formulario: pupilas, cejas y párpados): [t, x, y, escala y] por hueso
+# ---- ojos (parte 0 del formulario: pupilas, cejas y párpados): [t, x, y, escala y(, giro z, escala x)] por hueso
 #      Se muestrean a 60 cuadros por segundo con LA MISMA interpolación de BBS que el cuerpo (constant, linear, hermite, cubic, akima...)
 #      y se suman las capas (`0/pose` y `0/pose_overlay*`), igual que ModelFormRenderer. Antes solo se guardaba un punto por cuadro clave y el
 #      juego los unía con una curva suave: los parpadeos "de golpe" (constant/step) se veían como una transición lenta y las pupilas se movían de más.
@@ -388,14 +350,20 @@ if ENAMES and EBONES:
         for i_ in range(NE + 1):
             tm_ = min(i_ / 60, ELEN); tk = DESDE + tm_ * TPS
             t_, s_, r_, r2_, p_ = combine(chs_e, tk)
-            dense.append([round(tm_, 4), round(float(-t_[0]), 4), round(float(t_[1]), 4), round(float(s_[1]), 4)])
+            # [t, x, y, escala y, giro z, escala x]: giro y x con signo del juego (BBS mira a -Z: x -> -x y el giro en Z cambia de signo)
+            dense.append([round(tm_, 4), round(float(-t_[0]), 4), round(float(t_[1]), 4), round(float(s_[1]), 4),
+                          round(float(-(r_[2] + r2_[2])), 4), round(float(s_[0]), 4)])
             if tm_ >= ELEN: break
         keep = [dense[0]]
         for i_ in range(1, len(dense) - 1):                       # quita el punto si la recta entre sus vecinos conservados lo reproduce
             a_, c_ = keep[-1], dense[i_ + 1]; u_ = (dense[i_][0] - a_[0]) / max(1e-9, c_[0] - a_[0])
-            if any(abs(a_[k] + (c_[k] - a_[k]) * u_ - dense[i_][k]) > 4e-4 for k in (1, 2, 3)): keep.append(dense[i_])
+            quieto = all(abs(c_[k] - a_[k]) < 1e-6 for k in (1, 2, 3, 4, 5))
+            # el juego une en RECTA los puntos a <= .07 s y en curva suave los más separados (clips viejos): un tramo que se mueve
+            # no puede quedar con puntos más separados que eso, o el juego lo suavizaría distinto que BBS
+            if (not quieto and c_[0] - a_[0] > .066) or any(abs(a_[k] + (c_[k] - a_[k]) * u_ - dense[i_][k]) > 4e-4 for k in (1, 2, 3, 4, 5)): keep.append(dense[i_])
         if len(dense) > 1: keep.append(dense[-1])
-        if any(abs(r_[1]) + abs(r_[2]) + abs(r_[3] - 1) > 1e-6 for r_ in keep): eyes[b] = keep
+        if not any(abs(r_[4]) + abs(r_[5] - 1) > 1e-6 for r_ in keep): keep = [r_[:4] for r_ in keep]   # sin giro ni escala x: formato corto de siempre
+        if any(abs(r_[1]) + abs(r_[2]) + abs(r_[3] - 1) + (abs(r_[4]) + abs(r_[5] - 1) if len(r_) > 4 else 0) > 1e-6 for r_ in keep): eyes[b] = keep
 
 # ---- boca (hueso 'Top Head' o 'Mouth' del modelo): [t, ángulo en radianes] (+ = abre hacia arriba)
 boca = None

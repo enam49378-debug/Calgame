@@ -187,7 +187,7 @@ function bbsEyesAttach(f) {
     face.forEach((k, i) => { const r = lado && i < 4 ? OJO_PARED_UV : c.uv[k] || [0, 0, 1, 1]; uv.setXY(i * 4, r[0] / 16, 1 - r[1] / 16); uv.setXY(i * 4 + 1, r[2] / 16, 1 - r[1] / 16); uv.setXY(i * 4 + 2, r[0] / 16, 1 - r[3] / 16); uv.setXY(i * 4 + 3, r[2] / 16, 1 - r[3] / 16); });
     const mesh = new THREE.Mesh(g, c.n === 'anchor' ? matPared : c.n.startsWith('eyebrow') ? mat : ojoCaras(mat, matPared)); mesh.renderOrder = 7;
     mesh.position.set(-(c.f[0] + c.s[0] / 2) * PX, (c.f[1] + c.s[1] / 2 + cfg.dy) * PX,   // dy: la transformación del form de los ojos en el BBS (Javi t y = -0.0625)
-      -(c.f[2] + c.s[2] / 2) * PX); mesh.userData.base = mesh.position.clone();
+      -(c.f[2] + c.s[2] / 2) * PX); mesh.userData.base = mesh.position.clone(); mesh.userData.yoff = cfg.dy;
     grp.add(mesh); (parts[c.n] = parts[c.n] || []).push(mesh);
   }
   const hm = m.head.children.find(o => o.isMesh); if (hm) { hm.material.alphaTest = .5; hm.material.needsUpdate = true; }   // la skin tendrá agujeros donde van los ojos
@@ -201,15 +201,33 @@ function bbsEyeSample(eyes, t) {
     const r = eyes[n]; let v;
     if (t <= r[0][0]) v = r[0]; else if (t >= r[r.length - 1][0]) v = r[r.length - 1];
     else { let i = 0; while (r[i + 1][0] < t) i++;   // gap<=.07: filas densas (60 fps con la interpolacion de BBS) van en recta; clips viejos (un punto por cuadro clave) van suaves
-      const gap = r[i + 1][0] - r[i][0], u = (t - r[i][0]) / gap, w = gap <= .07 ? u : u * u * (3 - 2 * u); v = [0, 1, 2, 3].map(k => r[i][k] + (r[i + 1][k] - r[i][k]) * w); }
-    out[n] = [v[1], v[2], v[3]];
+      const gap = r[i + 1][0] - r[i][0], u = (t - r[i][0]) / gap, w = gap <= .07 ? u : u * u * (3 - 2 * u); v = r[i].map((a, k) => a + (r[i + 1][k] - a) * w); }
+    out[n] = v.length > 4 ? [v[1], v[2], v[3], v[4], v[5]] : [v[1], v[2], v[3]];   // [x, y, escala y(, giro z, escala x)]
   }
   return out;
 }
 // la animación de ojos en curso (clip de personaje o emote), o null si no hay
 const ojosAnim = f => f.eyeAnimT != null && D.G.time - f.eyeAnimT < .12 ? f.eyeAnim : null;
-const OJOS_PAR = { eyebrow_er: 'eyebrow_r', eyebrow_el: 'eyebrow_l' };   // la punta de la ceja sigue a la ceja
-function ojosAnimDe(ea, n) { const a = ea[n], pa = OJOS_PAR[n] && ea[OJOS_PAR[n]]; return a || pa ? [(a ? a[0] : 0) + (pa ? pa[0] : 0), (a ? a[1] : 0) + (pa ? pa[1] : 0), a ? a[2] : 1] : null; }
+// Pivotes (px, x e y como en BBS) de los huesos del modelo player/eyes de BBS: cada pieza gira y se escala alrededor del suyo,
+// y la punta de la ceja es HIJA de la ceja (gira con ella alrededor del pivote de la ceja), igual que en el mod.
+const OJOS_PIV = { eye_r: [2, 3], eye_l: [-2, 3], pupil_r: [1.5, 4], pupil_l: [-1.5, 4], eyelid_rt: [2, 5.5], eyelid_lt: [-2, 5.5], eyelid_rb: [2, 2.5],
+  eyelid_lb: [-2, 2.5], eyebrow_r: [2, 5.5], eyebrow_l: [-2, 5.5], eyebrow_er: [3.5, 4.475], eyebrow_el: [-3.5, 4.475] };
+const OJOS_PAR = { eyebrow_er: 'eyebrow_r', eyebrow_el: 'eyebrow_l' };
+const OJO_NEUTRO = [0, 0, 1, 0, 1];
+const ojoV = a => a ? [a[0], a[1], a[2], a[3] || 0, a[4] == null ? 1 : a[4]] : OJO_NEUTRO;   // [dx, dy, escala y, giro z, escala x]
+// pone una pieza: v = su animación, vp = la del hueso padre (solo las puntas de ceja). T(piv)·T(d)·R·S·T(-piv), primero el hueso y luego el padre
+function ojoPoner(o, n, v, vp) {
+  const b = o.userData.base, yo = o.userData.yoff || 0, sy0 = o.userData.sy0 != null ? o.userData.sy0 : 1;
+  let x = b.x, y = b.y, rz = 0, sx = 1, sy = 1;
+  const paso = (pn, w) => {
+    const p = OJOS_PIV[pn];
+    if (!p) { x += w[0] * PX; y += w[1] * PX; return; }
+    const px = -p[0] * PX, py = (p[1] + yo) * PX, c = Math.cos(w[3]), s = Math.sin(w[3]), ux = (x - px) * w[4], uy = (y - py) * w[2];
+    x = px + w[0] * PX + c * ux - s * uy; y = py + w[1] * PX + s * ux + c * uy; rz += w[3]; sx *= w[4]; sy *= w[2];
+  };
+  paso(n, v); if (vp) paso(OJOS_PAR[n], vp);
+  o.position.set(x, y, b.z); o.rotation.z = rz; o.scale.set(sx, sy0 * sy, 1);
+}
 // boca de las cabezas con bisagra (Sekza): la abre el clip (pista `boca`, radianes) o el código (f.bocaAbre durante f.bocaHasta)
 function bbsBocaSample(r, t) {
   if (t <= r[0][0]) return r[0][1]; if (t >= r[r.length - 1][0]) return r[r.length - 1][1];
@@ -231,13 +249,13 @@ function bbsEyesUpdate(f, st, neutral) {
   if (!neutral) return;
   const ea = ojosAnim(f);   // la animación en curso (guardar lanza, idle con voz, emotes...) manda sobre el parpadeo normal
   const lid = st === 'blink' ? 1 : 0, gx = st === 'glanceL' ? -.5 : st === 'glanceR' ? .5 : 0, gy = st === 'glanceU' ? .4 : st === 'glanceD' ? -.4 : 0;
-  const get = n => ojosAnimDe(ea, n) || [0, 0, 1];
-  for (const n in E.parts) E.parts[n].forEach(o => {
-    let dx = 0, dy = 0, sy = 1;
-    if (ea && n !== 'anchor') { const g = get(n); dx = g[0]; dy = g[1]; sy = g[2]; }
-    else if (n === 'eyelid_rt' || n === 'eyelid_lt') dy = -lid; else if (n === 'eyelid_rb' || n === 'eyelid_lb') dy = lid; else if (n === 'pupil_l' || n === 'pupil_r') { dx = gx; dy = gy; }
-    o.position.set(o.userData.base.x + dx * PX, o.userData.base.y + dy * PX, o.userData.base.z); o.scale.y = sy;
-  });
+  const V = {};
+  for (const n in E.parts) {
+    if (ea && n !== 'anchor') V[n] = ojoV(ea[n]);
+    else if (n === 'eyelid_rt' || n === 'eyelid_lt') V[n] = [0, -lid, 1, 0, 1]; else if (n === 'eyelid_rb' || n === 'eyelid_lb') V[n] = [0, lid, 1, 0, 1];
+    else if (n === 'pupil_l' || n === 'pupil_r') V[n] = [gx, gy, 1, 0, 1]; else V[n] = OJO_NEUTRO;
+  }
+  for (const n in E.parts) E.parts[n].forEach(o => ojoPoner(o, n, V[n], ea && OJOS_PAR[n] ? V[OJOS_PAR[n]] : null));
 }
 // ===== Ojos 3D en skins personalizadas (los mismos cubos que los ojos de Javi) =====
 // El diseño de los ojos viaja DENTRO de la skin: en el rincón (0,0)-(8,8) del PNG, que Minecraft no usa.
@@ -347,7 +365,7 @@ function ojosAttach(f, o) {
     const mesh = new THREE.Mesh(g, (mat === matIn || isLid) ? ojoCaras(mat, matPared) : mat); mesh.renderOrder = 7;
     const zOff = /^eyelid_.b$/.test(c.n) ? -.015 : 0;   // evita z-fighting si el párpado de arriba y abajo se tocan
     mesh.position.set(-(c.f[0] + c.s[0] / 2) * PX, (c.f[1] + c.s[1] / 2 - 1 + df + aj.dy + (bajo ? 1 : 0)) * PX, -(c.f[2] + c.s[2] / 2 + zOff) * PX);
-    mesh.scale.y = aj.sy; mesh.userData.base = mesh.position.clone(); mesh.userData.sy0 = aj.sy;
+    mesh.scale.y = aj.sy; mesh.userData.base = mesh.position.clone(); mesh.userData.sy0 = aj.sy; mesh.userData.yoff = -1 + df + aj.dy + (bajo ? 1 : 0);
     grp.add(mesh); (parts[c.n] = parts[c.n] || []).push(mesh);
   }
   for (const ch of m.head.children) if (ch.isMesh && ch.material && ch.material.side !== THREE.BackSide) { ch.material.alphaTest = .5; ch.material.needsUpdate = true; }
@@ -396,16 +414,17 @@ function ojosUpdate(f, dt) {
   E.s = E.s || { lid: 0, ceja: 0, gx: 0, gy: 0 };
   E.s.lid += (cerrar - E.s.lid) * k; E.s.ceja += (ceja - E.s.ceja) * k; E.s.gx += (gx - E.s.gx) * k; E.s.gy += (gy - E.s.gy) * k;
   const lidMov = alto === 1 ? .42 : 1, ea = ojosAnim(f);
-  for (const n in E.parts) E.parts[n].forEach(o => {
-    const sy0 = o.userData.sy0 != null ? o.userData.sy0 : 1;
-    let dx = 0, dy = 0, sy = sy0;
+  const V = {};
+  for (const n in E.parts) {
+    const o = E.parts[n][0], sy0 = o.userData.sy0 != null ? o.userData.sy0 : 1;
+    let dx = 0, dy = 0, sy = sy0, rz = 0, sx = 1;
     if (n === 'eyelid_rt' || n === 'eyelid_lt') { dy = -E.s.lid * lidMov; sy = alto === 1 ? sy0 : sy0 * (1 + E.s.lid * .2); }
     else if (n === 'eyelid_rb' || n === 'eyelid_lb') { dy = E.s.lid * lidMov * (alto === 1 ? .75 : 1); sy = alto === 1 ? sy0 : sy0 * (1 + E.s.lid * .2); }
     else if (n === 'pupil_l' || n === 'pupil_r') { dx = E.s.gx; dy = E.s.gy; }
     else if (n.startsWith('eyebrow')) dy = E.s.ceja;
-    const g = ea && n !== 'anchor' && ojosAnimDe(ea, n);
+    const g = ea && n !== 'anchor' && ojoV(ea[n]);
     if (g) {
-      dx = g[0]; dy = g[1]; sy = sy0 * g[2];
+      dx = g[0]; dy = g[1]; sy = sy0 * g[2]; rz = g[3]; sx = g[4];
       if (alto === 1) {
         // Ojos Steve (1×): cierre más suave y recorrido adaptado para que los párpados nunca choquen ni se salgan del hueco de 1 px
         if (n === 'eyelid_rt' || n === 'eyelid_lt') {
@@ -426,14 +445,16 @@ function ojosUpdate(f, dt) {
         }
       }
     }
-    o.position.set(o.userData.base.x + dx * PX, o.userData.base.y + dy * PX, o.userData.base.z); o.scale.y = sy;
-  });
+    V[n] = [dx, dy, sy / sy0, rz, sx];
+  }
+  for (const n in E.parts) E.parts[n].forEach(o => ojoPoner(o, n, V[n], ea && OJOS_PAR[n] ? V[OJOS_PAR[n]] : null));
   E.grp.visible = true;
 }
 
 // elige la expresión según lo que esté pasando: parpadeo, enojo al atacar, dolor, K.O., alegría, despertar
 function updateFace(f, dt) {
   if (f.model && f.model.boca) bocaUpdate(f, dt);
+  if (f.model && f.model.skinModelo) { if (f.eyes3d) f.eyes3d.grp.visible = false; return; }   // con modelo puesto (Ali, Noa, Chara) la cara la mueve skmVida
   if (!f.faceCtx) return;
   f.blinkT -= dt; if (f.blinkT < -.13) f.blinkT = rand(1.8, 4.5);
   if (f.ojosCF) { if (!f.eyes3d) ojosAttach(f, f.ojosCF); ojosUpdate(f, dt); return; }
@@ -449,6 +470,7 @@ function updateFace(f, dt) {
   }
   if (OJOS_BBS[f.facePreset] && f.model) {
     bbsEyesAttach(f);
+    if (!f.eyes3d) return;   // modelos sin cabeza de BBS (skins del juego como Ali): no hay ojos que poner
     const st = faceState(f, dt);
     bbsEyesUpdate(f, st, true);
     if (f.faceKey !== f.facePreset + ':bbs_holes') {

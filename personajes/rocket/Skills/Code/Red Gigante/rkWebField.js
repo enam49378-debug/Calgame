@@ -1,5 +1,7 @@
 /* Habilidad (Despertar · Chara): Juicio de Cuchillos  ·  personaje: rocket  ·  movimiento: rkWebField
-   Invoca 8 Cuchillos Reales 3D flotando en círculo alrededor del rival; tras un destello se clavan todos hacia el centro. */
+   Invoca 8 Cuchillos Reales 3D flotando en círculo alrededor del rival; tras un destello se clavan todos hacia el centro.
+   Lógica Battlegrounds: quien queda dentro del círculo al aparecer queda CLAVADO en el sitio (no puede escapar);
+   el que estaba afuera puede esquivarlo. Al clavarse lo levanta para seguir el combo. */
 CF.mover('rkWebField', function (f, o) {
   const COL = '#ff1133';
   const tg = findTarget(f, 16), F = fwd(f.yaw);
@@ -34,6 +36,12 @@ CF.mover('rkWebField', function (f, o) {
         });
       }
 
+      // Los que quedan dentro del círculo quedan clavados hasta el impacto
+      for (const g of enemiesOf(f)) {
+        if (!g.alive || g.cineLock || g.isBoss || Math.hypot(g.pos.x - C.x, g.pos.z - C.z) > R || Math.abs(g.pos.y - C.y) > 3.2) continue;
+        if (!g.remote) { if (g.action) endAction(g); g.blocking = false; g.stun = Math.max(g.stun || 0, .75); g.vel.set(0, g.vel.y, 0); }
+        ringAt(new V3(g.pos.x, g.pos.y + .1, g.pos.z), COL, 1.1, .6, 'flat');
+      }
       // Impacto coordinado cuando se clavan todos los cuchillos
       later(.55, () => {
         if (G.state !== 'play') return;
@@ -55,7 +63,7 @@ CF.mover('rkWebField', function (f, o) {
           if (g.alive && Math.hypot(g.pos.x - C.x, g.pos.z - C.z) < R && Math.abs(g.pos.y - C.y) < 3.2) {
             const pull = new V3(C.x - g.pos.x, 0, C.z - g.pos.z);
             if (pull.length() > .1) pull.normalize();
-            applyHit(f, g, { dmg: o.dmg || 9.5, stun: .9, kb: 6, up: 6.5, guardBreak: true, dir: pull, color: COL, hitstop: .09, shake: .4 });
+            applyHit(f, g, { dmg: o.dmg || 9.5, stun: .9, kb: 1.5, up: 8, guardBreak: true, dir: pull, color: COL, hitstop: .09, shake: .4 });
           }
         }
       });

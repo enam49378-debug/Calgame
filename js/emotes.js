@@ -53,16 +53,23 @@
     }
     const byId = id => EM.find(e => e.id === id);
 
+    // canciones originales (solo Owner/Calsito): se bajan una vez por sesión cuando el juego sabe tu rol
+    function precargarPrivadas() {
+      if (!window.CF_PRIV_MUSIC || !CF_PRIV_MUSIC.puede() || typeof emoteMusicPreload !== 'function') return;
+      for (const em of EM) if (em.soundPrivate && !CF_PRIV_MUSIC.listo[em.soundPrivate]) emoteMusicPreload('priv:' + em.soundPrivate);
+    }
+    window.addEventListener('cf-mi-rol', precargarPrivadas);
     // los clips se bajan solo cuando se abre la rueda o se usa un emote de animación
     let clipsState = 0; const clipsWait = [];
     function loadClips(cb) {
       if (typeof emoteMusicPreload === 'function') {
         for (const em of EM) if (em.sound) emoteMusicPreload(em.sound);
       }
+      precargarPrivadas();
       if (window.CF_EMOTE_CLIPS) { cb && cb(); return; }
       if (cb) clipsWait.push(cb);
       if (clipsState) return; clipsState = 1;
-      const s = document.createElement('script'); s.src = 'js/emote_clips.js?v=11';
+      const s = document.createElement('script'); s.src = 'js/emote_clips.js?v=24';
       s.onload = () => { clipsState = 2; while (clipsWait.length) { try { clipsWait.shift()(); } catch (e) { console.warn(e); } } };
       s.onerror = () => { clipsState = 0; clipsWait.length = 0; };
       document.head.appendChild(s);
@@ -186,14 +193,17 @@
       f._emLoading = null;
       const clipInit = e.clip ? getClip(e.clip) : null;
       startAction(f, {
-        name: 'emote', emote: id, isEmote: true, noBB: true, dur: e.dur, speedMul: 0, spin: e.spin || 0, eyes: false,
+        name: 'emote', emote: id, isEmote: true, noBB: true, dur: (e.loop && f.isPlayer && !f.remote) ? 1e9 : e.dur,   // en bucle: sigue hasta que te muevas
+        speedMul: 0, spin: e.spin || 0, eyes: false,
         anim: e.seq || undefined, emoteClip: e.clip || undefined,
         start: (a) => {
           f._jlEmote = null;
           if (f.anim) f.anim.suelo = true;   // nada del cuerpo se mete en el suelo (Animator.apply en game.js)
           f.bbPrevState = f.bbState; f.bbState = 'emote:' + id; f.bbStateTime = 0;
           if (typeof stopEmoteMusic === 'function') stopEmoteMusic(f, true);
-          const emSnd = e.sound || (clipInit && clipInit.sound);
+          let emSnd = e.sound || (clipInit && clipInit.sound);
+          // Owner y Calsito oyen la canción original (si ya se bajó); el resto, la versión pública. Cada quien según su cuenta.
+          if (e.soundPrivate && window.CF_PRIV_MUSIC && CF_PRIV_MUSIC.puede() && CF_PRIV_MUSIC.listo[e.soundPrivate]) emSnd = 'priv:' + e.soundPrivate;
           // cada luchador tiene su propia voz de música (la de los de lejos suena en silencio y se oye al acercarte): js/ui/musica_ambiente.js
           if (emSnd && typeof emoteMusic === 'function') emoteMusic(f, id, emSnd, !!e.loop, e.soundLoop || null);
           if (e.onStart) e.onStart(f, a, clipInit);

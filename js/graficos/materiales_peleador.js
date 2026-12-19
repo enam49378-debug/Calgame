@@ -463,7 +463,7 @@ uniform float uZzzVivo;`)
     nada: {}, enojada: { ce: .3, by: -.3, br: -.45 }, furia: { ce: .1, by: -.35, br: -.5 }, feliz: { cb: .85, by: .15, boca: .4 },
     mareada: { ce: .45, by: -.05, br: .3 }, susto: { by: .3, br: .25, boca: .6 }, guardia: { ce: .2, by: -.2, br: -.3 },
   };
-  function skmLado(c) { return { ce: c.ce || 0, cb: c.cb || 0, by: c.by || 0, br: c.br || 0, px: c.px || 0, py: c.py || 0 }; }
+  function skmLado(c) { return { ce: c.ce || 0, cb: c.cb || 0, by: c.by || 0, br: c.br || 0, px: c.px || 0, py: c.py || 0, psx: c.psx == null ? 1 : c.psx, psy: c.psy == null ? 1 : c.psy }; }
   function skmExpresion(f, o, dt, m) {
     o.ab = 0;
     const ahora = performance.now(), sa = (f && f.skmOjosAnim) || m.skmOjosAnim;   // en el menú no hay peleador: la cara la deja el selector en el modelo
@@ -474,9 +474,14 @@ uniform float uZzzVivo;`)
       if (f.eyeAnimT !== o.eaT) { o.eaT = f.eyeAnimT; o.eaVivo = .15; } else o.eaVivo = (o.eaVivo || 0) - dt;
       if (o.eaVivo > 0) {
         const ea = f.eyeAnim, g = (k, i) => (ea[k] ? ea[k][i] : 0), lado = c => {
-          const ceja = g('eyebrow_' + c, 1), punta = g('eyebrow_e' + c, 1);
-          return { ce: skmCl(-g('eyelid_' + c + 't', 1), 0, 1), cb: skmCl(g('eyelid_' + c + 'b', 1), 0, 1), by: ceja * .6, br: skmCl(-punta * .35, -.45, .45),
-            px: skmCl(g('pupil_' + c, 0) * .4, -.45, .45), py: skmCl(g('pupil_' + c, 1) * .25, -.25, .25) };
+          const ceja = g('eyebrow_' + c, 1), punta = g('eyebrow_e' + c, 1), s = c === 'r' ? 1 : -1;
+          // giro real de la ceja de BBS (columna 4 de los ojos); clips viejos sin giro: se deduce de la punta como antes
+          const giro = ea['eyebrow_' + c] && ea['eyebrow_' + c].length > 3 ? ea['eyebrow_' + c][3] : null;
+          const pu = ea['pupil_' + c] || [0, 0, 1];
+          return { ce: skmCl(-g('eyelid_' + c + 't', 1), 0, 1), cb: skmCl(g('eyelid_' + c + 'b', 1), 0, 1), by: ceja * .6,
+            br: giro != null ? skmCl(s * giro, -.6, .6) : skmCl(-punta * .35, -.45, .45),
+            px: skmCl(g('pupil_' + c, 0) * .4, -.45, .45), py: skmCl(g('pupil_' + c, 1) * .25, -.25, .25),
+            psx: skmCl(pu[4] == null ? 1 : pu[4], .3, 1.6), psy: skmCl(pu[2] == null ? 1 : pu[2], .3, 1.6) };
         };
         return { right: lado('r'), left: lado('l'), boca: ea.boca || 0 };
       }
@@ -503,18 +508,29 @@ uniform float uZzzVivo;`)
     bow_tail_right: { seg: .5, out: .6, inn: .6, lib: .45 }, bow_tail_left: { seg: .5, out: .6, inn: .6, lib: .45 },
   };
   const skmCl = (v, a, b) => v < a ? a : v > b ? b : v;
+  // física AUTOMÁTICA para cualquier modelo nuevo: si la pieza no está en SKM_FIS, se elige por el nombre del hueso
+  function skmFisDe(n) {
+    if (SKM_FIS[n]) return SKM_FIS[n];
+    if (/skirt|falda/.test(n)) return { seg: .38, out: .9, inn: .03, lib: .12, falda: 1 };
+    if (/hair_back|ponytail|hair_tail|braid|trenza|cape|capa|tail|cola/.test(n)) return { seg: .45, out: .62, inn: .04, lib: .3 };
+    if (/hair_side|ear_|oreja/.test(n)) return { seg: .32, out: .55, inn: .04, lib: .35 };
+    if (/bang/.test(n)) return { seg: .12, out: .14, inn: .02, lib: .1 };
+    if (/necktie|corbata|locket|pendant|colgante|scarf|bufanda/.test(n)) return { seg: .42, out: .55, inn: .12, lib: .3 };   // cuelgan adelante y se balancean
+    if (/ribbon|bow/.test(n)) return { seg: .2, out: .25, inn: .25, lib: .2 };
+    return null;   // ojos, cejas, boca, lentes: los mueve la cara, no la física
+  }
   function skmCrearVida(m, P) {
     const _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _g = new THREE.Vector3(), _c = new THREE.Vector3();
     const fis = [];
-    for (const [n, cfg] of Object.entries(SKM_FIS)) {
-      const g = P[n]; if (!g) continue;
+    for (const [n, g] of Object.entries(P)) {
+      const cfg = skmFisDe(n); if (!cfg) continue;
       const pv = g.userData.piv;
       // eje que abre hacia afuera: piezas de adelante/atrás giran en X, las de los costados en Z
       const lado = Math.abs(pv[0]) > Math.abs(pv[2]) + .5;
       fis.push({ g, cfg, lado, sgn: lado ? Math.sign(pv[0]) : -Math.sign(pv[2] || 1), ax: 0, az: 0, vx: 0, vz: 0, prev: null, pv: new THREE.Vector3(), acc: new THREE.Vector3() });
     }
     const ojo = { t: 0, prox: 1 + Math.random() * 2, dur: .15, doble: false, cierre: 0, px: 0, py: 0, tx: 0, ty: 0, mira: 0, sac: .5, dolor: 0, ab: 0,
-      ex: { right: { ce: 0, cb: 0, by: 0, br: 0, px: 0, py: 0 }, left: { ce: 0, cb: 0, by: 0, br: 0, px: 0, py: 0 } } };
+      ex: { right: { ce: 0, cb: 0, by: 0, br: 0, px: 0, py: 0, psx: 1, psy: 1 }, left: { ce: 0, cb: 0, by: 0, br: 0, px: 0, py: 0, psx: 1, psy: 1 } } };
     const fx = (k, def) => (P[k] && P[k].userData.p0) || def;
     function paso(dt, cam, f) {
       vida.ultimo = performance.now();
@@ -594,7 +610,7 @@ uniform float uZzzVivo;`)
         const ce = o.ab > .5 ? 0 : Math.max(o.cierre, q.ce), sy = 1 - .88 * Math.max(ce, q.cb * .85);
         const e = P['eye_' + L + '_rig'], pu = P['pupil_rig_' + L], up = P['eyelid_upper_' + L], dn = P['eyelid_lower_' + L], br = P['eyebrow_' + L];
         if (e) e.scale.y = sy;
-        if (pu) { pu.scale.y = sy; pu.position.set(pu.userData.p0.x + (o.px + q.px) * PX, pu.userData.p0.y + (o.py + q.py) * PX * sy, pu.userData.p0.z); }
+        if (pu) { pu.scale.set(q.psx, sy * q.psy, 1); pu.position.set(pu.userData.p0.x + (o.px + q.px) * PX, pu.userData.p0.y + (o.py + q.py) * PX * sy, pu.userData.p0.z); }
         if (up) up.position.y = up.userData.p0.y - ce * .82 * PX;
         if (dn) dn.position.y = dn.userData.p0.y + (ce * .12 + q.cb * .7) * PX;   // cb: el párpado de abajo sube (ojos chinos, felices)
         if (br) { br.position.y = br.userData.p0.y + (o.dolor > 0 ? -.18 : o.py * .4 - ce * .1 + q.by) * PX; br.rotation.z = s * (o.dolor > 0 ? .28 : q.br); }   // br > 0 preocupada, < 0 enojada
@@ -618,6 +634,7 @@ uniform float uZzzVivo;`)
     const D = window.CF_SKINS_MODELO && CF_SKINS_MODELO[id]; if (!D) return m;
     const tex = skmTextura(id, D);
     const mat = fighterToonMaterial(tex, 'cutout', THREE.FrontSide, { spec: 0.3 });
+    const skmOl = [];
     const geo = (p, u) => {
       const n = p.length / 12, pos = new Float32Array(p.length), idx = [];
       for (let i = 0; i < p.length; i++) pos[i] = p[i] * PX;
@@ -630,14 +647,14 @@ uniform float uZzzVivo;`)
     const mallas = (grp, d) => {
       if (d.cuerpo.length) {
         const g = addOutlineOffset(geo(d.cuerpo, d.uvc), .28 * PX), me = new THREE.Mesh(g, mat); me.castShadow = true; grp.add(me);
-        const ol = new THREE.Mesh(g, OUTLINE_MAT); m.outlines.push(ol); me.add(ol);
+        const ol = new THREE.Mesh(g, OUTLINE_MAT); m.outlines.push(ol); skmOl.push(ol); me.add(ol);
       }
       if (d.det.length) { const me = new THREE.Mesh(geo(d.det, d.uvd), mat); me.castShadow = true; grp.add(me); }
     };
-    const piezas = {};
+    const piezas = {}, ocultos = [], grupos = [];
     for (const [parte, d] of Object.entries(D.partes)) {
       const hueso = m[parte]; if (!hueso) continue;
-      for (const o of hueso.children) if (o.isMesh) o.visible = false;   // el cubo de caja (y su contorno, que cuelga de él)
+      for (const o of hueso.children) if (o.isMesh) { ocultos.push([o, o.visible]); o.visible = false; }   // el cubo de caja (y su contorno, que cuelga de él)
       const grp = new THREE.Group(); grp.name = 'skm_' + parte;
       const P = SKM_PIV[parte], B = base[parte]; grp.position.set((P[0] - B[0]) * PX, (P[1] - B[1]) * PX, 0);
       mallas(grp, d);
@@ -646,9 +663,9 @@ uniform float uZzzVivo;`)
         sg.userData.p0 = sg.position.clone(); sg.userData.piv = sb.piv;
         mallas(sg, sb); grp.add(sg); piezas[sb.n] = sg;
       }
-      hueso.add(grp);
+      hueso.add(grp); grupos.push(grp);
     }
-    m.skmPiezas = piezas;
+    m.skmPiezas = piezas; m.skmMontaje = { ocultos, grupos, skmOl, mat };
     m.skmVida = skmCrearVida(m, piezas);
     const comp = window.CF_SKM_COMPORT && CF_SKM_COMPORT[id];
     m.skmEstilo = (comp && comp.estilo) || SKM_ESTILO[id] || null;
@@ -656,10 +673,25 @@ uniform float uZzzVivo;`)
     // (un triángulo vacío que se dibuja PRIMERO, así lo que toca —la lanza, el pelo— ya sale bien en este mismo cuadro)
     const ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
     const ancla = new THREE.Mesh(ag, mat); ancla.renderOrder = -1e6; ancla.frustumCulled = false; ancla.name = 'skm_ancla'; m.root.add(ancla);
-    ancla.onBeforeRender = (r, sc, cam) => { const now = performance.now(); if (now - m.skmVida.ultimo > 80) m.skmVida.fb(now, cam); };
+    ancla.onBeforeRender = (r, sc, cam) => { const now = performance.now(); if (m.skmVida && now - m.skmVida.ultimo > 80) m.skmVida.fb(now, cam); };
+    m.skmMontaje.ancla = ancla;
     m.mats.push(mat); m.skinModelo = id; m.skmTex = tex;
     return m;
   }
+  // saca una skin con modelo y deja el cuerpo de caja como estaba (para cambiar de modelo en medio de la pelea:
+  // Rocket → Chara al despertar). Devuelve true si había una puesta.
+  function quitarSkinModelo(m) {
+    const M = m && m.skmMontaje; if (!M) return false;
+    for (const g of M.grupos) { g.parent && g.parent.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+    for (const [o, v] of M.ocultos) o.visible = v;
+    if (M.ancla) { m.root.remove(M.ancla); M.ancla.geometry.dispose(); }
+    m.outlines = m.outlines.filter(o => !M.skmOl.includes(o));
+    const i = m.mats.indexOf(M.mat); if (i >= 0) m.mats.splice(i, 1);
+    M.mat.dispose();
+    m.skmMontaje = m.skmPiezas = m.skmVida = m.skmEstilo = m.skmTex = m.skmS = null; m.skinModelo = null;   // skmS: el estado de la personalidad (no pasa a la otra skin)
+    return true;
+  }
+  window.CF_SKM = { montar: montarSkinModelo, quitar: quitarSkinModelo };   // para los efectos que cambian de modelo (despertar_fx.js)
   function buildFighterModel(ch, skin, custom, slim, parent, opts) {
     const skm = opts && opts.skinModelo && window.CF_SKINS_MODELO && CF_SKINS_MODELO[opts.skinModelo] ? opts.skinModelo : null;
     if (ch.screenHead && !skm && (!custom || (opts && opts.glitch))) return buildJesulutoModel(skin, parent, opts);

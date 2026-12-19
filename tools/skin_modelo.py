@@ -2,7 +2,8 @@
 """Pasa un .bbmodel de cuerpo entero a una SKIN DEL JUEGO con modelo (estilo Fortnite: no es un personaje, es un aspecto
 que se pone sobre cualquier peleador y usa todas sus animaciones).
 
-Uso:  python tools/skin_modelo.py <modelo.bbmodel> <id> "<Nombre>"
+Uso:  python tools/skin_modelo.py <modelo.bbmodel> <id> "<Nombre>" [--oculta]
+      --oculta: no sale en la lista de skins (modelos que solo usa el código, como Chara en la ulti de Rocket)
 
 - Copia el .bbmodel y su textura a skins_juego/<id>/ (modelo.bbmodel y textura.png).
 - Escribe/actualiza la entrada <id> en js/graficos/skins_modelo.js (window.CF_SKINS_MODELO).
@@ -26,7 +27,13 @@ SALIDA = RAIZ / 'js' / 'graficos' / 'skins_modelo.js'
 
 # hueso del .bbmodel → parte del juego. Pivote de la parte del juego en coordenadas de Blockbench (px), brazo normal de 4 px.
 PARTES = {'head': 'head', 'torso': 'torso', 'right_arm': 'armR', 'left_arm': 'armL', 'right_leg': 'legR', 'left_leg': 'legL'}
-# sub-huesos que quedan como piezas aparte (con su pivote) para la física y la cara; el resto se hornea en su parte
+# sub-huesos que quedan como piezas aparte (con su pivote) para la física y la cara; el resto se hornea en su parte.
+# Además de esta lista, se detectan SOLOS por el nombre (MOVIBLE_RE): pelo, flequillo, falda, moño, cola, capa, bufanda,
+# corbata, colgante, orejas y todas las piezas de la cara. Así un modelo nuevo no necesita tocar nada.
+MOVIBLE_RE = re.compile(r'^(hair_back|hair_side|hair_tail|ponytail|braid|trenza|bangs?_rig|skirt_(front|back|right|left)|ribbon|bow|'
+                        r'tail|cola|cape|capa|scarf|bufanda|necktie|corbata|.*locket|pendant|colgante|ear_|oreja|'
+                        r'eye_(right|left)_rig|eyelid_|pupil_rig_|eyebrow_|mouth_rig|glasses)')
+CARA_RE = re.compile(r'^(eye_|eyelid_|pupil_|eyebrow_|mouth_)')   # las de la cara pueden ir una dentro de otra
 MOVIBLES = {'hair_back_rig', 'hair_side_right', 'hair_side_left', 'bangs_rig', 'skirt_front', 'skirt_back', 'skirt_right', 'skirt_left',
             'ribbon_bow', 'bow_tail_right', 'bow_tail_left', 'eye_right_rig', 'eye_left_rig', 'eyelid_upper_right', 'eyelid_upper_left',
             'eyelid_lower_right', 'eyelid_lower_left', 'pupil_rig_right', 'pupil_rig_left', 'eyebrow_right', 'eyebrow_left', 'mouth_rig', 'glasses'}
@@ -58,7 +65,9 @@ def girar(p, rot, org):
 
 
 def main():
-    src, sid, nombre = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    src, sid, nombre = Path(args[0]), args[1], args[2]
+    oculta = '--oculta' in sys.argv
     d = json.load(open(src, encoding='utf-8'))
     tex = d['textures'][0]; TW, TH = tex.get('uv_width', tex['width']), tex.get('uv_height', tex['height'])
     G = {g['uuid']: g for g in d.get('groups', [])}
@@ -103,7 +112,8 @@ def main():
         g = G[nodo['uuid']]; nom = g.get('name')
         if nom in PARTES: parte, cadena, sub = PARTES[nom], [g], None; usados.add(nom)
         elif parte:
-            if nom in MOVIBLES:   # pivote en el mundo de Blockbench, con los giros de los grupos de arriba
+            # una pieza de física dentro de otra se hornea en la de afuera (la corbata entera se mueve junta); las de la cara no
+            if nom in MOVIBLES or (MOVIBLE_RE.match(nom) and (sub is None or CARA_RE.match(nom))):   # pivote en el mundo de Blockbench, con los giros de los grupos de arriba
                 w = tuple(g.get('origin', [0, 0, 0]))
                 for q in cadena: w = girar(w, q.get('rotation'), q.get('origin', [0, 0, 0]))
                 pv = PIVOTE[parte]
@@ -125,6 +135,7 @@ def main():
     for p in partes.values():
         for sb in p['subs']: sb.pop('_w', None)
     datos = {'n': nombre, 'tex': 'skins_juego/%s/textura.png' % sid, 'partes': partes}
+    if oculta: datos['oculta'] = True
     txt = SALIDA.read_text(encoding='utf-8') if SALIDA.exists() else ''
     m = re.search(r'window\.CF_SKINS_MODELO = (\{.*\});', txt, re.S)
     todas = json.loads(m.group(1)) if m else {}
@@ -133,7 +144,13 @@ def main():
                       '// Skins del juego con modelo propio (estilo Fortnite): las monta js/graficos/materiales_peleador.js\n'
                       'window.CF_SKINS_MODELO = ' + json.dumps(todas, ensure_ascii=False, separators=(',', ':')) + ';\n', encoding='utf-8')
     caras = sum(len(p['cuerpo']) + len(p['det']) + sum(len(b['cuerpo']) + len(b['det']) for b in p['subs']) for p in partes.values()) // 12
+    piezas = [b['n'] for p in partes.values() for b in p['subs']]
     print('OK skin "%s" (%s): %d caras -> %s' % (sid, nombre, caras, SALIDA.relative_to(RAIZ)))
+    print('   piezas sueltas (física/cara):', ', '.join(piezas) or '(ninguna)')
+    # sube solo la versión de skins_modelo.js en index.html (así el navegador no usa la vieja)
+    idx = RAIZ / 'index.html'; h = idx.read_text(encoding='utf-8')
+    h2 = re.sub(r'skins_modelo\.js\?v=(\d+)', lambda m: 'skins_modelo.js?v=%d' % (int(m.group(1)) + 1), h, count=1)
+    if h2 != h: idx.write_text(h2, encoding='utf-8'); print('   index.html: versión de skins_modelo.js subida')
 
 
 if __name__ == '__main__':

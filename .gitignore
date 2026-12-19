@@ -10,3 +10,6 @@ CalFight-App/
 
 # cuadros del tráiler (tools/trailer)
 /trailer/
+
+# canciones originales solo para Owner/Calsito (se suben a Firestore con /cancion; nunca al repo público)
+privado/

@@ -64,6 +64,16 @@ service cloud.firestore {
         && request.resource.data.by == request.auth.uid && request.resource.data.updated == request.time
         && (request.resource.data.role in ['calsito','none'] || (request.resource.data.role == 'owner' && uid == request.auth.uid));
     }
+    // canciones originales (con copyright) solo para Owner y Calsito: no viven en el repositorio público, solo aquí.
+    // Leen quienes tengan rol owner/calsito en cf_roles; escribe solo el Owner (comando /cancion <clave> en el juego).
+    match /cf_musica_privada/{clave} {
+      allow read: if signed() && (owner() || (exists(/databases/$(database)/documents/cf_roles/$(request.auth.uid))
+        && get(/databases/$(database)/documents/cf_roles/$(request.auth.uid)).data.role in ['owner','calsito']));
+      allow create, update: if owner() && clave.matches('[a-z0-9_]{1,40}')
+        && request.resource.data.keys().hasOnly(['d','updated'])
+        && request.resource.data.d is string && request.resource.data.d.size() <= 900000
+        && request.resource.data.updated == request.time;
+    }
     match /cf_sessions/{peer} {
       allow get: if true;
       allow create, update: if verified() && peer.matches('u[a-z0-9]{6,16}')

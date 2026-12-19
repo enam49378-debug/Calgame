@@ -774,6 +774,27 @@ async function socialPublishSession(){
 }
 // el rol propio (Calsito) se avisa al resto del juego: personajes en desarrollo y el cartel del rango (js/ui/rango_especial.js)
 function miRolAviso(){const r=SOC.owner?'owner':(SOC.uid&&SOC.roles.get(SOC.uid))||'';if(window.CF_MI_ROL===r)return;window.CF_MI_ROL=r;try{window.dispatchEvent(new CustomEvent('cf-mi-rol',{detail:r}));}catch(e){}}
+// Canciones originales solo para Owner y Calsito: viven en Firestore (cf_musica_privada/<clave>), NO en el repositorio.
+// La regla de firestore.rules niega la lectura a cualquier otra cuenta; aquí solo se evita pedirla de más.
+window.CF_PRIV_MUSIC={_p:{},listo:{},
+  puede(){return window.CF_MI_ROL==='owner'||window.CF_MI_ROL==='calsito';},
+  bytes(clave){
+    if(!/^[a-z0-9_]{1,40}$/.test(clave)||!this.puede())return Promise.resolve(null);
+    if(this._p[clave])return this._p[clave];
+    return this._p[clave]=(async()=>{try{
+      const db=await socialLoad(),s=await db.collection('cf_musica_privada').doc(clave).get();
+      if(!s.exists||typeof s.data().d!=='string'){delete this._p[clave];return null;}
+      const b=atob(s.data().d),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer;
+    }catch(e){delete this._p[clave];return null;}})();
+  },
+  async subir(clave,ab){   // solo el Owner (la regla lo exige también)
+    if(!SOC.owner)throw Error('Solo el Owner puede subir canciones.');
+    if(!/^[a-z0-9_]{1,40}$/.test(clave))throw Error('Clave inválida (a-z, 0-9, _).');
+    const u=new Uint8Array(ab);let b='';for(let i=0;i<u.length;i+=32768)b+=String.fromCharCode.apply(null,u.subarray(i,i+32768));
+    const d=btoa(b);if(d.length>900000)throw Error('Pesa demasiado ('+Math.round(d.length/1024)+' KB; máximo 880 KB). Baja la calidad del audio.');
+    const db=await socialLoad();await db.collection('cf_musica_privada').doc(clave).set({d,updated:socialStamp()});
+    delete this._p[clave];return Math.round(d.length/1024);
+  }};
 function socialWatchRole(uid){
   if(!SOC.db||!validAccountId(uid)||SOC.watched.has(uid))return;
   const epoch=SOC.epoch,off=SOC.db.collection('cf_roles').doc(uid).onSnapshot(s=>{if(epoch!==SOC.epoch)return;const r=s.exists?s.data().role:'';SOC.roles.set(uid,['owner','calsito'].includes(r)?r:'');ROOM_UI.signature='';socialRefreshVisible();if(uid===SOC.uid){acctPaint();miRolAviso();}},()=>{});

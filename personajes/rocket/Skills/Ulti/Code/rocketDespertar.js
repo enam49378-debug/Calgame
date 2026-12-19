@@ -1,6 +1,6 @@
 /* Despertar de Rocket: Cinemática completa importada de BBS (js/graficos/rocket_ulti_bbs.js → window.CF_ROCKET_ULTI_BBS)
    - Sin barras negras de cine (pantalla completa limpia, ocultando solo #hud)
-   - Forma base = Rocket normal; al despertar = Chara (skin_chara.png + Cuchillo BBS)
+   - Forma base = Rocket normal; al despertar = Chara (modelo skins_juego/chara + Cuchillo BBS)
    - Respeta skin personalizada en Actor 0 o Rocket base + ojos 3D BBS animados (D.rktClip.eyes)
    - Shader limpio sin luz solar en vacío negro + contorno rojo uniforme (addOutlineOffset) + aura roja pixelada
    - Interpolación escalonada (Paso = 2 ticks = 10fps) solo en Rocket y Chara
@@ -69,7 +69,7 @@ CF.mover('rocketDespertar', function (f) {
     if (typeof ULT_MUS === 'object' && ULT_MUS && ULT_MUS.track && ULT_MUS.track.el) {
       try { ULT_MUS.track.el.pause(); ULT_MUS.track.el.currentTime = 0; } catch (e) { }
     }
-    playCineTrack('cine_ulti_final.mp3', 1.0);
+    playCineTrack('cine_ulti_final.mp3?v=2', 1.0);
   }
 
   // Ocultar HUD sin poner barras negras de cine (.cine)
@@ -108,7 +108,7 @@ CF.mover('rocketDespertar', function (f) {
       savedWxSky = (WX && WX.sky) ? WX.sky.visible : false;
       if (!voidMesh) {
         const vg = new THREE.SphereGeometry(22, 24, 16);
-        voidMat = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide, transparent: true, opacity: 1, fog: false });
+        voidMat = VFX ? VFX.voidMaterial() : new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide, transparent: true, opacity: 1, fog: false });
         voidMesh = new THREE.Mesh(vg, voidMat);
         voidMesh.frustumCulled = false;
         stage.add(voidMesh);
@@ -130,9 +130,133 @@ CF.mover('rocketDespertar', function (f) {
     }
   };
 
-  // Shader limpio sin luz de sol + contorno rojo uniforme (addOutlineOffset por normales)
   const _disposables = [];
-  const toVoidShader = (rootObj, matsOut, redOutline) => {
+  // ===== Efectos AAA de la escena del vacío (solo en tu pantalla) =====
+  // - personajes con luz de volumen (dos tonos por cara) y contorno de luz (fresnel): frío en Rocket, carmesí en Chara
+  // - vacío con humo lento y un resplandor detrás de los personajes (gris azulado con Rocket, rojo con Chara)
+  // - brasas de píxeles que suben, charca de luz y sombra de contacto en el piso, aura de fuego pixelado en Chara
+  // - brillo del corazón y más bloom durante la escena (window.CF_CINE_BLOOM, lo lee js/graficos/calidad_post.js)
+  const VFX = local && D ? (() => {
+    const U = { uTime: { value: 0 }, uChara: { value: 0 }, uOp: { value: 1 }, uFocus: { value: new THREE.Vector3(0, 0, -1) } };
+    const LUZ_R = { uKey: { value: new THREE.Vector3(-.45, .6, .65).normalize() }, uAmb: { value: .58 }, uRimCol: { value: new THREE.Color(.55, .68, 1) }, uRim: { value: .35 } };
+    const LUZ_C = { uKey: { value: new THREE.Vector3(.4, .55, .7).normalize() }, uAmb: { value: .5 }, uRimCol: { value: new THREE.Color(1, .08, .16) }, uRim: { value: .55 } };
+    const iluminar = (m, L) => {
+      m.onBeforeCompile = sh => {
+        Object.assign(sh.uniforms, L);
+        sh.vertexShader = 'varying vec3 vRkN; varying vec3 vRkV;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vRkN = normalize(normalMatrix * normal); vRkV = -mvPosition.xyz;');
+        sh.fragmentShader = 'varying vec3 vRkN; varying vec3 vRkV; uniform vec3 uKey; uniform float uAmb; uniform vec3 uRimCol; uniform float uRim;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+  { vec3 n = normalize(vRkN); vec3 vv = normalize(vRkV);
+    float k = dot(n, uKey) * .5 + .5;
+    float tono = mix(uAmb, 1.0, smoothstep(.42, .62, k)) + .06 * smoothstep(.85, 1.0, k);   // dos tonos con borde suave + brillo arriba
+    // luz de contra: viene de atrás y de un costado; en cubos ilumina solo las caras de ese borde
+    float contra = smoothstep(.15, .75, dot(n, normalize(vec3(.75, .35, -.55)))) + .6 * smoothstep(.2, .8, dot(n, normalize(vec3(-.8, .2, -.5))));
+    outgoingLight = outgoingLight * tono + uRimCol * contra * uRim * (.35 + .65 * max(max(outgoingLight.r, outgoingLight.g), outgoingLight.b)); }
+#include <opaque_fragment>`);
+      };
+      m.customProgramCacheKey = () => 'rk-void-lit-' + (L === LUZ_C ? 'c' : 'r');
+    };
+    const voidMaterial = () => {
+      const m = new THREE.ShaderMaterial({
+        uniforms: U, side: THREE.BackSide, transparent: true, depthWrite: true, fog: false,
+        vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `varying vec3 vDir; uniform float uTime, uChara, uOp; uniform vec3 uFocus;
+          float h(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+          float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+            return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
+                       mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
+          void main(){
+            vec3 d = normalize(vDir);
+            float halo = pow(max(0., dot(d, uFocus)), 3.0);                         // resplandor detrás de los personajes
+            vec3 q = d * 2.2 + vec3(0., -uTime * .05, uTime * .03);
+            float humo = n3(q) * .6 + n3(q * 2.3 + 4.) * .3 + n3(q * 5.1) * .1;      // humo lento
+            humo = smoothstep(.35, .9, humo);
+            float suelo = smoothstep(.0, -.35, d.y) * .35;                            // abajo un poco más claro: se siente un piso
+            vec3 frio = vec3(.10, .12, .17), rojo = vec3(.55, .02, .06);
+            vec3 col = mix(frio, rojo * .55, uChara);
+            vec3 c = col * (halo * (.55 + .45 * humo) * (.75 + .25 * sin(uTime * (2. + 4. * uChara))) + humo * .10 + suelo * .25);
+            c += vec3(.012, .010, .016);
+            gl_FragColor = vec4(c, uOp);
+          }`,
+      });
+      _disposables.push(m);
+      return m;
+    };
+    // brasas de píxeles (cuadraditos que suben y titilan)
+    const N = 170, pos = new Float32Array(N * 3), seed = new Float32Array(N);
+    for (let i = 0; i < N; i++) { const a = Math.random() * Math.PI * 2, r = .7 + Math.random() * 5.5; pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = Math.random() * 5 - .5; pos[i * 3 + 2] = Math.sin(a) * r; seed[i] = Math.random(); }
+    const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); pg.setAttribute('seed', new THREE.BufferAttribute(seed, 1));
+    const pm = new THREE.ShaderMaterial({
+      uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+      vertexShader: `attribute float seed; uniform float uTime; varying float vS; varying float vA;
+        void main(){ vec3 p = position; float sp = .25 + seed * .55; p.y = mod(p.y + uTime * sp + seed * 7., 5.5) - .5;
+          p.x += sin(uTime * .8 + seed * 20.) * .25; p.z += cos(uTime * .7 + seed * 13.) * .25;
+          vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv;
+          gl_PointSize = (10. + seed * 16.) / -mv.z; vS = seed;
+          vA = smoothstep(-.5, .4, p.y) * (1. - smoothstep(3.8, 5., p.y)); }`,
+      fragmentShader: `uniform float uTime, uChara, uOp; varying float vS; varying float vA;
+        void main(){ float tit = .55 + .45 * step(.5, fract(uTime * (3. + vS * 5.) + vS * 9.));
+          vec3 frio = vec3(.75, .82, 1.), rojo = mix(vec3(1., .12, .15), vec3(1., .65, .3), step(.8, vS));
+          gl_FragColor = vec4(mix(frio * .35, rojo * .9, uChara) * tit * vA * uOp, 1.); }`,
+    });
+    const brasas = new THREE.Points(pg, pm); brasas.frustumCulled = false; brasas.renderOrder = 5; stage.add(brasas);
+    _disposables.push(pg, pm);
+    // charca de luz y sombra de contacto en el piso
+    const pisoGeo = new THREE.PlaneGeometry(4.2, 4.2); pisoGeo.rotateX(-Math.PI / 2);
+    const sombraMat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, fog: false,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: 'varying vec2 vUv; uniform float uOp; void main(){ float r = length(vUv - .5) * 2.; gl_FragColor = vec4(0., 0., 0., (1. - smoothstep(.0, .22, r)) * .7 * uOp); }' });
+    const charcaMat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `varying vec2 vUv; uniform float uTime, uChara, uOp;
+        void main(){ vec2 g = floor(vUv * 56.) / 56.; float r = length(g - .5) * 2.;                     // pixelado como Undertale
+          float pool = (1. - smoothstep(.0, .75, r)) * (.7 + .3 * sin(uTime * 3. - r * 9.));
+          float anillo = smoothstep(.05, .0, abs(r - fract(uTime * .45) * .95)) * (1. - r);
+          vec3 c = mix(vec3(.16, .2, .3) * .55, vec3(1., .05, .12), uChara) * (pool * .16 + anillo * .3 * uChara);
+          gl_FragColor = vec4(c * uOp, 1.); }` });
+    const sombra = new THREE.Mesh(pisoGeo, sombraMat), charca = new THREE.Mesh(pisoGeo, charcaMat);
+    sombra.position.y = .012; charca.position.y = .018; sombra.renderOrder = 6; charca.renderOrder = 7;
+    stage.add(charca, sombra); _disposables.push(pisoGeo, sombraMat, charcaMat);
+    // aura de fuego pixelado alrededor de Chara (cilindro abierto, más fuerte en los bordes de la silueta)
+    const fuegoGeo = new THREE.CylinderGeometry(.46, .55, 2.2, 20, 1, true); fuegoGeo.translate(0, 1.05, 0);
+    const fuegoU = { uTime: U.uTime, uA: { value: 0 } };
+    const fuegoMat = new THREE.ShaderMaterial({ uniforms: fuegoU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+      vertexShader: 'varying vec2 vUv; varying float vEdge; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.); vec3 n = normalize(normalMatrix * normal); vEdge = 1. - abs(dot(n, normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: `varying vec2 vUv; varying float vEdge; uniform float uTime, uA;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+        void main(){ vec2 g = floor(vUv * vec2(40., 30.)) / vec2(40., 30.);
+          float fl = n2(vec2(g.x * 14., g.y * 5. - uTime * 3.2)) * .65 + n2(vec2(g.x * 28., g.y * 9. - uTime * 5.)) * .35;
+          float alto = 1. - g.y; float llama = smoothstep(.25, .75, fl * alto * 1.5);
+          vec3 c = mix(vec3(.45, 0., .04), vec3(1., .1, .14), llama); c = mix(c, vec3(1., .75, .55), smoothstep(.82, 1., llama));
+          float a = llama * pow(vEdge, 2.2) * smoothstep(0., .12, g.y) * uA;
+          gl_FragColor = vec4(c * a * .55, 1.); }` });
+    const fuego = new THREE.Mesh(fuegoGeo, fuegoMat); fuego.visible = false; fuego.renderOrder = 8; stage.add(fuego);
+    _disposables.push(fuegoGeo, fuegoMat);
+    // brillo del corazón (detrás del corazón 3D, siempre de frente a la cámara)
+    const bcv = document.createElement('canvas'); bcv.width = bcv.height = 128;
+    { const g = bcv.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,90,110,1)'); gr.addColorStop(.25, 'rgba(255,20,50,.55)'); gr.addColorStop(1, 'rgba(255,0,30,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }
+    const brTex = new THREE.CanvasTexture(bcv), brMat = new THREE.SpriteMaterial({ map: brTex, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true });
+    const brillo = new THREE.Sprite(brMat); brillo.visible = false; brillo.renderOrder = 949; stage.add(brillo);
+    _disposables.push(brTex, brMat);
+    const _cp = new V3();
+    return {
+      LUZ_R, LUZ_C, iluminar, voidMaterial, fuego, fuegoU, brillo,
+      update(t, dt, chara, vacio) {
+        U.uTime.value = t;
+        U.uChara.value += (chara - U.uChara.value) * Math.min(1, dt * 6);
+        U.uOp.value = vacio;
+        // el resplandor del fondo siempre queda detrás de los personajes, mirado desde la cámara
+        _cp.copy(camera.position); stage.worldToLocal(_cp); _cp.y -= 1.1; if (_cp.lengthSq() > 1e-6) U.uFocus.value.copy(_cp).normalize().negate();
+        LUZ_C.uRim.value = .5 + .15 * Math.sin(t * 9);
+        brasas.visible = sombra.visible = charca.visible = vacio > .01;
+        window.CF_CINE_BLOOM = vacio > .01 ? { strength: .24 + .14 * U.uChara.value, radius: .45, threshold: .84 } : null;
+      },
+      fin() { window.CF_CINE_BLOOM = null; },
+    };
+  })() : null;
+
+  // Shader limpio sin luz de sol + contorno rojo uniforme (addOutlineOffset por normales)
+  const toVoidShader = (rootObj, matsOut, redOutline, lit) => {
     const mapCache = new Map();
     const outlineMat = redOutline ? new THREE.MeshBasicMaterial({ color: 0xff1133, side: THREE.BackSide, transparent: true, opacity: 0, fog: false }) : null;
     if (outlineMat) { _disposables.push(outlineMat); matsOut.push(outlineMat); }
@@ -150,6 +274,7 @@ CF.mover('rocketDespertar', function (f) {
           map: m.map, color: 0xffffff, transparent: true,
           alphaTest: m.alphaTest || 0.35, side: m.side, fog: false,
         });
+        if (lit && VFX) VFX.iluminar(bm, lit);
         mapCache.set(key, bm);
         _disposables.push(bm);
         matsOut.push(bm);
@@ -178,9 +303,12 @@ CF.mover('rocketDespertar', function (f) {
     wrap.id = 'cf-glass-crack';
     wrap.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:9996;overflow:hidden;opacity:1;transition:opacity .32s ease;';
 
+    // con post-proceso: la pantalla se parte de verdad (shader en js/graficos/calidad_post.js); el canvas solo pone los trozos que vuelan
+    const real = typeof window.CF_PANTALLA_ROTA_OK === 'function' && window.CF_PANTALLA_ROTA_OK();
+    if (real) window.CF_PANTALLA_ROTA = { t0: performance.now(), x: .5, y: .52, seed: 1.7, op: 1 };
     const blur = document.createElement('div');
     blur.style.cssText = 'position:absolute;inset:0;backdrop-filter:blur(2.8px) contrast(1.24) brightness(1.06);-webkit-backdrop-filter:blur(2.8px) contrast(1.24) brightness(1.06);mask-image:radial-gradient(circle at 50% 48%,#000 0%,rgba(0,0,0,.82) 18%,rgba(0,0,0,.22) 48%,transparent 78%);-webkit-mask-image:radial-gradient(circle at 50% 48%,#000 0%,rgba(0,0,0,.82) 18%,rgba(0,0,0,.22) 48%,transparent 78%);';
-    wrap.appendChild(blur);
+    if (!real) wrap.appendChild(blur);
 
     const cv = document.createElement('canvas');
     cv.width = Math.min(1280, window.innerWidth || 1280);
@@ -214,13 +342,13 @@ CF.mover('rocketDespertar', function (f) {
       return best;
     }));
     const shards = [];
-    for (let i = 0; i < 28; i++) {
+    for (let i = 0; i < (real ? 46 : 28); i++) {
       const a = rnd() * Math.PI * 2, spd = 200 + rnd() * 560;
       shards.push({
         x: cx + (rnd() - .5) * 32, y: cy + (rnd() - .5) * 32,
         vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - 110,
         rot: rnd() * 6.28, vr: (rnd() - .5) * 16,
-        sz: 6 + rnd() * 16, red: i % 5 === 0,
+        sz: (i % 3 ? 4 + rnd() * 10 : 10 + rnd() * 20), red: i % 9 === 0,
       });
     }
 
@@ -232,7 +360,7 @@ CF.mover('rocketDespertar', function (f) {
       const prog = el < .03 ? .25 : el < .065 ? .58 : 1.0;
       const limR = maxR * prog;
 
-      if (el < .20) {
+      if (!real && el < .20) {
         const fk = 1 - el / .20;
         const gr = ctx.createRadialGradient(cx, cy, 2, cx, cy, W * .42);
         gr.addColorStop(0, `rgba(255,255,255,${(.9 * fk).toFixed(3)})`);
@@ -242,7 +370,7 @@ CF.mover('rocketDespertar', function (f) {
       }
 
       for (let ri = 0; ri < 2; ri++) {
-        if (prog < (ri === 0 ? .24 : .55)) continue;
+        if (real || prog < (ri === 0 ? .24 : .55)) continue;
         for (let i = 0; i < N_RAYS; i++) {
           const a = rings[ri][i], b = rings[ri][(i + 1) % N_RAYS];
           const p0 = ri === 0 ? { x: cx, y: cy } : rings[0][i];
@@ -272,21 +400,34 @@ CF.mover('rocketDespertar', function (f) {
           ctx.stroke();
         }
       };
-      strokeCracks(2, 2, 'rgba(0,0,0,0.82)', 1.4);
-      strokeCracks(-1.4, 0, 'rgba(255,30,70,0.48)', .85);
-      strokeCracks(1.4, 0, 'rgba(130,235,255,0.48)', .85);
-      strokeCracks(0, 0, 'rgba(250,253,255,0.95)', 1.0);
+      if (!real) {
+        strokeCracks(2, 2, 'rgba(0,0,0,0.82)', 1.4);
+        strokeCracks(-1.4, 0, 'rgba(255,30,70,0.48)', .85);
+        strokeCracks(1.4, 0, 'rgba(130,235,255,0.48)', .85);
+        strokeCracks(0, 0, 'rgba(250,253,255,0.95)', 1.0);
+      }
 
       if (el < 1.25) {
         const aSh = Math.max(0, 1 - el / 1.2);
         for (const sh of shards) {
           const sx = sh.x + sh.vx * el, sy = sh.y + sh.vy * el + 460 * el * el;
           ctx.save(); ctx.translate(sx, sy); ctx.rotate(sh.rot + sh.vr * el);
-          ctx.beginPath(); ctx.moveTo(0, -sh.sz * .65); ctx.lineTo(sh.sz * .72, sh.sz * .18); ctx.lineTo(-sh.sz * .42, sh.sz * .52); ctx.closePath();
-          ctx.fillStyle = sh.red ? `rgba(255,35,70,${(.75 * aSh).toFixed(3)})` : `rgba(235,250,255,${(.85 * aSh).toFixed(3)})`;
-          ctx.fill();
-          ctx.strokeStyle = `rgba(255,255,255,${(.92 * aSh).toFixed(3)})`; ctx.lineWidth = 1; ctx.stroke();
+          const z = sh.sz, gl = Math.max(0, Math.sin(sh.rot + sh.vr * el * 1.3));   // el brillo cambia al girar (atrapa la luz)
+          ctx.beginPath(); ctx.moveTo(0, -z * .7); ctx.lineTo(z * .62, -z * .1); ctx.lineTo(z * .4, z * .5); ctx.lineTo(-z * .45, z * .42); ctx.lineTo(-z * .3, -z * .2); ctx.closePath();
+          const gd = ctx.createLinearGradient(-z, -z, z, z);
+          if (sh.red) { gd.addColorStop(0, `rgba(255,120,140,${(.8 * aSh).toFixed(3)})`); gd.addColorStop(1, `rgba(120,0,20,${(.35 * aSh).toFixed(3)})`); }
+          else { gd.addColorStop(0, `rgba(255,255,255,${((.25 + .6 * gl) * aSh).toFixed(3)})`); gd.addColorStop(.5, `rgba(190,225,255,${(.14 * aSh).toFixed(3)})`); gd.addColorStop(1, `rgba(120,160,200,${(.06 * aSh).toFixed(3)})`); }
+          ctx.fillStyle = gd; ctx.fill();
+          ctx.strokeStyle = `rgba(255,255,255,${((.45 + .5 * gl) * aSh).toFixed(3)})`; ctx.lineWidth = 1.2; ctx.stroke();
+          if (gl > .85) { ctx.fillStyle = `rgba(255,255,255,${(aSh * (gl - .85) * 6).toFixed(3)})`; ctx.fillRect(-1.5, -z * .55, 3, 3); }
           ctx.restore();
+        }
+      }
+      if (real && el < 1.0) {
+        for (let i = 0; i < 70; i++) {
+          const a = (i * 2.39996) % (Math.PI * 2), sp = 120 + (i * 37 % 100) * 7, d = sp * el;
+          const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d + 300 * el * el, tw = .5 + .5 * Math.sin(el * 40 + i);
+          ctx.fillStyle = `rgba(255,255,255,${((1 - el) * tw * .9).toFixed(3)})`; ctx.fillRect(x, y, 2, 2);
         }
       }
       if (el < 1.7) glassRaf = requestAnimationFrame(drawFrame);
@@ -294,6 +435,11 @@ CF.mover('rocketDespertar', function (f) {
     glassRaf = requestAnimationFrame(drawFrame);
   };
   const hideGlassCrack = () => {
+    const pr = window.CF_PANTALLA_ROTA;
+    if (pr) {
+      const t0 = performance.now(), fade = () => { if (window.CF_PANTALLA_ROTA !== pr) return; const k = (performance.now() - t0) / 320; if (k >= 1) { window.CF_PANTALLA_ROTA = null; return; } pr.op = 1 - k; requestAnimationFrame(fade); };
+      requestAnimationFrame(fade);
+    }
     if (glassRaf) { cancelAnimationFrame(glassRaf); glassRaf = 0; }
     if (!glassEl) return;
     const el = glassEl; glassEl = null;
@@ -335,6 +481,8 @@ CF.mover('rocketDespertar', function (f) {
 
   let rktM = null, chrM = null, rktAnim = null, chrAnim = null, rktTrack = null, chrTrack = null;
   let chrKnife = null, rktProxy = null, uiMeshes = [], uiRoot = null;
+  const rktSkmF = { alive: true, eyeAnim: null, eyeAnimT: null };
+  const chrSkmF = { alive: true, action: { name: 'awaken' } };   // peleador falso para la cara de las skins con modelo
   const rktVoidMats = [], chrVoidMats = [];
   let chrOutlineMat = null;
 
@@ -355,41 +503,61 @@ CF.mover('rocketDespertar', function (f) {
     if (hasCustom) {
       rktCv = document.createElement('canvas'); rktCv.width = 64; rktCv.height = 64;
       const rctx = rktCv.getContext('2d');
-      rctx.drawImage(f.customSkin, 0, 0, 64, 64);
-      if (f.ojosCF && typeof ojosHuecos === 'function') ojosHuecos(rctx, f.ojosCF);
+      // f.customSkin solo dice si hay skin propia; la imagen está en f.skin (canvas de la skin)
+      if (f.skin) { try { rctx.drawImage(f.skin, 0, 0, 64, 64); } catch (e) { } }
     } else {
       rktCv = makeActorCanvas('personajes/rocket/skin_base_bbs.png', '#1a1e26', (cv, ctx) => {
         for (const cx of [1, 2, 5, 6]) for (const ry of [5, 6]) { ctx.clearRect(8 + cx, 8 + ry, 1, 1); ctx.clearRect(40 + cx, 8 + ry, 1, 1); }
         if (rktM && rktM.tex) rktM.tex.needsUpdate = true;
       });
     }
-    rktM = buildFighterModel(f.ch, rktCv, rktCv, hasCustom ? !!f.customSlim : true, stage);
+    // skin del juego con modelo (Ali...): el actor de Rocket en la cinemática es ese modelo
+    const skmId = f.skinModelo || (f.model && typeof f.model.skinModelo === 'string' ? f.model.skinModelo : null);
+    rktM = buildFighterModel(f.ch, rktCv, rktCv, hasCustom ? !!f.customSlim : true, stage, skmId ? { skinModelo: skmId } : null);
     stage.add(rktM.root);
     rktAnim = new Animator(rktM); rktAnim.bbR6 = true;
     rktTrack = toTrack(D.rktClip);
 
-    rktProxy = { model: rktM, facePreset: hasCustom ? null : 'rocket', eyes3d: null, ojosCF: hasCustom ? f.ojosCF : null };
-    if (hasCustom && f.ojosCF && typeof ojosAttach === 'function') {
-      ojosAttach(rktProxy, f.ojosCF);
-      if (rktProxy.eyes3d && rktProxy.eyes3d.grp) rktProxy.eyes3d.grp.visible = true;
+    // ojos de la skin personalizada: los guardados con el editor de ojos o, si no tiene, se arman desde los píxeles de su cara
+    let ojosO = hasCustom ? f.ojosCF : null;
+    if (hasCustom && !ojosO && !skmId && typeof ojosDesdeSkin === 'function') {
+      const fi = f.faceInfo;
+      const row = fi && (fi.ok || fi.visor) ? fi.row : 3;
+      try { ojosO = ojosDesdeSkin(rktCv, fi && fi.tall ? 2 : 1, clamp(row, 2, 6)); } catch (e) { ojosO = null; }
+    }
+    rktProxy = { model: rktM, facePreset: hasCustom || skmId ? null : 'rocket', eyes3d: null, ojosCF: ojosO };
+    if (skmId) { /* la skin del juego trae sus propios ojos */ }
+    else if (hasCustom && ojosO && typeof ojosAttach === 'function') {
+      ojosAttach(rktProxy, ojosO);
+      const e3 = rktProxy.eyes3d;
+      if (e3 && e3.grp) {
+        e3.grp.visible = true;
+        // abre los huecos de los ojos en la skin de la cinemática (como hace el juego) para que se vean los ojos 3D animados
+        const o = ojosO, f0 = e3.fila, g = rktCv.getContext('2d');
+        if (f0 >= 1 && o.parpado) { g.fillStyle = `rgb(${o.parpado[0]},${o.parpado[1]},${o.parpado[2]})`; for (const cx of [1, 2, 5, 6]) { g.fillRect(8 + cx, 8 + f0 - 1, 1, 1); g.clearRect(40 + cx, 8 + f0 - 1, 1, 1); } }
+        for (let r = 0; r < (o.alto || 2); r++) for (const cx of [1, 2, 5, 6]) { g.clearRect(8 + cx, 8 + f0 + r, 1, 1); g.clearRect(40 + cx, 8 + f0 + r, 1, 1); }
+        if (rktM.tex) rktM.tex.needsUpdate = true;
+      }
     } else if (!hasCustom && typeof bbsEyesAttach === 'function') {
       bbsEyesAttach(rktProxy);
       if (rktProxy.eyes3d && rktProxy.eyes3d.grp) rktProxy.eyes3d.grp.visible = true;
     }
-    toVoidShader(rktM.root, rktVoidMats, false);
+    toVoidShader(rktM.root, rktVoidMats, false, VFX && VFX.LUZ_R);
 
     const chrCv = makeActorCanvas('personajes/rocket/skin_chara.png', '#2e7d32', () => {
       if (chrM && chrM.tex) chrM.tex.needsUpdate = true;
     });
-    chrM = buildFighterModel(f.ch, chrCv, chrCv, true, stage);
+    // Chara es un MODELO (skins_juego/chara, oculta en la lista): ojos que parpadean y miran, pelo con física
+    const charaModelo = window.CF_SKINS_MODELO && CF_SKINS_MODELO.chara ? { skinModelo: 'chara' } : null;
+    chrM = buildFighterModel(f.ch, chrCv, chrCv, true, stage, charaModelo);
     stage.add(chrM.root);
     chrAnim = new Animator(chrM); chrAnim.bbR6 = true;
     chrTrack = toTrack(D.chrClip);
-    chrOutlineMat = toVoidShader(chrM.root, chrVoidMats, true);
+    chrOutlineMat = toVoidShader(chrM.root, chrVoidMats, true, VFX && VFX.LUZ_C);
     chrVoidMats.forEach(m => { m.opacity = 0; });
 
     chrKnife = buildKnife(1.0);
-    toVoidShader(chrKnife, chrVoidMats, false);
+    toVoidShader(chrKnife, chrVoidMats, false, VFX && VFX.LUZ_C);
     chrKnife.visible = false;
     if (chrM.gripRot) chrM.gripRot.add(chrKnife);
 
@@ -415,8 +583,8 @@ CF.mover('rocketDespertar', function (f) {
 
   // Aura roja pixelada 3D alrededor de Chara
   const auraGeo = new THREE.BoxGeometry(1.0 * PX, 1.0 * PX, 1.0 * PX);
-  const auraMat1 = new THREE.MeshBasicMaterial({ color: 0xff1133, transparent: true, opacity: .92, fog: false });
-  const auraMat2 = new THREE.MeshBasicMaterial({ color: 0x7a0018, transparent: true, opacity: .88, fog: false });
+  const auraMat1 = new THREE.MeshBasicMaterial({ color: VFX ? 0xcc1a2e : 0xff1133, transparent: true, opacity: .92, fog: false, blending: VFX ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: !VFX });
+  const auraMat2 = new THREE.MeshBasicMaterial({ color: VFX ? 0x8a3a2a : 0x7a0018, transparent: true, opacity: .88, fog: false, blending: VFX ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: !VFX });
   _disposables.push(auraGeo, auraMat1, auraMat2);
   const auraPix = [];
   for (let i = 0; i < 30; i++) {
@@ -428,7 +596,61 @@ CF.mover('rocketDespertar', function (f) {
 
   // Cámara exacta BBS + pullback 3D suave desde el Corazón al mundo real
   const _pos = new V3(), _look = new V3(), _heartStart = new V3(), _heartEnd = new V3(0, 1.25, 0);
-  let worldRestored = false, camStartPos = null, camStartLook = null;
+  let worldRestored = false, camStartPos = null, camStartLook = null, camStartFov = 0;
+  // ===== Efectos de cámara encima del plano de BBS (no cambian el encuadre, le dan peso) =====
+  // golpes sincronizados con la animación: zoom de golpe (fov), giro, temblor suave y separación de colores
+  // fov: zoom de golpe · roll: giro · sh: temblor · ca: color corrido · bl: desenfoque hacia el centro
+  // fl: destello [r,g,b,fuerza] · ds: se apaga el color · dz: la cámara retrocede y vuelve (resorte) · pre: se abre antes del golpe
+  const GOLPES = [
+    { t: 2.40, fov: -3, roll: .02, sh: .12, ca: .12, bl: .25, fl: [.6, 0, .08, .22] },         // aparece Chara
+    { t: 3.60, fov: -2, roll: -.015, ca: .2, bl: .35 },                                      // corte de plano
+    { t: 5.42, fov: -6, roll: .04, sh: .35, ca: .18, bl: .6, fl: [1, 1, 1, .25], dz: .18 },  // golpe fuerte a Rocket
+    { t: 7.56, fov: -4, roll: -.028, sh: .25, ca: .1, bl: .4, dz: .1 },                      // lo vuelve a sacudir
+    // CHOQUE CON LA PANTALLA: se abre un instante antes, golpe seco hacia adentro, la cámara rebota hacia atrás,
+    // la imagen pierde el color un momento, destello blanco y desenfoque fuerte hacia el impacto
+    { t: 8.20, fov: -16, roll: .09, sh: .5, ca: .45, bl: 1.3, fl: [1, 1, 1, .85], ds: .65, dz: .45, pre: 5, dec: 5 },
+    { t: 8.33, fov: -4, roll: -.045, sh: .35, ca: .15, bl: .4, dz: -.12 },                   // rebote
+    { t: 9.27, fov: -6, ca: .35, bl: .5, fl: [.9, .05, .1, .3] },                             // sale el cuchillo
+    { t: 9.70, fov: -8, sh: .2, ca: .28, bl: .7, fl: [1, .1, .15, .5], ds: .3 },              // nace el corazón
+    { t: T_WORLD, fov: 0, bl: .8, fl: [1, 1, 1, .6] },                                        // vuelve al mundo
+  ];
+  const golpeHecho = {};
+  const fxOk = typeof window.CF_CINE_FX_OK === 'function' && window.CF_CINE_FX_OK();
+  const camFx = (t, dt) => {
+    let fov = 0, roll = 0, bl = 0, ds = 0, dz = 0, fr = 0, fg = 0, fb = 0, fa = 0;
+    GOLPES.forEach((g, i) => {
+      const d = t - g.t;
+      if (g.pre && d < 0 && d > -.14) fov += g.pre * Math.sin((d + .14) / .14 * Math.PI * .5);   // anticipación
+      if (d < 0) return;
+      if (!golpeHecho[i]) { golpeHecho[i] = true; if (g.sh) G.shake = Math.max(G.shake || 0, g.sh); if (g.ca) CAMFX.ca = Math.max(CAMFX.ca || 0, g.ca); }
+      const e = d < .04 ? d / .04 : Math.exp(-(d - .04) * (g.dec || 6.5));   // entra de golpe y se va suave
+      fov += g.fov * e; roll += (g.roll || 0) * e * Math.cos(d * 18);
+      bl += (g.bl || 0) * Math.exp(-d * 9);
+      ds += (g.ds || 0) * Math.exp(-d * 6);
+      if (g.dz) dz += g.dz * Math.exp(-d * 6) * Math.cos(d * 20);
+      if (g.fl) { const a = g.fl[3] * Math.exp(-d * 13); fr += g.fl[0] * a; fg += g.fl[1] * a; fb += g.fl[2] * a; fa += a; }
+    });
+    // cámara en mano: respiración lenta (más nerviosa cuando aparece Chara)
+    const ch = t > 2.4 ? 1 : 0, amp = .0035 + .003 * ch;
+    const hx = (Math.sin(t * 1.3) * .6 + Math.sin(t * 2.9 + 1.7) * .3 + Math.sin(t * 7.1 + .4) * .1 * ch) * amp;
+    const hy = (Math.sin(t * 1.1 + 2.1) * .6 + Math.sin(t * 3.3 + .5) * .3 + Math.sin(t * 6.3 + 2.2) * .1 * ch) * amp;
+    // latido de Determinación mientras está Chara: el plano respira con el corazón
+    const lat = ch && t < 9.7 ? Math.pow(Math.max(0, Math.sin(t * 7.2)), 8) * .9 : 0;
+    // temblor suave (no salta de cuadro a cuadro): baja solo
+    const sk = G.shake || 0;
+    const sx = (Math.sin(t * 47.3) * .6 + Math.sin(t * 89.1 + 1.3) * .4) * sk * .012, sy = (Math.sin(t * 53.7 + 2.1) * .6 + Math.sin(t * 77.9) * .4) * sk * .012;
+    if (sk > 0) G.shake = Math.max(0, sk - dt * 2.4);
+    if (fxOk) {
+      // franjas negras de cine (entran al empezar y salen al volver al mundo), viñeta que se cierra con Chara y late con el corazón
+      const barsIn = clamp(t / .45, 0, 1), barsOut = t > T_WORLD ? clamp(1 - (t - T_WORLD) / (DUR - T_WORLD), 0, 1) : 1;
+      const fx = window.CF_CINE_FX || (window.CF_CINE_FX = {});
+      fx.bars = .085 * barsIn * barsIn * (3 - 2 * barsIn) * barsOut * barsOut;
+      fx.vig = (.22 + .28 * ch + lat * .25) * barsOut;
+      fx.blur = Math.min(1.6, bl); fx.cx = .5; fx.cy = .52; fx.desat = Math.min(.8, ds);
+      fx.flash = fa > .002 ? [fr / fa, fg / fa, fb / fa, Math.min(.9, fa)] : null;
+    }
+    return { fov: fov - lat, roll: roll + Math.sin(t * .9) * .006 * ch, px: hx + sx, py: hy + sy, dz };
+  };
   if (local && D) {
     G.camScript = {
       fn(dt) {
@@ -443,15 +665,12 @@ CF.mover('rocketDespertar', function (f) {
           const dir = fwd(originYaw), perp = rightOf(originYaw);
           const yw = c[3] * Math.PI / 180, pt = c[4] * Math.PI / 180, cp = Math.cos(pt);
           _pos.copy(originPos).addScaledVector(perp, c[0]).addScaledVector(dir, c[2]); _pos.y += c[1];
-          if (G.shake > 0) {
-            const s = G.shake * .18;
-            _pos.x += rand(-s, s); _pos.y += rand(-s, s); _pos.z += rand(-s, s);
-            G.shake = Math.max(0, G.shake - dt * 2.4);
-          }
+          const fx = camFx(t, dt);
           _look.copy(_pos).addScaledVector(dir, Math.cos(yw) * cp).addScaledVector(perp, Math.sin(yw) * cp); _look.y -= Math.sin(pt);
           camera.position.copy(_pos); camera.up.set(0, 1, 0); camera.lookAt(_look);
-          camera.rotateZ(c[5] * Math.PI / 180 + CAMFX.roll);
-          const fov = clamp(c[6] || 45, 18, 105);
+          camera.rotateZ(c[5] * Math.PI / 180 + CAMFX.roll + fx.roll);
+          camera.rotateY(fx.px); camera.rotateX(fx.py); if (fx.dz) camera.translateZ(fx.dz);
+          const fov = clamp((c[6] || 45) + fx.fov, 18, 105);
           cam.fov = fov; camera.fov = fov; camera.updateProjectionMatrix();
           camStartPos = _pos.clone();
           camStartLook = _look.clone();
@@ -476,24 +695,31 @@ CF.mover('rocketDespertar', function (f) {
         } else {
           // Pullback 3D suave desde el último plano BBS hasta la cámara de combate detrás de Chara
           const k = clamp((t - T_WORLD) / (DUR - T_WORLD), 0, 1);
-          const sm = k * k * (3 - 2 * k);
-          const dir = fwd(originYaw);
-          const pitch = .22, dG = cam.dist * Math.cos(pitch), hG = 1.65 + Math.sin(pitch) * cam.dist;
-          const endPos = new V3(originPos.x - dir.x * dG, originPos.y + hG, originPos.z - dir.z * dG);
-          const endLook = new V3(originPos.x, originPos.y + 1.65, originPos.z);
+          const sm = k >= 1 ? 1 : 1 - Math.pow(2, -10 * k);   // sale rápido y frena suave
+          const dir = fwd(originYaw), pitch = .22, cpp = Math.cos(pitch);
+          const d3 = new V3(dir.x * cpp, -Math.sin(pitch), dir.z * cpp), Rr = rightOf(originYaw);
+          const foc = cam.focus ? cam.focus : new V3(originPos.x, originPos.y + 1.65, originPos.z);
+          const endPos = foc.clone().addScaledVector(d3, -(cam.roomDist || cam.dist)).addScaledVector(Rr, cam.shoulder || 0);
+          const endLook = endPos.clone().add(d3);
           if (camStartPos && camStartLook) {
-            _pos.lerpVectors(camStartPos, endPos, sm);
+            _pos.lerpVectors(camStartPos, endPos, sm); _pos.y += Math.sin(sm * Math.PI) * .6;   // sube en arco
             _look.lerpVectors(camStartLook, endLook, sm);
           } else {
             _pos.copy(endPos); _look.copy(endLook);
           }
           camera.position.copy(_pos); camera.up.set(0, 1, 0); camera.lookAt(_look);
-          const fov = (cam.fov || 55) + (60 - (cam.fov || 55)) * sm;
+          camera.rotateZ(Math.sin(k * Math.PI) * .05 * (1 - k));   // un poco de giro que se endereza al llegar
+          if (!camStartFov) camStartFov = camera.fov;
+          const fov = camStartFov + ((cam.fov || 70) - camStartFov) * sm - Math.exp(-k * 9) * 6 * (1 - k);   // golpe de zoom al salir del vacío
+          camFx(t, dt);   // franjas y destellos siguen hasta el final
           camera.fov = fov; camera.updateProjectionMatrix();
         }
         return true;
       },
+      handoff: 650,
       cleanup() {
+        window.CF_CINE_FX = null;
+        if (VFX) VFX.fin();
         setBlackout(false);
         hideGlassCrack();
         stopCineAudios();
@@ -538,6 +764,7 @@ CF.mover('rocketDespertar', function (f) {
       }
 
       if (D && t >= D.blackoutAt && t < T_WORLD) setBlackout(true);
+      if (VFX) VFX.update(t, dt, VFX._chara || 0, blackoutOn ? (voidMat ? voidMat.opacity : 1) : 0);
       if (!crackedGlass && t >= 164 / 20) {
         crackedGlass = true;
         showGlassCrack();
@@ -580,7 +807,9 @@ CF.mover('rocketDespertar', function (f) {
           soul3d.grp.scale.setScalar(sc);
           soul3d.mat.opacity = blink;
           soul3d.hiMat.opacity = blink;
+          if (VFX) { VFX.brillo.visible = true; VFX.brillo.position.copy(_heartStart); VFX.brillo.scale.setScalar(sc * (1.5 + .25 * Math.sin(t * 24))); VFX.brillo.material.opacity = blink; }
         }
+        if (VFX) { VFX.fuego.visible = false; VFX._chara = 1; }
         return;
       }
 
@@ -616,7 +845,9 @@ CF.mover('rocketDespertar', function (f) {
           soul3d.grp.scale.setScalar(Math.max(.05, 1.2 * (1 - sm)));
           soul3d.mat.opacity = 1 - sm;
           soul3d.hiMat.opacity = 1 - sm;
+          if (VFX) { VFX.brillo.visible = hu < .98; VFX.brillo.position.copy(soul3d.grp.position); VFX.brillo.scale.setScalar(Math.max(.05, 1.8 * (1 - sm))); VFX.brillo.material.opacity = 1 - sm; }
         }
+        if (VFX) VFX.update(t, dt, 1, voidMat && voidMesh && voidMesh.visible ? voidMat.opacity : 0);
         return;
       }
 
@@ -642,16 +873,22 @@ CF.mover('rocketDespertar', function (f) {
                 const b = pm.userData.base;
                 if (!b) continue;
                 pm.position.set(b.x - dx * PX, b.y + dy * PX, b.z);
-                pm.scale.set(1, sy, 1);
+                pm.scale.set(1, sy * (pm.userData.sy0 || 1), 1);   // sy0: ojos de skin con otro alto
               }
             }
           }
         }
       }
+      // skin del juego con modelo (Ali...): sus ojos siguen la misma animación de ojos de Rocket (y el pelo/falda se mueven)
+      if (rktM && rktM.skmVida && eyeTrack && typeof bbsEyeSample === 'function') {
+        rktSkmF.eyeAnim = bbsEyeSample(eyeTrack, Math.min(ts, D.rktClip.length)); rktSkmF.eyeAnimT = ts;
+        try { rktM.skmVida(dt, camera, rktSkmF); } catch (e) { }
+      }
       if (chrAnim && chrTrack) {
         chrAnim.bbR6 = true;
         chrAnim.play(chrTrack, Math.min(ts, D.chrClip.length), dt, true);
       }
+      if (chrM && chrM.skmVida && chrM.root.visible) { try { chrM.skmVida(dt, camera, chrSkmF); } catch (e) { } }   // cara enojada que parpadea y mira a la cámara
       let chrAlpha = 1;
       if (chrM && D.chrRgba) {
         const c = sampleArr(D.chrRgba, ts);
@@ -671,12 +908,17 @@ CF.mover('rocketDespertar', function (f) {
           }
         }
       }
+      if (VFX) VFX._chara = chrM && chrM.root.visible ? clamp(chrAlpha, 0, 1) : 0;
       if (chrM && chrM.torso) {
         const showAura = chrM.root.visible && chrAlpha > .15;
         if (showAura) {
           chrM.root.updateMatrixWorld(true);
           chrM.torso.getWorldPosition(_chrWp);
           stage.worldToLocal(_chrWp);
+        }
+        if (VFX) {
+          VFX.fuego.visible = showAura;
+          if (showAura) { VFX.fuego.position.set(_chrWp.x, Math.max(0, _chrWp.y - 1.15), _chrWp.z); VFX.fuegoU.uA.value = chrAlpha * (.85 + .15 * Math.sin(t * 17)); }
         }
         for (const p of auraPix) {
           p.m.visible = showAura;
@@ -707,6 +949,8 @@ CF.mover('rocketDespertar', function (f) {
       }
     },
     onEnd() {
+      window.CF_PANTALLA_ROTA = null; window.CF_CINE_FX = null;
+      if (VFX) VFX.fin();
       setBlackout(false);
       hideGlassCrack();
       stopCineAudios();

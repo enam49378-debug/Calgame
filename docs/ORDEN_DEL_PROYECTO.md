@@ -72,7 +72,7 @@ blockstrike/
 │   ├── voces.py                # Indexa audios en personajes/*/Sound y configura duraciones
 │   ├── dev-server.py / save-server.py / export-blockbench.js
 │   ├── gen_*.py / atlas_hq.py / densidad_texturas.py / texturas_nativas.py / install_set_playa.py
-│   ├── bbsparse.py / bbs_a_clip.py / bbs_escena.py / bbmodel_a_emotes.py / import_*.py / convertir_alas_sekza.py
+│   ├── bbsparse.py / bbs_a_clip.py / bbs_interp.py / bbs_revisar.py / emote_vida.py / cancion_privada.py / bbs_escena.py / bbmodel_a_emotes.py / import_*.py / convertir_alas_sekza.py
 │   ├── audio/                  # Generadores auxiliares de pistas de audio
 │   ├── discord/                # Scripts de administración del servidor de Discord
 │   ├── launcher/               # Código fuente C# del lanzador (`CalFight.cs`)

@@ -461,6 +461,7 @@ function updateCityWeather(dt,instant=false){
   if(!blocked){
     const beta=ZZZ_U.beta.value>0.5;
     // Niebla atmosférica estilo Roblox Future: horizonte nítido en día despejado, densa solo con neblina/tormenta
+    if(!scene.fog)return;   // una cinemática apagó el cielo y la niebla (vacío negro de la ulti de Rocket): no se toca nada
     scene.background.copy(WX.skyHorizon);scene.fog.color.copy(WX.skyHorizon);scene.fog.near=Math.max(14,(zzz?78:72)-WX.fogAmount*58*WX.fogStrength);scene.fog.far=Math.max(zzz?72:56,(zzz?310:290)-WX.fogAmount*220*WX.fogStrength);
     if(beta){
       const daySunFade=THREE.MathUtils.smoothstep(height,-0.02,0.14),moonCastFade=THREE.MathUtils.smoothstep(-height,0.08,0.24);

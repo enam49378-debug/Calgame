@@ -290,8 +290,23 @@ function updateCharaFx(f, m, dt, T) {
   const showHeart = !!(f.alive && (f.awak > 0 || f._charaHeart || (f.action && /^rk/.test(f.action.name))));
   ch.k = clamp(ch.k + (possessed ? 1 : -1) * dt * 4.5, 0, 1);
 
-  // Cambio real de skin: en forma base eres Rocket normal; al despertar eres Chara (skin_chara.png)!
-  if (!f.customSkin && m.tex && m.tex.image && m.tex.image.getContext) {
+  // Cambio real: al despertar eres Chara con su MODELO (skins_juego/chara, oculta en la lista), con ojos animados y física
+  // del pelo. Vale con cualquier aspecto: Rocket normal, skin propia o skin del juego (Ali, Noa…); al terminar vuelve el que tenías.
+  // Si el modelo no está, se cambia solo la textura (skin_chara.png).
+  const conModelo = window.CF_SKM && window.CF_SKINS_MODELO && CF_SKINS_MODELO.chara;
+  if (conModelo) {
+    if (possessed && m.skinModelo !== 'chara') {
+      ch.prevSkm = m.skinModelo || null;
+      if (ch.prevSkm) CF_SKM.quitar(m);
+      CF_SKM.montar(m, 'chara'); ch.modelo = true;
+    } else if (!possessed && ch.modelo) {
+      CF_SKM.quitar(m); ch.modelo = false;
+      if (ch.prevSkm) CF_SKM.montar(m, ch.prevSkm);
+      ch.prevSkm = null;
+      if (f.eyes3d && f.eyes3d.grp) f.eyes3d.grp.visible = true;   // vuelven los ojos de la skin propia
+    }
+    if (f.eyes3d && f.eyes3d.grp) f.eyes3d.grp.visible = !ch.modelo && f.eyes3d.grp.visible;
+  } else if (!f.customSkin && !m.skinModelo && m.tex && m.tex.image && m.tex.image.getContext) {   // respaldo sin el modelo de Chara
     const img = _getCharaSkinImg();
     if (possessed && !ch.swapped && img.complete && img.naturalWidth > 0) {
       const cv = m.tex.image, ctx = cv.getContext('2d');
@@ -314,7 +329,7 @@ function updateCharaFx(f, m, dt, T) {
   }
 
   // Rostro de posesión overlay (solo si usa skin personalizada; en Rocket normal ya tiene la skin completa de Chara)
-  ch.face.visible = !!f.customSkin && ch.k > .02;
+  ch.face.visible = false;   // con skin propia ya NO se pone la cara de Chara encima: sigue siendo tu skin (solo el aura y el corazón)
   if (ch.face.visible) {
     ch.faceMat.opacity = ch.k * (.92 + .08 * Math.sin(T * 26));
     ch.face.position.x = ch.k > .2 && ch.k < .95 ? rand(-.15, .15) * PX : 0;

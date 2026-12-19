@@ -1,5 +1,6 @@
 /* Habilidad (Despertar · Chara): Pero Se Negó  ·  personaje: rocket  ·  movimiento: rkSwarm
-   Chara dispara una lluvia de 6 cuchillos rojos perseguidores mientras destella con energía de Determinación. */
+   Chara dispara una lluvia de 6 cuchillos rojos perseguidores mientras destella con energía de Determinación.
+   Lógica Battlegrounds: cada cuchillo ARRASTRA al rival hacia Chara (iniciador a distancia: después entra Corte Infinito). */
 CF.mover('rkSwarm', function (f, o) {
   const COL = '#ff1133';
   const N = o.n || 6;
@@ -24,7 +25,9 @@ CF.mover('rkSwarm', function (f, o) {
         spawnProj(f, f.yaw + side * .06, {
           color: COL, speed: 34, size: .3, long: 1.5, homing: 2.2, range: 24, from,
           onHit: g => {
-            if (applyHit(f, g, { dmg: o.dmg || 2.1, stun: .32, kb: 2.8, color: COL, hitstop: .03, shake: .1 }) === true) {
+            const tira = new V3(f.pos.x - g.pos.x, 0, f.pos.z - g.pos.z), lejos = tira.length() > 3.2;
+            if (tira.length() > .1) tira.normalize();
+            if (applyHit(f, g, { dmg: o.dmg || 2.1, stun: .55, kb: lejos ? 5.5 : 0, dir: tira, color: COL, hitstop: .03, shake: .1 }) === true) {
               const c = chestOf(g);
               slashLine(new V3(c.x - .5, c.y + .6, c.z), new V3(c.x + .5, c.y - .6, c.z), COL, .2, .16);
               impactStar(c, COL, 1.3, .16);

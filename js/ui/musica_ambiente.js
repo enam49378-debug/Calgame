@@ -116,17 +116,20 @@ function loadEmoteBuffer(src){
   if(!src||location.protocol==='file:'||typeof fetch!=='function')return Promise.resolve(null);
   if(EMOTE_MUS.bufs[src])return Promise.resolve(EMOTE_MUS.bufs[src]);
   if(EMOTE_MUS.loading[src])return EMOTE_MUS.loading[src];
-  const p=fetch(src).then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(ab=>{
+  const priv=/^priv:/.test(src);   // "priv:<clave>" = canción original solo para Owner/Calsito (Firestore, ver CF_PRIV_MUSIC)
+  const bytes=priv?(window.CF_PRIV_MUSIC?CF_PRIV_MUSIC.bytes(src.slice(5)):Promise.resolve(null)):fetch(src).then(r=>r.ok?r.arrayBuffer():Promise.reject());
+  const p=bytes.then(ab=>{
+    if(!ab)return Promise.reject();
     if(!D.AC)initAudio();
-    return D.AC?D.AC.decodeAudioData(ab):Promise.reject();
-  }).then(buf=>{EMOTE_MUS.bufs[src]=buf;return buf;}).catch(()=>null).finally(()=>{delete EMOTE_MUS.loading[src];});
+    return D.AC?D.AC.decodeAudioData(priv?ab.slice(0):ab):Promise.reject();
+  }).then(buf=>{EMOTE_MUS.bufs[src]=buf;if(priv&&window.CF_PRIV_MUSIC)CF_PRIV_MUSIC.listo[src.slice(5)]=true;return buf;}).catch(()=>null).finally(()=>{delete EMOTE_MUS.loading[src];});
   EMOTE_MUS.loading[src]=p;
   return p;
 }
 function emoteMusicPreload(src){
   if(!src)return;
   if(location.protocol!=='file:')loadEmoteBuffer(src);
-  if(!EMOTE_MUS.pre[src]){try{const el=new Audio(src);el.preload='auto';EMOTE_MUS.pre[src]=el;}catch(e){}}
+  if(!/^priv:/.test(src)&&!EMOTE_MUS.pre[src]){try{const el=new Audio(src);el.preload='auto';EMOTE_MUS.pre[src]=el;}catch(e){}}
 }
 function killEmoteVoice(v){
   if(v.node){try{v.node.onended=null;v.node.stop();}catch(e){}try{v.node.disconnect();}catch(e){}v.node=null;}
@@ -158,6 +161,7 @@ function startEmoteNode(v,buf){
   return true;
 }
 function startEmoteHtml(v){
+  if(/^priv:/.test(v.src))return;   // la canción privada solo suena ya decodificada (si no, el juego usa la pública)
   const pre=EMOTE_MUS.pre[v.src]||null;if(pre){try{pre.currentTime=0;}catch(e){}}EMOTE_MUS.pre[v.src]=null;
   const el=pre||new Audio(v.src);
   el.loop=v.loop&&!(v.span&&v.span[1]>v.span[0]);el.preload='auto';

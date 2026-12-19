@@ -17,9 +17,10 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 from bbsparse import load
+import bbs_interp as BI
 
 FILM_PATH = Path(r"f:\Modrinth app\profiles\bbs cml 3.0\saves\Calfigts\bbs\films\CalFight\Rocket\Ulti\cinematica_ulti.2026_12_17_20_17_07.2026_12_17_20_53_46.2026_12_17_21_49_35.dat")
-OUT_PATH = Path(r"F:\blockstrike\js\graficos\rocket_ulti_bbs.js")
+OUT_PATH = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(r"F:\blockstrike\js\graficos\rocket_ulti_bbs.js")
 
 TPS = 20.0
 FPS = 30.0
@@ -36,44 +37,6 @@ UI_TEX_MAP = {
 }
 
 
-def cubic_hermite(w, x, y, z, u, m, n):
-    return (
-        (2 * u**3 - 3 * u * u + 1) * x
-        + (u**3 - 2 * u * u + u) * (y - w) * m
-        + (-2 * u**3 + 3 * u * u) * y
-        + (u**3 - u * u) * (z - x) * n
-    )
-
-
-def ease(kind, u):
-    u = max(0.0, min(1.0, u))
-    if kind in ("constant", "const", "step"):
-        return 0.0
-    if kind == "smoothstep":
-        return u * u * (3.0 - 2.0 * u)
-    if kind == "smootherstep":
-        return u * u * u * (u * (6.0 * u - 15.0) + 10.0)
-    if kind == "exp_out":
-        return 1.0 if u >= 1.0 else (1.0 - math.pow(2.0, -10.0 * u)) / (1.0 - math.pow(2.0, -10.0))
-    if kind == "exp_in":
-        return 0.0 if u <= 0.0 else (math.pow(2.0, 10.0 * (u - 1.0)) - math.pow(2.0, -10.0)) / (1.0 - math.pow(2.0, -10.0))
-    if kind == "back_out":
-        c1 = 1.70158
-        c3 = c1 + 1.0
-        return 1.0 + c3 * math.pow(u - 1.0, 3) + c1 * math.pow(u - 1.0, 2)
-    if kind == "back_in":
-        c1 = 1.70158
-        c3 = c1 + 1.0
-        return c3 * u * u * u - c1 * u * u
-    if kind == "back_in_out":
-        c1 = 1.70158
-        c2 = c1 * 1.525
-        if u < 0.5:
-            return (math.pow(2 * u, 2) * ((c2 + 1) * 2 * u - c2)) / 2
-        return (math.pow(2 * u - 2, 2) * ((c2 + 1) * (u * 2 - 2) + c2) + 2) / 2
-    return u
-
-
 def sample_pose_track(frames, tick):
     if not frames:
         return DEFAULT
@@ -83,27 +46,11 @@ def sample_pose_track(frames, tick):
         v = fr.get("value") or {}
         return tuple(val for f, st in zip(FIELDS, (0, 3, 6)) for val in v.get(f, DEFAULT[st:st + 3]))
 
-    times = [fr["tick"] for fr in frames]
-    i = bisect.bisect_right(times, tick) - 1
-    if i < 0:
-        return get_val(frames[0])
-    if i >= len(frames) - 1:
-        return get_val(frames[-1])
-    a, b = get_val(frames[i]), get_val(frames[i + 1])
-    h = times[i + 1] - times[i]
-    if h <= 0:
-        return b
-    u = (tick - times[i]) / h
-    kind = frames[i].get("interp") or "linear"
-    if kind == "hermite":
-        before = max(i - 1, 0)
-        after = min(i + 2, len(frames) - 1)
-        prev, nxt = get_val(frames[before]), get_val(frames[after])
-        m = h / (times[i + 1] - times[before]) if times[i + 1] != times[before] else 1.0
-        n = h / (times[after] - times[i]) if times[after] != times[i] else 1.0
-        return tuple(cubic_hermite(w, x, y, z, u, m, n) for w, x, y, z in zip(prev, a, b, nxt))
-    e = ease(kind, u)
-    return tuple(x + (y - x) * e for x, y in zip(a, b))
+    pre, a, b, post, u = BI.segmento(frames, tick)          # KeyframeChannel.findSegment + KeyframeSegment, exacto al mod
+    if a is None:
+        return get_val(pre)
+    kind = a.get("interp") or "linear"
+    return tuple(BI.interp_pose(kind, w, x, y, z, u) for w, x, y, z in zip(get_val(pre), get_val(a), get_val(b), get_val(post)))
 
 
 def combine(a, b):
@@ -111,31 +58,7 @@ def combine(a, b):
 
 
 def sample_scalar(kfs, tick, default=0.0):
-    if not kfs:
-        return default
-    kfs = sorted(kfs, key=lambda q: q["tick"])
-    times = [q["tick"] for q in kfs]
-    i = bisect.bisect_right(times, tick) - 1
-    if i < 0:
-        return float(kfs[0]["value"])
-    if i >= len(kfs) - 1:
-        return float(kfs[-1]["value"])
-    a, b = kfs[i], kfs[i + 1]
-    dur = float(a.get("duration") or 0) or (b["tick"] - a["tick"])
-    if dur <= 0:
-        return float(b["value"])
-    u = max(0.0, min(1.0, (tick - a["tick"]) / dur))
-    kind = a.get("interp") or "linear"
-    va, vb = float(a["value"]), float(b["value"])
-    if kind in ("hermite", "monotone"):
-        pre = float(kfs[max(i - 1, 0)]["value"])
-        nxt = float(kfs[min(i + 2, len(kfs) - 1)]["value"])
-        t_prev = kfs[max(i - 1, 0)]["tick"]
-        t_next = kfs[min(i + 2, len(kfs) - 1)]["tick"]
-        m = dur / (b["tick"] - t_prev) if b["tick"] != t_prev else 1.0
-        n = dur / (t_next - a["tick"]) if t_next != a["tick"] else 1.0
-        return cubic_hermite(pre, va, vb, nxt, u, m, n)
-    return va + (vb - va) * ease(kind, u)
+    return BI.muestrear_numero(kfs, tick, default)
 
 
 def argb_to_rgba(v):
@@ -158,8 +81,8 @@ def sample_color(kfs, tick, default=-1):
     if h <= 0:
         return b
     u = max(0.0, min(1.0, (tick - times[i]) / h))
-    e = ease(kfs[i].get("interp") or "linear", u)
-    return tuple(max(0.0, min(1.0, x + (y - x) * e)) for x, y in zip(a, b))
+    kind = kfs[i].get("interp") or "linear"
+    return tuple(max(0.0, min(1.0, BI.interp_pose(kind, x, x, y, y, u))) for x, y in zip(a, b))
 
 
 def rn(v, d=3):

@@ -51,6 +51,14 @@
       matar(a) { if ((a[0] || '') !== 'kraken') return 'Uso: /matar kraken'; if (CF_ABISMO.state !== 'fight') return 'El Kraken no está peleando'; CF_ABISMO.killBoss(); return 'Kraken eliminado'; },
       vida() { const p = me(); if (!p) return ''; p.hp = p.maxHp; return 'Vida al máximo'; },
       ulti() { const p = me(); if (!p) return ''; p.ult = 100; return 'Ulti lista'; },
+      cancion(a) {   // /cancion dare -> elegir el audio original; se guarda en Firestore (solo Owner/Calsito lo pueden bajar)
+        const k = (a[0] || '').toLowerCase(); if (!k) return 'Uso: /cancion <clave> (ej. dare) y elegí el audio (.ogg/.mp3, menos de 650 KB)';
+        if (!window.CF_PRIV_MUSIC) return 'Las cuentas aún no cargaron';
+        const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'audio/*';
+        inp.onchange = async () => { const f = inp.files[0]; if (!f) return; log('Subiendo ' + f.name + ' (' + Math.round(f.size / 1024) + ' KB)…');
+          try { const kb = await CF_PRIV_MUSIC.subir(k, await f.arrayBuffer()); log('Listo: «' + k + '» guardada (' + kb + ' KB). Owner y Calsito la oirán en el emote.'); } catch (e) { log('Error: ' + (e && e.message || e)); } };
+        inp.click(); return 'Elegí el archivo de audio…';
+      },
       dios() { god = !god; return god ? 'Invulnerable: ON' : 'Invulnerable: OFF'; },
       beta(a) { const w = (a[0] || '').toLowerCase(); const next = w === 'on' ? true : w === 'off' ? false : !getOwnerBeta(); const on = setOwnerBeta(next); return on ? 'Vista Privada (Beta Owner): ON' : 'Vista Privada (Beta Owner): OFF (simulando jugador normal)'; },
       portal(a) { const M = window.CF_A_MAPAS; if (!M) return 'El sistema de mapas aún no cargó'; if (!worldBig()) return 'Activa la Vista Privada (/beta on)'; if (!G.player || G.state !== 'play') return 'Entra a una partida primero';

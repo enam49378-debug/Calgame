@@ -44,7 +44,15 @@ def to_local(wx, wy, wz):
 
 
 cam = film['camera'][CAMI]
-ch = {k: Chan([(q['tick'], q.get('interp') or 'linear', q.get('duration') or 0, q['value']) for q in cam[k]['keyframes']]) for k in ('x', 'y', 'z', 'yaw', 'pitch', 'roll', 'fov')}
+import bbs_interp as BI                               # pistas de un número: bezier con manijas y bordes de nurbs, igual que BBS
+
+
+class _Num:
+    def __init__(self, kfs): self.k = sorted(kfs, key=lambda q: q['tick'])
+    def sample(self, x): return BI.muestrear_numero(self.k, x)
+
+
+ch = {k: _Num(cam[k]['keyframes']) for k in ('x', 'y', 'z', 'yaw', 'pitch', 'roll', 'fov')}
 t_clip0 = (cam['tick'] - DESDE) / 20.0                # segundo de la escena en que empieza el clip de cámara
 last = max(q['tick'] for q in cam['x']['keyframes'])
 rows = []

@@ -7389,7 +7389,11 @@ const {
 let { renderView, renderPanels, renderMain, drawLines } = gfxPost;
 
 // Cámara con guion (la usan las cinemáticas de personajes, p. ej. "Ojo del Cosmos"): G.camScript = { fn(dt) -> true si mueve la cámara, cleanup() }
-function endCamScript() { const s = G.camScript; G.camScript = null; if (s && s.cleanup) { try { s.cleanup(); } catch (e) { } } }
+function endCamScript() {
+  const s = G.camScript; G.camScript = null; if (s && s.cleanup) { try { s.cleanup(); } catch (e) { } }
+  // al terminar una cinemática la cámara del jugador no salta: se funde desde el último cuadro de la cinemática
+  if (s) G.camHandoff = { p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov, t0: performance.now(), dur: s.handoff || 700 };
+}
 const _camHead = new V3(), _camTarget = new V3();
 G.headCam = (() => { try { return localStorage.getItem('bsb_headcam') !== '0'; } catch (e) { return true; } })();
 window.camaraCabeza = v => { G.headCam = !!v; try { localStorage.setItem('bsb_headcam', v ? '1' : '0'); } catch (e) { } return 'camara que sigue la cabeza: ' + (v ? 'si' : 'no'); };   // en la consola: camaraCabeza(false) la quita
@@ -7625,8 +7629,20 @@ function updateCamera(dt) {
     camera.position.x += rand(-s, s); camera.position.y += rand(-s, s); camera.position.z += rand(-s, s);
     G.shake = Math.max(0, G.shake - dt * 2.2);
   }
-  if (Math.abs(camera.fov - cam.fov) > .01) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
+  let fovOut = cam.fov;
+  if (G.camHandoff) {
+    const h = G.camHandoff, k = Math.min(1, (performance.now() - h.t0) / h.dur);
+    if (k >= 1) G.camHandoff = null;
+    else {
+      const e = k * k * k * (k * (k * 6 - 15) + 10);   // entra y sale suave
+      camera.position.lerpVectors(h.p, camera.position, e);
+      _handQ.copy(camera.quaternion); camera.quaternion.slerpQuaternions(h.q, _handQ, e);
+      fovOut = h.fov + (cam.fov - h.fov) * e;
+    }
+  }
+  if (Math.abs(camera.fov - fovOut) > .01) { camera.fov = fovOut; camera.updateProjectionMatrix(); }
 }
+const _handQ = new THREE.Quaternion();
 
 // ===== Escena del selector de personajes: vive en js/ui/selector.js =====
 const { SH, ZZZ_RANK, drawBackdrop, renderZzzSkills, showSelect, syncStudioBeta, triggerPose, updateShow } = CF_UI.crearSelector({ $, AWAKE_DUR, Animator, CHARS, G, POSE, Parts, STAT_NAMES, TAU, V3, WEAPONS, ZZZ_U, addEyes, bbSet, buildFighterModel, buildTrack, charSkin, copyCanvas, disposeModel, eyeGlow, glowMat, headPortrait, javiBBTrack, jlLocomotion, pixTex, rand, ringAt, setSpear, setupFace, sfx, stancePose, startTwirl, twirlAngle, updateFace, get netMenuPresence() { return netMenuPresence; }, get ED() { return ED; }, get edShowFrame() { return edShowFrame; } });
@@ -8249,6 +8265,8 @@ const CF_A = (() => {
     get BBS_EYES() { return BBS_EYES; },
     get bbsEyesAttach() { return bbsEyesAttach; },
     get bbsEyeSample() { return bbsEyeSample; },
+    get ojosAttach() { return ojosAttach; },   // ojos 3D animados de las skins personalizadas (cinemáticas)
+    get ojosDesdeSkin() { return ojosDesdeSkin; },
     get bbsBocaSample() { return bbsBocaSample; },
     get bbsEyesUpdate() { return bbsEyesUpdate; },
     get updateFace() { return updateFace; },
@@ -10533,7 +10551,7 @@ function skmFoto(id, cb) {   // retrato 3D de la skin (se saca una vez con un re
   sacar();
 }
 function setSkinModelo(id) {
-  G.skinModelo = id && window.CF_SKINS_MODELO && CF_SKINS_MODELO[id] ? id : null;
+  G.skinModelo = id && window.CF_SKINS_MODELO && CF_SKINS_MODELO[id] && !CF_SKINS_MODELO[id].oculta ? id : null;
   try { if (G.skinModelo) localStorage.setItem('bsb_skin_modelo', G.skinModelo); else localStorage.removeItem('bsb_skin_modelo'); } catch (e) { }
   renderSkinsJuego();
   try { showSelect(G.charId, true); } catch (e) { }
@@ -10553,8 +10571,8 @@ function renderSkinsJuego() {
     grid.appendChild(b);
   };
   tile(null, 'Normal');
-  for (const [id, D] of Object.entries(L)) tile(id, D.n);
-  const bd = $('skm-badge'); if (bd) bd.textContent = G.skinModelo ? (L[G.skinModelo] ? L[G.skinModelo].n.toUpperCase() : '') : Object.keys(L).length + ' ORIGINALES';
+  for (const [id, D] of Object.entries(L)) if (!D.oculta) tile(id, D.n);   // las ocultas (Chara) solo las usa el código
+  const bd = $('skm-badge'); if (bd) bd.textContent = G.skinModelo ? (L[G.skinModelo] ? L[G.skinModelo].n.toUpperCase() : '') : Object.values(L).filter(D => !D.oculta).length + ' ORIGINALES';
 }
 setTimeout(renderSkinsJuego, 0);
 $('skinreset').addEventListener('click', () => { setCustomSkin(null, 'Skin quitada. Se usa la del peleador.'); try { localStorage.removeItem('bsb_skin'); localStorage.removeItem('bsb_mc'); } catch (e) { } G.mcName = ''; mcPintarRecientes(); });
