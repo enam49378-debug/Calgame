@@ -3,7 +3,7 @@ CF_EMOTE.definir({
   id: 300,
   n: 'Teto Birdbrain',
   ico: '💃',
-  k: 0,
+  k: 185,
   clip: 'em_300',
   len: 23.8,
   dur: 3600,

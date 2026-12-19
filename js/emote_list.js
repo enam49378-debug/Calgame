@@ -346,7 +346,7 @@ CF_EMOTE.definir({
   id: 300,
   n: 'Teto Birdbrain',
   ico: '💃',
-  k: 0,
+  k: 185,
   clip: 'em_300',
   len: 23.8,
   dur: 3600,
@@ -373,7 +373,7 @@ CF_EMOTE.definir({
 /* ===== emotes/wait/emote.js ===== */
 _curEmoteMeta = {"folder": "wait", "audio": "emotes/wait/assets/musica.ogg"};
 /* Emote: Wait · carpeta: emotes/wait · id: 301 · hecho con tools/emote_rapido.py */
-CF_EMOTE.definir({"id": 301, "n": "Wait", "ico": "⏳", "k": 0, "clip": "em_301", "len": 7.6, "loop": true, "exact": true, "sound": "emotes/wait/assets/musica.ogg"});
+CF_EMOTE.definir({"id": 301, "n": "Wait", "ico": "⏳", "k": 110, "clip": "em_301", "len": 7.6, "loop": true, "exact": true, "sound": "emotes/wait/assets/musica.ogg"});
 
 /* ===== emotes/aura/emote.js ===== */
 _curEmoteMeta = {"folder": "aura", "audio": "emotes/aura/assets/musica.ogg"};
@@ -731,7 +731,7 @@ _curEmoteMeta = {"folder": "aura", "audio": "emotes/aura/assets/musica.ogg"};
     return { grupo, interior, geos: interior.children.map(m => m.geometry), mat, tex };
   }
   CF_EMOTE.definir({
-    id: 302, n: 'Aura', ico: '🪑', k: 0, clip: 'em_302', len: 5.3, dur: 3600, loop: true, exact: true,
+    id: 302, n: 'Aura', ico: '🪑', k: 300, clip: 'em_302', len: 5.3, dur: 3600, loop: true, exact: true,
     sound: 'emotes/aura/assets/musica.ogg?v=1',
     soundLoop: [3.42, 9.055],   // la cancion suena entera una vez y despues repite solo este tramo (sin la intro); el final ya viene fundido con el inicio del tramo
     onStart(f, a) {
@@ -766,7 +766,7 @@ _curEmoteMeta = {"folder": "aura", "audio": "emotes/aura/assets/musica.ogg"};
 /* ===== emotes/dare/emote.js ===== */
 _curEmoteMeta = {"folder": "dare", "audio": "emotes/dare/assets/musica.ogg"};
 /* Emote: Dare · carpeta: emotes/dare · id: 303 · hecho con tools/emote_rapido.py */
-CF_EMOTE.definir({"id": 303, "n": "Dare", "ico": "😏", "k": 0, "clip": "em_303", "len": 23.5, "loop": true, "exact": true, "sound": "emotes/dare/assets/musica.ogg?v=91b7f8", "vivo": 1.0, "soundPrivate": "dare"});
+CF_EMOTE.definir({"id": 303, "n": "Dare", "ico": "😏", "k": 400, "clip": "em_303", "len": 23.5, "loop": true, "exact": true, "sound": "emotes/dare/assets/musica.ogg?v=91b7f8", "vivo": 1.0, "soundPrivate": "dare"});
 
   }
 });

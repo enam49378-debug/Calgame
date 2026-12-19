@@ -352,7 +352,7 @@
     return { grupo, interior, geos: interior.children.map(m => m.geometry), mat, tex };
   }
   CF_EMOTE.definir({
-    id: 302, n: 'Aura', ico: '🪑', k: 0, clip: 'em_302', len: 5.3, dur: 3600, loop: true, exact: true,
+    id: 302, n: 'Aura', ico: '🪑', k: 300, clip: 'em_302', len: 5.3, dur: 3600, loop: true, exact: true,
     sound: 'emotes/aura/assets/musica.ogg?v=1',
     soundLoop: [3.42, 9.055],   // la cancion suena entera una vez y despues repite solo este tramo (sin la intro); el final ya viene fundido con el inicio del tramo
     onStart(f, a) {
