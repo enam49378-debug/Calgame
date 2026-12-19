@@ -68,6 +68,7 @@
     leyenda: { l: L([0, 'presumido']) },
     llorar: { l: L([0, 'llanto']) },
     meditar: { l: L([0, 'cerrados']), sinParpadeo: 1 },
+    mini_auto: { l: L([0, 'presumido'], [.45, 'feliz'], [.75, 'guino']), baile: 1 },
     meditar_largo: { l: L([0, 'cerrados']), sinParpadeo: 1 },
     moonwalk: { l: L([0, 'presumido']), baile: 1 },
     necromancia: { l: L([0, 'concentrado'], [.35, 'malvado']) },

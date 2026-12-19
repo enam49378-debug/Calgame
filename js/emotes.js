@@ -56,8 +56,14 @@
     // canciones originales (solo Owner/Calsito): se bajan una vez por sesión cuando el juego sabe tu rol
     function precargarPrivadas() {
       if (!window.CF_PRIV_MUSIC || !CF_PRIV_MUSIC.puede() || typeof emoteMusicPreload !== 'function') return;
-      for (const em of EM) if (em.soundPrivate && !CF_PRIV_MUSIC.listo[em.soundPrivate]) emoteMusicPreload('priv:' + em.soundPrivate);
+      for (const em of EM) {
+        const claves = [em.soundPrivate, ...(em.pistas || []).map(t => t.priv)].filter(Boolean);
+        for (const c of claves) if (!CF_PRIV_MUSIC.listo[c]) emoteMusicPreload('priv:' + c);
+      }
     }
+    // emotes con varias canciones (e.pistas = [{n, sound, priv}]): cada jugador elige la suya una vez y queda guardada (bsb_emote_pista)
+    const pistaGuardada = id => { const v = rd('bsb_emote_pista', {})[id]; return Number.isInteger(v) ? v : -1; };
+    const pistaDe = e => { if (!e || !e.pistas) return null; const i = pistaGuardada(e.id); return e.pistas[i >= 0 && i < e.pistas.length ? i : 0]; };
     window.addEventListener('cf-mi-rol', precargarPrivadas);
     // los clips se bajan solo cuando se abre la rueda o se usa un emote de animación
     let clipsState = 0; const clipsWait = [];
@@ -178,6 +184,7 @@
       const e = byId(id); if (!e || !f || !f.alive || f.ragdoll > 0) return false;
       if (!fromNet && !unlocked(e)) { popText(chestOf(f), e.boss ? 'Derrota al jefe ' + e.boss : 'Aún no lo tienes (premio al azar cada 50 kills)', '#ff8a80', 18); return false; }
       if (f.action && !f.action.isEmote) return false;            // no corta un ataque
+      if (!fromNet && e.pistas && f.isPlayer && !f.remote && pistaGuardada(id) < 0) { elegirPista(e, () => play(f, id)); return false; }   // primera vez: elige la canción
       if (e.clip && !getClip(e.clip)) {
         if (f._emLoading === id) return true;                     // ya se está descargando el paquete de clips para este emote
         f._emLoading = id;
@@ -201,9 +208,13 @@
           if (f.anim) f.anim.suelo = true;   // nada del cuerpo se mete en el suelo (Animator.apply en game.js)
           f.bbPrevState = f.bbState; f.bbState = 'emote:' + id; f.bbStateTime = 0;
           if (typeof stopEmoteMusic === 'function') stopEmoteMusic(f, true);
-          let emSnd = e.sound || (clipInit && clipInit.sound);
+          let emSnd = e.sound || (clipInit && clipInit.sound), emPriv = e.soundPrivate;
+          if (e.pistas) {   // la canción que eligió quien baila (los demás la reciben por la red en emv)
+            const nv = f.remote || fromNet ? (f.net && Number.isInteger(f.net.emv) ? f.net.emv : 0) : pistaGuardada(id);
+            const t = e.pistas[nv >= 0 && nv < e.pistas.length ? nv : 0]; emSnd = t.sound; emPriv = t.priv; f._emV = e.pistas.indexOf(t);
+          }
           // Owner y Calsito oyen la canción original (si ya se bajó); el resto, la versión pública. Cada quien según su cuenta.
-          if (e.soundPrivate && window.CF_PRIV_MUSIC && CF_PRIV_MUSIC.puede() && CF_PRIV_MUSIC.listo[e.soundPrivate]) emSnd = 'priv:' + e.soundPrivate;
+          if (emPriv && window.CF_PRIV_MUSIC && CF_PRIV_MUSIC.puede() && CF_PRIV_MUSIC.listo[emPriv]) emSnd = 'priv:' + emPriv;
           // cada luchador tiene su propia voz de música (la de los de lejos suena en silencio y se oye al acercarte): js/ui/musica_ambiente.js
           if (emSnd && typeof emoteMusic === 'function') emoteMusic(f, id, emSnd, !!e.loop, e.soundLoop || null);
           if (e.onStart) e.onStart(f, a, clipInit);
@@ -213,7 +224,12 @@
             ? (!f.alive || f.ragdoll > 0)
             : (f.stun > 0 || f.hurtT > 0 || f.ragdoll > 0 || f.frozen > 0 || f.grabbed || !f.alive);
           let move = false;
-          if (f.isPlayer && !f.remote) { const c = playerCtl(); move = !!(c.mx || c.mz || c.jump || c.dash || c.m1 || c.block || c.skill >= 0 || c.ult); }
+          if (f.isPlayer && !f.remote) {
+            const c = playerCtl();
+            move = e.drive
+              ? !!(c.jump || c.dash || c.m1 || c.block || c.skill >= 0 || c.ult)
+              : !!(c.mx || c.mz || c.jump || c.dash || c.m1 || c.block || c.skill >= 0 || c.ult);
+          }
           if ((busy || move) && t > .15) { endAction(f); return; }
           if (e.onTick) e.onTick(f, a, t, dt, routeHelpers);
           // ojos de los emotes: prioridad 1 = clip BBS (c3.eyes), prioridad 2 = pista e.eyes dentro del emote.js, prioridad 3 = línea coreografiada en emote_ojos.js
@@ -329,6 +345,16 @@
 #emw .ring{position:relative;width:440px;height:440px}
 #emw .sl{position:absolute;width:88px;height:88px;margin:-44px 0 0 -44px;border-radius:50%;border:2px solid rgba(255,255,255,.28);background:radial-gradient(circle at 50% 35%,rgba(70,82,130,.9),rgba(14,18,36,.92));color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:30px;line-height:1;transition:transform .08s,border-color .08s,box-shadow .08s;cursor:pointer;padding:0;overflow:visible}
 #emw .sl .lb{position:absolute;bottom:3px;left:50%;transform:translateX(-50%);z-index:3;font-size:10px;font-weight:700;max-width:84px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px #000,0 0 4px #000;pointer-events:none}
+#emw .sl .gear{position:absolute;top:-4px;right:-4px;z-index:5;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#ffd54f;color:#14151b;font-size:16px;line-height:1;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.6)}
+#emw .sl .gear:hover{filter:brightness(1.15);transform:scale(1.1)}
+#emp{position:fixed;inset:0;z-index:9500;display:flex;align-items:center;justify-content:center;background:rgba(6,8,16,.7);backdrop-filter:blur(4px)}
+#emp .bx{background:#1b1e27;padding:22px 26px;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 24px 70px rgba(0,0,0,.6);text-align:center;color:#d9dbe4;max-width:92vw}
+#emp h4{margin:0 0 16px;font:400 22px var(--display,Impact);letter-spacing:.14em;color:#ffd54f}
+#emp .op{display:flex;gap:14px;justify-content:center;margin-bottom:12px}
+#emp .op button{cursor:pointer;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:#fff;font:800 16px var(--body,system-ui);letter-spacing:.1em;padding:20px 34px}
+#emp .op button:hover{border-color:#ffd54f;background:rgba(255,213,79,.14)}
+#emp .op button.cur{border-color:#4fd0c9;box-shadow:0 0 14px rgba(79,208,201,.5)}
+#emp small{opacity:.65;font-size:11px}
 #emw .sl.empty{opacity:.45;font-size:22px}
 #emw .sl.hot{transform:scale(1.18);border-color:#ffd54f;box-shadow:0 0 22px rgba(255,213,79,.6)}
 #emw .sl.sel{border-color:#4fd0c9;box-shadow:0 0 18px rgba(79,208,201,.7)}
@@ -364,7 +390,11 @@
     for (let i = 0; i < NSLOTS; i++) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'sl'; const [x, y] = place(i, 178);
       b.style.left = 220 + x + 'px'; b.style.top = 220 + y + 'px'; b.dataset.i = i; b.style.setProperty('--i', i);
-      b.addEventListener('click', ev => { ev.stopPropagation(); if (tapMode) pickSlot(i); });
+      b.addEventListener('click', ev => {
+        ev.stopPropagation(); const e = byId(slots[i]);
+        if (e && e.pistas && ev.target.closest && ev.target.closest('.gear')) { elegirPista(e); return; }
+        if (tapMode) pickSlot(i);
+      });
       b.addEventListener('contextmenu', ev => { ev.preventDefault(); ev.stopPropagation(); openList(i); });
       ring.appendChild(b); slotBtns.push(b);
     }
@@ -416,7 +446,7 @@
       slotBtns.forEach((b, i) => {
         const e = byId(slots[i]);
         b.className = 'sl' + (e ? '' : ' empty') + (i === hot ? ' hot' : '') + (i === selSlot ? ' sel' : '');
-        b.innerHTML = e ? (PV.ok ? '' : e.ico) + '<span class="lb">' + e.n + '</span>' : '＋';
+        b.innerHTML = e ? (PV.ok ? '' : e.ico) + '<span class="lb">' + e.n + '</span>' + (e.pistas ? '<span class="gear" title="Elegir canción">⚙</span>' : '') : '＋';
         b.setAttribute('aria-label', e ? e.n : 'Slot vacío');
       });
       const e = hot >= 0 ? byId(slots[hot]) : null;
@@ -470,6 +500,22 @@
       clr.addEventListener('click', ev => { ev.stopPropagation(); slots[i] = null; saveSlots(); PV.cur[i] = null; closeList(); paintWheel(); }); gr.appendChild(clr);
       for (const e of sorted) gr.appendChild(mk(e));
       list.classList.add('on'); list.scrollTop = 0; paintWheel();
+    }
+    // ---- panel para elegir la canción de un emote con varias (sale solo la primera vez; el engranaje de la rueda lo vuelve a abrir)
+    function elegirPista(e, luego) {
+      if (document.getElementById('emp')) return;
+      if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (er) { } }
+      const actual = pistaGuardada(e.id), P = document.createElement('div'); P.id = 'emp';
+      P.innerHTML = '<div class="bx"><h4>' + e.n + ': elegí la canción</h4><div class="op"></div><small>Podés cambiarla cuando quieras con el engranaje ⚙ de la rueda.</small></div>';
+      const op = P.querySelector('.op'), cerrar = () => P.remove();
+      e.pistas.forEach((t, i) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = i === actual ? 'cur' : ''; b.textContent = t.n;
+        b.onclick = ev => { ev.stopPropagation(); const m = rd('bsb_emote_pista', {}); m[e.id] = i; wr('bsb_emote_pista', m); cerrar(); if (luego) luego(); };
+        op.appendChild(b);
+      });
+      P.addEventListener('click', ev => { if (ev.target === P) cerrar(); });
+      P.addEventListener('keydown', ev => { if (ev.code === 'Escape') { ev.stopPropagation(); cerrar(); } }, true);
+      document.body.appendChild(P);
     }
     function closeList() { selSlot = -1; list.classList.remove('on'); paintWheel(); }
     list.addEventListener('click', ev => ev.stopPropagation());
