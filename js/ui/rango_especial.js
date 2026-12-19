@@ -5,6 +5,8 @@
    Cada canje tiene su PRESENTACIÓN (estilo "te llegó algo nuevo"): rayos del color de la rareza, visor 3D con tu luchador haciendo
    el emote o con el cosmético puesto (CF_EMOTES.previewTo / CF_COS.previewTo) y el nombre. "Canjear todo" los muestra uno tras otro.
    El cartel aparece solo una vez por sesión mientras quede algo sin canjear; después queda el botón "🎁 Calsito" abajo a la izquierda.
+   NOVEDADES: los emotes nuevos hechos con tools/emote_rapido.py (id 300 o más) son gratis para todos (k: 0), así que no hay nada
+   que "canjear"; igual el Calsito los ve con su presentación "¡NUEVO!" una vez (se anotan en localStorage cf_calsito_vistos).
    Lo canjeado se guarda igual que los premios por kills (window.CF_LOOT → localStorage bsb_loot).
    Para probarlo en local sin cuenta: ?calsito=1 en la dirección. */
 (function () {
@@ -22,7 +24,11 @@
     epico: { n: 'ÉPICO', c: '#b06bff', c2: '#5a2bd6' },
     raro: { n: 'RARO', c: '#3ec5ff', c2: '#1f62ff' },
     pc: { n: 'EXCLUSIVO PC', c: '#38bdf8', c2: '#0284c7' },
+    nuevo: { n: 'NOVEDAD', c: '#4ade80', c2: '#0f9d58' },
   };
+  const NOVEDAD_DESDE_ID = 300;      // emotes de la carpeta emotes/ (emote_rapido) que son gratis para todos
+  const vistos = () => { try { return new Set(JSON.parse(localStorage.getItem('cf_calsito_vistos') || '[]')); } catch (e) { return new Set(); } };
+  const verNovedad = id => { const v = vistos(); v.add(id); try { localStorage.setItem('cf_calsito_vistos', JSON.stringify([...v])); } catch (e) { } };
   const rarezaDe = o => o.pc ? 'pc' : o.boss ? 'mitico' : (o.k >= 80 ? 'legendario' : o.k >= 30 ? 'epico' : 'raro');
   const prueba = /[?&]calsito=1\b/.test(location.search) && /^(localhost|127\.|\[::1\])/.test(location.hostname);
   const pruebaPc = /[?&]pcreward=1\b/.test(location.search) && /^(localhost|127\.|\[::1\])/.test(location.hostname);
@@ -35,7 +41,11 @@
     const em = new Map(CF_EMOTES.list().map(e => [e.id, e])), co = new Map(CF_COS.list().map(c => [c.id, c]));
     const idsE = PAQUETE.emotes === 'todos' ? [...em.values()].filter(e => e.k > 0 || e.boss).map(e => e.id) : PAQUETE.emotes;
     const idsC = PAQUETE.cosmeticos === 'todos' ? [...co.values()].filter(c => !c.free && !c.pc).map(c => c.id) : PAQUETE.cosmeticos;
+    const vs = vistos();
+    const nuevos = [...em.values()].filter(e => e.id >= NOVEDAD_DESDE_ID && !(e.k > 0 || e.boss))
+      .map(e => ({ t: 'e', id: e.id, n: e.n, tipo: 'EMOTE · NUEVO', r: 'nuevo', libre: true, hecho: vs.has(e.id) }));
     return [
+      ...nuevos,
       ...idsE.filter(id => em.has(id)).map(id => { const e = em.get(id); return { t: 'e', id, n: e.n, tipo: 'EMOTE', r: rarezaDe(e), hecho: CF_LOOT.e.includes(id) }; }),
       ...idsC.filter(id => co.has(id)).map(id => { const c = co.get(id); return { t: 'c', id, n: c.n, tipo: 'COSMÉTICO · ' + (SLOT_ES[c.slot] || '').toUpperCase(), r: rarezaDe(c), hecho: CF_LOOT.c.includes(id) }; }),
     ];
@@ -46,7 +56,8 @@
   const pendientes = () => items().filter(x => !x.hecho).length;
   const pendientesPc = () => itemsPc().filter(x => !x.hecho).length;
   function canjear(x) {
-    if (x.t === 'e') { if (!CF_LOOT.e.includes(x.id)) { CF_LOOT.e.push(x.id); CF_LOOT_SAVE(); } }
+    if (x.libre) verNovedad(x.id);
+    else if (x.t === 'e') { if (!CF_LOOT.e.includes(x.id)) { CF_LOOT.e.push(x.id); CF_LOOT_SAVE(); } }
     else CF_COS.unlock(x.id);
   }
   const ruido = (k, v) => { try { if (window.sfx) window.sfx(k, null, v); } catch (e) { } };
@@ -187,7 +198,7 @@ body.has-match #cf-rango-btn,body.has-match #cf-rango-pc-btn{display:none}
         const li = document.createElement('li'); li.className = x.hecho ? 'ok' : ''; li.style.setProperty('--rc', ra.c);
         const n = document.createElement('span'); n.className = 'cfr-n'; n.textContent = x.n;
         const t = document.createElement('span'); t.className = 'cfr-t'; t.textContent = ra.n + ' · ' + x.tipo; n.appendChild(t);
-        const b = document.createElement('button'); b.type = 'button'; b.textContent = x.hecho ? '✓' : 'CANJEAR';
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = x.hecho ? '✓' : (x.libre ? 'VER' : 'CANJEAR');
         if (!x.hecho) b.onclick = () => { canjear(x); lista(); presentar([x]); };
         li.append(n, b); ul.appendChild(li);
       }
