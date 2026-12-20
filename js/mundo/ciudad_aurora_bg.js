@@ -453,15 +453,20 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       { x: 20, z: 37, w: 18, d: 18 }
     );
 
-    // Parches de tierra batida junto a bordes de la plaza y claros del bosque (referencia TSB)
-    [
-      [-20, -34.5, 5.4, 4.2], [-34.5, -18, 4.2, 5.4], [20, 34.5, 5.2, 4.0],
-      [-22, 34.5, 4.8, 4.0], [34.5, 18, 4.0, 5.0], [-42, -56, 7.5, 5.5],
-      [44, -56, 7.0, 5.2], [-66, -44, 8.2, 6.2], [66, -42, 7.8, 6.0],
-      [-64, 40, 8.0, 5.8], [64, 40, 7.6, 5.6], [-48, 56, 6.5, 4.8], [48, 56, 6.8, 5.0]
-    ].forEach(([x, z, w, d]) => {
-      mkBox(w, 0.04, d, dirtMat, x, -0.008, z, false);
-    });
+    // Pasos de cebra limpios en las 4 entradas cardinales de la plaza (estilo ciudad Battlegrounds)
+    const zebraMat = applyShader(new THREE.MeshLambertMaterial({ color: 0xeef2f7 }));
+    for (const s of [-1, 1]) {
+      for (let k = -4.2; k <= 4.21; k += 1.68) {
+        mkBox(0.85, 0.025, 2.8, zebraMat, k, 0.022, s * 33.2, false);
+        mkBox(2.8, 0.025, 0.85, zebraMat, s * 33.2, 0.022, k, false);
+      }
+    }
+
+    // Plazoletas pavimentadas que conectan la Fuente (-36,-36) y el Monumento (36,-36) directamente con la plaza central
+    for (const sx of [-1, 1]) {
+      mkBox(15.0, 0.04, 15.0, walkMat, sx * 36.0, -0.004, -36.0, false);
+      mkBox(7.2, 0.04, 7.2, walkMat, sx * 30.5, -0.004, -30.5, false);
+    }
 
     // Fuente Battlegrounds en esquina Noroeste (-36, -36)
     const FX = -36, FZ = -36;
@@ -479,7 +484,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     // Monumento de Campeones en esquina Noreste (36, -36)
     buildChampionMonument(36, -36);
 
-    // Bancos de madera PBR y luminarias metálicas en el borde de la plaza
+    // Bancos de madera PBR y luminarias metálicas SIEMPRE fuera de las veredas (nada bloqueando calles)
     [
       [-14, -27.4, false], [14, -27.4, false],
       [-14, 27.4, false], [14, 27.4, false],
@@ -489,9 +494,10 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
 
     const lampGlassMat = new THREE.MeshBasicMaterial({ color: 0xfff3c2 });
     [
-      [-10.5, -32.2], [10.5, -32.2], [-10.5, 32.2], [10.5, 32.2],
-      [-32.2, -10.5], [-32.2, 10.5], [32.2, -10.5], [32.2, 10.5],
-      [-7.2, -45.5], [7.2, -45.5], [-7.2, 45.5], [7.2, 45.5]
+      [-11.5, -33.2], [11.5, -33.2], [-11.5, 33.2], [11.5, 33.2],
+      [-33.2, -11.5], [-33.2, 11.5], [33.2, -11.5], [33.2, 11.5],
+      [-8.2, -45.5], [8.2, -45.5], [-8.2, 45.5], [8.2, 45.5],
+      [-45.5, -8.2], [-45.5, 8.2], [45.5, -8.2], [45.5, 8.2]
     ].forEach(([lx, lz]) => {
       CITY.lamps.push({ x: lx, z: lz });
       const n0 = D.colLen ? D.colLen() : 0;
@@ -614,10 +620,10 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
   }
   CITY.roadBuild = roadMeshes;
   const ROAD_DEFAULTS = () => ({
-    'r:sur': { name: 'Paseo sur', pts: [[0, 61], [0, 101]], w: 12.2, mat: 'asfalto', edge: true, marks: true },
-    'r:este': { name: 'Calle este', pts: [[62.5, 0], [97.1, 0]], w: 12.2, mat: 'asfalto', edge: true, marks: true },
-    'r:oeste': { name: 'Calle oeste', pts: [[-62.5, 0], [-97.1, 0]], w: 12.2, mat: 'asfalto', edge: true, marks: true },
-    'r:anillo': { name: 'Camino perimetral', pts: Array.from({ length: 72 }, (_, i) => [+(Math.cos(i / 72 * TAU) * 98.75).toFixed(2), +(Math.sin(i / 72 * TAU) * 98.75).toFixed(2)]), closed: true, w: 5.5, mat: 'asfalto', edge: true, marks: false }
+    'r:sur': { name: 'Avenida sur', pts: [[0, 61], [0, 99]], w: 11.4, mat: 'asfalto', edge: true, marks: true },
+    'r:este': { name: 'Avenida este', pts: [[61.5, 0], [99, 0]], w: 11.4, mat: 'asfalto', edge: true, marks: true },
+    'r:oeste': { name: 'Avenida oeste', pts: [[-61.5, 0], [-99, 0]], w: 11.4, mat: 'asfalto', edge: true, marks: true },
+    'r:anillo': { name: 'Bulevar perimetral', pts: Array.from({ length: 72 }, (_, i) => [+(Math.cos(i / 72 * TAU) * 98.75).toFixed(2), +(Math.sin(i / 72 * TAU) * 98.75).toFixed(2)]), closed: true, w: 6.4, mat: 'asfalto', edge: true, marks: false }
   });
   function buildRoads() {
     if (!D.roadItem || getBetaState().beta !== 0) return;
@@ -902,82 +908,102 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
       for (const sz of [-5.4, 5.4]) grp('Tronco para sentarse', cx, sz, () => { cylL(0.36, 0.36, 2.8, barkMat, cx, 0.36, sz, 0, 0, Math.PI / 2); solid(cx, sz, 2.8, 0.75, 0.72); });
     }
 
-    // --- Claro de las Ruinas (noroeste): columnata rota alrededor de un altar
+    // --- Noroeste (-56, -56): Cancha Urbana de Wall-Combo (conectada directamente con la Fuente y la Plaza)
     {
       const cx = -56, cz = -56;
-      put(new THREE.CylinderGeometry(10, 10, 0.04, 40), dirtMat, cx, 0.012, cz, false);
-      const hs = [5.2, 0, 3.0, 4.4, 1.5, 5.2, 2.2, 4.0];
-      for (let k = 0; k < 8; k++) {
-        if (k === 1 || k === 5) continue;   // dos huecos: hacia la ciudad y hacia el punto de aparicion (-62,-62)
-        const a = k / 8 * TAU, x = cx + Math.cos(a) * 7.2, z = cz + Math.sin(a) * 7.2, h = hs[k];
-        grp('Columna en ruinas', x, z, () => {
-        bx(1.9, 0.4, 1.9, trimMat, x, 0.2, z, a);
-        bx(1.3, h, 1.3, wallMat, x, 0.4 + h / 2, z, a);
-        if (h > 3.5) bx(1.75, 0.36, 1.75, trimMat, x, 0.4 + h + 0.18, z, a);
-        solid(x, z, 1.9, 1.9, h + 0.6);
-        });
-      }
-      grp('Altar de las ruinas', cx, cz, () => {
-      bx(4.8, 0.3, 4.8, stepDarkMat, cx, 0.15, cz); bx(3.3, 0.3, 3.3, stepMat, cx, 0.45, cz);
-      solid(cx, cz, 4.8, 4.8, 0.3); solid(cx, cz, 3.3, 3.3, 0.6);
-      const ob = bx(0.9, 2.4, 0.9, wallMat, cx, 1.8, cz, 0.4); ob.rotation.z = 0.1;
-      solid(cx, cz, 1.0, 1.0, 3.0);
+      square(cx, cz, 10.5);
+      // Pasarela diagonal/recta conectando la Fuente (-36,-36) con esta cancha
+      bx(5.4, 0.06, 15.0, walkMat, -45.5, 0.028, -45.5, Math.PI * 0.25, false);
+      // 4 muros limpios de Wall-Combo estilo Battlegrounds en las caras exteriores
+      grp('Cancha Wall-Combo', cx, cz, () => {
+        for (const [wx, wz, ww, wd] of [
+          [cx, cz - 10.2, 11.0, 1.2],
+          [cx - 10.2, cz, 1.2, 11.0],
+        ]) {
+          bx(ww, 5.2, wd, wallMat, wx, 2.6, wz);
+          bx(ww + 0.3, 0.35, wd + 0.3, trimMat, wx, 5.35, wz);
+          bx(ww - 0.8, 0.16, wd + 0.08, glowBlue, wx, 4.4, wz, 0, false);
+          solid(wx, wz, ww, wd, 5.6);
+        }
+        bx(12.0, 0.04, 12.0, plazaMat, cx, 0.055, cz, 0, false);
       });
-      grp('Columna caida', cx - 3.6, cz + 3.8, () => {
-      const fallen = bx(1.3, 1.3, 5.2, wallMat, cx - 3.6, 0.65, cz + 3.8, 0.7);
-      solid(cx - 3.6, cz + 3.8, 4.2, 4.2, 1.3);
-      });
-      for (let i = 0; i < 6; i++) { const a = i * 1.1 + 0.4, r = 4.6 + (i % 2) * 1.6; bx(0.5 + (i % 3) * 0.2, 0.35, 0.6, wallMat, cx + Math.cos(a) * r, 0.17, cz + Math.sin(a) * r, i); }
+      bench(cx + 6.5, cz - 8.2, false, true);
+      bench(cx - 8.2, cz + 6.5, true, true);
+      lamp(cx + 11.8, cz - 11.8);
+      lamp(cx - 11.8, cz + 11.8);
     }
 
-    // --- Campamento (noreste): fogata, carpas, troncos para sentarse y cajas
+    // --- Noreste (58, -58): Mirador del Parque con Pérgola Moderna (conectado con el Monumento)
     {
       const cx = 58, cz = -58;
-      put(new THREE.CylinderGeometry(9, 9, 0.04, 40), dirtMat, cx, 0.012, cz, false);
-      grp('Fogata', cx, cz, () => {
-      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; bx(0.5, 0.32, 0.45, stepDarkMat, cx + Math.cos(a) * 1.1, 0.16, cz + Math.sin(a) * 1.1, a); }
-      for (let i = 0; i < 3; i++) cylL(0.13, 0.13, 1.6, barkMat, cx, 0.2, cz, Math.PI / 2, i * 1.05, 0, 8);
-      flame(cx, 0.25, cz, 1.4); flame(cx + 0.35, 0.22, cz + 0.2, 0.8); flame(cx - 0.3, 0.22, cz - 0.25, 0.75);
-      put(new THREE.CylinderGeometry(0.75, 0.75, 0.05, 16), new THREE.MeshBasicMaterial({ color: 0xff6a1a }), cx, 0.1, cz);
-      solid(cx, cz, 2.6, 2.6, 0.5);
+      square(cx, cz, 9.5);
+      bx(5.4, 0.06, 17.0, walkMat, 47.0, 0.028, -47.0, -Math.PI * 0.25, false);
+      grp('Pergola del Parque', cx, cz, () => {
+        bx(9.6, 0.22, 9.6, stepMat, cx, 0.11, cz, 0, false);
+        for (const sx of [-4.2, 4.2]) for (const sz of [-4.2, 4.2]) {
+          bx(0.55, 4.4, 0.55, metalMat, cx + sx, 2.3, cz + sz);
+          solid(cx + sx, cz + sz, 0.65, 0.65, 4.6);
+        }
+        bx(9.4, 0.32, 0.45, woodMat, cx, 4.5, cz - 4.2);
+        bx(9.4, 0.32, 0.45, woodMat, cx, 4.5, cz + 4.2);
+        for (let k = -3.6; k <= 3.61; k += 1.2) bx(0.28, 0.24, 9.2, woodMat, cx + k, 4.72, cz, 0, false);
+        bx(2.6, 0.28, 2.6, glowGold, cx, 4.35, cz, 0, false);
       });
-      for (let i = 0; i < 3; i++) {   // troncos para sentarse
-        const a = [1.6, 3.4, 4.6][i], x = cx + Math.cos(a) * 3.4, z = cz + Math.sin(a) * 3.4;
-        grp('Tronco para sentarse', x, z, () => {
-        cylL(0.36, 0.36, 2.4, barkMat, x, 0.36, z, 0, -a, Math.PI / 2);
-        solid(x, z, 2.0, 2.0, 0.72);
-        });
-      }
-      const tent = (x, z, ry, col) => grp('Carpa', x, z, () => {
-        // prisma triangular: cylinder de 3 lados acostado con el vertice hacia arriba (alto 2 m, base 2.3 m, largo 3.4 m)
-        const prism = (r, len) => { const geo = new THREE.CylinderGeometry(r, r, len, 3); geo.rotateZ(Math.PI / 2); geo.rotateX(-Math.PI / 2); return geo; };
-        const cloth = new THREE.MeshStandardMaterial({ color: col, roughness: 0.75, flatShading: true });
-        const door = new THREE.MeshStandardMaterial({ color: 0x1c2230, roughness: 0.9, flatShading: true });
-        const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; cur.add(g);
-        const body = new THREE.Mesh(prism(1.333, 3.4), cloth); body.position.y = 0.667; body.castShadow = true; body.receiveShadow = true; g.add(body);
-        const hole = new THREE.Mesh(prism(0.8, 0.06), door); hole.position.set(1.71, 0.4, 0); g.add(hole);
-        for (const sz of [-1, 1]) { const peg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.3, 0.08), metalMat); peg.position.set(1.9, 0.15, sz * 1.3); g.add(peg); }
-        solid(x, z, 3.2, 3.2, 2.0);
-      });
-      tent(cx - 5.8, cz - 3.2, 0.5, 0x3d7fd6);
-      tent(cx - 1.0, cz - 6.0, -0.4, 0xd9534f);
-      grp('Cajas de madera', cx + 6.1, cz + 2.9, () => {
-      bx(1.0, 1.0, 1.0, woodMat, cx + 5.6, 0.5, cz + 2.4, 0.3); bx(0.8, 0.8, 0.8, woodMat, cx + 5.9, 1.4, cz + 2.3, 0.6); bx(1.0, 1.0, 1.0, woodMat, cx + 6.7, 0.5, cz + 3.4, 0.1);
-      solid(cx + 6.1, cz + 2.9, 2.4, 2.4, 1.8);
-      });
-      torch(cx - 4, cz + 5); torch(cx + 2.5, cz + 6);
+      bench(cx, cz - 7.4, false, true);
+      bench(cx, cz + 7.4, false, true);
+      lamp(cx - 10.6, cz + 10.6);
+      lamp(cx + 10.6, cz - 10.6);
     }
 
-    // --- Detras de la Torre Aurora: paseo corto hasta el Lago Aurora (que ya tiene su claro)
+    // --- Suroeste (-42, 46): Laguna del Parque con Puente Peatonal (conectado al Paseo Sur y Oeste)
+    {
+      const lx = -42, lz = 46;
+      const pondWater = applyShader(new THREE.MeshLambertMaterial({ color: 0x35b6e2, emissive: 0x0d5c82, emissiveIntensity: 0.22 }));
+      // Pasarelas de conexión desde Avenida Sur (x=-6) hasta el puente y desde el puente hacia Avenida Oeste
+      bx(27.0, 0.05, 5.2, walkMat, -19.5, 0.022, lz, 0, false);
+      bx(5.2, 0.05, 38.0, walkMat, lx, 0.022, 23.0, 0, false);
+      grp('Laguna y Puente', lx, lz, () => {
+        // Estanque rectangular elegante con borde de concreto
+        bx(23.2, 0.34, 15.2, stepMat, lx, 0.14, lz, 0, false);
+        bx(21.4, 0.14, 13.4, pondWater, lx, 0.26, lz, 0, false);
+        // Puente peatonal de madera y barandas metálicas cruzando el estanque de este a oeste
+        bx(24.0, 0.28, 4.4, woodMat, lx, 0.52, lz);
+        solid(lx, lz, 24.0, 4.4, 0.66);
+        for (const sz of [-2.05, 2.05]) {
+          bx(22.4, 0.12, 0.14, metalMat, lx, 1.48, lz + sz, 0, false);
+          for (let px = -10; px <= 10; px += 4) bx(0.16, 0.95, 0.16, metalMat, lx + px, 1.0, lz + sz, 0, false);
+        }
+        // Piedras decorativas en las esquinas de la laguna
+        for (const [rx, rz, rs] of [[-8.8, -5.2, 1.1], [8.5, 5.0, 1.2], [-7.5, 5.1, 0.9], [7.8, -4.9, 1.0]]) {
+          const rk = put(new THREE.DodecahedronGeometry(rs, 0), rockMat, lx + rx, 0.55, lz + rz, true);
+          rk.rotation.set(rx, rz, 0.4);
+        }
+      });
+      bench(lx - 6.5, lz - 9.2, false, true);
+      bench(lx + 6.5, lz + 9.2, false, true);
+      lamp(lx - 13.2, lz - 8.6);
+      lamp(lx + 13.2, lz + 8.6);
+    }
+
+    // --- Detras de la Torre Aurora: paseo corto hasta el Lago Aurora (faroles fuera del borde)
     {
       bx(8.6, 0.06, 15, walkMat, 0, 0.03, -69, 0, false);
-      for (const s2 of [-1, 1]) { bx(0.45, 0.14, 15, stepMat, s2 * 4.5, 0.07, -69, 0, false); lamp(s2 * 5.6, -66); lamp(s2 * 5.6, -74); }
+      for (const s2 of [-1, 1]) { bx(0.45, 0.14, 15, stepMat, s2 * 4.5, 0.07, -69, 0, false); lamp(s2 * 6.0, -66); lamp(s2 * 6.0, -74); }
     }
 
-    // --- Ring de Practica en su propio claro (este del parque), con gradas a los lados
+    // --- Ring de Practica 1v1 (conectado directamente a la Avenida Este por pasarela pavimentada)
     {
       const RX = 70, RZ = 30;
-      put(new THREE.CylinderGeometry(13, 13, 0.04, 40), dirtMat, RX, 0.012, RZ, false);
+      bx(6.4, 0.06, 18.0, walkMat, RX, 0.028, 12.5, 0, false);   // conecta Av. Este (z=6) con el Ring (z=21)
+      square(RX, RZ, 11.5);
+      grp('Arco Ring 1v1', RX, 19.2, () => {
+        for (const sx of [-3.4, 3.4]) {
+          bx(0.7, 4.8, 0.7, metalMat, RX + sx, 2.4, 19.2);
+          solid(RX + sx, 19.2, 0.85, 0.85, 5.0);
+        }
+        bx(7.8, 0.55, 0.8, trimMat, RX, 4.95, 19.2);
+        textSign('ARENA 1v1', 3.8, 0.9, RX, 4.95, 18.76, Math.PI, '#1f2937', '#f4c844');
+      });
       grp('Ring de practica', RX, RZ, () => {
       bx(12, 0.3, 12, stepMat, RX, 0.15, RZ); bx(11, 0.05, 11, new THREE.MeshStandardMaterial({ color: 0x2d5fa8, roughness: 0.6 }), RX, 0.32, RZ, 0, false);
       solid(RX, RZ, 12, 12, 0.3);
@@ -995,7 +1021,7 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
         [[8.8, 0.4], [9.6, 0.8], [10.4, 1.2]].forEach(([gx, gh]) => { bx(0.8, gh, 10, stepMat, RX + s2 * gx, gh / 2, RZ); solid(RX + s2 * gx, RZ, 0.8, 10, gh); });
       }
       });
-      lamp(RX - 12, RZ - 7.5); lamp(RX + 12, RZ + 7.5);
+      lamp(RX - 12.6, RZ - 10.5); lamp(RX + 12.6, RZ + 10.5);
     }
 
     const instE = (geo, mat, list, sh = true) => {
@@ -1029,11 +1055,11 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     fill.rotation.x = -Math.PI / 2; fill.position.set(0, -0.02, 98); fill.receiveShadow = true; fill.geometry.computeBoundingSphere(); fill.frustumCulled = true; auroraRoot.add(fill);
     // Red de caminos: paseo sur y calles este/oeste salen de la plaza y desembocan en el camino perimetral (nada choca con la muralla)
     const blvd = (w, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), mat); m.position.set(x, y, z); m.receiveShadow = true; m.geometry.computeBoundingSphere(); m.frustumCulled = true; auroraRoot.add(m); };
-    buildRoads();   // paseo sur, calles este y oeste y camino perimetral: ahora son caminos editables (y se pueden crear mas desde CalFight Studio)
-    for (let z = 66; z <= 96; z += 12) for (const sx of [-1, 1]) lamp(sx * 7.6, z);
-    for (const sx of [-1, 1]) {   // este y oeste: x 62.5..97
-      const xc = sx * 79.8;
-      for (let x = 68; x <= 92; x += 12) for (const sz of [-1, 1]) lamp(sx * x, sz * 7.6);
+    buildRoads();   // avenida sur, este, oeste y bulevar perimetral
+    // Faroles siempre fuera de las aceras (±8.4) para no estorbar la calle ni las veredas
+    for (let z = 68; z <= 92; z += 12) for (const sx of [-1, 1]) lamp(sx * 8.4, z);
+    for (const sx of [-1, 1]) {   // este y oeste: x 62..96
+      for (let x = 68; x <= 92; x += 12) for (const sz of [-1, 1]) lamp(sx * x, sz * 8.4);
     }
     arch(0, 84, true);
     // jardineras redondas en el parque sur (a ambos lados del paseo)
@@ -1160,10 +1186,15 @@ window.CF_MUNDO.crearCiudadBattlegrounds = function crearCiudadBattlegrounds(D) 
     if (Math.abs(z) < 6.6 + pad && Math.abs(x) > 61 - pad && Math.abs(x) < 98 + pad) return true;   // calles este y oeste
     if (z > 61.5 - pad && z < 72 + pad && Math.abs(x) < 96 + pad) return true;            // calle transversal sur
     if (Math.abs(Math.abs(x) - 110) < 7.8 + pad && Math.abs(z) < 7.8 + pad) return true;  // Puerta Sakura (oeste) y Puerta de la Selva (este)
-    if (Math.hypot(x + 56, z + 56) < 10.5 + pad) return true;                               // Claro de las Ruinas
-    if (Math.hypot(x - 58, z + 58) < 10 + pad) return true;                                 // Campamento
-    if (Math.abs(x) < 4.9 + pad && z < -61 && z > -77 - pad) return true;                 // paseo detras de la Torre (hasta el Lago Aurora)
-    if (Math.abs(x - 70) < 12.4 + pad && Math.abs(z - 30) < 8.6 + pad) return true;        // Ring de Practica y gradas
+    if (Math.hypot(x + 56, z + 56) < 12.5 + pad) return true;                               // Cancha Wall-Combo (NO)
+    if (Math.hypot(x - 58, z + 58) < 11.5 + pad) return true;                               // Pergola del Parque (NE)
+    if (Math.abs(Math.abs(x) - 36) < 8.5 + pad && Math.abs(z + 36) < 8.5 + pad) return true;// Plazoletas Fuente y Monumento
+    if (Math.abs(x + 42) < 13.5 + pad && Math.abs(z - 46) < 9.5 + pad) return true;         // Laguna del Parque Sur y Puente
+    if (Math.abs(z - 46) < 3.8 + pad && x > -42 - pad && x < -4 + pad) return true;         // Pasarela Laguna -> Av. Sur
+    if (Math.abs(x + 42) < 3.8 + pad && z > 4 - pad && z < 46 + pad) return true;           // Pasarela Laguna -> Av. Oeste
+    if (Math.abs(x) < 4.9 + pad && z < -61 && z > -77 - pad) return true;                   // paseo detras de la Torre (hasta el Lago Aurora)
+    if (Math.abs(x - 70) < 12.8 + pad && Math.abs(z - 30) < 12.2 + pad) return true;        // Ring de Practica 1v1 y gradas
+    if (Math.abs(x - 70) < 4.4 + pad && z > 4 - pad && z < 22 + pad) return true;           // Pasarela Av. Este -> Ring 1v1
     return false;
   }
 

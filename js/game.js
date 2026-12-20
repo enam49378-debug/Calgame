@@ -653,11 +653,7 @@ if (IS_TEST_ARENA && window.CF_MUNDO && CF_MUNDO.buildTestArena) {
     [38,22],[44,14],[36,36],[44,44],[21,40],
     [-56,-34],[-56,34],[56,-34],[56,34],[-34,-56],[34,-56]
   ].forEach(([tx,tz],idx)=>tree(tx,tz,idx+1));
-  // Puntos de reaparición señalizados, al ras del suelo: no bloquean los combates.
-  for(const p of SPAWN_POINTS){
-    flat(p.x,p.z,2.5,2.5,'#527e85',.054);flat(p.x,p.z,2.12,2.12,'#91d4cd',.067);
-    flat(p.x,p.z,1.78,1.78,'#527e85',.08);flat(p.x,p.z,.18,1.1,'#defff0',.094);flat(p.x,p.z,1.1,.18,'#defff0',.094);
-  }
+  // Puntos de reaparición: solo coordenadas lógicas (sin stickers '+' sueltos en el pasto/veredas).
   // Anillo exterior estilo estadio Battlegrounds + horizonte urbano (vista pública / mapa A)
   CITY_BG.buildOuterArenaRing(()=>{BETA_ON=-1;},()=>{BETA_ON=false;});
   const GARDEN={x:-90,z:28,r:14};
@@ -3580,6 +3576,8 @@ function startFlourish(f) {
     steps: fl.magic ? [{ at: fl.magic, fn: () => { const p = front(f, .6, 1.3); burst(p, 14, f.ch.color, 3, .12, .5, -.3); burst(p, 6, '#ffd54f', 2, .08, .4, -.3); } }] : [],
   });
 }
+// tiempos de los M1 de Sekza (clips de BBS): at = segundo del impacto en el clip, dur = lo que dura la acción, cd = cuándo puede seguir el combo
+const SEKZA_M1 = { c1: { at: .17, dur: .46, cd: .46 }, c2: { at: .35, dur: .62, cd: .62 }, c3: { at: .17, dur: .50, cd: .50 }, c4: { at: .30, dur: 1.2, cd: 1.2 }, arriba: { at: .37, dur: 1.0, cd: 1.0 }, abajo: { at: .37, dur: .85, cd: .85 } };
 function doM1(f, upVariant, slamArg) {
   if (f.action && f.action.soft) endAction(f);
   if (f.m1cd > 0 || f.action || f.mount) return;
@@ -3603,9 +3601,12 @@ function doM1(f, upVariant, slamArg) {
   const m1Vel = unarmed ? 1 : (f.m1speed || 1);   // arma más ligera (puñal de Gato): golpe más corto
   const hasDownslamClip = !unarmed && !!(bbSet(f.ch.id) && bbSet(f.ch.id)[m1Pre + 'combo_4_abajo']);
   // Ritmo unificado estilo Roblox Battlegrounds (TSB) para todo el roster: golpes con peso, lectura clara y cadencia consistente
-  const m1Dur = (slam ? .56 : fin ? .54 : i === 2 ? .40 : .36) * m1Vel;
-  const m1At = (slam ? .15 : fin ? (upVariant ? .145 : .15) : i === 2 ? .13 : i === 1 ? .115 : .11) * m1Vel;
-  f.comboIdx = fin ? 0 : i + 1; f.comboTimer = 1.6; f.m1cd = (fin ? 1.12 : (i === 2 ? .40 : .36)) * (f.m1speed || f.ch.m1speed || 1); f.atkT = 0;   // ritmo del combo estilo Battlegrounds; tras el 4o golpe hay recuperacion
+  const m1Dur0 = (slam ? .56 : fin ? .54 : i === 2 ? .40 : .36) * m1Vel;
+  const m1At0 = (slam ? .15 : fin ? (upVariant ? .145 : .15) : i === 2 ? .13 : i === 1 ? .115 : .11) * m1Vel;
+  // Sekza: sus M1 vienen de BBS (más largos que los del resto); el golpe cae cuando se ve el impacto y el combo sigue cuando termina la parte útil del clip
+  const sekT = f.ch && f.ch.id === 'sekza' && !unarmed && !m1Pre ? SEKZA_M1[slam ? 'abajo' : fin ? (upVariant ? 'arriba' : 'c4') : 'c' + (i + 1)] : null;
+  const m1Dur = sekT ? sekT.dur : m1Dur0, m1At = sekT ? sekT.at : m1At0;
+  f.comboIdx = fin ? 0 : i + 1; f.comboTimer = 1.6; f.m1cd = (fin ? 1.12 : (i === 2 ? .40 : .36)) * (f.m1speed || f.ch.m1speed || 1); f.atkT = 0;   if (sekT) f.m1cd = sekT.cd;   // ritmo del combo estilo Battlegrounds; tras el 4o golpe hay recuperacion
   f.cantBlockT = Math.max(f.cantBlockT || 0, fin ? .90 : .34);   // castigo estilo Battlegrounds: lanzar golpe abre breve ventana sin escudo
   f.jumpLockT = Math.max(f.jumpLockT || 0, fin ? .46 : (i === 2 ? .40 : .36));     // bloquea salto durante la cadena M1 para sacar Uppercut limpio desde el suelo
   if ((f.isPlayer || f.roomBot) && G.mp) netAct({ k: 'm', i, u: upVariant ? 1 : 0, s: slam ? 1 : 0 }, f);
@@ -9807,7 +9808,7 @@ function netSendPlay() {
 }
 function presenceOf(f, ch) {
   return {
-    v: 1, gv: GAME_VERSION, em: f.isPlayer && f.action && f.action.isEmote ? f.action.emote : undefined, emt: f.isPlayer && f.action && f.action.isEmote ? r2(f.action.t || 0) : undefined, mp: MAPCUR.id, tr: CF_A.MAPAS && CF_A.MAPAS.inTunnel() ? 1 : 0, cos: f.isPlayer && window.CF_COS ? CF_COS.equippedIds() : undefined, sm: f.isPlayer && f.skinModelo ? f.skinModelo : undefined, ts: Math.round(performance.now()), st: 'play', nm: f.name, ch, uid: f.isPlayer && ACCT.user?.uid ? ACCT.user.uid : undefined, x: r2(f.pos.x), y: r2(f.pos.y), z: r2(f.pos.z), yw: r2(f.yaw), ry: r2(wrapA(f.model.root.rotation.y)),
+    v: 1, gv: GAME_VERSION, em: f.isPlayer && f.action && f.action.isEmote ? f.action.emote : undefined, emt: f.isPlayer && f.action && f.action.isEmote ? r2(f.action.t || 0) : undefined, emv: f.isPlayer && f.action && f.action.isEmote && f._emV ? f._emV : undefined, mp: MAPCUR.id, tr: CF_A.MAPAS && CF_A.MAPAS.inTunnel() ? 1 : 0, cos: f.isPlayer && window.CF_COS ? CF_COS.equippedIds() : undefined, sm: f.isPlayer && f.skinModelo ? f.skinModelo : undefined, ts: Math.round(performance.now()), st: 'play', nm: f.name, ch, uid: f.isPlayer && ACCT.user?.uid ? ACCT.user.uid : undefined, x: r2(f.pos.x), y: r2(f.pos.y), z: r2(f.pos.z), yw: r2(f.yaw), ry: r2(wrapA(f.model.root.rotation.y)),
     j: JOINTS.map(k => r2(f.anim.x[k])), hp: Math.max(0, Math.round(f.hp)), mh: f.maxHp, al: f.alive ? 1 : 0, aw: f.awak > 0 ? 1 : 0,
     dx: f.isPlayer && NET.destOut ? NET.destOut.filter(e => G.time - e.t < 2.5) : undefined, vc: characterVoicePresence(f), jf: spearReceiptList(f), sd: serializeLostSpear(f), sr: f.spearRecoveryUntil>G.time ? f.spearRecovery : null,
     wxSafe: f.iframes>0||!!f.cineLock||!!f.choreTrack?1:0, ab: f.abyss ? 1 : 0, og: f.onGround ? 1 : 0, b6: f.anim.bbR6 ? 1 : 0, fc: f._faceSt || undefined, ey: f._skmEye || undefined, skf: f._skmFid || undefined, ba: f.bocaA > .02 ? r2(f.bocaA) : undefined, rft:r2(f.rFlightT||0), sp: f.spearOut ? 1 : 0, sv: f.spearThrown ? 0 : 1, tw: r2(f.twA || 0), rg: f.ragdoll > 0 ? 1 : 0, bl: f.blocking ? 1 : 0, pg: f.isPlayer && NET.named ? (NET.named.isHost ? 1 : Math.round(+NET.named.ping || 0)) : undefined,
