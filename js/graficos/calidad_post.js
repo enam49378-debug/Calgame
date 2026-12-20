@@ -484,6 +484,7 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
     GFX_LIMIT.fps = Number(GFX_CFG.fpsLimit) || 0;
     // Si es 0 (ilimitado) o 200 FPS (pantallas de 200 Hz), minDt=0 para permitir rendimiento nativo a 200 Hz sin saltos
     GFX_LIMIT.minDt = GFX_LIMIT.fps > 0 ? (1000 / GFX_LIMIT.fps) : 0;
+    if (window.CF_MOVIL) window.CF_MOVIL.aplicarLimite(GFX_LIMIT, GFX_CFG);   // solo en teléfono: ahorro de batería a 30 FPS (js/graficos/movil.js)
     const effShadows = (!beta && GFX_CFG.shadows === 'ultra') ? 'soft' : GFX_CFG.shadows;
     const wantShadows = effShadows !== 'off';
     const wasOn = renderer.shadowMap.enabled;

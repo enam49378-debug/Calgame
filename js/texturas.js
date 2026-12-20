@@ -29,7 +29,8 @@ window.CF_TEXTURES = (() => {
     texture.minFilter = mip ? (quality === 'suave' ? T.LinearMipmapLinearFilter : T.NearestMipmapLinearFilter) : texture.magFilter;
     texture.generateMipmaps = mip;
     const maxAniso = capabilities?.getMaxAnisotropy?.() || 1;
-    texture.anisotropy = mip ? Math.max(1, Math.min(16, maxAniso, Number(spec?.cf_anisotropy) || 16)) : 1;
+    const anisoTope = window.CF_MOVIL && window.CF_MOVIL.texLivianas() ? 2 : 16;   // teléfono con texturas livianas (js/graficos/movil.js)
+    texture.anisotropy = mip ? Math.max(1, Math.min(anisoTope, maxAniso, Number(spec?.cf_anisotropy) || 16)) : 1;
     (texture.userData ||= {}).quality = quality;
     texture.needsUpdate = true;
     return texture;

@@ -829,3 +829,61 @@ body.touch-play #emtouch:empty { background: var(--tc-coal) url("data:image/svg+
   #board-close, #board .room-heading button, #socialdlg header button, #acctdlg .tm-x, #playerdlg .public-back { min-height: 44px !important; min-width: 44px; padding-inline: 16px; font-size: 13px !important; }
   #board { max-width: calc(100vw - 2 * max(10px, env(safe-area-inset-left))) !important; margin-top: env(safe-area-inset-top); }
 }
+
+/* Modo teléfono (js/graficos/movil.js): bloque de opciones propio y aviso. Nada de esto existe en PC */
+#movil-opts { display: none; }
+body.cf-movil #movil-opts { display: block; margin: 6px 0 14px; padding: 12px 14px; background: rgba(24, 25, 31, .92); border: 2px solid #000; box-shadow: 3px 3px 0 #000, inset 0 3px 0 var(--bk-acc, #ffd21e); }
+body.cf-movil #movil-opts h4 { margin: 0 0 10px; font: 900 13px var(--body); letter-spacing: .18em; color: #f3f1ec; text-transform: uppercase; }
+body.cf-movil #movil-opts .field { margin-bottom: 10px; }
+body.cf-movil #movil-opts .movil-chk { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+body.cf-movil #movil-opts .movil-chk span { display: flex; flex-direction: column; gap: 3px; font: 700 13px var(--body); color: #f3f1ec; }
+body.cf-movil #movil-opts select { width: 100%; min-height: 44px; }
+#cf-movil-aviso { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 64px); transform: translate(-50%, -12px); z-index: 99; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+  background: rgba(24, 25, 31, .96); color: #f3f1ec; border: 2px solid #000; box-shadow: 3px 3px 0 #000, inset 0 -3px 0 var(--bk-acc, #ffd21e); padding: 9px 16px; font: 800 12px var(--body); letter-spacing: .08em; white-space: nowrap; }
+#cf-movil-aviso.on { opacity: 1; transform: translate(-50%, 0); }
+/* Opciones que solo sirven en PC se esconden en el teléfono */
+body.cf-movil .field:has(#gfx-dx-api), body.cf-movil .field:has(#gfx-fps-limit) > .set-note { display: none !important; }
+body.cf-movil #gfx-fps-limit option[value="240"], body.cf-movil #gfx-fps-limit option[value="200"], body.cf-movil #gfx-fps-limit option[value="165"], body.cf-movil #gfx-fps-limit option[value="144"] { display: none; }
+
+/* ---- Selector en el teléfono: hover "pegado" y pestañas Habilidades / Skin ---- */
+/* En pantallas táctiles el :hover queda pegado después de tocar: la tarjeta tocada quedaba agrandada y torcida */
+@media (hover: none) {
+  html body.cf-beta #menu #roster .rc:hover:not(.sel) { transform: none !important; box-shadow: none !important; }
+  html body.cf-beta #menu #roster .rc:hover canvas { transform: none; }
+  html body.cf-beta #menu #roster .rc:hover:not(.sel)::before { opacity: 0; animation: none; }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  /* PELEAR: esquina más chica para que no tape las pestañas ni el panel */
+  html body.cf-beta #menu #play { width: 190px !important; height: 104px !important; font-size: 24px !important; padding: 0 14px 14px 0 !important; }
+  #menu #zzz-right { display: flex !important; flex-direction: column !important; min-height: 0 !important; overflow: hidden !important; padding-bottom: 112px !important; box-sizing: border-box; }
+  #menu #zzz-right > .mpanel { flex: 1 1 auto !important; min-height: 0 !important; max-height: none !important; overflow-y: auto !important; -webkit-overflow-scrolling: touch; }
+  #menu #zzz-bottom-tabs { flex: none !important; margin: 8px 0 0 !important; align-self: stretch !important; }
+  #menu #zzz-bottom-tabs button { min-height: 44px !important; flex: 1; }
+  /* Con Habilidades o Skin abiertas, la lista grande de peleadores se esconde (arriba queda el cambio rápido) y el panel usa ese lugar */
+  #menu:has(#zzz-right > .mpanel:not(.hidden)) #roster { display: none !important; }
+  #menu:has(#zzz-right > .mpanel:not(.hidden)) #zzz-hero { transform: scale(.82); transform-origin: left center; }
+}
+@media (pointer: coarse), (max-height: 500px) {
+  #menu:has(#zzz-right > .mpanel:not(.hidden)) #roster { display: none !important; }
+}
+/* Horizontal: con Habilidades/Skin abiertas el panel quedaba aplastado (10 px). Se saca la ficha grande del nombre y el panel ocupa toda la columna */
+@media (pointer: coarse) and (orientation: landscape), (max-height: 500px) and (orientation: landscape) {
+  html body #menu:has(#zzz-right > .mpanel:not(.hidden)) { grid-template-rows: 40px 0 minmax(0, 1fr) !important; }
+  #menu:has(#zzz-right > .mpanel:not(.hidden)) #zzz-stage { display: none !important; }
+  #menu:has(#zzz-right > .mpanel:not(.hidden)) #zzz-right { height: calc(100dvh - 128px - env(safe-area-inset-bottom)) !important; min-height: 0 !important; padding-bottom: 0 !important; margin-top: 56px !important; margin-bottom: max(8px, env(safe-area-inset-bottom)) !important; }
+  #menu #zzz-right > .mpanel:not(.hidden) { flex: 1 1 auto !important; min-height: 0 !important; max-height: none !important; height: auto !important; overflow-y: auto !important; }
+  #menu #zzz-bottom-tabs { flex: none !important; }
+  #menu #zzz-bottom-tabs button { min-height: 40px !important; }
+}
+
+/* Botones que quedaban visibles cuando no correspondía */
+/* Emotes: js/emotes.js lo prende/apaga cada 0,7 s; con esto desaparece al instante en pausa, cinemáticas, ulti, paneles y fin de partida */
+body:not(.touch-play) #emtouch { display: none !important; }
+/* Botón OWNER · F2 (solo el dueño): en el teléfono tapaba el joystick; sube sobre el botón de emotes */
+@media (pointer: coarse) {
+  #ownbtn { left: max(16px, env(safe-area-inset-left)) !important; right: auto !important; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 220px) !important; font-size: 9px !important; padding: 3px 8px !important; opacity: .75; }
+}
+/* Cinemáticas (ultis, entradas, despertar): el HUD de PC se apaga con body.cine pero los botones táctiles quedaban encima de las franjas negras */
+body.cine #touch-controls, body.cine #emtouch, body.cine #ownbtn { opacity: 0 !important; pointer-events: none !important; transition: opacity .25s; }
+/* K.O.: mientras esperás reaparecer no hay nada que apretar; quedan solo ☰ y ⏸ */
+body.touch-dead #touch-joystick, body.touch-dead .touch-actions, body.touch-dead #bg-dock, body.touch-dead #emtouch { opacity: 0 !important; pointer-events: none !important; transition: opacity .25s; }
