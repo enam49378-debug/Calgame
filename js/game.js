@@ -7121,7 +7121,7 @@ function refreshRoomBoard() {
   if (signature !== ROOM_UI.signature) {
     const old = document.activeElement?.dataset.player, scroll = board.scrollTop;
     ROOM_UI.signature = signature;
-    board.innerHTML = '<div class="room-heading"><div><b>JUGADORES</b><small>Elegí una tarjeta para ver su perfil</small></div><button type="button" id="board-close">Volver · Tab / Esc</button></div>';
+    board.innerHTML = '<div class="room-heading"><div><b>JUGADORES</b><small>Elegí una tarjeta para ver su perfil</small></div><button type="button" id="board-close">'+(matchMedia('(pointer: coarse)').matches?'Volver':'Volver · Tab / Esc')+'</button></div>';
     board.appendChild(scoreTable()); board.scrollTop = scroll;
     $('board-close').addEventListener('click', () => setRoomBoard(false));
     if (old) [...board.querySelectorAll('button[data-player]')].find(b => b.dataset.player === old)?.focus({ preventScroll: true });
@@ -7913,9 +7913,9 @@ body.inplay,body.inplay *{cursor:none!important}
   }, 200);
 }
 // Controles táctiles: cada dedo tiene su propio identificador, por lo que se puede mover, mirar y atacar a la vez.
-const TOUCH = { enabled: matchMedia('(pointer: coarse)').matches, moveId: null, lookId: null, x: 0, y: 0, lx: 0, ly: 0, held: new Map() };
+const TOUCH = { enabled: matchMedia('(pointer: coarse)').matches, moveId: null, lookId: null, pinchId: null, px: 0, py: 0, pinchD: 1, x: 0, y: 0, lx: 0, ly: 0, held: new Map() };
 function touchActive(){return TOUCH.enabled&&G.state==='play'&&!G.paused&&!G.over&&!G.viewer&&!G.cine&&!G.panelOpen&&!roomInputBlocked();}
-function touchReset(){TOUCH.moveId=TOUCH.lookId=null;TOUCH.x=TOUCH.y=0;for(const [id,key] of TOUCH.held){if(key==='attack')mouse.left=false;else if(key==='block')mouse.right=false;else if(key==='jump')keys.Space=false;if(key==='down')keys.KeyC=false;}TOUCH.held.clear();pressed.clear();document.querySelectorAll('.touch-held').forEach(b=>b.classList.remove('touch-held'));const stick=$('touch-stick');if(stick)stick.style.transform='translate(-50%,-50%)';}
+function touchReset(){TOUCH.moveId=TOUCH.lookId=TOUCH.pinchId=null;TOUCH.x=TOUCH.y=0;for(const [id,key] of TOUCH.held){if(key==='attack')mouse.left=false;else if(key==='block')mouse.right=false;else if(key==='jump')keys.Space=false;if(key==='down')keys.KeyC=false;}TOUCH.held.clear();pressed.clear();document.querySelectorAll('.touch-held').forEach(b=>b.classList.remove('touch-held'));const stick=$('touch-stick');if(stick)stick.style.transform='translate(-50%,-50%)';}
 function touchUpdate(){const on=touchActive();if(!on&&touchEdit)touchEditMode(false);const sh=TOUCH.shiftButton;if(sh){const active=!!G.shiftLock;sh.classList.toggle("on",active);if(sh.getAttribute("aria-pressed")!==String(active))sh.setAttribute("aria-pressed",String(active));}const ub=TOUCH.ultButton;if(ub){const ready=!!(G.player&&G.player.ult>=100&&G.player.awak<=0);ub.hidden=!ready&&!touchEdit;ub.classList.toggle("ready",ready);}if(!on&&TOUCH.drawer)TOUCH.drawer.classList.remove('open');document.body.classList.toggle('touch-play',on);if(!on&&(TOUCH.moveId!==null||TOUCH.lookId!==null||TOUCH.held.size))touchReset();const r=$('touch-special');if(r)r.hidden=!G.player||G.player.ch!==CHARS.sekza;const down=$('touch-down');if(down)down.hidden=!G.player||G.player.ch!==CHARS.sekza||G.player.rFlightT<=0;}
 function touchInit(){
  if(!TOUCH.enabled)return;
@@ -7929,12 +7929,15 @@ function touchInit(){
  const release=e=>{const key=TOUCH.held.get(e.pointerId);if(!key)return;TOUCH.held.delete(e.pointerId);if(![...TOUCH.held.values()].includes(key)){if(key==='attack')mouse.left=false;if(key==='block')mouse.right=false;if(key==='jump')keys.Space=false;if(key==='down')keys.KeyC=false;}e.target.closest('button')?.classList.remove('touch-held');};ui.addEventListener('pointerup',release);ui.addEventListener('pointercancel',release);ui.addEventListener('lostpointercapture',release);
  // La zona libre de la pantalla mueve la cámara, incluso cuando hay capas del HUD encima.
  const cameraTarget=t=>t instanceof Element&&!t.closest('#touch-controls button,#touch-joystick,#skills,button,input,select,textarea,a,[role="button"],[role="dialog"],#book,#board,#panel,#uidlg');
- addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||!touchActive()||touchEdit||TOUCH.lookId!==null||!cameraTarget(e.target))return;e.preventDefault();TOUCH.lookId=e.pointerId;TOUCH.lx=e.clientX;TOUCH.ly=e.clientY;}, {capture:true,passive:false});
- addEventListener('pointermove',e=>{if(e.pointerId!==TOUCH.lookId||!touchActive()||touchEdit)return;e.preventDefault();cam.yaw-=(e.clientX-TOUCH.lx)*.006;cam.pitch=clamp(cam.pitch+(e.clientY-TOUCH.ly)*.006,-.35,1.2);TOUCH.lx=e.clientX;TOUCH.ly=e.clientY;}, {capture:true,passive:false});
- const endLook=e=>{if(e.pointerId===TOUCH.lookId)TOUCH.lookId=null;};addEventListener('pointerup',endLook,true);addEventListener('pointercancel',endLook,true);
+ // Pellizco: un segundo dedo libre sobre la zona de cámara acerca/aleja la cámara (límites iguales a la rueda del mouse).
+ addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||!touchActive()||touchEdit||!cameraTarget(e.target))return;if(TOUCH.lookId!==null){if(TOUCH.pinchId===null&&e.pointerId!==TOUCH.lookId){e.preventDefault();TOUCH.pinchId=e.pointerId;TOUCH.px=e.clientX;TOUCH.py=e.clientY;TOUCH.pinchD=Math.max(30,Math.hypot(TOUCH.px-TOUCH.lx,TOUCH.py-TOUCH.ly));}return;}e.preventDefault();TOUCH.lookId=e.pointerId;TOUCH.lx=e.clientX;TOUCH.ly=e.clientY;}, {capture:true,passive:false});
+ addEventListener('pointermove',e=>{if(!touchActive()||touchEdit)return;if(TOUCH.pinchId!==null&&(e.pointerId===TOUCH.lookId||e.pointerId===TOUCH.pinchId)){e.preventDefault();if(e.pointerId===TOUCH.lookId){TOUCH.lx=e.clientX;TOUCH.ly=e.clientY;}else{TOUCH.px=e.clientX;TOUCH.py=e.clientY;}const d=Math.max(30,Math.hypot(TOUCH.px-TOUCH.lx,TOUCH.py-TOUCH.ly));cam.dist=clamp(cam.dist*TOUCH.pinchD/d,2.8,14);TOUCH.pinchD=d;return;}if(e.pointerId!==TOUCH.lookId)return;e.preventDefault();const ts=.006*(G.camSens||1);cam.yaw-=(e.clientX-TOUCH.lx)*ts;cam.pitch=clamp(cam.pitch+(e.clientY-TOUCH.ly)*ts,-.35,1.2);TOUCH.lx=e.clientX;TOUCH.ly=e.clientY;}, {capture:true,passive:false});
+ const endLook=e=>{if(e.pointerId===TOUCH.pinchId){TOUCH.pinchId=null;return;}if(e.pointerId===TOUCH.lookId){if(TOUCH.pinchId!==null){TOUCH.lookId=TOUCH.pinchId;TOUCH.lx=TOUCH.px;TOUCH.ly=TOUCH.py;TOUCH.pinchId=null;}else TOUCH.lookId=null;}};addEventListener('pointerup',endLook,true);addEventListener('pointercancel',endLook,true);
  document.addEventListener('touchmove',e=>{if(touchActive()&&!touchEdit&&cameraTarget(e.target))e.preventDefault();},{capture:true,passive:false});
  $('skills').addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||!touchActive())return;const slot=e.target.closest('.slot');if(!slot)return;const i=[...$('skills').children].indexOf(slot);if(i<0)return;e.preventDefault();e.stopPropagation();initAudio();pressed.add(i===4?'KeyG':'Digit'+(i+1));});
  addEventListener('blur',touchReset);addEventListener('visibilitychange',()=>{if(document.hidden)touchReset();});
+ // iOS Safari ignora user-scalable=no: se bloquea el zoom nativo para que solo haga zoom la cámara del juego.
+ ['gesturestart','gesturechange','gestureend'].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
 }
 touchInit();
 // Cada posición guardada se expresa como proporción de la pantalla, para mantenerla al cambiar de tamaño.
@@ -7944,11 +7947,16 @@ try{const p=JSON.parse(localStorage.getItem(TOUCH_LAYOUT_KEY)||'{}');if(p&&typeo
 function touchItem(id){return id==='joystick'?$('touch-joystick'):document.querySelector('#touch-controls [data-touch="'+id+'"]');}
 function touchApplyLayout(){for(const [id,p] of Object.entries(touchPositions)){if(!['joystick','attack','block','jump','dash','shift','ult','special','down'].includes(id)||!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))continue;const el=touchItem(id);if(!el)continue;el.style.position='fixed';const hw=(el.offsetWidth||54)/2,hh=(el.offsetHeight||54)/2;el.style.left=clamp(p.x*innerWidth,hw+4,innerWidth-hw-4)+'px';el.style.top=clamp(p.y*innerHeight,hh+4,innerHeight-hh-4)+'px';el.style.right='auto';el.style.bottom='auto';el.style.transform='translate(-50%,-50%)';}}
 function touchEditMode(on){touchReset();touchEdit=on;touchDrag=null;const ui=$('touch-controls');ui.classList.toggle('touch-editing',on);ui.querySelector('[data-touch=edit]').textContent=on?'Listo':'Ajustar';}
+// Íconos de los botones táctiles en trazo grueso (estilo boceto del HUD) en vez de emojis.
+const TOUCH_ICON=(()=>{const svg=(d,fill)=>'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="'+(fill?'currentColor':'none')+'" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">'+d+'</svg>';return{
+ attack:svg('<path d="M4 20l5-5M6 12l6 6M9 15L19 5V4h-1L8 14"/>'),block:svg('<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>'),jump:svg('<path d="M12 20V5M6 11l6-6 6 6"/>'),
+ dash:svg('<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',true),ult:svg('<path d="M12 3l2.6 5.8 6.4.6-4.8 4.3 1.4 6.3L12 16.8 6.4 20l1.4-6.3L3 9.4l6.4-.6z"/>',true),
+ special:svg('<path d="M3 13c4-6 7-6 9 0 2-6 5-6 9 0"/>'),down:svg('<path d="M12 4v15M6 13l6 6 6-6"/>'),shift:svg('<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>')};})();
 function touchLayoutSetup(){
  const ui=$('touch-controls'),actions=ui.querySelector('.touch-actions'),top=ui.querySelector('.touch-top');
- const shift=document.createElement('button');shift.type='button';shift.dataset.touch='shift';shift.setAttribute('aria-label','Bloqueo de cámara');shift.innerHTML='<span class="ti">⌖</span><span>FIJAR</span>';TOUCH.shiftButton=shift;shift.classList.toggle('on',!!G.shiftLock);shift.setAttribute('aria-pressed',String(!!G.shiftLock));actions.appendChild(shift);
+ const shift=document.createElement('button');shift.type='button';shift.dataset.touch='shift';shift.setAttribute('aria-label','Bloqueo de cámara');shift.innerHTML='<span class="ti">'+TOUCH_ICON.shift+'</span><span>FIJAR</span>';TOUCH.shiftButton=shift;shift.classList.toggle('on',!!G.shiftLock);shift.setAttribute('aria-pressed',String(!!G.shiftLock));actions.appendChild(shift);
  TOUCH.ultButton=touchItem('ult');
- for(const [id,icon,label] of [['attack','⚔','GOLPE'],['block','🛡','BLOQUEO'],['jump','↑','SALTO'],['dash','⚡','ESQUIVA'],['ult','★','ULTI'],['special','✦','R'],['down','↓','BAJAR']]){const el=touchItem(id);if(!el)continue;el.innerHTML='';const i=document.createElement('span'),t=document.createElement('span');i.className='ti';i.textContent=icon;t.textContent=label;el.append(i,t);if(id==='special')el.setAttribute('aria-label','Especial de Sekza: vuelo; doble toque en la playa para gaviotas');}
+ for(const [id,icon,label] of [['attack','⚔','GOLPE'],['block','🛡','BLOQUEO'],['jump','↑','SALTO'],['dash','⚡','ESQUIVA'],['ult','★','ULTI'],['special','✦','R'],['down','↓','BAJAR']]){const el=touchItem(id);if(!el)continue;el.innerHTML='';const i=document.createElement('span'),t=document.createElement('span');i.className='ti';i.innerHTML=TOUCH_ICON[id]||icon;t.textContent=label;el.append(i,t);if(id==='special')el.setAttribute('aria-label','Especial de Sekza: vuelo; doble toque en la playa para gaviotas');}
  $('ultwrap')?.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||!touchActive())return;e.preventDefault();e.stopPropagation();pressed.add('KeyG');});
  const drawer=TOUCH.drawer||top;
  for(const [id,text] of [['edit','Ajustar botones'],['reset','Restablecer']]){const b=document.createElement('button');b.type='button';b.dataset.touch=id;b.textContent=text;drawer.append(b);}

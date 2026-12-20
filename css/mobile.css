@@ -629,3 +629,203 @@ body.touch-play .touch-hint { display: none !important; }
   .obox .btns > button, .obox .btns > a { width: 100%; }
   #tm-home.tm-mode-grid { grid-template-columns: 1fr !important; }
 }
+
+/* ============================================================================
+   6. REDISEÑO MÓVIL v2 (zoom con pellizco, botones más grandes, habilidades al alcance del pulgar,
+      menú vertical sin cortes). Va al final para ganarle a las reglas anteriores. Ver docs/MOVIL.md
+   ============================================================================ */
+@media (pointer: coarse) {
+  /* Solo la cámara del juego hace zoom: nada de pellizco nativo ni doble toque */
+  html, body { touch-action: pan-x pan-y; -ms-touch-action: pan-x pan-y; }
+  body.touch-play, body.touch-play #wrap, body.touch-play canvas { touch-action: none !important; }
+}
+
+/* Combate táctil · estilo BOCETO del HUD (bordes negros gruesos, sombra dura, color del personaje --bk-acc) */
+body.touch-play {
+  --tc-r: max(14px, env(safe-area-inset-right));
+  --tc-b: max(14px, env(safe-area-inset-bottom));
+  --tc-l: max(16px, env(safe-area-inset-left));
+  --tc-t: max(8px, env(safe-area-inset-top));
+  --tc-acc: var(--bk-acc, #ffd21e);
+  --tc-coal: rgba(24, 25, 31, .9);
+}
+/* Joystick */
+body.touch-play #touch-joystick {
+  left: var(--tc-l) !important; bottom: var(--tc-b) !important;
+  width: clamp(124px, 17vw, 150px) !important; height: clamp(124px, 17vw, 150px) !important;
+  border: 3px solid #000 !important; border-radius: 50% !important;
+  background: radial-gradient(circle, transparent 54%, rgba(243, 241, 236, .14) 55% 57%, transparent 58%), rgba(24, 25, 31, .55) !important;
+  box-shadow: 4px 4px 0 #000, inset 0 0 0 2px rgba(243, 241, 236, .18) !important;
+}
+body.touch-play #touch-stick {
+  width: 42% !important; height: 42% !important; border-radius: 50% !important;
+  background: var(--tc-acc) !important; border: 3px solid #000 !important; box-shadow: 3px 3px 0 #000 !important;
+}
+/* Botones de acción: fichas cuadradas inclinadas como la barra de vida */
+body.touch-play .touch-actions { right: var(--tc-r) !important; bottom: var(--tc-b) !important; width: 250px !important; height: 200px !important; }
+body.touch-play .touch-actions button {
+  width: 62px !important; height: 62px !important; border-radius: 6px !important; padding: 0 !important;
+  background: var(--tc-coal) !important; border: 3px solid #000 !important; color: #f3f1ec !important;
+  box-shadow: 4px 4px 0 #000, inset 0 0 0 2px rgba(243, 241, 236, .12) !important; backdrop-filter: none !important;
+  font: 900 9px/1 var(--body) !important; letter-spacing: .06em !important; text-shadow: 1px 1px 0 #000; white-space: nowrap;
+  transform: skewX(-8deg) !important; transition: transform .06s ease, box-shadow .06s ease !important; gap: 3px !important; opacity: 1 !important; animation: none;
+}
+body.touch-play .touch-actions button[data-touch] { border-color: #000 !important; }
+body.touch-play .touch-actions button > span { transform: skewX(8deg); display: block; }
+body.touch-play .touch-actions button .ti { font-size: 22px !important; line-height: 0 !important; color: var(--tc-acc); }
+body.touch-play .touch-actions button .ti svg { display: block; }
+body.touch-play .touch-actions button.touch-attack {
+  width: 86px !important; height: 86px !important; right: 14px !important; bottom: 14px !important;
+  background: var(--tc-acc) !important; color: #111 !important; text-shadow: none; font-size: 11px !important;
+  box-shadow: 5px 5px 0 #000, inset 0 -6px 0 rgba(0, 0, 0, .18) !important;
+}
+body.touch-play .touch-actions button.touch-attack .ti { color: #111; font-size: 32px !important; }
+body.touch-play .touch-actions button.touch-held,
+body.touch-play .touch-actions button:active {
+  transform: skewX(-8deg) translate(3px, 3px) !important; box-shadow: 1px 1px 0 #000 !important;
+  background: #f3f1ec !important; color: #111 !important;
+}
+body.touch-play .touch-actions button.touch-held .ti, body.touch-play .touch-actions button:active .ti { color: #111; }
+body.touch-play .touch-actions [data-touch=jump]    { right: 112px !important; bottom: 6px !important; }
+body.touch-play .touch-actions [data-touch=block]   { right: 112px !important; bottom: 80px !important; }
+body.touch-play .touch-actions [data-touch=dash]    { right: 26px !important; bottom: 112px !important; }
+body.touch-play .touch-actions [data-touch=ult]     { right: 186px !important; bottom: 6px !important; }
+body.touch-play .touch-actions [data-touch=ult].ready { background: var(--tc-acc) !important; color: #111 !important; animation: cfUltPulseBk .9s ease-in-out infinite !important; }
+body.touch-play .touch-actions [data-touch=ult].ready .ti { color: #111; }
+@keyframes cfUltPulseBk { 0%, 100% { box-shadow: 4px 4px 0 #000, 0 0 0 0 transparent; } 50% { box-shadow: 4px 4px 0 #000, 0 0 18px 4px var(--tc-acc); } }
+body.touch-play .touch-actions [data-touch=shift]   { right: 104px !important; bottom: 152px !important; width: 46px !important; height: 46px !important; font-size: 7.5px !important; }
+body.touch-play .touch-actions [data-touch=shift] .ti { font-size: 16px !important; }
+body.touch-play .touch-actions button[data-touch=shift].on { background: var(--tc-acc) !important; color: #111 !important; border-color: #000 !important; box-shadow: 4px 4px 0 #000 !important; }
+body.touch-play .touch-actions [data-touch=shift].on .ti { color: #111; }
+body.touch-play .touch-actions [data-touch=special] { right: 186px !important; bottom: 80px !important; width: 54px !important; height: 54px !important; }
+body.touch-play .touch-actions [data-touch=down]    { right: 186px !important; bottom: 146px !important; width: 50px !important; height: 50px !important; }
+
+/* Habilidades 1-4: abajo al centro, entre el joystick y los botones (en vertical van centradas encima de los botones) */
+body.touch-play #bg-dock {
+  left: 50% !important; right: auto !important; transform: translateX(-50%) !important;
+  bottom: var(--tc-b) !important; width: max-content !important; min-width: 0 !important; align-items: stretch !important; gap: 6px !important;
+}
+body.touch-play #skills { width: auto !important; gap: 10px !important; }
+body.touch-play #skills .slot {
+  flex: 0 0 auto !important; width: 56px !important; min-width: 56px !important; max-width: none !important; height: 56px !important;
+  border-radius: 0 !important; background: var(--tc-coal) !important; border: 2px solid #000 !important; box-shadow: 3px 3px 0 #000 !important; overflow: visible !important;
+}
+body.touch-play #skills .slot:active { transform: translate(2px, 2px) !important; box-shadow: 1px 1px 0 #000 !important; }
+body.touch-play #skills .slot .key {
+  position: absolute !important; left: -7px !important; top: -8px !important; width: 17px; height: 17px; display: grid !important; place-items: center;
+  background: var(--tc-acc) !important; color: #111 !important; border: 2px solid #000; font: 900 10px/1 var(--body) !important; text-shadow: none !important; z-index: 2;
+}
+body.touch-play #skills .slot .sn { display: none !important; }
+body.touch-play #skills .slot.bk-listo { box-shadow: 3px 3px 0 var(--tc-acc) !important; }
+body.touch-play #ultwrap { width: 100% !important; height: 12px !important; border: 2px solid #000 !important; border-radius: 0 !important; transform: skewX(-14deg); box-shadow: 3px 3px 0 #000 !important; background: #101116 !important; }
+body.touch-play #ultwrap #ultbar { background: var(--tc-acc) !important; }
+body.touch-play #ultwrap.full { box-shadow: 3px 3px 0 #000, 0 0 14px var(--tc-acc) !important; }
+body.touch-play #ulttxt { transform: skewX(14deg); font: 900 9px/9px var(--body) !important; letter-spacing: .14em; color: #fff; text-shadow: 1px 1px 0 #000; }
+
+/* Arriba: pausa / menú y minimapa al lado (lejos de las habilidades) */
+body.touch-play .touch-top { top: var(--tc-t) !important; right: var(--tc-r) !important; gap: 10px !important; }
+body.touch-play .touch-top > button {
+  width: 46px !important; height: 46px !important; min-height: 46px !important; border-radius: 0 !important;
+  background: var(--tc-coal) !important; border: 2px solid #000 !important; box-shadow: 3px 3px 0 #000 !important; color: #f3f1ec !important; backdrop-filter: none !important; font-size: 18px !important;
+}
+body.touch-play .touch-top > button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #000 !important; background: var(--tc-acc) !important; color: #111 !important; }
+body.touch-play #touch-drawer { top: 56px !important; min-width: 190px !important; border-radius: 0 !important; background: rgba(24, 25, 31, .97) !important; border: 3px solid #000 !important; box-shadow: 5px 5px 0 #000, inset 0 3px 0 var(--tc-acc) !important; padding: 10px !important; gap: 6px !important; }
+body.touch-play #touch-drawer button { min-height: 46px !important; border-radius: 0 !important; background: rgba(243, 241, 236, .06) !important; border: 2px solid #000 !important; box-shadow: 2px 2px 0 #000 !important; font: 900 12px/1 var(--body) !important; letter-spacing: .12em !important; text-transform: uppercase; color: #f3f1ec !important; }
+body.touch-play #touch-drawer button:active { background: var(--tc-acc) !important; color: #111 !important; }
+body.touch-play #minimap { top: var(--tc-t) !important; right: calc(var(--tc-r) + 116px) !important; width: 64px !important; height: 64px !important; }
+
+/* Vida: cara enmarcada y barra inclinada, como en PC */
+body.touch-play #vitals { left: var(--tc-l) !important; top: var(--tc-t) !important; bottom: auto !important; width: min(250px, 36vw) !important; gap: 10px !important; align-items: center !important; background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+body.touch-play #vitals #hface { width: 40px !important; height: 40px !important; border: 3px solid #000 !important; border-radius: 0 !important; outline: 3px solid var(--tc-acc); outline-offset: -3px; box-shadow: 3px 3px 0 #000 !important; transform: rotate(-4deg); image-rendering: pixelated; }
+body.touch-play #vitals #pname { font: 900 12px var(--body) !important; letter-spacing: .14em; text-shadow: 2px 2px 0 #000; }
+body.touch-play #vitals .bar.hp { height: 14px !important; border: 2px solid #000 !important; border-radius: 0 !important; transform: skewX(-14deg); box-shadow: 3px 3px 0 #000 !important; background: #101116 !important; overflow: hidden; }
+body.touch-play #vitals #hptxt { transform: skewX(14deg) !important; font: 900 9px var(--body) !important; }
+body.touch-play #topl { top: calc(var(--tc-t) + 54px) !important; left: var(--tc-l) !important; }
+body.touch-play .touch-hint { display: none !important; }
+
+/* Horizontal bajito (teléfono de lado, ≤460 px de alto) */
+@media (max-height: 460px) {
+  body.touch-play .touch-actions { width: 240px !important; height: 190px !important; }
+  body.touch-play .touch-actions button { width: 58px !important; height: 58px !important; }
+  body.touch-play .touch-actions button.touch-attack { width: 80px !important; height: 80px !important; }
+  body.touch-play .touch-actions [data-touch=jump]  { right: 106px !important; }
+  body.touch-play .touch-actions [data-touch=block] { right: 106px !important; bottom: 74px !important; }
+  body.touch-play .touch-actions [data-touch=dash]  { right: 24px !important; bottom: 104px !important; }
+  body.touch-play .touch-actions [data-touch=ult]   { right: 176px !important; }
+  body.touch-play .touch-actions [data-touch=shift] { right: 98px !important; bottom: 142px !important; }
+  body.touch-play .touch-actions [data-touch=special] { right: 176px !important; bottom: 74px !important; }
+  body.touch-play .touch-actions [data-touch=down]  { right: 176px !important; bottom: 136px !important; }
+  body.touch-play #skills .slot { width: 50px !important; min-width: 50px !important; height: 50px !important; }
+  body.touch-play #skills { gap: 9px !important; }
+  body.touch-play #touch-joystick { width: 128px !important; height: 128px !important; }
+}
+
+/* Vertical */
+@media (orientation: portrait) {
+  body.touch-play #touch-joystick { width: 118px !important; height: 118px !important; left: max(12px, env(safe-area-inset-left)) !important; }
+  body.touch-play .touch-actions { right: max(10px, env(safe-area-inset-right)) !important; width: 236px !important; }
+  body.touch-play .touch-actions button { width: 56px !important; height: 56px !important; }
+  body.touch-play .touch-actions button.touch-attack { width: 78px !important; height: 78px !important; right: 10px !important; }
+  body.touch-play .touch-actions [data-touch=jump]  { right: 100px !important; }
+  body.touch-play .touch-actions [data-touch=block] { right: 100px !important; bottom: 74px !important; }
+  body.touch-play .touch-actions [data-touch=dash]  { right: 20px !important; bottom: 104px !important; }
+  body.touch-play .touch-actions [data-touch=ult]   { right: 168px !important; }
+  body.touch-play .touch-actions [data-touch=shift] { right: 94px !important; bottom: 142px !important; }
+  body.touch-play .touch-actions [data-touch=special] { right: 168px !important; bottom: 74px !important; width: 50px !important; height: 50px !important; }
+  body.touch-play .touch-actions [data-touch=down]  { right: 168px !important; bottom: 136px !important; }
+  body.touch-play #bg-dock { bottom: calc(var(--tc-b) + 204px) !important; }
+  body.touch-play #skills .slot { width: 52px !important; min-width: 52px !important; height: 52px !important; }
+  body.touch-play #skills { gap: 10px !important; }
+  body.touch-play #vitals { width: min(230px, 58vw) !important; }
+  body.touch-play #minimap { top: calc(var(--tc-t) + 56px) !important; right: var(--tc-r) !important; }
+}
+
+/* Menú / selector en vertical: la barra de arriba se desliza y las tarjetas no se cortan */
+@media (pointer: coarse) and (orientation: portrait) {
+  #menu { grid-template-columns: minmax(0, 1fr) !important; }
+  #menu .mtop { grid-column: 1 / -1 !important; width: auto !important; min-width: 0 !important; }
+  #menu .zzz-stage, #menu #zzz-stage, #menu #zzz-right { width: auto !important; min-width: 0 !important; }
+  #menu .mtop { overflow-x: auto !important; overflow-y: hidden; scrollbar-width: none; padding-top: env(safe-area-inset-top); }
+  #menu .mtop::-webkit-scrollbar { display: none; }
+  #menu .mtop button, #menu .mtop .tabs button { min-height: 44px; }
+  #menu { grid-template-rows: auto auto minmax(0, 1fr) !important; }
+  html body.cf-beta #menu .mtop, html body.cf-beta #menu #zzz-top { height: auto !important; min-height: 52px; overflow: visible !important; }
+  #menu .zzz-top-left { width: auto !important; flex-wrap: wrap !important; row-gap: 4px !important; height: auto !important; padding: 4px 6px !important; }
+  #menu #devtools { display: none !important; }
+  #menu #roster .rc { zoom: 1.2; }
+  #menu #roster { overflow-x: auto !important; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; padding-bottom: 8px; scrollbar-width: none; }
+  #menu #roster .rc { scroll-snap-align: start; flex: 0 0 auto; }
+  #menu #play { width: min(240px, 62vw); height: auto; min-height: 64px; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); }
+}
+
+/* Botón de emotes (lo crea js/emotes.js): sobre el joystick, ficha boceto */
+body.touch-play #emtouch { left: var(--tc-l) !important; right: auto !important; bottom: calc(var(--tc-b) + 160px) !important; width: 48px !important; height: 48px !important; font-size: 24px !important; border-radius: 0 !important; border: 2px solid #000 !important; background: var(--tc-coal) !important; box-shadow: 3px 3px 0 #000 !important; }
+body.touch-play #emtouch:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #000 !important; }
+@media (max-height: 460px) { body.touch-play #emtouch { bottom: calc(var(--tc-b) + 146px) !important; } }
+body.touch-play #emtouch:empty { background: var(--tc-coal) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f3f1ec' stroke-width='2.4'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M8 14c1 2 2.4 3 4 3s3-1 4-3M9 9.5v1M15 9.5v1'/%3E%3C/svg%3E") center / 26px no-repeat !important; }
+
+/* En pausa/paneles el táctil se apaga (sin body.touch-play) y asomaba el HUD de PC (chips, lista F GUARD, Amigos) detrás de la ventana: se oculta */
+@media (pointer: coarse) {
+  body.has-match:not(.touch-play) #hud { visibility: hidden !important; }
+}
+
+/* Opciones → Controles: en el teléfono no hay teclado; se cambia la lista de teclas por cómo se juega con el dedo */
+@media (pointer: coarse) {
+  #pause #binds-list, #pause .set-note:has(+ #binds-list) { display: none !important; }
+  #pause section:has(#binds-list)::after {
+    content: 'En el teléfono: joystick a la izquierda para moverte, arrastrá el resto de la pantalla para mirar y pellizcá con dos dedos para acercar o alejar la cámara. Para mover los botones: ☰ → Ajustar botones.';
+    display: block; margin-top: 10px; padding: 12px 14px; border: 2px solid #000; box-shadow: 3px 3px 0 #000;
+    background: rgba(24, 25, 31, .92); color: #f3f1ec; font: 600 13px/1.4 var(--body);
+  }
+  #pause .obox, #over .obox { margin-top: env(safe-area-inset-top); margin-bottom: env(safe-area-inset-bottom); }
+}
+
+/* Rueda de emotes (js/emotes.js): mide 440 px y se salía de la pantalla del teléfono; se achica sin tocar su lógica */
+@media (max-width: 470px), (max-height: 470px) { #emw .ring { flex: none; transform: scale(.8); } }
+@media (max-width: 360px), (max-height: 360px) { #emw .ring { flex: none; transform: scale(.72); } }
+
+/* Paneles en partida (Jugadores, cuenta, amigos): botones de cerrar de buen tamaño para el dedo */
+@media (pointer: coarse) {
+  #board-close, #board .room-heading button, #socialdlg header button, #acctdlg .tm-x, #playerdlg .public-back { min-height: 44px !important; min-width: 44px; padding-inline: 16px; font-size: 13px !important; }
+  #board { max-width: calc(100vw - 2 * max(10px, env(safe-area-inset-left))) !important; margin-top: env(safe-area-inset-top); }
+}
