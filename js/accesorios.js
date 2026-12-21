@@ -118,6 +118,7 @@ window.CF_ACCESORIO = window.CF_ACCESORIO || (def => window.CF_ACCESORIOS_DEFS.p
     function construirModelo(def, it, m) {
       const M = def.modelo, bone = m[M.hueso || def.hueso || 'head']; if (!bone) return;
       const cont = new THREE.Group(); cont.rotation.y = Math.PI;   // BBS mira a -Z, CalFight a +Z
+      const raiz = new THREE.Group(); cont.add(raiz); it.raiz = raiz; it.huesos = {};   // raíz = `N/transform*` de la película; huesos = `N/pose*` por nombre de grupo
       const pos = M.pos || [0, 0, 0]; cont.position.set(pos[0] * PX, pos[1] * PX, pos[2] * PX);
       const e = M.escala == null ? 1 : M.escala; Array.isArray(e) ? cont.scale.set(e[0], e[1], e[2]) : cont.scale.setScalar(e);
       bone.add(cont); it.extra.push(cont);
@@ -129,9 +130,11 @@ window.CF_ACCESORIO = window.CF_ACCESORIO || (def => window.CF_ACCESORIOS_DEFS.p
         if (!cont.parent) return;   // el modelo ya se quitó
         const md = J.model || J, [tw, th] = md.texture || [16, 16];
         for (const g of Object.values(md.groups || {})) {
-          const gg = new THREE.Group(); cont.add(gg);
-          if (g.rotate) { const o = g.origin || [0, 0, 0]; gg.position.set(o[0] * PX, o[1] * PX, o[2] * PX); gg.rotation.set(...g.rotate.map(v => v * Math.PI / 180), 'ZYX'); gg.updateMatrix(); }
-          const off = g.rotate ? (g.origin || [0, 0, 0]) : [0, 0, 0];
+          const gg = new THREE.Group(); raiz.add(gg);
+          const o = g.origin || [0, 0, 0]; gg.position.set(o[0] * PX, o[1] * PX, o[2] * PX);
+          if (g.rotate) gg.rotation.set(...g.rotate.map(v => v * Math.PI / 180), 'ZYX');
+          gg.userData.reposo = { p: gg.position.clone(), q: gg.quaternion.clone() };
+          const off = o; it.huesos[g.name || Object.keys(md.groups).find(k => md.groups[k] === g)] = gg;
           for (const c of g.cubes || []) {
             const geo = geoCuboBBS(c, tw, th, M.inflar); geo.translate(-off[0] * PX, -off[1] * PX, -off[2] * PX);
             gg.add(malla(geo, mat, M.sombra));
@@ -139,6 +142,35 @@ window.CF_ACCESORIO = window.CF_ACCESORIO || (def => window.CF_ACCESORIOS_DEFS.p
         }
         cont.visible = it.extra[0] ? it.extra[0].visible : true;
       }).catch(e => console.warn('accesorio', def.id, e));
+    }
+
+    // ---------- partes del modelo animadas por la película de BBS (clip.partes) ----------
+    // fila = [t, tx, ty, tz (px), r(x,y,z), r2(x,y,z), s(x,y,z)]; se interpola en recta (el conversor ya los deja a <= 1/15 s)
+    const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _ea = new THREE.Euler(), _eb = new THREE.Euler(), _v = new THREE.Vector3();
+    function muestraFila(rows, t, out) {
+      let i = 0; while (i < rows.length - 2 && rows[i + 1][0] <= t) i++;
+      const a = rows[i], b = rows[Math.min(i + 1, rows.length - 1)], u = b[0] > a[0] ? Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0]))) : 0;
+      for (let k = 1; k < 13; k++) out[k - 1] = a[k] + (b[k] - a[k]) * u;
+      return out;
+    }
+    const _fila = new Array(12);
+    function poner(g, rows, t, esRaiz, reposoP) {
+      if (!rows) { if (g.userData.reposo) { g.position.copy(g.userData.reposo.p); g.quaternion.copy(g.userData.reposo.q); } else { g.position.set(0, 0, 0); g.quaternion.identity(); } g.scale.set(1, 1, 1); return; }
+      const v = muestraFila(rows, t, _fila);
+      _ea.set(v[3], v[4], v[5], 'ZYX'); _eb.set(v[6], v[7], v[8], 'ZYX');
+      _qa.setFromEuler(_ea); _qb.setFromEuler(_eb); g.quaternion.copy(_qa).multiply(_qb);
+      g.scale.set(v[9], v[10], v[11]);
+      const base = esRaiz ? _v.set(0, 0, 0) : g.userData.reposo.p;
+      g.position.set(base.x + v[0] * PX, base.y + v[1] * PX, base.z + v[2] * PX);
+    }
+    function animarPartes(it, f) {
+      const M = it.def.modelo; if (!it.raiz || M.parte == null) return;
+      const A = f.partesAnim, vivo = !!(A && A.d && A.d[M.parte] && G.time - A.at < .12);   // solo mientras suena un clip con partes
+      const D = vivo ? A.d[M.parte] : null, t = vivo ? A.t : 0;
+      if (!D && !it._animada) return;                       // sin clip con partes y ya en reposo: nada que hacer
+      poner(it.raiz, D && D._raiz, t, true);
+      for (const [n, g] of Object.entries(it.huesos)) poner(g, D && D[n], t, false);
+      it._animada = !!D;
     }
 
     function construir(def, f, m) {
@@ -364,6 +396,7 @@ window.CF_ACCESORIO = window.CF_ACCESORIO || (def => window.CF_ACCESORIOS_DEFS.p
           const P = it.caida && it.caida.pop;
           if (P) { P.t += dt; const k = Math.min(1, P.t / .22), e = 1 + Math.sin(k * Math.PI) * .25; it.extra[0].scale.copy(P.s).multiplyScalar(k * e || .01); if (k >= 1) { it.extra[0].scale.copy(P.s); it.caida.pop = null; } }
         }
+        if (it.def.modelo && it.def.modelo.parte != null) animarPartes(it, f);
         const tirado = it.caida && it.caida.tirado;
         const vis = show && (tirado ? !f.cineHide : f.alive !== false && !f.cineHide) && !(it.def.cuando && !it.def.cuando(f));
         for (const o of it.extra) o.visible = vis;

@@ -287,11 +287,11 @@ function setCityWeather(mode){if(mode!=='auto'&&!WX_PRESETS[mode])return;if(atmo
   WX.lampPoolMat=new THREE.MeshBasicMaterial({map:glowTexture,color:0xffbb6d,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});
   WX.lampHaloMat=new THREE.SpriteMaterial({map:glowTexture,color:0xffe0a2,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});
   for(const p of CITY.lamps){
-    const pool=add(new THREE.Mesh(new THREE.PlaneGeometry(8,8),WX.lampPoolMat));pool.rotation.x=-Math.PI/2;pool.position.set(p.x,.11,p.z);
-    const halo=add(new THREE.Sprite(WX.lampHaloMat));halo.position.set(p.x,3.65,p.z);halo.scale.set(1.8,1.8,1);
+    const pool=add(new THREE.Mesh(new THREE.PlaneGeometry(15,15),WX.lampPoolMat));pool.rotation.x=-Math.PI/2;pool.position.set(p.x,.13,p.z);
+    const halo=add(new THREE.Sprite(WX.lampHaloMat));halo.position.set(p.x,CITY.urbanStreets?6.2:3.65,p.z);halo.scale.set(CITY.urbanStreets?3.4:1.8,CITY.urbanStreets?3.4:1.8,1);
     (WX.lampGlow||(WX.lampGlow=[])).push(pool,halo);
   }
-  for(let i=0;i<4;i++){const light=new THREE.PointLight(0xffc584,0,12,2);scene.add(light);WX.lampLights.push(light);}
+  for(let i=0;i<(CITY.urbanStreets?6:4);i++){const light=new THREE.PointLight(0xffc584,0,CITY.urbanStreets?28:12,2);scene.add(light);WX.lampLights.push(light);}
   // Chorros de agua de la fuente; permanecen dentro de su base de colisión.
   if (CITY.fountain) {
     const jetMat=new THREE.MeshPhongMaterial({color:0xa9dfed,transparent:true,opacity:.62,shininess:95,emissive:0x1c3540});
@@ -339,7 +339,7 @@ function updateCityWeather(dt,instant=false){
   }
   const hv=WX.hourVis;
   const a=(hv-6)/24*TAU,height=Math.sin(a),day=THREE.MathUtils.smoothstep(height,-.26,.4),night=1-day;   // transición larga: hora dorada → atardecer → hora azul → noche   // crepusculo mas largo: el paso de dia a noche (y al reves) dura unas 2 horas del juego en vez de 1
-  WX.night=night;const sunset=(1-THREE.MathUtils.smoothstep(Math.abs(height),.04,.55))*(1-WX.cloud*.75);
+  WX.night=night;window.CF_BLOOM_URBANO=(CITY.urbanStreets&&!(D.G.grade||D.STAGE.on))?night:0;const sunset=(1-THREE.MathUtils.smoothstep(Math.abs(height),.04,.55))*(1-WX.cloud*.75);
   // hora azul: justo después de que se esconde el sol (y antes del amanecer) el cielo queda violeta-azulado un buen rato
   const blueHour=THREE.MathUtils.smoothstep(height,-.32,-.08)*(1-THREE.MathUtils.smoothstep(height,-.02,.12))*(1-WX.cloud*.7);WX.blueHour=blueHour;
   if(CITY.cloudMat){const cm=CITY.cloudMat,cb=CITY.cloudBase;cm.color.set(0xffffff).lerp(_c.set(0xffc9b0),sunset*.8).lerp(_c.set(0x4a5578),night).lerp(_c.set(0x8d98a3),WX.cloud*.65*(1-night*.5));cb.color.copy(cm.color).multiplyScalar(.84);cm.opacity=cb.opacity=.9-night*.22;}
@@ -411,16 +411,16 @@ function updateCityWeather(dt,instant=false){
       for(const m of CITY.bbEmissiveMaterials){m.emissive.setRGB(bbEm,bbEm*(.97+night*.02),bbEm*(.95+night*.06));}
       for(const m of CITY.windowMaterials){m.emissive.set(0xffcf88).multiplyScalar(lights*1.12);}
       for(const m of CITY.signMaterials){const se=.20+lights*1.12;m.emissive.setRGB(se,se,se*1.04);}
-      for(const m of CITY.lampMaterials){m.emissive.set(0xffd699).multiplyScalar(lights*2.15);}
+      CITY.lampEmK=lights*2.15;for(const m of CITY.lampMaterials){m.emissive.set(0xffd699).multiplyScalar(lights*2.15);}
       for(const m of CITY.wetMaterials){if(!m.specular)continue;m.shininess=20+WX.wet*125;m.specular.setRGB(.14+WX.wet*.38,.17+WX.wet*.44,.24+WX.wet*.54);}
-      WX.lampPoolMat.opacity=lampB?0:lights*(.34+WX.wet*.22);WX.lampHaloMat.opacity=lampB?0:lights*(.38+WX.rain*.20);
+      WX.lampPoolMat.opacity=lampB?0:lights*((CITY.urbanStreets?.6:.34)+WX.wet*.22);WX.lampHaloMat.opacity=lampB?0:lights*(.38+WX.rain*.20);
     }else{
       for(const m of CITY.bbEmissiveMaterials){m.emissive.setHex(0xffffff);}
       for(const m of CITY.windowMaterials){m.emissive.set(0xffc57c).multiplyScalar(lights*(zzz?.88:.65));}
       for(const m of CITY.signMaterials){const se=(zzz?.22:.13)+lights*(zzz?.86:.65);m.emissive.setRGB(se,se,se);}
-      for(const m of CITY.lampMaterials){m.emissive.set(0xffd095).multiplyScalar(lights*(zzz?1.75:1.4));}
+      CITY.lampEmK=lights*(zzz?1.75:1.4);for(const m of CITY.lampMaterials){m.emissive.set(0xffd095).multiplyScalar(lights*(zzz?1.75:1.4));}
       for(const m of CITY.wetMaterials){if(!m.specular)continue;m.shininess=(zzz?18:8)+WX.wet*95;m.specular.setRGB((zzz?.14:.08)+WX.wet*.28,(zzz?.16:.10)+WX.wet*.32,(zzz?.22:.12)+WX.wet*.38);}
-      WX.lampPoolMat.opacity=lampB?0:lights*((zzz?.28:.2)+WX.wet*.16);WX.lampHaloMat.opacity=lampB?0:lights*((zzz?.32:.24)+WX.rain*.17);
+      WX.lampPoolMat.opacity=lampB?0:lights*((CITY.urbanStreets?(zzz?.6:.5):(zzz?.28:.2))+WX.wet*.16);WX.lampHaloMat.opacity=lampB?0:lights*((zzz?.32:.24)+WX.rain*.17);
     }
   }else if(betaNow&&zzz){
     WX.lampHaloMat.opacity=lampB?0:lights*(.38+WX.rain*.20);
@@ -450,10 +450,10 @@ function updateCityWeather(dt,instant=false){
         const light=WX.lampLights[i];
         const li=_wxCache.bestIdx[i];
         light.visible=(!isLite||i<2)&&li>=0;
-        if(li>=0){const p=CITY.lamps[li];light.position.set(p.x,3.45,p.z);}
+        if(li>=0){const p=CITY.lamps[li];light.position.set(p.x,CITY.urbanStreets?5.8:3.45,p.z);}
       }
     }
-    const lint=blocked?0:lights*(zzz?2.3:1.8);
+    const lint=blocked?0:lights*(zzz?2.3:1.8)*(CITY.urbanStreets?3.2:1);
     for(let i=0;i<kL;i++)WX.lampLights[i].intensity=lint;
   }
   WX.flash=Math.max(0,WX.flash-dt*2.5);

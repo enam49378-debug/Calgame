@@ -243,24 +243,29 @@ let _navC = null, _navN = -1;
 function navCols() { if (_navN !== COL.length) { _navN = COL.length; _navC = COL.filter(c => Math.hypot(c.x, c.z) < CITY.bounds + c.hx + c.hz + 2); } return _navC; }   // la navegación de los bots solo mira lo que cae dentro de la ciudad
 const SUN_DIR = new THREE.Vector3(0, 1, 0);
 const BEACH = { t: 0, off: false, hide: [], colStash: null, boats: [], gulls: [], sea: { uTime: { value: 0 }, uSky: { value: new THREE.Color(0xb4dcf6) }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(0xfff0c8) }, uSunK: { value: 1 } } };
-// Plan de la ciudad (estilo Battlegrounds): Plaza Central despejada, Torre Aurora al norte y muros/monolitos perimetrales para Wall Combos.
-const CITY_PLAN = [
+// Plan de la ciudad (estilo Battlegrounds limpio): Plaza Central despejada, Torre Aurora al norte,
+// Tiendas urbanas coherentes (Supermarket 24H entrable, Café y Arcade) y muros limpios de Wall-Combo.
+// Interruptor del mapa Ciudad Aurora: true = solo suelo, plaza y caminos (edificios, zonas, árboles y adornos NO se crean, pero siguen en el código
+// para devolverlos cuando se replantee el mapa). Ponerlo en false deja Aurora como estaba.
+const AURORA_BASE_LIMPIA = true;
+const CITY_PLAN_COMPLETO = [
   { x: 0, z: -54, w: 22, d: 14, h: 46, color: '#a6b8c4', label: 'TORRE AURORA', accent: '#2a3b4a', model: 'torre_aurora', acc: { kind: 'lobby', base: 6.2, door: 3.2 }, accessible: true },
-  // Muros perimetrales Battlegrounds (aptos para tryWallCombo y sin interiores pesados)
-  { x: -26, z: -52, w: 18, d: 2.4, h: 5.2, color: '#8b95a1', label: null, accent: '#3b4452', arenaWall: true },
-  { x: 26,  z: -52, w: 18, d: 2.4, h: 5.2, color: '#8b95a1', label: null, accent: '#3b4452', arenaWall: true },
-  { x: -50, z: -24, w: 2.4, d: 18, h: 5.2, color: '#8b95a1', label: null, accent: '#3b4452', arenaWall: true },
-  { x: -50, z: 24,  w: 2.4, d: 18, h: 5.2, color: '#8b95a1', label: null, accent: '#3b4452', arenaWall: true },
-  { x: 50,  z: -24, w: 2.4, d: 18, h: 5.2, color: '#8b95a1', label: null, accent: '#3b4452', arenaWall: true },
-  { x: 50,  z: 24,  w: 2.4, d: 18, h: 5.2, color: '#8b95a1', label: null, accent: '#3b4452', arenaWall: true },
-  { x: -28, z: 52,  w: 18, d: 2.4, h: 4.8, color: '#8b95a1', label: null, accent: '#3b4452', arenaWall: true },
-  { x: 28,  z: 52,  w: 18, d: 2.4, h: 4.8, color: '#8b95a1', label: null, accent: '#3b4452', arenaWall: true },
-  // 4 Monolitos tácticos en las esquinas de la Plaza Central
-  { x: -27.5, z: -27.5, w: 3.2, d: 3.2, h: 6.4, color: '#8893a0', label: null, accent: '#333b47', arenaWall: true, pillar: true },
-  { x: 27.5,  z: -27.5, w: 3.2, d: 3.2, h: 6.4, color: '#8893a0', label: null, accent: '#333b47', arenaWall: true, pillar: true },
-  { x: -27.5, z: 27.5,  w: 3.2, d: 3.2, h: 6.4, color: '#8893a0', label: null, accent: '#333b47', arenaWall: true, pillar: true },
-  { x: 27.5,  z: 27.5,  w: 3.2, d: 3.2, h: 6.4, color: '#8893a0', label: null, accent: '#333b47', arenaWall: true, pillar: true }
+  // Mini Supermarket / Konbini entrable en el sureste (conectado a Plaza, Av. Sur y Av. Este)
+  { x: 38, z: 46, w: 18, d: 13, h: 5.6, color: '#f2f5f8', label: 'AURORA MART 24H', accent: '#1e8e5a', customBuild: 'supermarket', accessible: true },
+  // Fachadas urbanas coherentes flanqueando Torre Aurora (aptas para Wall-Combo)
+  { x: -30, z: -52, w: 13, d: 8.5, h: 6.2, color: '#f3e5d4', label: 'CAFÉ AURORA', accent: '#b84a39', customBuild: 'cafe' },
+  { x: 30,  z: -52, w: 13, d: 8.5, h: 6.2, color: '#dce4ee', label: 'RAMEN & ARCADE', accent: '#d97706', customBuild: 'arcade' },
+  // 4 Muros arquitectónicos claros de Wall-Combo junto a la Plaza Central (sin tapar vistas ni laguna)
+  { x: -34.5, z: -18, w: 2.0, d: 10.5, h: 4.4, color: '#dce2ea', label: null, accent: '#64748b', arenaWall: true },
+  { x: -34.5, z: 18,  w: 2.0, d: 10.5, h: 4.4, color: '#dce2ea', label: null, accent: '#64748b', arenaWall: true },
+  { x: 34.5,  z: -18, w: 2.0, d: 10.5, h: 4.4, color: '#dce2ea', label: null, accent: '#64748b', arenaWall: true },
+  { x: 34.5,  z: 18,  w: 2.0, d: 10.5, h: 4.4, color: '#dce2ea', label: null, accent: '#64748b', arenaWall: true }
 ];
+// Edificios que SÍ van aunque la base esté limpia (se agregan de a poco al mapa nuevo)
+const CITY_PLAN_BASE = [
+  { x: 59.5, z: 30, w: 17, d: 12, h: 5.2, color: '#f3f1ea', label: 'AURORA MARKET', accent: '#dc2f3a', customBuild: 'supermercado', accessible: true }
+];
+const CITY_PLAN = AURORA_BASE_LIMPIA ? CITY_PLAN_BASE.slice() : CITY_PLAN_COMPLETO;
 const CITY_MODEL_DIMS = {"torre_aurora": [22, 14, 46.0]};
 
 // ===== Ediciones del mapa (las hace el editor de mapa en modo desarrollador y quedan en config/mapa.json) =====
@@ -320,7 +325,7 @@ const MAPED = (() => {
     if (j && j.v === 1) {
       for (const k in (j.mv || {})) if (typeof k === 'string' && k.length < 120) E.mv[k] = { x: num(j.mv[k].x), z: num(j.mv[k].z), ry: num(j.mv[k].ry), sx: sc(j.mv[k].sx), sy: sc(j.mv[k].sy), sz: sc(j.mv[k].sz) };
       for (const k of (j.del || [])) if (typeof k === 'string' && k.length < 120) E.del.push(k);
-      const MATS = ['asfalto', 'losas', 'concreto', 'tierra', 'cesped'];
+      const MATS = ['asfaltourbano', 'asfalto', 'losas', 'concreto', 'tierra', 'cesped'];
       for (const k in (j.roads || {})) {   // caminos del editor: lista de puntos, ancho y material
         const r = j.roads[k]; if (!/^r[:_][a-z0-9_]{1,40}$/i.test(k) || !r || !Array.isArray(r.pts) || r.pts.length < 2 || r.pts.length > 300) continue;
         const pts = r.pts.map(q => Array.isArray(q) ? [num(q[0]), num(q[1])] : null); if (pts.includes(null)) continue;
@@ -418,7 +423,7 @@ if (IS_TEST_ARENA && window.CF_MUNDO && CF_MUNDO.buildTestArena) {
   const CITY_BG = CF_MUNDO.crearCiudadBattlegrounds({
     scene, V3, TAU, CITY, BLOCK_TEX, cityAnimeMaterial, addPropCull,
     box, flat, solid: (x,z,w,d,h,y0,ce)=>{solid(x,z,w,d,h,y0,ce);const c=COL[COL.length-1];if(c&&c.x===x&&c.z===z)c.keep=true;}, sign, pixTex, noiseRect, ARENA,
-    getBetaState: () => ({ beta: BETA_ON, map: MAPTAG, pubOwn: PUBOWN }), SPAWN_POINTS, registerEdit, roadItem, MAPED, colLen: () => COL.length, colSince: n => COL.slice(n), pushBetaObj: o => betaObjs.push(o),
+    BASE_LIMPIA: AURORA_BASE_LIMPIA, getBetaState: () => ({ beta: BETA_ON, map: MAPTAG, pubOwn: PUBOWN }), SPAWN_POINTS, registerEdit, roadItem, MAPED, colLen: () => COL.length, colSince: n => COL.slice(n), pushBetaObj: o => betaObjs.push(o),
     pushPubMesh: m => pubMeshes.push(m)
   });
   function sign(text,x,y,z,w,ry,color='#24546a'){
@@ -433,6 +438,38 @@ if (IS_TEST_ARENA && window.CF_MUNDO && CF_MUNDO.buildTestArena) {
   function building(x,z,w,d,h,color,label,accent,acc,bPlan){
     const face = z < 0 ? 1 : -1, front=z+face*d/2;
     const bm=bPlan||CITY_PLAN.find(q=>q.x===x&&q.z===z);
+    if(bm&&bm.customBuild){
+      CITY.buildings.push({x,z,w,d,h,label,accessible:!!bm.accessible,base:h,customBuild:bm.customBuild});
+      if(bm.customBuild==='supermarket'){
+        // Colisiones huecas con puerta abierta al oeste (hacia Av. Sur / Plaza) de 4.0 m de ancho para poder entrar!
+        const wt=0.45, doorW=4.0, doorH=3.3, span=(d-doorW)/2, n0=COL.length;
+        solid(x+w/2-wt/2, z, wt, d, h);                          // pared este (fondo)
+        solid(x, z-d/2+wt/2, w, wt, h);                          // pared norte
+        solid(x, z+d/2-wt/2, w, wt, h);                          // pared sur
+        solid(x-w/2+wt/2, z-doorW/2-span/2, wt, span, h);        // frente izq
+        solid(x-w/2+wt/2, z+doorW/2+span/2, wt, span, h);        // frente der
+        solid(x-w/2+wt/2, z, wt, doorW, h, doorH, true);         // dintel sobre puerta
+        solid(x, z, w, d, h+0.35, h-0.3, true);                  // techo
+        for(let i=n0;i<COL.length;i++)COL[i].nocam=true;
+        CITY.interiors.push({x,z,w,d,h:h-0.3,label});
+      } else if(bm.customBuild==='supermercado'){
+        // Hueco con la puerta al NORTE (hacia la Avenida Este y el estacionamiento)
+        const wt=0.45, doorW=4.4, doorH=3.3, span=(w-doorW)/2, n0=COL.length;
+        solid(x+w/2-wt/2, z, wt, d, h);                          // pared este
+        solid(x-w/2+wt/2, z, wt, d, h);                          // pared oeste
+        solid(x, z+d/2-wt/2, w, wt, h);                          // pared sur (fondo)
+        solid(x-doorW/2-span/2, z-d/2+wt/2, span, wt, h);        // frente a la izquierda de la puerta
+        solid(x+doorW/2+span/2, z-d/2+wt/2, span, wt, h);        // frente a la derecha
+        solid(x, z-d/2+wt/2, doorW, wt, h, doorH, true);         // dintel
+        solid(x, z, w, d, h+0.35, h-0.3, true);                  // techo
+        for(let i=n0;i<COL.length;i++)COL[i].nocam=true;
+        CITY.interiors.push({x,z,w,d,h:h-0.3,label});
+      } else {
+        solid(x,z,w,d,h+.22);
+      }
+      if(CITY_BG.drawUrbanBuilding)CITY_BG.drawUrbanBuilding(bm);
+      return;
+    }
     if(bm&&bm.arenaWall){
       CITY.buildings.push({x,z,w,d,h,label:null,accessible:false,base:0,arenaWall:true,pillar:!!bm.pillar});
       solid(x,z,w,d,h+.22);
@@ -621,7 +658,7 @@ if (IS_TEST_ARENA && window.CF_MUNDO && CF_MUNDO.buildTestArena) {
     CITY.modelsReady=true;if(/[?&]editor=1/.test(location.search))setTimeout(()=>{try{editorBoot();}catch(e){console.warn('editor',e);}},900);colMarkDirty();if(typeof CULL!=='undefined')CULL.dirty=true;if(typeof rebuildCityNav==='function')rebuildCityNav();
   });
   // Torre Aurora: el edificio más alto, con ascensor en el vestíbulo que lleva a la azotea y un pararrayos
-  {
+  if(CITY_PLAN.some(b=>b.label==='TORRE AURORA')){
     const T=CITY_PLAN.find(b=>b.label==='TORRE AURORA'),face=T.z<0?1:-1,rx=T.x,rz=T.z;
     const gx=rx,gz=rz-face*(T.d/2-1.35),qx=rx,qz=rz-face*(T.d/2-2.6),roofY=T.h+.25;
     const doorMat=new THREE.MeshLambertMaterial({color:0xb6bfc4,emissive:0x1b2024});
@@ -638,6 +675,7 @@ if (IS_TEST_ARENA && window.CF_MUNDO && CF_MUNDO.buildTestArena) {
     sign('▼ BAJAR',rx,T.h+3.33,rz-face*(T.d/2-4.5),1.6,face>0?0:Math.PI,'#1b2330');   // la caseta de la azotea queda justo encima de la cabina del vestíbulo: el ascensor sube en vertical
   }
   function tree(x,z,seed=0){
+    if(AURORA_BASE_LIMPIA)return;
     if(CITY_PLAN.some(b=>Math.abs(x-b.x)<b.w/2+1.6&&Math.abs(z-b.z)<b.d/2+1.6))return;
     if(Math.hypot(x-36,z+36)<7.2||Math.hypot(x+36,z+36)<4.4)return;
     CITY_BG.queueTsbTree(x,z,seed);
@@ -645,13 +683,13 @@ if (IS_TEST_ARENA && window.CF_MUNDO && CF_MUNDO.buildTestArena) {
   const bench = CITY_BG.bench;
   CITY_BG.buildPlazaAndParks();
   ground.material = CITY_BG.grassMat; CITY.groundPubMat = CITY_BG.grassMat;
-  // Árboles estilo TSB dentro de los parques verdes alrededor de la Plaza
+  // Árboles estilo TSB ordenados en los parques (respetando Laguna SO y Supermarket SE)
   [
-    [-38,-22],[-44,-14],[-34,-44],[-44,-40],[-21,-40],
-    [38,-22],[44,-14],[45,-34],[21,-40],
-    [-38,22],[-44,14],[-36,36],[-44,44],[-21,40],
-    [38,22],[44,14],[36,36],[44,44],[21,40],
-    [-56,-34],[-56,34],[56,-34],[56,34],[-34,-56],[34,-56]
+    [-42,-22],[-46,-12],[-21,-40],
+    [42,-22],[46,-12],[21,-40],
+    [-46,14],[-22,34],
+    [48,14],[22,34],
+    [-58,-34],[-58,32],[58,-34],[58,28],[-38,-62],[38,-62]
   ].forEach(([tx,tz],idx)=>tree(tx,tz,idx+1));
   // Puntos de reaparición: solo coordenadas lógicas (sin stickers '+' sueltos en el pasto/veredas).
   // Anillo exterior estilo estadio Battlegrounds + horizonte urbano (vista pública / mapa A)
@@ -659,16 +697,8 @@ if (IS_TEST_ARENA && window.CF_MUNDO && CF_MUNDO.buildTestArena) {
   const GARDEN={x:-90,z:28,r:14};
   const CLAROS=[[-116,-70,-27,44,'B'],[77,101,-12,14,'J'],[-15,15,-108,-77,'A'],[100,116,-3,5,'J']];   // [x0,x1,z0,z1] Barrio Sakura, Campamento y Lago: ahí el bosque solo lo ve el público
   // ===== Costa: paseo marítimo, playa, mar, bosque y adornos (todo determinista: igual para todos los jugadores) =====
+  // (v1.15+: se eliminó la calle transversal vieja z=66 y sus farolas sueltas que chocaban con el parque sur)
   const rnd=(()=>{let q=20261031;return()=>(q=(q*1664525+1013904223)>>>0)/4294967296;})();
-  flat(0,66,190,6,'#56616a');for(let x=-90;x<=90;x+=6)flat(x,66,2.4,.12,'#f6daa0',.04);   // v1.15: termina antes de la muralla
-  flat(0,70.8,190,2.6,'#9aa6ab',.022);flat(0,62.9,190,1.8,'#9aa6ab',.022);
-  flat(0,66.5,8,9,'#46515d',.02);
-  // v1.15: se quito la cubierta de madera del muelle (sin playa)
-  for(let x=-80;x<=80;x+=16){
-    if(Math.abs(x)<6||Math.abs(x-64)<4)continue;   // la farola de x=64 caía justo encima de la plataforma de entrada del vóley
-    CITY.lamps.push({x,z:70.2});
-    box(x,1.9,70.2,.16,3.8,.16,'#435766');box(x,3.85,70.2,.55,.16,.55,'#435766');box(x,3.62,70.2,.38,.34,.38,'#fff0b1');solid(x,70.2,.22,.22,4);
-  }
   // arena, arena mojada, fondo marino y el mar con olas
   const sandTex=pixTex(32,32,g=>{noiseRect(g,0,0,32,32,'#d6bd84',9);g.fillStyle='rgba(180,150,90,.18)';for(let i=0;i<22;i++)g.fillRect((i*7)%32,(i*13)%32,2,1);});
   sandTex.wrapS=sandTex.wrapT=THREE.RepeatWrapping;
@@ -721,7 +751,7 @@ if (IS_TEST_ARENA && window.CF_MUNDO && CF_MUNDO.buildTestArena) {
     sea.side=THREE.DoubleSide;const water=new THREE.Mesh(new THREE.PlaneGeometry(1200,700),sea);water.frustumCulled=false;water.renderOrder=-4;water.rotation.x=-Math.PI/2;water.position.set(0,-.04,67+350);scene.add(water);BEACH.water=water;
   }
   // el mar ya se puede nadar: sin muro. La cubierta del muelle es suelo propio (sobre el agua)
-  solid(0,112,7.5,68.7,.06);solid(0,140.9,15,10.2,.06);   // el muelle se agrandó (x1.6 de ancho, x1.7 de largo)
+  if (!AURORA_BASE_LIMPIA) { solid(0,112,7.5,68.7,.06);solid(0,140.9,15,10.2,.06); }   // el muelle se agrandó (x1.6 de ancho, x1.7 de largo)
   // bosque alrededor de la ciudad (árboles TSB, arbustos y rocas facetadas estilo Roblox)
   for(let gx=-112;gx<=112;gx+=7)for(let gz=-112;gz<=58;gz+=7){
     const x=gx+(rnd()-.5)*5.4,z=gz+(rnd()-.5)*5.4,r=Math.hypot(x,z);
@@ -730,8 +760,8 @@ if (IS_TEST_ARENA && window.CF_MUNDO && CF_MUNDO.buildTestArena) {
     const claro=CLAROS.find(c=>x>c[0]&&x<c[1]&&z>c[2]&&z<c[3]);
     if(claro){BETA_ON=-1;PUBOWN=claro[4];}
     tree(x,z,Math.round(x*7+z));
-    if(rnd()<.48)CITY_BG.queueBush(x+1.7,z+.8,.85+rnd()*.35);
-    if(rnd()<.22)CITY_BG.queueRock(x-1.6,z-1.1,1.35+rnd()*.6,.75+rnd()*.35,1.2+rnd()*.5,rnd()*TAU,true);
+    if(!AURORA_BASE_LIMPIA&&rnd()<.48)CITY_BG.queueBush(x+1.7,z+.8,.85+rnd()*.35);
+    if(!AURORA_BASE_LIMPIA&&rnd()<.22)CITY_BG.queueRock(x-1.6,z-1.1,1.35+rnd()*.6,.75+rnd()*.35,1.2+rnd()*.5,rnd()*TAU,true);
     BETA_ON=false;PUBOWN='A';
   }
   // adornos de la costa (modelos de Blockbench en ciudad/)
@@ -788,13 +818,7 @@ if (IS_TEST_ARENA && window.CF_MUNDO && CF_MUNDO.buildTestArena) {
       COL.push({x:pr.x+lx*c+lz*sn,z:pr.z-lx*sn+lz*c,hx:Math.abs(c)*hx+Math.abs(sn)*hz,hz:Math.abs(sn)*hx+Math.abs(c)*hz,h:y1*SY,y0:y0<.05?0:y0*SY,ceiling:false,nocam:true,prop:mesh});}
   }).catch(()=>{}));
   Promise.all(bbLoads).then(()=>{colMarkDirty();if(typeof CULL!=='undefined')CULL.dirty=true;if(typeof rebuildCityNav==='function')rebuildCityNav();});
-  // plataformas de entrada al minijuego de vóley playa (una por equipo)
-  for(const t of ['N','S']){
-    const z=83+(t==='N'?-12.4:12.4),sz=z+(t==='N'?-2.1:2.1);
-    flat(64,z,3.4,3.4,'#1d5f7a',.05);flat(64,z,2.9,2.9,'#7ad7ff',.058);flat(64,z,2,2,'#1d5f7a',.066);flat(64,z,.16,1.5,'#ffffff',.074);flat(64,z,1.5,.16,'#ffffff',.074);
-    box(62.3,1.5,sz,.14,3,.14,'#435766');box(65.7,1.5,sz,.14,3,.14,'#435766');
-    sign(t==='N'?'VÓLEY PLAYA · NORTE':'VÓLEY PLAYA · SUR',64,2.75,sz,3.3,t==='N'?0:Math.PI,'#1d6f8a');
-  }
+  // (plataformas viejas de vóley playa quitadas del parque sur en Ciudad Aurora)
   // gaviotas
   {
     const wm=new THREE.MeshLambertMaterial({color:0xf5f5f0}),tm=new THREE.MeshLambertMaterial({color:0x4a4f55}),bm=new THREE.MeshLambertMaterial({color:0xf0a830});
@@ -1183,7 +1207,7 @@ if (IS_TEST_ARENA && window.CF_MUNDO && CF_MUNDO.buildTestArena) {
     }
     // --- Campamento del Bosque (claro del este): hoguera, tiendas y troncos para sentarse
     MAPTAG='J';
-    {
+    if(!AURORA_BASE_LIMPIA){
       const CX=91,CZ=2.6,DIRT='#b9a27a';
       flat(89,1,15,13,DIRT,.016);flat(70.5,0,17,2.2,DIRT,.016);
       for(let i=0;i<8;i++){const a=i/8*TAU;box(CX+Math.cos(a)*.85,.14,CZ+Math.sin(a)*.85,.42,.28,.42,i%2?'#8c9195':'#a3a8ab');}
@@ -1199,7 +1223,7 @@ if (IS_TEST_ARENA && window.CF_MUNDO && CF_MUNDO.buildTestArena) {
     }
     // --- Lago Aurora (claro del norte): lago con embarcadero, bote y mirador
     MAPTAG='A';
-    {
+    if(!AURORA_BASE_LIMPIA){
       const LX=0,LZ=-98,DIRT='#b9a27a';
       flat(0,-74,2.2,22,DIRT,.016);flat(0,-87.6,9,6,DIRT,.016);
       flat(LX,LZ,24,13,'#3b86ad',.035);flat(LX,LZ,22,11.2,'#5fb8d6',.045);for(const [ox,oz,w] of [[-6,-2,2.2],[5,1.6,1.6],[-1,3,1.2],[8,-3.4,1.8]])flat(LX+ox,LZ+oz,w,.5,'#e8f7ff',.055);
@@ -1217,9 +1241,11 @@ if (IS_TEST_ARENA && window.CF_MUNDO && CF_MUNDO.buildTestArena) {
       for(let i=0;i<14;i++){const z=-63.5-lr()*19,x=(lr()<.5?-1:1)*(1.5+lr()*.8);box(x,.16,z,.16,.32,.16,['#f3a2cb','#ffd35c','#e9fbff'][i%3]);}
     }
     // --- Farolillos de entrada frente a Torre Aurora (vista privada)
-    for(let i=-2;i<=2;i++){const x=i*2.4,z=-45.8,y=5.1-.35-Math.abs(i)*-.05;
-      box(x,y,z,.44,.52,.44,i%2?'#fff0b1':'#e2504a');box(x,y+.3,z,.3,.08,.3,'#2a3b4a');box(x,y-.3,z,.2,.08,.2,'#e9c24a');}
-    box(0,5.25,-45.8,11.6,.05,.05,'#2a3b4a');
+    if(!AURORA_BASE_LIMPIA){
+      for(let i=-2;i<=2;i++){const x=i*2.4,z=-45.8,y=5.1-.35-Math.abs(i)*-.05;
+        box(x,y,z,.44,.52,.44,i%2?'#fff0b1':'#e2504a');box(x,y+.3,z,.3,.08,.3,'#2a3b4a');box(x,y-.3,z,.2,.08,.2,'#e9c24a');}
+      box(0,5.25,-45.8,11.6,.05,.05,'#2a3b4a');
+    }
     // --- Gato de la suerte gigante en la azotea del ramen (se ve desde lejos)
     {const rb=CITY_PLAN.find(q=>q.model==='ramen');
       if(rb){const fc=rb.z<0?1:-1,cx=rb.x-4.6,cz=rb.z+fc*(rb.d/2-1.9),y0=rb.h+.15,W='#f6f3ec';
@@ -1248,7 +1274,7 @@ if (IS_TEST_ARENA && window.CF_MUNDO && CF_MUNDO.buildTestArena) {
   CITY.edges=new THREE.LineSegments(edges,new THREE.LineBasicMaterial({color:0x27394e,transparent:true,opacity:.52}));
   CITY.edges.frustumCulled=false;scene.add(CITY.edges);
   // Arbustos PBR suaves en los parques perimetrales + loteado de árboles TSB, rocas y arbustos
-  for(const p of CITY.parks){
+  for(const p of AURORA_BASE_LIMPIA?[]:CITY.parks){
     const ax=p.x+(p.x<0?3.8:-3.8), az=p.z+(p.z<0?3.8:-3.8);
     if(cityGrassAt(ax,az)&&Math.hypot(ax-36,az+36)>7.5&&Math.hypot(ax+36,az+36)>4.5){
       CITY_BG.queueBush(ax,az,.95,null,ax+az);
@@ -1922,7 +1948,58 @@ const BB_ACTIONS = {
   gato: { illusion: 'habilidad_1_ilusiones', blink: 'habilidad_3_enganio', zone: 'despertar_espejismo', awaken: 'despertar_accion', flourish: 'lucimiento' },
   redbird: { rbBeam: 'habilidad_1_rayo', rbRicochet: 'habilidad_2_rebote', rbVisorGrab: 'habilidad_3_furia', rbRecoilDive: 'habilidad_4_retroceso', beam: 'habilidad_1_rayo', flourish: 'lucimiento' },
 };
+// Pantalla de muerte estilo Undertale (solo al morir como Rocket/Chara): todo se vuelve negro, aparece el corazón rojo, se parte y se rompe en pedazos.
+function undertaleMuerte() {
+  if (window._utDead) return; window._utDead = true;
+  const cv = document.createElement('canvas'); cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:99999;pointer-events:none;background:#000;opacity:0';
+  document.body.appendChild(cv); const W = cv.width = innerWidth, H = cv.height = innerHeight, g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+  const MAPA = ['.XX..XX.', 'XXXXXXXX', 'XXXXXXXX', 'XXXXXXXX', '.XXXXXX.', '..XXXX..', '...XX...'], PXS = Math.max(8, Math.round(Math.min(W, H) / 40));
+  const hx0 = W / 2 - 4 * PXS, hy0 = H / 2 - 3.5 * PXS - PXS * 2, piezas = [];
+  MAPA.forEach((fila, y) => [...fila].forEach((c, x) => { if (c === 'X') piezas.push({ x: hx0 + x * PXS, y: hy0 + y * PXS, vx: (x - 3.5) * rand(40, 120) + rand(-60, 60), vy: rand(-380, -60) + (y - 3) * 30, r: rand(-3, 3), a: 0, hi: x === 1 && y === 1 }); }));
+  const t0 = performance.now(); let shat = false, crack = false;
+  const tono = (f0, f1, dur, vol, tipo) => { try { const A = window._utAudio || (window._utAudio = new (window.AudioContext || window.webkitAudioContext)()), o = A.createOscillator(), gn = A.createGain(); o.type = tipo || 'square'; o.frequency.setValueAtTime(f0, A.currentTime); o.frequency.exponentialRampToValueAtTime(f1, A.currentTime + dur); gn.gain.setValueAtTime(vol, A.currentTime); gn.gain.exponentialRampToValueAtTime(.001, A.currentTime + dur); o.connect(gn).connect(A.destination); o.start(); o.stop(A.currentTime + dur); } catch (e) {} };
+  const paso = () => {
+    const t = (performance.now() - t0) / 1000; g.clearRect(0, 0, W, H);
+    cv.style.opacity = t < .5 ? t / .5 : t > 5.3 ? Math.max(0, 1 - (t - 5.3) / .7) : 1;
+    if (t >= .6 && t < 2.6) {   // el corazón aparece, late un poco y se agrieta
+      const lat = 1 + .04 * Math.sin(t * 9);
+      if (t >= 2.0 && !crack) { crack = true; tono(520, 130, .18, .18); }
+      const sep = t >= 2.0 ? PXS * .35 : 0;
+      MAPA.forEach((fila, y) => [...fila].forEach((c, x) => { if (c !== 'X') return; const mitad = x < 4 ? -1 : 1; g.fillStyle = (x === 1 && y === 1) ? '#ff8fa3' : '#ff0000'; g.fillRect(hx0 + x * PXS + mitad * sep - (lat - 1) * 30 * (x - 3.5) / 3.5 * 0, hy0 + y * PXS + (t >= 2.0 ? (mitad > 0 ? sep : 0) : 0), PXS, PXS); }));
+      if (t >= 2.0) { g.fillStyle = '#000'; for (let i = 0; i < 7; i++) g.fillRect(hx0 + 3.6 * PXS + (i % 2 ? .5 : -.5) * PXS * .5, hy0 + i * PXS, PXS * .3, PXS); }
+    } else if (t >= 2.6) {   // se rompe en pedazos que caen
+      if (!shat) { shat = true; tono(700, 90, .55, .25, 'sawtooth'); }
+      const u = t - 2.6;
+      for (const p of piezas) { const px = p.x + p.vx * u, py = p.y + p.vy * u + 700 * u * u * .5; g.fillStyle = p.hi ? '#ff8fa3' : '#ff0000'; g.globalAlpha = Math.max(0, 1 - u / 1.6); g.save(); g.translate(px + PXS / 2, py + PXS / 2); g.rotate(p.r * u); g.fillRect(-PXS / 2, -PXS / 2, PXS, PXS); g.restore(); }
+      g.globalAlpha = 1;
+    }
+    const fs = Math.round(PXS * 3.2); g.textAlign = 'center'; g.fillStyle = '#fff';
+    if (t > 3.3) { g.globalAlpha = Math.min(1, (t - 3.3) / .8); g.font = 'bold ' + fs + 'px "Courier New",monospace'; g.fillText('G A M E   O V E R', W / 2, H * .42); }
+    if (t > 4.0) { g.globalAlpha = Math.min(1, (t - 4.0) / .8); g.font = Math.round(fs * .42) + 'px "Courier New",monospace'; g.fillText('¡Mantente determinado...!', W / 2, H * .5); }
+    g.globalAlpha = 1;
+    if (t < 6) requestAnimationFrame(paso); else { cv.remove(); window._utDead = false; }
+  };
+  requestAnimationFrame(paso);
+}
+// Acciones al azar de Chara cuando está quieta (cada 4-9 s): ladea la cabeza, mira el cuchillo, ríe, lo arrastra o tiene un tic. Clips: tools/autor_chara_anim.py
+const CHARA_IDLES = ['chara_idle_inclinar', 'chara_idle_cuchillo', 'chara_idle_risa', 'chara_idle_arrastrar', 'chara_idle_tic', 'chara_idle_mirar', 'chara_idle_abrazo', 'chara_idle_cortar', 'chara_idle_lanzar', 'chara_idle_sonrisa'];
+function charaIdleVar(f) {
+  if (!(f.awak > 0 && f.alive && f.ch && f.ch.chara)) return;
+  const D = bbSet(f.ch.id); if (!D || !D.chara_idle_tic) return;
+  const sp = Math.hypot(f.vel.x, f.vel.z);
+  if (f.action || !f.onGround || sp > .6 || f.ragdoll > 0 || f.stun > 0 || f.blocking || f.hurtT > 0) { f._idleNext = G.time + rand(4, 8); if (f.idleVar && f.idleVar.chara) f.idleVar = null; return; }
+  if (f._idleNext == null) f._idleNext = G.time + rand(4, 8);
+  if (G.time < f._idleNext || (f.idleVar && G.time < f.idleVar.until)) return;
+  const opts = CHARA_IDLES.filter(n => n !== f._idleLast && D[n]), n = opts[Math.floor(Math.random() * opts.length)]; if (!n) return;
+  f._idleLast = n; f.idleVar = { name: n, t0: G.time, until: G.time + D[n].length, chara: 1 }; f._idleNext = f.idleVar.until + rand(4, 9);
+}
+// Chara (Rocket despierto, f.awak > 0): usa sus propios clips "chara_<clip>" (tools/autor_chara_anim.py) cuando existen; mismas duraciones que los de Rocket
 function javiBBSelection(f, a, speed) {
+  const r = javiBBSelection0(f, a, speed);
+  if (r && f.awak > 0 && f.ch && f.ch.chara) { const D = bbSet(f.ch.id), n = 'chara_' + r.name; if (D && D[n] && D[r.name]) return { name: n, time: r.time * D[n].length / D[r.name].length }; }
+  return r;
+}
+function javiBBSelection0(f, a, speed) {
   const key = f.ch.id, D = bbSet(key); if (!D) return null;
   if (f.choreTrack || f.forcePose || f.frozen > 0 || f.grabbed || a?.unarmed) return null;
   const pick = (...names) => names.find(n => D[n]) || null, mk = (n, time) => n ? { name: n, time } : null;
@@ -1971,7 +2048,7 @@ function javiBBSelection(f, a, speed) {
   if (speed > 1.5) {
     // dirección del movimiento respecto a hacia dónde mira: adelante, atrás o de costado
     const rel = wrapA(Math.atan2(f.vel.x, f.vel.z) - f.yaw), ar = Math.abs(rel), run = (f.isPlayer && G.shiftLock) ? (!!f.sprinting && speed >= 5.2) : (speed >= 5.5), base = run ? 'correr' : 'caminar';
-    if (f.awak > 0 && D[base + '_despierto']) { const wn = base + '_despierto'; return { name: wn, time: (f.walk / TAU % 1) * D[wn].length }; }
+    if (f.awak > 0 && ar <= .79 && D[base + '_despierto']) { const wn = base + '_despierto'; return { name: wn, time: (f.walk / TAU % 1) * D[wn].length }; }
     let name = base;
     if (ar > 2.36) name += '_atras'; else if (ar > .79) name += rel > 0 ? '_izq' : '_der'; else if (!armed) name += '_sin_arma';
     if (!D[name]) name = base;
@@ -2107,6 +2184,7 @@ function playJaviBB(f, selection, dt) {
   const time=clip.loop?selT%clip.length:Math.min(clip.length,selT);
   f.anim.bbR6=true;f.anim.play(track,time,dt,true);
   if(clip.eyes){f.eyeAnim=bbsEyeSample(clip.eyes,time);f.eyeAnimT=G.time;}
+  if(clip.partes){f.partesAnim={d:clip.partes,t:time,at:G.time,pt:performance.now()};}   // modelos pegados al cuerpo animados por la película (Nalgas de Sekza): los lee js/accesorios.js
   if(alt&&alt.clip.ojos)f.skmOjosAnim={v:alt.clip.ojos(time),at:performance.now()};   // la cara del clip propio de la skin
   if(clip.boca){f.bocaAnim=bbsBocaSample(clip.boca,time);f.bocaAnimT=G.time;}
   // Transiciones calibradas para M1, dashes, saltos, caidas y aterrizajes Battlegrounds
@@ -3433,6 +3511,7 @@ function kill(v, k) {
   if (k && k !== v && k.capRandi) k.capT = Math.min(45, k.capT + 10);   // matar le suma tiempo a Capitán Perú
   v.alive = false; v.hp = 0; v.respawnT = v.dummy ? 2 : v.roomBot ? 3 : 4; v.deathT = 0; v.blocking = false; v.frozen = 0; v.grabbed = false;
   endAction(v); v.ragdoll = 3; v.deaths++;
+  if (v.isPlayer && v.ch && v.ch.chara) undertaleMuerte();
   if (v.isPlayer && typeof SESSION_STATS !== 'undefined') SESSION_STATS.deaths = v.deaths;
   javiSpeak(v,'death');if(k&&k!==v)javiSpeak(k,'kill');
   sfx('ko', v.pos);
@@ -3457,6 +3536,11 @@ function kill(v, k) {
     }
   }
   addFeed(k, v);
+  // a veces el bot que te noqueó se burla con un emote al azar (no en bots de sala/online ni dummies)
+  if (v.isPlayer && k && k !== v && k.ai && !k.remote && !k.dummy && !k.roomBot && !G.mp && window.CF_EMOTES && Math.random() < .35) {
+    const lst = CF_EMOTES.list().filter(e => e.baile);
+    if (lst.length) { const em = lst[Math.random() * lst.length | 0]; later(.7 + Math.random() * .7, () => { try { if (k.alive && !(k.ragdoll > 0) && !k.action) CF_EMOTES.play(k, em.id, true); } catch (e) { } }); }
+  }
   if (G.state === 'play') { if (k && k.isPlayer) G.winPK++; if (v.isPlayer) G.winPD++; }
   if (v.isPlayer) { $('death').classList.remove('hidden'); $('deathby').textContent = k && k !== v ? `Te noqueó ${k.name}` : 'Te noqueaste solo'; G.combo = 0; }
   if (k && k.isPlayer) { showBanner('K.O.', '#d7ff2f', `${v.name} fuera`); G.slowT = .5; G.fovKick = 8; }
@@ -3596,7 +3680,7 @@ function doM1(f, upVariant, slamArg) {
     if (slam) upVariant = false;
   }
   const unarmed = ownsMissingSpear(f), set = unarmed ? null : (f.m1set || f.ch.m1set);   // f.m1set: combo del arma que tiene en la mano (el puñal de Gato)
-  const m1Pre = unarmed ? '' : (f.m1Pre || '');   // prefijo de los clips del combo según el arma
+  const m1Pre = unarmed ? '' : (f.m1Pre || (f.awak > 0 && f.ch && f.ch.chara && bbSet(f.ch.id) && bbSet(f.ch.id).chara_combo_1 ? 'chara_' : ''));   // prefijo de los clips del combo según el arma
   const isJaviM1 = f.ch && f.ch.id === 'javi' && !unarmed;
   const m1Vel = unarmed ? 1 : (f.m1speed || 1);   // arma más ligera (puñal de Gato): golpe más corto
   const hasDownslamClip = !unarmed && !!(bbSet(f.ch.id) && bbSet(f.ch.id)[m1Pre + 'combo_4_abajo']);
@@ -4328,6 +4412,7 @@ function camClear(look, pos) {
   return pos;
 }
 function choreCam(st, dt) {
+  if (st.camFn) { st.camFn(dt); return; }   // la escena maneja su propia cámara
   const D = st.D, t = st.t, S = choreShots(D); let si = 0; for (let i = 0; i < S.length; i++) if (t >= S[i][0]) si = i;
   const sh = S[si], op = sh[2] || {}, t1 = S[si + 1] ? S[si + 1][0] : D.dur + .5, k = clamp((t - sh[0]) / Math.max(.05, t1 - sh[0]), 0, 1);
   const cut = si !== st.shot;
@@ -4413,6 +4498,7 @@ function runChore(f, tg, D) {
     const id = Object.keys(CHORE).find(k => CHORE[k] === D), vid = tg.remote ? tg.peer : tg.isPlayer ? NET.myPeer : (tg.netId || null);
     if (id && vid) netAct({ k: 'c', d: id, v: vid });
   }
+  if (D.run) { D.run(f, tg); return; }   // escena con director propio (ej. javiEdificio: otro escenario, botones)
   let st = null;
   startAction(f, {
     name: 'chore', dur: D.dur + .05, noControl: true, armor: true,
@@ -5955,6 +6041,7 @@ function aiCtl(f, dt) {
   return c;
 }
 // ===== Habilidades con secuencia de teclas y control: vive en js/combate/secuencias.js =====
+window.__TPG = () => G; window.__CAM = cam; window.__MV = () => MOVES; window.__CH = () => CHORE; window.__CINE = () => CFG_CINE; /*TMPM1*/
 const { PERFECT_BLOCK, applyCtl, blackFlashFx, clampArena, dashEnd, laserLeg, seqCancel, seqEnd, seqHud, seqStart, seqTick, tryWallCombo } = CF_COMBATE.crearSecuencias({ $, ARENA, CITY_PLAN, G, TAU, V3, addFx, aimYawFor, angLerp, animeDashBurst, animeDashSmoke, animeHitFlare, animeNeedles, animePierce, animeSlam, animeSlash, applyHit, arcSlash, bbSet, burst, cam, chestOf, clamp, comicPop, crackDecal, dist2d, doM1, emit, endAction, enemiesOf, fighterByNetId, fwd, ghost, glowMat, grabVictimRelease, grabVictimStart, groundAt, impactFrame, impactStar, javiSpeak, keys, later, lightColumn, mapNow, mountUpdate, netAct, netFighterId, ownsMissingSpear, popText, rand, ringAt, sebRemoteCtl, sekzaFlightControl, sfx, slashLine, sparkLines, sphereFlash, stabFx, startAction, startTwirl, useSkill, useUlt, worldBig, worldDamage, wrapA, yawTo });
 // ================= Física, tiempos y animación =================
 function splashFx(f) {
@@ -6752,7 +6839,7 @@ function tickTimers(f, dt) {
   if (f.isPlayer) { if (G.rules.noCd) f.cd[0] = f.cd[1] = f.cd[2] = f.cd[3] = 0; if (G.rules.god && f.alive) f.hp = f.maxHp; }
   if (f.awak > 0) {
     if (!(G.rules.ultInf && f.isPlayer)) f.awak -= dt; f.ult = 0;   // regla: ulti infinita
-    if (f.awak <= 0) { f.cd = [0, 0, 0, 0]; if (f.ch.id === 'jesuluto' && f.model && f.model.jlGlitch) setJesulutoGlitchModel(f, false); javiSpeak(f, 'ev_awake_end'); if (f.isPlayer) showBanner('DESPERTAR TERMINADO', '#9ba1ba', 'Cargá la barra de nuevo'); }
+    if (f.awak <= 0) { f.cd = [0, 0, 0, 0]; if (f.ch.id === 'jesuluto' && f.model && f.model.jlGlitch) setJesulutoGlitchModel(f, false); javiSpeak(f, 'ev_awake_end'); if (f.ch.chara && MOVES.rkCharaFin) MOVES.rkCharaFin(f, {}); /* escena del fin del despertar: personajes/rocket/Skills/Ulti/Code/charaFin.js */ if (f.isPlayer) showBanner('DESPERTAR TERMINADO', '#9ba1ba', 'Cargá la barra de nuevo'); }
     if (Math.random() < dt * 30) emit(f.pos.x + rand(-.5, .5), f.pos.y + rand(0, 2), f.pos.z + rand(-.5, .5), 0, rand(2, 4), 0, Math.random() < .3 ? '#ffffff' : f.ch.color, rand(.1, .2), .5, -.1, 1);
   }
   if (f.alive && (f.dashT > 0 || (f.action && f.action.ghost))) { f.ghostT -= dt; if (f.ghostT <= 0) { const isAct = !!(f.action && f.action.ghost); f.ghostT = isAct ? .035 : .045; ghost(f, isAct ? f.ch.color : '#dce6f2', isAct ? .42 : .18, isAct ? .3 : .16); } }
@@ -6772,7 +6859,7 @@ function tickTimers(f, dt) {
         if (f.stowAnim.t >= f.stowAnim.dur) f.stowAnim = null;
       }
     }
-    if (!f.stowAnim && f.spearOut && f.atkT > 9 && !f.action && f.alive && f.ragdoll <= 0 && f.stun <= 0 && !f.blocking && !f.spearThrown && f.onGround) {
+    if (!f.stowAnim && f.spearOut && f.atkT > 9 && !(f.ch && f.ch.chara) && !f.action && f.alive && f.ragdoll <= 0 && f.stun <= 0 && !f.blocking && !f.spearThrown && f.onGround) {
       f.atkT = 0;
       if (bbStow) {
         const ct = bbStow.contacts && bbStow.contacts[0];
@@ -6933,7 +7020,7 @@ function animate(f, dt) {
   if (f.spear) updateSpearGlide(f, dt);
   // a.grips: [{arm:'armL', z:7, t0:.3}] = esa mano agarra el asta de la lanza (IK) mientras dure la acción; z = píxeles a lo largo del asta
   if (a && a.grips && f.spear && f.spearOut) { m.root.updateMatrixWorld(true); for (const g of a.grips) { const w = clamp((a.t - (g.t0 || 0)) / .15, 0, 1); if (w > 0) solveR6Contact(f, g.arm, f.spear.localToWorld(new V3(0, 0, g.z * PX)), w * w * (3 - 2 * w)); } }
-  eyeGlow(m, !!(a && a.eyes) || f.awak > 0, T); updateWings(f, m, dt, T); updateSpiderLegs(f, m, dt, T); updateCharaFx(f, m, dt, T);
+  eyeGlow(m, !!(a && a.eyes) || f.awak > 0, T); updateWings(f, m, dt, T); updateSpiderLegs(f, m, dt, T); updateCharaFx(f, m, dt, T); charaIdleVar(f);
   if (bbSet(f.ch.id) && f.alive) javiMotionFx(f, dt, sp);
   updateAura(f, dt, T);
   updateFace(f, dt);
@@ -9380,7 +9467,7 @@ loadFaceLib(); feInit();
 // ================= Multijugador con amigos (sala en tiempo real) =================
 // Cada jugador simula solo a su personaje y publica su estado en su "presence";
 // los golpes viajan dentro de ese estado y cada víctima se aplica el daño a sí misma.
-const GAME_VERSION = '1.19.14';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
+const GAME_VERSION = '1.19.15';   // numero de version del juego (ver CHANGELOG.md): se manda en la presencia para avisar si dos jugadores tienen versiones distintas
 window.CF_VERSION = GAME_VERSION;
 // SERVIDOR GLOBAL: si la pagina esta en un sitio y el servidor de salas en otro (por ejemplo la pagina en Vercel y el servidor en Oracle),
 // la direccion del servidor sale de config/servidor.js (window.CF_SERVIDOR) o de ?srv=https://... en el link. En localhost se usa el servidor local salvo que pongas ?srv=.
@@ -9978,7 +10065,7 @@ function netInterp(px, pr, nowMs) {
 function proxyUpdate(px, dt) {
   const pr = px.net; if (!pr) return;
   const was = px.alive;
-  px.alive = !!pr.al; px.hp = +pr.hp || 0; px.maxHp = +pr.mh || 100; px.kills = +pr.k || 0; px.deaths = +pr.d || 0; px.awak = pr.aw ? 1 : 0;
+  px.alive = !!pr.al; px.hp = +pr.hp || 0; px.maxHp = +pr.mh || 100; px.kills = +pr.k || 0; px.deaths = +pr.d || 0; { const aw0 = px.awak; px.awak = pr.aw ? 1 : 0; if (aw0 > 0 && !px.awak && px.alive && px.ch && px.ch.chara && MOVES.rkCharaFin) MOVES.rkCharaFin(px, {}); }
   if (pr.rg) { if (!px.rgT0) px.rgT0 = performance.now(); } else px.rgT0 = 0;
   px.ragdoll = pr.rg && performance.now() - px.rgT0 < 3200 ? 1 : 0; px.blocking = !!pr.bl;   // un ragdoll no dura mas de ~3 s: si el emisor se quedo congelado, no es inmune
   if (window.CF_COS) CF_COS.remote(px, pr.cos);
@@ -10016,7 +10103,7 @@ function proxyUpdate(px, dt) {
   if (m.gripRot && isFinite(+pr.tw)) { m.gripRot.rotation.x += +pr.tw; gripTwApplied = true; }
   m.root.position.copy(px.pos);
   m.root.rotation.y = st ? st.ry : (isFinite(+pr.ry) ? angLerp(m.root.rotation.y, +pr.ry, Math.min(1, dt * 14)) : px.yaw);
-  m.root.visible = px.alive && !px.otherMap;
+  m.root.visible = px.alive && !px.otherMap && !px.cineHide;   // cineHide: el cuerpo real se esconde (ej. Rocket cayó al agujero negro)
   if (px.spear) { const out = !!pr.sp; if (out !== px.spearOut) setSpear(px, out); px.spear.visible = !!pr.sv && !ownsMissingSpear(px); }
   px.flashT -= dt;
   px.rFlightT=clamp(+pr.rft||0,0,6);
@@ -10942,9 +11029,9 @@ function construirMundo() {
   if (construirMundo.hecho) return; construirMundo.hecho = true;
   LOADER.setProgress(22, 'Iniciando ciudad y motores...');
   if (!IS_TEST_ARENA) {
-    initMallBillboard();
+    if(!AURORA_BASE_LIMPIA)initMallBillboard();
     if (MALL_BB.root && window.CF_PERF && window.CF_PERF.fusionarEstaticos) window.CF_PERF.fusionarEstaticos(MALL_BB.root, false);
-    initCiudadPro();
+    if(!AURORA_BASE_LIMPIA)initCiudadPro();
   }
   LOADER.setProgress(28, 'Generando texturas anime...');
 }

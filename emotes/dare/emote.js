@@ -1,2 +1,2 @@
 /* Emote: Dare · carpeta: emotes/dare · id: 303 · hecho con tools/emote_rapido.py */
-CF_EMOTE.definir({"id": 303, "n": "Dare", "ico": "😏", "k": 400, "clip": "em_303", "len": 23.5, "loop": true, "exact": true, "sound": "emotes/dare/assets/musica.ogg?v=91b7f8", "vivo": 1.0, "soundPrivate": "dare"});
+CF_EMOTE.definir({"id": 303, "n": "Dare", "ico": "😏", "k": 400, "clip": "em_303", "len": 23.5, "loop": true, "exact": true, "sound": "emotes/dare/assets/musica_variante.ogg?v=91b7f8", "vivo": 1.0, "soundPrivate": "dare", "pistas": [{"n": "Opción 1", "sound": "emotes/dare/assets/musica_gorillaz.ogg?v=1", "priv": "dare_original"}, {"n": "Opción 2", "sound": "emotes/dare/assets/musica_variante.ogg?v=91b7f8", "priv": "dare"}]});

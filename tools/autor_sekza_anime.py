@@ -15,6 +15,7 @@ Uso:
   python tools/autor_sekza_anime.py --render <ruta.png> --solo-render
   python tools/autor_sekza_anime.py --y-importar      (todas)
   python tools/autor_sekza_anime.py --solo h1_mordida --y-importar
+  (OJO: h1_mordida, h1_mordida_si y h1_mordida_victima ahora vienen de BBS; no volver a generarlas con este script)
 """
 import copy
 import json

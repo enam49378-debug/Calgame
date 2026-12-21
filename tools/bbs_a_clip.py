@@ -365,6 +365,40 @@ if ENAMES and EBONES:
         if not any(abs(r_[4]) + abs(r_[5] - 1) > 1e-6 for r_ in keep): keep = [r_[:4] for r_ in keep]   # sin giro ni escala x: formato corto de siempre
         if any(abs(r_[1]) + abs(r_[2]) + abs(r_[3] - 1) + (abs(r_[4]) + abs(r_[5] - 1) if len(r_) > 4 else 0) > 1e-6 for r_ in keep): eyes[b] = keep
 
+# ---- partes extra del actor (índice 1, 2...: modelos pegados a un hueso, p. ej. las Nalgas de Sekza en `low_body`; la parte 0 son los ojos)
+#      `N/pose*` mueve cada hueso del modelo de la parte y `N/transform*` mueve la parte entera. Se guardan SIN mezclar los dos giros:
+#      clip.partes = { "N": { hueso | "_raiz": [[t, tx, ty, tz (px, x ya con el signo de BBS), r(x,y,z), r2(x,y,z), s(x,y,z)], ...] } }
+#      El juego (js/accesorios.js) los aplica como BBS: T(t)·T(pivote)·Rz·Ry·Rx(r)·Rz·Ry·Rx(r2)·S·T(-pivote), sobre el hueso del modelo.
+def _part_tracks(n_):
+    pn = sorted((k for k in props if k.startswith('%d/pose' % n_) and props[k].get('keyframes')), key=lambda k: order_key(k.split('/', 1)[1]))
+    tn = sorted((k for k in props if k.startswith('%d/transform' % n_) and props[k].get('keyframes')), key=lambda k: order_key(k.split('/', 1)[1]))
+    return pn, tn
+partes = {}
+for n_ in sorted({int(k.split('/')[0]) for k in props if k.split('/')[0].isdigit() and int(k.split('/')[0]) >= 1 and props[k].get('keyframes')}):
+    pn_, tn_ = _part_tracks(n_)
+    bones_ = sorted({b for k in pn_ for kf in props[k]['keyframes'] for b in ((kf.get('value') or {}).get('pose') or {})})
+    ultimo = max((kf['tick'] for k in pn_ + tn_ for kf in props[k]['keyframes']), default=0)
+    PLEN = min(max(ultimo / TPS - DESDE / TPS, 0.0), LEN); NP = int(round(PLEN * 60)) + 1
+    por_hueso = {}
+    for b in bones_ + ['_raiz']:
+        chs_p = [(k, comp_chans(props[k], b)) for k in pn_] if b != '_raiz' else [(k, comp_chans(props[k])) for k in tn_]
+        if not chs_p: continue
+        dense = []
+        for i_ in range(NP + 1):
+            tm_ = min(i_ / 60, PLEN); tk = DESDE + tm_ * TPS
+            t_, s_, r_, r2_, p_ = combine(chs_p, tk, overlay_pivot=(b == '_raiz'))
+            if np.any(np.abs(p_) > 1e-6): warn.append('parte %d / %s: pivote p ignorado' % (n_, b))
+            dense.append([round(tm_, 4)] + [round(float(v), 4) for v in (-t_[0] * 16, t_[1] * 16, t_[2] * 16, *r_, *r2_, *s_)])
+            if tm_ >= PLEN: break
+        reposo = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1]
+        keep = [dense[0]]
+        for i_ in range(1, len(dense) - 1):
+            a_, c_ = keep[-1], dense[i_ + 1]; u_ = (dense[i_][0] - a_[0]) / max(1e-9, c_[0] - a_[0])
+            if (c_[0] - a_[0] > .066 and any(abs(c_[k] - a_[k]) > 1e-6 for k in range(1, 13))) or any(abs(a_[k] + (c_[k] - a_[k]) * u_ - dense[i_][k]) > 4e-4 for k in range(1, 13)): keep.append(dense[i_])
+        if len(dense) > 1: keep.append(dense[-1])
+        if any(abs(r_[k] - reposo[k - 1]) > 1e-6 for r_ in keep for k in range(1, 13)): por_hueso[b] = keep
+    if por_hueso: partes[str(n_)] = por_hueso
+
 # ---- boca (hueso 'Top Head' o 'Mouth' del modelo): [t, ángulo en radianes] (+ = abre hacia arriba)
 boca = None
 for bn in ('Top Head', 'Mouth'):
@@ -378,6 +412,7 @@ for bn in ('Top Head', 'Mouth'):
 clip = {'length': round(LEN, 4), 'loop': mode == 'loop', 'contacts': [], 'channels': chan_names, 'samples': rows}
 if eyes: clip['eyes'] = eyes
 if boca: clip['boca'] = boca
+if partes: clip['partes'] = partes
 # alas (parte de la película con acciones, p. ej. 'Wigs Sekza'): [[t, animación del modelo de alas del juego]]
 ALAS_MAP = {'flywalk': 'flap', 'fly': 'fly', 'dive': 'dive', 'soar': 'soar', 'flyup': 'flyup', 'flydown': 'flydown', 'flap': 'flap', 'walk': 'walk', 'idle': 'idle'}
 for _k in sorted(props):

@@ -176,6 +176,9 @@ def main():
     if vivo > 0: datos['vivo'] = vivo
     priv = opcion(a, '--privada') or de_previo('soundPrivate', '')    # canción original solo para Owner/Calsito (Firestore, ver emotes/LEEME.md)
     if priv: datos['soundPrivate'] = priv
+    mp = re.search(r'"pistas"\s*:\s*(\[.*?\])\s*[,}]', previo, re.S)
+    pistas = json.loads(mp.group(1)) if mp else None      # varias canciones a elegir (se editan a mano en emote.js, ver emotes/LEEME.md)
+    if pistas: datos['pistas'] = pistas
     if opcion(a, '--ruta', 0, False): datos['useRoute'] = True; datos['freeCam'] = True
     js = '/* Emote: %s · carpeta: emotes/%s · id: %d · hecho con tools/emote_rapido.py */\n' % (nombre, slug(nombre), eid)
     if 'onTick' in previo or 'onStart' in previo:

@@ -33,8 +33,16 @@ body.cine #halftone,body.impact-active #halftone{display:none!important}
 #lb i:first-child{top:0}#lb i:last-child{bottom:0}
 body.cine #lb i{height:11vh}
 body.duel #lb i{height:7vh}
-body.cine #hud{opacity:0}
+/* Cinemáticas (ultis, entradas, despertar): el HUD no se apaga de golpe; lo de arriba se desliza hacia arriba y lo de abajo hacia abajo,
+   y al terminar vuelve con un pequeño rebote. Lo que está en el centro (mira, combo, avisos) simplemente se desvanece. */
 #hud{transition:opacity .2s}
+#hud #topl,#hud #minimap,#hud #mmframe,#hud #feed,#hud #vitals,#hud #bg-dock,#hud #seqhud,#hud #airbar,#sekza-special{
+  translate:0 0;transition:translate .65s cubic-bezier(.2,1.25,.4,1),opacity .4s ease!important;animation-fill-mode:backwards!important}   /* la animación de entrada no se queda sujetando el translate */
+body.cine #hud #topl,body.cine #hud #minimap,body.cine #hud #mmframe,body.cine #hud #feed{
+  translate:0 -100vh;transition:translate .5s cubic-bezier(.55,0,.85,.35),opacity .5s ease!important}
+body.cine #hud #vitals,body.cine #hud #bg-dock,body.cine #hud #seqhud,body.cine #hud #airbar,body.cine #sekza-special{
+  translate:0 100vh;transition:translate .5s cubic-bezier(.55,0,.85,.35),opacity .5s ease!important}
+body.cine #hud #crosshair,body.cine #hud #combo,body.cine #hud #banner,body.cine #hud #board{opacity:0}
 
 #cutin{position:fixed;left:0;right:0;top:50%;height:min(200px,26vh);transform:translateY(-50%);pointer-events:none;z-index:5;overflow:hidden}
 #cutin .band{position:absolute;inset:18% -10%;background:var(--cc);transform:skewY(-6deg) scaleX(0);transform-origin:left}

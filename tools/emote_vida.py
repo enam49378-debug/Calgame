@@ -80,7 +80,7 @@ def aplicar(clip, fuerza=1.0):
     for eje in 'xyz':
         cuerpo = sum(c for c in (col('i' + eje), col('t' + eje)) if c is not None)
         if not isinstance(cuerpo, np.ndarray): continue
-        d = atraso(cuerpo, lag, bucle) - cuerpo
+        d = np.clip(atraso(cuerpo, lag, bucle) - cuerpo, -.4, .4)      # con giros grandes del cuerpo (volteretas) el retraso no se dispara
         if col('h' + eje) is not None: poner('h' + eje, col('h' + eje) + .45 * fuerza * d)
         for b in ('al', 'ar'):
             if col(b + eje) is not None: poner(b + eje, col(b + eje) + .25 * fuerza * d)

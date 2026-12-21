@@ -75,6 +75,9 @@ def devolver(rel, sin_suelo, probar):
             shutil.copyfile(destino, copia)
         final = {k: v for k, v in viejo.items() if k not in ANIM}
         final.update(nuevo)
+        if viejo.get('vivo'):                      # el clip tenía vida (tools/emote_vida.py): se vuelve a aplicar sobre la conversión limpia
+            sys.path.insert(0, os.path.join(JUEGO, 'tools')); import emote_vida
+            final = emote_vida.aplicar(final, viejo['vivo'])
         json.dump(final, open(destino, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         os.remove(tmp)
         hechos.append('%s (actor %d) -> %s  (%.2f s)' % (rel, i + 1, clip_rel, nuevo['length']))

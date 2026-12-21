@@ -13,11 +13,19 @@ CF.mover('rocketDespertar', function (f) {
   const D = window.CF_ROCKET_ULTI_BBS;
   const T_TRANS = 194 / 20;           // 9.70s (tick 194): transición 3D del Corazón de Undertale
   const T_WORLD = T_TRANS + .78;      // 10.48s: reaparece el mundo real y la cámara retrocede
-  const DUR = D ? T_WORLD + 1.08 : 2.8; // 11.56s total
+  const DUR = D ? T_WORLD + 1.08 : 2.8; // 11.56s: la intro (el dueño la ve en el vacío negro)
+  // Agujero negro: los DEMÁS ven caer a Rocket (ulti_entrada_hoyo, 1.05 s) y, al terminar la intro, TODOS ven salir a Chara del mismo
+  // agujero (ulti_salida_chara, 2.4 s: cuchillo disparado, salto con voltereta, caída y cuchillada). Clips: personajes/rocket/Skills/Ulti/Animation,
+  // hechos con tools/autor_rocket_salida.py desde las películas Animacionserverentrada/salida de BBS.
+  const CL_ENT = window.RKT_BB_DATA && RKT_BB_DATA.ulti_entrada_hoyo, CL_SAL = window.RKT_BB_DATA && RKT_BB_DATA.ulti_salida_chara;
+  const HOYO = !!(D && CL_ENT && CL_SAL);
+  const ENT = HOYO ? CL_ENT.length : 0, SAL = HOYO ? CL_SAL.length : 0;
+  const DUR_ALL = DUR + SAL;          // intro + salida de Chara
+  const T_CAIDA = 1.34, T_AGARRE = 1.30, T_PASE = 1.46, T_MANO = 1.60;   // dentro del clip de salida: aterriza / el cuchillo llega a la mano (ver tools/autor_rocket_salida.py)
   const T_MUS = Math.max(.5, DUR - .36); // 11.20s: termina la pista editada (11.30s) y entra el drop de ulti.mp3 directo al gameplay
   const local = !!f.isPlayer;
   f.vel.x = f.vel.z = 0; f.blocking = false;
-  f.iframes = Math.max(f.iframes, DUR + .5);
+  f.iframes = Math.max(f.iframes, DUR_ALL + .5);
 
   const originPos = f.pos.clone();
   const originYaw = f.yaw;
@@ -496,7 +504,132 @@ CF.mover('rocketDespertar', function (f) {
     stage.add(soul3d.grp);
   }
 
-  if (D) {
+
+  // ===== Agujero negro en el piso (lo ven todos): disco negro con remolino que se enfurece mientras espera a Chara =====
+  // el dueño lo ve aparecer al volver el mundo real (el corazón cae dentro); los demás desde el primer instante (Rocket cae en él)
+  let hole = null, holeKnife = null, emerged = false, landed = false, caught = false;
+  const _hw = new V3(), _hk = new V3(), _hd = new V3(), _hl = new V3(), _z = new V3(0, 0, 1), _y = new V3(0, 1, 0);
+  if (HOYO) {
+    const U = { uTime: { value: 0 }, uOpen: { value: 0 }, uRage: { value: 0 }, uFlash: { value: 0 } };
+    const geo = new THREE.PlaneGeometry(5, 5); geo.rotateX(-Math.PI / 2);
+    const mat = new THREE.ShaderMaterial({
+      uniforms: U, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `varying vec2 vUv; uniform float uTime, uOpen, uRage, uFlash;
+        void main(){
+          vec2 p = (vUv - .5) * 5.; float r = length(p), an = atan(p.y, p.x);
+          float R = .95 * uOpen;                                               // radio del agujero (m)
+          float disco = 1. - smoothstep(R - .06, R + .02, r);
+          float sw = .5 + .5 * sin(an * 3. + r * 7. - uTime * (3. + 5. * uRage));         // brazos del remolino
+          float sw2 = .5 + .5 * sin(an * 5. - r * 11. + uTime * (4. + 6. * uRage));
+          float borde = smoothstep(R + .95, R, r) * smoothstep(R - .1, R + .04, r);          // anillo de acreción
+          vec3 frio = vec3(.42, .12, .85), rojo = vec3(1., .08, .18);
+          vec3 col = mix(frio, rojo, uRage) * (.35 + .9 * sw) + vec3(1., .75, .85) * sw2 * borde * .35 * (.4 + uRage);
+          float a = max(disco, borde * (.25 + .6 * sw) * uOpen);
+          col = mix(col, vec3(.02, 0., .03) + vec3(.2, .02, .06) * sw2 * (1. - smoothstep(0., R, r)) * uRage, disco);
+          col += vec3(1., .85, .9) * uFlash * (1. - smoothstep(0., R + 1.4, r));
+          a = clamp(a + uFlash * .5 * (1. - smoothstep(0., R + 1.4, r)), 0., 1.);
+          gl_FragColor = vec4(col, a * min(1., uOpen * 3.));
+        }`,
+    });
+    const mesh = new THREE.Mesh(geo, mat); mesh.position.y = .03; mesh.renderOrder = 6; mesh.visible = false; mesh.frustumCulled = false;
+    stage.add(mesh); _disposables.push(geo, mat);
+    hole = { mesh, U, op: 0 };
+    holeKnife = buildKnife(1.0); holeKnife.visible = false; holeKnife.castShadow = false; stage.add(holeKnife);
+  }
+  const holeTick = (t, dt) => {
+    if (!hole) return;
+    const tOpen = local ? T_WORLD - .12 : 0, tClose = DUR + T_CAIDA + .5;
+    let op = t < tOpen ? 0 : 1 - Math.pow(1 - clamp((t - tOpen) / .45, 0, 1), 3);
+    if (t > tClose) op *= 1 - clamp((t - tClose) / .7, 0, 1);
+    const wait = local ? clamp((t - T_WORLD) / (DUR - T_WORLD), 0, 1) : clamp((t - ENT) / (DUR - ENT), 0, 1);
+    const U = hole.U;
+    if (hole.op <= 0 && op > 0) { stage.localToWorld(_hw.set(0, .1, 0)); sfx('boom', _hw, .8); ringAt(_hw, '#8a2bff', 3.2, .5, 'flat'); }
+    hole.op = op;
+    U.uTime.value += dt; U.uOpen.value = op; U.uRage.value = t >= DUR ? 1 : wait;
+    U.uFlash.value = Math.max(0, U.uFlash.value - dt * 2.4);
+    hole.mesh.visible = op > .01;
+    if (op > .2 && Math.random() < Math.min(1, dt * (14 + 40 * U.uRage.value))) {   // brasas que el agujero chupa y escupe
+      const an = Math.random() * TAU, rr = .9 + Math.random() * 1.3;
+      stage.localToWorld(_hw.set(Math.cos(an) * rr, .08, Math.sin(an) * rr));
+      emit(_hw.x, _hw.y, _hw.z, -Math.sin(an) * 1.6 - Math.cos(an) * .9, 1 + Math.random() * 2.2 * (.4 + U.uRage.value), Math.cos(an) * 1.6 - Math.sin(an) * .9,
+        Math.random() < .5 ? '#ff1e44' : '#7a2bff', .1 + Math.random() * .08, .55, -.2, 1);
+    }
+    if (!local && wait > .3 && !landed && Math.random() < dt * 2) { stage.localToWorld(_hw.set(0, .1, 0)); shakeFrom(_hw, .06 + .08 * wait); }
+  };
+  // el cuchillo sale disparado del agujero, gira en lo alto y baja a la mano de Chara
+  const knifeTick = ts => {
+    if (!holeKnife || caught) return;
+    const m = f.model;
+    let on = ts >= .25;
+    if (on) {
+      m.root.updateMatrixWorld(true);
+      // mano izquierda (atrapa) y derecha (la de siempre)
+      if (m.armL) { m.armL.localToWorld(_hl.set(0, -10 * PX, 0)); stage.worldToLocal(_hl); } else _hl.set(.4, 1.2, .5);
+      if (m.gripRot) { m.gripRot.getWorldPosition(_hk); stage.worldToLocal(_hk); } else _hk.set(-.4, 1.2, .5);
+      const up = clamp((ts - .25) / .38, 0, 1), dive = clamp((ts - .95) / (T_AGARRE - .95), 0, 1);
+      if (ts < T_AGARRE) {
+        const yUp = .1 + 4.4 * (1 - Math.pow(1 - up, 3));
+        _hw.set(Math.sin(ts * 3) * .35 * (1 - dive), yUp + Math.sin(ts * 7) * .12 * (1 - dive), .25 * up);
+        _hw.lerp(_hl, dive * dive * dive);
+        if (dive > 0) { _hd.copy(_hl).sub(_hw); if (_hd.lengthSq() > 1e-4) holeKnife.quaternion.setFromUnitVectors(_z, _hd.normalize()); }
+        else { holeKnife.rotation.set(-Math.PI / 2 + Math.sin(ts * 5) * .25, 0, 0); holeKnife.rotateOnWorldAxis(_y, ts * (up < 1 ? 16 : 5)); }
+      } else if (ts < T_PASE) {
+        _hw.copy(_hl); holeKnife.rotation.set(0, 0, 0);   // sujeto en la izquierda, la punta hacia adelante
+      } else {
+        const k = clamp((ts - T_PASE) / (T_MANO - T_PASE), 0, 1);   // lanzado de una mano a la otra, en arco y girando
+        _hw.lerpVectors(_hl, _hk, k * k * (3 - 2 * k)); _hw.y += Math.sin(k * Math.PI) * .45;
+        holeKnife.rotation.set(0, 0, 0); holeKnife.rotateX(-k * Math.PI * 4);
+      }
+      holeKnife.position.copy(_hw);
+      if (Math.random() < .6) { stage.localToWorld(_hd.copy(_hw)); emit(_hd.x, _hd.y, _hd.z, 0, .2, 0, Math.random() < .5 ? '#ff1e38' : '#1a0006', .09, .3, 0, 1); }
+    }
+    holeKnife.visible = on;
+    if (ts >= T_AGARRE && !hole.catchFx) {
+      hole.catchFx = true; hole.U.uFlash.value = .6;
+      ringAt(chestOf(f), '#ff1133', 2.2, .3, 'face'); burst(chestOf(f), 14, '#ff1133', 6, .12, .4, 0); sfx('draw', f.pos);
+    }
+    if (ts >= T_MANO) {   // la derecha lo recibe: desde aquí es el cuchillo de su mano de siempre
+      caught = true; holeKnife.visible = false; f._charaKnife = true;
+      ringAt(chestOf(f), '#ffffff', 1.4, .2, 'face'); sfx('draw', f.pos);
+    }
+  };
+  // salida de Chara (t = segundos desde que acaba la intro)
+  const emergeTick = (a, ts, dt) => {
+    if (!emerged) {
+      emerged = true;
+      setBlackout(false);
+      f.cineHide = false; f._charaFace = true; f._charaKnife = false;
+      a.bbClip = 'ulti_salida_chara'; a.bbStart = DUR;
+      if (local && hudEl) hudEl.style.visibility = savedHudVis;
+      if (rktM) rktM.root.visible = false;
+      if (chrM) chrM.root.visible = false;
+      for (const p of auraPix) p.m.visible = false;
+      if (soul3d) soul3d.grp.visible = false;
+      if (VFX) VFX.brillo.visible = false;
+      if (f.model && f.model.root) f.model.root.visible = true;
+      if (f.spear) { f.spear.visible = false; }
+      stage.localToWorld(_hw.set(0, .1, 0)); sfx('boom', _hw, 1); shakeFrom(_hw, .35);
+      if (hole) hole.U.uFlash.value = .9;
+    }
+    knifeTick(ts);
+    if (!landed && ts >= T_CAIDA) {
+      landed = true;
+      stage.localToWorld(_hw.set(0, .08, 0));
+      ringAt(_hw, '#ff2040', 4.2, .45, 'flat'); ringAt(_hw, '#ffffff', 2.4, .25, 'flat');
+      burst(_hw, 26, '#ff1133', 9, .15, .5, 0); burst(_hw, 14, '#d8d0c0', 5, .2, .6, 2);
+      sfx('land', _hw, 1); shakeFrom(_hw, .55);
+      if (local) G.fovKick = Math.max(G.fovKick || 0, 9);
+      if (hole) hole.U.uFlash.value = 1;
+    }
+    if (hole && ts > T_CAIDA - .1 && ts < T_CAIDA + .5 && Math.random() < dt * 40) {   // polvo y brasas del aterrizaje
+      const an = Math.random() * TAU; stage.localToWorld(_hw.set(Math.cos(an) * 1.1, .08, Math.sin(an) * 1.1));
+      emit(_hw.x, _hw.y, _hw.z, Math.cos(an) * 2.2, 1.2, Math.sin(an) * 2.2, Math.random() < .6 ? '#ff1e38' : '#d8d0c0', .13, .4, .5, 1);
+    }
+    f.iframes = Math.max(f.iframes, .3);
+  };
+
+  if (D && local) {
     f.cineHide = true;
     const hasCustom = !!f.customSkin;
     let rktCv;
@@ -595,7 +728,7 @@ CF.mover('rocketDespertar', function (f) {
   }
 
   // Cámara exacta BBS + pullback 3D suave desde el Corazón al mundo real
-  const _pos = new V3(), _look = new V3(), _heartStart = new V3(), _heartEnd = new V3(0, 1.25, 0);
+  const _pos = new V3(), _look = new V3(), _heartStart = new V3(), _heartEnd = new V3(0, HOYO ? .12 : 1.25, 0);
   let worldRestored = false, camStartPos = null, camStartLook = null, camStartFov = 0;
   // ===== Efectos de cámara encima del plano de BBS (no cambian el encuadre, le dan peso) =====
   // golpes sincronizados con la animación: zoom de golpe (fov), giro, temblor suave y separación de colores
@@ -738,7 +871,7 @@ CF.mover('rocketDespertar', function (f) {
   let crackedGlass = false, transStarted = false;
   const _chrWp = new V3();
   startAction(f, {
-    name: 'rkAwaken', bbClip: 'despertar_accion', bbStart: 0, dur: DUR,
+    name: 'rkAwaken', bbClip: HOYO && !local ? 'ulti_entrada_hoyo' : 'despertar_accion', bbStart: 0, dur: DUR_ALL,
     noControl: true, armor: true, speedMul: 0, eyes: false,
     tick(a, t, dt) {
       f.vel.x = f.vel.z = 0;
@@ -763,6 +896,16 @@ CF.mover('rocketDespertar', function (f) {
         }
       }
 
+      // Agujero negro: los demás ven caer a Rocket; al acabar la intro sale Chara (todos)
+      if (HOYO) {
+        if (!local) {
+          if (t < ENT + .2) { a.bbClip = 'ulti_entrada_hoyo'; a.bbStart = 0; }
+          f.cineHide = t >= ENT + .12 && t < DUR;   // Rocket ya cayó dentro: sin cuerpo hasta que sale Chara
+        }
+        holeTick(t, dt);
+        if (t >= DUR) { emergeTick(a, t - DUR, dt); return; }
+        if (!local) return;
+      }
       if (D && t >= D.blackoutAt && t < T_WORLD) setBlackout(true);
       if (VFX) VFX.update(t, dt, VFX._chara || 0, blackoutOn ? (voidMat ? voidMat.opacity : 1) : 0);
       if (!crackedGlass && t >= 164 / 20) {
@@ -822,14 +965,15 @@ CF.mover('rocketDespertar', function (f) {
           if (rktM) rktM.root.visible = false;
           if (chrM) chrM.root.visible = false;
           for (const p of auraPix) p.m.visible = false;
-          f.cineHide = false;
-          f._charaFace = true;
-          f._charaKnife = true;
-          if (f.model && f.model.root) f.model.root.visible = true;
-          if (f.spear) { f.spear.visible = true; setSpear(f, true); }
-          if (typeof updateCharaFx === 'function') updateCharaFx(f, f.model, dt, t);
-          ringAt(chestOf(f), '#ff1133', 4.5, .5, 'face');
-          burst(chestOf(f), 26, '#ff1133', 8, .14, .5, 0);
+          f._charaFace = true;   // el modelo de Chara se monta ya (oculto) para que aparezca sin tirón al salir del agujero
+          if (!HOYO) {
+            f.cineHide = false; f._charaKnife = true;
+            if (f.model && f.model.root) f.model.root.visible = true;
+            if (f.spear) { f.spear.visible = true; setSpear(f, true); }
+            if (typeof updateCharaFx === 'function') updateCharaFx(f, f.model, dt, t);
+            ringAt(chestOf(f), '#ff1133', 4.5, .5, 'face');
+            burst(chestOf(f), 26, '#ff1133', 8, .14, .5, 0);
+          }
         }
         if (voidMesh && voidMat) {
           const vo = Math.max(0, 1 - u / .42);
@@ -958,6 +1102,7 @@ CF.mover('rocketDespertar', function (f) {
       f.cineHide = false;
       f._charaFace = false;
       f._charaKnife = false;
+      if (holeKnife) holeKnife.visible = false;
       if (rktM) disposeModel(rktM, stage);
       if (chrM) disposeModel(chrM, stage);
       if (soul3d) soul3d.dispose();

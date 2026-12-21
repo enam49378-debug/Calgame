@@ -20,7 +20,9 @@
       + '#ld2 .ld-shell{transform:translate3d(0,14px,0);transition:transform .6s cubic-bezier(.2,.9,.3,1)}#ld2.on .ld-shell{transform:none}'
       + '#ld2 .ld-logo img{width:min(220px,56vw)}'
       + '#ld2 #ld2-fill{height:100%;width:0;background:repeating-linear-gradient(90deg,#ffd400 0 14px,#ffb300 14px 28px);box-shadow:0 0 14px #ffd400;transition:width .35s ease;position:relative;z-index:1}'
-      + '#ld2 .ld-bar::before{display:none}';
+      + '#ld2 .ld-bar::before{display:none}'
+      + '#ld2 .ld2-bailarin{position:absolute;right:1.2vw;bottom:1vh;width:clamp(130px,16vw,230px);height:clamp(170px,30vh,320px);pointer-events:none;filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))}'
+      + '@media (max-width:700px){#ld2 .ld2-bailarin{display:none}}';
     document.head.appendChild(css);
     const el = document.createElement('div'); el.id = 'ld2'; el.setAttribute('role', 'progressbar'); el.setAttribute('aria-label', 'Preparando la pelea');
     el.innerHTML = '<div class="ld-shell"><div class="ld-logo"><img src="assets/calfight_logo.png" alt=""></div><div class="ld-tag">PREPARANDO LA PELEA</div>'
@@ -31,12 +33,27 @@
     // espera un cuadro; si la pestaña está oculta (el navegador no dibuja) sigue igual a los 120 ms, así la carga no se congela
     const frame = () => new Promise(r => { let ok = false; const go = () => { if (!ok) { ok = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 120); });
     const set = (p, txt) => { el.querySelector('#ld2-fill').style.width = p + '%'; el.querySelector('#ld2-pct').textContent = Math.round(p) + '%'; if (txt) el.querySelector('#ld2-st').textContent = txt; };
+    // Entretenimiento: abajo a la derecha el personaje elegido baila un emote al azar mientras carga
+    let vis = null;
+    function bailar() {
+      pararBaile();
+      try {
+        if (document.body.classList.contains('cf-reducir') || (window.matchMedia && matchMedia('(max-width:700px)').matches)) return;
+        const E = window.CF_EMOTES; if (!E || !E.previewTo || !E.list) return;
+        const libres = E.list().filter(e => e.baile); if (!libres.length) return;
+        const cv = document.createElement('canvas'); cv.className = 'ld2-bailarin'; el.appendChild(cv);
+        const h = E.previewTo(cv, libres[Math.random() * libres.length | 0].id);
+        if (!h) { cv.remove(); return; }
+        vis = { cv, h };
+      } catch (e) { }
+    }
+    function pararBaile() { if (!vis) return; try { vis.h.stop(); } catch (e) { } try { vis.cv.remove(); } catch (e) { } vis = null; }
     let busy = false;
     async function run(listo) {
       if (busy) { listo(); return; } busy = true;
       const t0 = performance.now();
       el.querySelector('#ld2-tip').innerHTML = TIPS[Math.random() * TIPS.length | 0];
-      set(0, 'Guardando la ciudad...'); el.classList.remove('out'); el.classList.add('on'); await frame(); await frame();
+      set(0, 'Guardando la ciudad...'); el.classList.remove('out'); el.classList.add('on'); bailar(); await frame(); await frame();
       try { if (window.CF_ANUNCIOS) await CF_ANUNCIOS.entrePartidas(); } catch (e) { }   // anuncio saltable (no en la primera de la sesion; ver config/anuncios.js)
       try {
         // 1) liberar memoria de dibujo que dejo el inicio
@@ -55,7 +72,7 @@
         set(100, 'Listo'); await frame();
       } catch (e) { }
       const rest = 1200 - (performance.now() - t0); if (rest > 0) await wait(rest);   // que se lea el consejo un momento
-      el.classList.add('out'); el.classList.remove('on');
+      el.classList.add('out'); el.classList.remove('on'); setTimeout(pararBaile, 650);
       try { listo(); } catch (e) { }
       setTimeout(() => { el.classList.remove('out'); busy = false; }, 650);
     }
@@ -64,11 +81,11 @@
       if (busy) { listo(); return; } busy = true;
       const t0 = performance.now();
       el.querySelector('#ld2-tip').innerHTML = TIPS[Math.random() * TIPS.length | 0];
-      set(0, 'Preparando el mapa...'); el.classList.remove('out'); el.classList.add('on'); await frame(); await frame();
+      set(0, 'Preparando el mapa...'); el.classList.remove('out'); el.classList.add('on'); bailar(); await frame(); await frame();
       try { await trabajo(set, frame); } catch (e) { }
       set(100, 'Listo'); await frame();
       const rest = 700 - (performance.now() - t0); if (rest > 0) await wait(rest);
-      el.classList.add('out'); el.classList.remove('on');
+      el.classList.add('out'); el.classList.remove('on'); setTimeout(pararBaile, 650);
       try { listo(); } catch (e) { }
       setTimeout(() => { el.classList.remove('out'); busy = false; }, 650);
     }

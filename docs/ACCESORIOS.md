@@ -89,6 +89,7 @@ CF_ACCESORIO({
 - Se leen los cubos con su UV por cara (`front/back/left/right/top/bottom`) y los giros (`rotate`).
 - El modelo BBS mira a -Z, así que se gira media vuelta solo.
 - Con `pos` (en px) se acomoda si queda corrido; por ejemplo, los lentes de Javi necesitaron +1 en y.
+- Si el modelo viene de una película de BBS (`parts` del actor, por ejemplo `Items Sekza/5 Cosmeticos/Nalgas` pegado al hueso `low_body`), se usa su `.bbs.json` y como textura la skin del personaje; `low_body` es el hueso `torso` con `pos: [0, 0, 0]` (y = 0 es la cintura). Ejemplo: `personajes/sekza/Accesorios/nalgas/`.
 - Si el accesorio venía pintado en la skin, hay que borrarlo de `skin.png` y guardar la original en la carpeta del accesorio.
 
 ## Accesorios que se caen

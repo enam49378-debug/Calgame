@@ -838,6 +838,11 @@ window.CF_GRAFICOS.crearCalidadYPost = function crearCalidadYPost(dep) {
             }
           }
         }
+        // ciudad de noche: las luces (semáforos, farolas, carteles) florecen y dejan un resplandor suave (aspecto RTX)
+        if (bloomPass && window.CF_BLOOM_URBANO > 0.02 && GFX_CFG.bloom !== 'off' && !inStudio) {
+          const nb = window.CF_BLOOM_URBANO;
+          bloomPass.strength += nb * 0.55; bloomPass.radius += nb * 0.22; bloomPass.threshold = Math.min(bloomPass.threshold, 0.96 - nb * 0.56);
+        }
         // pantalla rota (window.CF_PANTALLA_ROTA, lo pone la cinemática)
         if (crackPass) {
           const pr = window.CF_PANTALLA_ROTA;

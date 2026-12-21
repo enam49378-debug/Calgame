@@ -1,0 +1,20 @@
+# tapa_alcantarilla_gameready.mtl - Ciudad Aurora (Web Battlegrounds Optimized)
+newmtl m_24272c
+Ka 0.028 0.030 0.035
+Kd 0.141 0.153 0.173
+Ks 0.320 0.340 0.370
+Ke 0.000 0.000 0.000
+Ns 48.0
+Ni 1.48
+d 1.0
+illum 2
+
+newmtl m_3a3f46
+Ka 0.045 0.050 0.055
+Kd 0.227 0.247 0.275
+Ks 0.520 0.550 0.590
+Ke 0.000 0.000 0.000
+Ns 84.0
+Ni 1.50
+d 1.0
+illum 2

@@ -285,6 +285,9 @@
 
     function update(dt, t, cp) {
       if (!M.built) { if (G.state !== 'play') return; M.built = true; try { buildPier(); buildBoard(); } catch (e) { console.error(e); } }
+      if (M.pier) M.pier.visible = !BEACH.off;
+      if (M.board) M.board.visible = !BEACH.off;
+      if (BEACH.off) return;
       boatUpdate(dt, t);
       M.signT -= dt; if (M.signT <= 0 && M.bg) { M.signT = 1; if (Math.hypot(cp.x - 8, cp.z - 82) < 140) paintBoard(); }
     }

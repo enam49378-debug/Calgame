@@ -1,0 +1,30 @@
+# cartel_calle_gameready.mtl - Ciudad Aurora (Web Battlegrounds Optimized)
+newmtl m_262b33
+Ka 0.030 0.035 0.042
+Kd 0.149 0.169 0.200
+Ks 0.380 0.400 0.440
+Ke 0.000 0.000 0.000
+Ns 64.0
+Ni 1.48
+d 1.0
+illum 2
+
+newmtl m_155e3b
+Ka 0.018 0.075 0.048
+Kd 0.082 0.369 0.231
+Ks 0.420 0.480 0.440
+Ke 0.000 0.000 0.000
+Ns 84.0
+Ni 1.46
+d 1.0
+illum 2
+
+newmtl m_e6f4ea
+Ka 0.180 0.195 0.185
+Kd 0.902 0.957 0.918
+Ks 0.550 0.580 0.560
+Ke 0.000 0.000 0.000
+Ns 96.0
+Ni 1.46
+d 1.0
+illum 2

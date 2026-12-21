@@ -243,12 +243,12 @@ window.CF_MUNDO.crearCiudadPro = function crearCiudadPro(D) {
       }
     });
 
-    // 2. Máquinas expendedoras junto a la Torre Aurora y el Paseo Marítimo (plaza central totalmente despejada)
+    // 2. Máquinas expendedoras junto a la Torre Aurora y en la fachada del Mini Supermarket (Aurora Mart 24H)
     const vendSpots = [
       [-12.2, -48.5, 0, '#d94854', '#b8f2ff'],
       [12.2,  -48.5, 0, '#3b82d6', '#ffd6f5'],
-      [-16.0, 62.5,  Math.PI, '#3ba87a', '#d4ffea'],
-      [16.0,  62.5,  Math.PI, '#4f6fd6', '#cceeff']
+      [28.1,  40.6,  -Math.PI * 0.5, '#25a86b', '#d4ffea'],
+      [28.1,  51.4,  -Math.PI * 0.5, '#3b82d6', '#cceeff']
     ];
     for (const [vx, vz, ry, col, glow] of vendSpots) {
       if (!insideAnyBuilding(vx, vz, 0.35)) addVendingMachine(vx, groundAt(vx, vz), vz, ry, col, glow);

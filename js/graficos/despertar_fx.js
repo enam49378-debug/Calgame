@@ -260,6 +260,49 @@ function _getCharaFaceTex() {
   tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
   _charaFaceTex = tex; return tex;
 }
+// Caras de terror de Chara (16x16, por código): ojos AL REVÉS — cuenca negra con pupila roja — y sonrisa con dientes. Salen a ratos (ver updateCharaFx).
+let _terrorFaces = null;
+function _getTerrorFaces() {
+  if (_terrorFaces) return _terrorFaces;
+  const hacer = (dibujo) => {
+    const cv = document.createElement('canvas'); cv.width = 16; cv.height = 16;
+    const g = cv.getContext('2d'); g.clearRect(0, 0, 16, 16);
+    const r = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+    const gr = g.createLinearGradient(0, 0, 0, 12);   // sombra de posesión desde la frente
+    gr.addColorStop(0, 'rgba(10,0,6,.9)'); gr.addColorStop(.6, 'rgba(14,0,8,.5)'); gr.addColorStop(1, 'rgba(14,0,8,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 16, 12);
+    dibujo(r);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
+    return tex;
+  };
+  const cuencas = (r, gr = 4) => {   // cuenca negra, aro rojo oscuro y pupila roja con brillo
+    for (const x of [2, 10]) {
+      r('#4a0010', x - 1, 5, gr + 2, gr + 2); r('#020002', x, 6, gr, gr);
+      r('#ff0a22', x + 1, 7, 2, 2); r('#ffc2cc', x + 1, 7, 1, 1);
+    }
+  };
+  const mejillas = r => { r('rgba(255,105,135,.8)', 1, 10, 2, 2); r('rgba(255,105,135,.8)', 13, 10, 2, 2); };
+  _terrorFaces = [
+    hacer(r => {   // 1) ojos negros y sonrisa con dientes
+      cuencas(r); mejillas(r);
+      r('#0c0004', 2, 11, 12, 3); r('#0c0004', 1, 10, 1, 1); r('#0c0004', 14, 10, 1, 1);
+      for (let x = 3; x < 13; x += 2) { r('#f6eeee', x, 11, 1, 1); r('#f6eeee', x + 1, 13, 1, 1); }
+    }),
+    hacer(r => {   // 2) llora sangre
+      cuencas(r); mejillas(r);
+      for (const x of [3, 12]) { r('#d00018', x, 10, 1, 5); r('#8a0010', x + (x < 8 ? 1 : -1), 10, 1, 3); }
+      r('#0c0004', 4, 12, 8, 1); r('#0c0004', 3, 11, 1, 1); r('#0c0004', 12, 11, 1, 1); r('#f6eeee', 6, 12, 1, 1); r('#f6eeee', 9, 12, 1, 1);
+    }),
+    hacer(r => {   // 3) agrietada: hueco gigante, pupila diminuta y boca de lado a lado
+      for (const x of [1, 10]) { r('#4a0010', x - 1, 4, 7, 7); r('#020002', x, 5, 5, 5); r('#ff0a22', x + 2, 7, 1, 1); }
+      r('#000', 7, 0, 1, 2); r('#000', 8, 2, 1, 2); r('#000', 7, 4, 1, 2); r('#2a0008', 6, 1, 1, 1); r('#2a0008', 9, 3, 1, 1);
+      r('#0c0004', 1, 11, 14, 3);
+      for (let x = 1; x < 15; x++) { if (x % 2) r('#f6eeee', x, 11, 1, 1); else r('#f6eeee', x, 13, 1, 1); }
+    }),
+  ];
+  return _terrorFaces;
+}
 let _charaSkinImg = null;
 function _getCharaSkinImg() {
   if (_charaSkinImg) return _charaSkinImg;
@@ -328,12 +371,29 @@ function updateCharaFx(f, m, dt, T) {
     if (f.eyes3d && f.eyes3d.grp) f.eyes3d.grp.visible = !ch.swapped;
   }
 
-  // Rostro de posesión overlay (solo si usa skin personalizada; en Rocket normal ya tiene la skin completa de Chara)
-  ch.face.visible = false;   // con skin propia ya NO se pone la cara de Chara encima: sigue siendo tu skin (solo el aura y el corazón)
-  if (ch.face.visible) {
-    ch.faceMat.opacity = ch.k * (.92 + .08 * Math.sin(T * 26));
-    ch.face.position.x = ch.k > .2 && ch.k < .95 ? rand(-.15, .15) * PX : 0;
-  }
+  // Cara de terror: a ratos (cada 3,5-8 s, y casi siempre al lanzar una habilidad rk*) le sale encima una de las caras de _getTerrorFaces con parpadeo,
+  // temblor, humo rojo y un "* =)" estilo Undertale. El resto del tiempo se ve la cara normal del modelo.
+  const fl = ch.fl || (ch.fl = { t: 0, dur: 0, next: rand(2, 5), i: 0 });
+  if (possessed) {
+    const an = f.action ? f.action.name : '';
+    if (an !== ch.lastAct) { ch.lastAct = an; if (/^rk/.test(an) && Math.random() < .7) fl.next = 0; }
+    fl.next -= dt;
+    if (fl.t <= 0 && fl.next <= 0) {
+      const caras = _getTerrorFaces();
+      fl.i = (fl.i + 1 + Math.floor(Math.random() * (caras.length - 1))) % caras.length;
+      ch.faceMat.map = caras[fl.i]; ch.faceMat.needsUpdate = true;
+      fl.t = fl.dur = rand(.3, .75); fl.next = rand(3.5, 8);
+      for (let i = 0; i < 14; i++) emit(f.pos.x + rand(-.25, .25), f.pos.y + 1.65 + rand(-.15, .2), f.pos.z + rand(-.25, .25), rand(-1.6, 1.6), rand(.2, 1.8), rand(-1.6, 1.6), Math.random() < .55 ? '#ff0a22' : '#0a0004', rand(.08, .16), .5, -.1, 1);
+      if (Math.random() < .45) popText(new V3(f.pos.x, f.pos.y + 2.35, f.pos.z), Math.random() < .5 ? '* =)' : '* ...', '#ff1133', 22);
+    }
+  } else { fl.t = 0; fl.next = rand(1, 3); }
+  if (fl.t > 0) {
+    fl.t -= dt;
+    const flick = Math.sin(T * 70) > -.35 ? 1 : .2;
+    ch.face.visible = true;
+    ch.faceMat.opacity = Math.min(1, fl.t / .1, (fl.dur - fl.t) / .04 + .25) * flick;
+    ch.face.position.x = rand(-.2, .2) * PX;
+  } else { ch.face.visible = false; ch.face.position.x = 0; }
   // Alma Roja (Corazón 3D)
   ch.heart.grp.visible = showHeart;
   if (showHeart) {
@@ -361,6 +421,12 @@ function updateCharaFx(f, m, dt, T) {
       const q = w.localToWorld(new V3(0, rand(-.5, 1.5) * PX, rand(4, 14) * PX));
       emit(q.x, q.y, q.z, rand(-.4, .4), rand(.4, 1.8), rand(-.4, .4), Math.random() < .6 ? '#ff1e38' : '#1a0006', rand(.08, .15), .35, -.1, 1);
     }
+  }
+  // Detalles de Chara: pétalos de flor dorada cayendo alrededor, corazoncitos rojos que suben y rastro oscuro al correr
+  if (possessed) {
+    if (Math.random() < Math.min(1, dt * 5)) emit(f.pos.x + rand(-.9, .9), f.pos.y + rand(1.6, 2.6), f.pos.z + rand(-.9, .9), rand(-.25, .25), rand(-.7, -.3), rand(-.25, .25), Math.random() < .7 ? '#ffd23a' : '#7fc850', rand(.07, .12), 1.3, 0, 1);
+    if (Math.random() < Math.min(1, dt * 2.2)) emit(f.pos.x + rand(-.5, .5), f.pos.y + rand(.3, 1.2), f.pos.z + rand(-.5, .5), rand(-.15, .15), rand(.5, 1), rand(-.15, .15), '#ff2a44', rand(.14, .22), 1.1, 0, 1);
+    if (Math.hypot(f.vel.x, f.vel.z) > 3 && f.onGround && Math.random() < Math.min(1, dt * 26)) emit(f.pos.x + rand(-.2, .2), f.pos.y + .08, f.pos.z + rand(-.2, .2), rand(-.3, .3), rand(.2, .7), rand(-.3, .3), Math.random() < .5 ? '#ff1133' : '#14000a', rand(.1, .18), .4, 0, 1);
   }
   // Aura oscura/carmesí mientras Chara domina a Rocket
   if (possessed && Math.random() < Math.min(1, dt * 22)) {

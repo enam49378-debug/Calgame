@@ -1,0 +1,24 @@
+newmtl m_262b33
+Kd 0.149 0.169 0.200
+Ka 0 0 0
+Ke 0 0 0
+newmtl m_7b838e
+Kd 0.482 0.514 0.557
+Ka 0 0 0
+Ke 0 0 0
+newmtl m_d99b26
+Kd 0.851 0.608 0.149
+Ka 0 0 0
+Ke 0 0 0
+newmtl glow_ff3344
+Kd 1.000 0.200 0.267
+Ka 0 0 0
+Ke 1.000 0.200 0.267
+newmtl glow_ffcb38
+Kd 1.000 0.796 0.220
+Ka 0 0 0
+Ke 1.000 0.796 0.220
+newmtl glow_34f576
+Kd 0.204 0.961 0.463
+Ka 0 0 0
+Ke 0.204 0.961 0.463

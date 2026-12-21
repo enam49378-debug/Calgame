@@ -106,6 +106,27 @@ Con otro jar: `python tools/pruebas_bbs/comparar_interp.py "ruta/al/jar"`.
 
   `emotes/aura` es intro + bucle (`emote_intro_bucle.py`) y quedó como estaba.
 
+## Habilidad con dos películas: agarra / falla (Mordisco Rapaz)
+
+Una habilidad puede tener dos animaciones del atacante que comparten el arranque: `h1_mordida` (falla, 1,2 s) y `h1_mordida_si` (agarra, 1,95 s), más `h1_mordida_victima`.
+En `sekMordida.js` la acción empieza con la de falla y, en el momento de la mordida, si hay presa cambia `A.bbClip` y `A.dur` a la de agarre (sirve porque los primeros .55 s son idénticos).
+El desplazamiento lateral (`bx`) de la víctima se invirtió al importar: en el juego la presa mira al atacante (yaw+π) y la película lo traía al revés.
+
+## Vida extra en ataques (M1 de Sekza)
+
+`python tools/emote_vida.py <clip.json> [fuerza]` también sirve para clips de ataque: acento en los giros, seguimiento de cabeza y brazos y
+aplastar/estirar, sin mover el momento del golpe (se comprobó que los picos de movimiento quedan en el mismo segundo). El retraso está limitado
+a ±0,4 rad para que las volteretas (golpe 4) no lo disparen. El clip queda con `"vivo": fuerza`, y `a_juego.py` lo reaplica al reconvertir desde BBS.
+Copias sin vida: `tools/bbs_puente/respaldos/personajes/sekza/Ataques basicos/Animation/*.sinvida.json`.
+
+## Partes extra del actor (Nalgas de Sekza, etc.)
+
+Además de los ojos (parte 0), una película puede llevar otros modelos pegados a un hueso (`parts` del actor). Sus pistas son `N/pose*`
+(un hueso del modelo: rota, escala y mueve cada cubo) y `N/transform*` (la parte entera). El conversor las guarda en `clip.partes`:
+`{ "N": { "<hueso>" | "_raiz": [[t, tx, ty, tz, r(x,y,z), r2(x,y,z), s(x,y,z)], ...] } }` (posición en px, giros en radianes, sin mezclar `r` y `r2`).
+En el juego las aplica `js/accesorios.js` (`animarPartes`) al accesorio cuyo `modelo.parte` sea ese índice: gira cada grupo alrededor de su origen como BBS.
+Ejemplo: `personajes/sekza/Accesorios/nalgas/` con `parte: 1` (solo el golpe 4 las mueve). Para un modelo nuevo basta ponerle `parte: N`.
+
 ## Lo que no pasa al clip (por ahora)
 
 `bbs_revisar.py` lo lista por película:
@@ -114,3 +135,21 @@ Con otro jar: `python tools/pruebas_bbs/comparar_interp.py "ruta/al/jar"`.
 - el modelo de la forma, y las partículas y sonidos de la película.
 
 Los sonidos se sincronizan aparte, en el código de cada habilidad.
+
+## Agujero negro de la ulti de Rocket (entrada / salida)
+
+Dos películas de `CalFight/Rocket/Ulti/`: `Animacionserverentrada.dat` (Rocket cae al agujero) y `Animacionserversalida.dat` (Chara sale con el cuchillo).
+`python tools/autor_rocket_salida.py` las convierte (`avance --sin-suelo`: el cuerpo baja bajo el piso) y escribe en `personajes/rocket/Skills/Ulti/Animation/`:
+- `ulti_entrada_hoyo` (tal cual la película);
+- `ulti_salida_chara`: la película pulida (más aire, anticipación, piernas, caída con peso, cuchillada y asentamiento). `T_CAIDA`/`T_AGARRE` del script deben coincidir con los de `rocketDespertar.js`.
+El agujero y el cuchillo volador son efectos del código (`rocketDespertar.js`, `holeTick`/`knifeTick`/`emergeTick`): los demás jugadores ven la entrada, el dueño ve la intro en el vacío, y al acabar la intro todos ven salir a Chara.
+Los remotos esconden el cuerpo con `px.cineHide` (`proxyUpdate`).
+
+## Animaciones de Chara y laboratorio de pruebas
+
+- `python tools/autor_chara_anim.py` crea los clips `chara_*` (idle/caminar/correr con lados y atrás, dash, salto, caída, aterrizajes y el combo M1) desde los de Rocket, con postura de Chara y `emote_vida`; mismas duraciones. `javiBBSelection` (js/game.js) los usa cuando `f.awak > 0` y el peleador es `chara`.
+- Salida de la ulti: el cuchillo cae en la mano izquierda (`T_AGARRE`), se lanza a la derecha (`T_PASE`) y la derecha lo recibe (`T_MANO`); ver `tools/autor_rocket_salida.py` y `rocketDespertar.js`.
+- Arena de pruebas (`?test=1`): escalera, torres de salto de 1.5/3/6/12 m, pista de 48 m, muro de rebote y placas de física (ragdoll, golpe, guardia rota, mareo, K.O.). Código: `js/mundo/arena_pruebas.js` (estaciones) y `js/mundo/arena_pruebas_lab.js` (placas).
+
+## Fin del despertar de Chara (animado a mano)
+`tools/autor_chara_fin.py` genera `chara_fin_desplome` (2.8 s) y `rocket_fin_levanta` (1.9 s) siguiendo `docs/ANIMACION_ANIME.md`: spline Catmull-Rom continuo (`cr`), anticipación, `LAG` entre partes, peso en el impacto y ruido suave (`ruido`). Se reproducen desde `charaPerderControl` (`js/game.js`) junto con el corazón que se rompe y el alma de Rocket. Ojo: **no** poner `f.stun` durante la acción: `javiBBSelection` da prioridad a `mareado` y el clip no se vería. Después: `python tools/actualizar_personajes.py`.

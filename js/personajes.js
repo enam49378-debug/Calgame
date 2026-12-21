@@ -41,7 +41,7 @@ window.CF_ORDEN = ["javi", "redbird", "gato", "sekza", "rocket", "ukyo", "mattux
     awk: [
     { n: 'Embestida Relámpago', d: 'Relámpago Zig-Zag en tiempo real (sin cinemática): dispara 3 embestidas eléctricas rapidísimas hacia donde miras con la cámara, atravesando rivales y rematando con un barrido rompe-guardia. En el aire: picada diagonal meteórica con cráter eléctrico.', k: 'javiAwkDash', cd: 11, o: {}, r: [0, 14], tags: 'gap aoe gb' },
     { n: 'Ejército de Lanzas', d: 'Se prepara con unos saltitos, respira hondo y salta hasta el cielo rodeado de un ejército de 16 lanzas y te deja elegir la zona del mapa con WASD + Clic (o cae donde la activaste). Desata una lluvia de lanzas y luego cae en picada formando un cráter explosivo con piedras y losas.', k: 'javiSpearArmy', cd: 15, o: {}, r: [0, 26], tags: 'proj aoe gb' },
-    { n: 'Empalamiento', d: 'Lo agarra de la cabeza, lo derriba, lo inmoviliza con el pie y remata con una estaca.', k: 'chore', cd: 14, o: { id: 'javiImpale' }, r: [0, 3.5], tags: 'close gb', cine: 1 },
+    { n: 'Caída Libre', d: 'Lo agarra del cuello y un portal los lleva a un edificio: lo tira piso por piso, lo lanza por la ventana sobre un auto y lo mira desde arriba. Acertá las 4 teclas que salen en pantalla y es muerte instantánea; si fallás, igual hace mucho daño.', k: 'chore', cd: 16, o: { id: 'javiEdificio' }, r: [0, 3.5], tags: 'close gb', cine: 1 },
     { n: 'Parry del Dragón', d: 'Planta la guardia diagonal del Dragón con sello eléctrico durante 1.85 s: si lo golpean, desvía el ataque con distorsión de impacto y desata un duelo anime devastador.', k: 'javiParry', cd: 14, o: { window: 1.85 }, r: [0, 4], tags: 'counter close gb' },
     ],
     // Consejos de uso que salen en el Libro de habilidades (S1-S4 normales, A1-A4 despierto, F sin lanza, U ulti)
@@ -52,7 +52,7 @@ window.CF_ORDEN = ["javi", "redbird", "gato", "sekza", "rocket", "ukyo", "mattux
       'S4': 'Salta atrás en mortal y suspéndete en el aire para lanzar la lanza meteórica. Tip secreto: si apretás 1 mientras estás arriba en el aire de Picado del Dragón (4→1), desatás un picado eléctrico con combo continuado al caer.',
       'A1': 'Ataque en tiempo real sin cinemática: gira la cámara entre cada una de las 3 embestidas para hacer zig-zag, perseguir o barrer grupos y romper guardia al final. En el aire cae en picada eléctrica.',
       'A2': 'Salta al cielo e invoca 16 lanzas: mueve la zona de impacto con WASD y confirma con Clic o Espacio (si se acaba el tiempo cae sola). Luego Javi baja en picada creando un cráter explosivo rompe-guardia.',
-      'A3': 'La más larga y la que más daño hace: guardala para terminar la pelea. Necesitás estar pegado al rival.',
+      'A3': 'Caída Libre: pegate al rival y apretá a tiempo la tecla que aparece en cada golpe (Q, E, R o F; en el celular, tocá el botón). Las 4 bien lo matan.',
       'A4': 'Planta la guardia diagonal del Dragón durante 1,85 s: si alguien te golpea, desvías el ataque con impact frame y desatás un duelo anime devastador. Ideal como remate defensivo en la ranura 4.',
       'U': 'Cubre una zona grande: usala cuando varios rivales estén juntos. La última lanza, la gigante, es la que más pega.',
       'F1': 'Golpe rápido para empezar combos cuando no tenés la lanza.',

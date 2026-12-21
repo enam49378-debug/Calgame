@@ -75,7 +75,7 @@
       if (window.CF_EMOTE_CLIPS) { cb && cb(); return; }
       if (cb) clipsWait.push(cb);
       if (clipsState) return; clipsState = 1;
-      const s = document.createElement('script'); s.src = 'js/emote_clips.js?v=24';
+      const s = document.createElement('script'); s.src = 'js/emote_clips.js?v=25';
       s.onload = () => { clipsState = 2; while (clipsWait.length) { try { clipsWait.shift()(); } catch (e) { console.warn(e); } } };
       s.onerror = () => { clipsState = 0; clipsWait.length = 0; };
       document.head.appendChild(s);
@@ -615,6 +615,8 @@
       V.raf = requestAnimationFrame(frame);
       return { stop: () => visorParar(V) };
     }
-    window.CF_EMOTES = { previewTo, grantBoss, play: (f, i, net) => play(f, i, !!net), playClip, onPublicKill, get kills() { return kills; }, list: () => EM.map(e => ({ id: e.id, n: e.n, k: e.k, boss: e.boss || null })) };
+    // solo bailes (para la pantalla de carga y para los bots): sin sentarse, auto, dormir, etc.
+    const BAILES = new Set([1, 8, 11, 303]);
+    window.CF_EMOTES = { previewTo, grantBoss, play: (f, i, net) => play(f, i, !!net), playClip, onPublicKill, get kills() { return kills; }, list: () => EM.map(e => ({ id: e.id, n: e.n, k: e.k, boss: e.boss || null, baile: BAILES.has(e.id) })) };
   }
 });

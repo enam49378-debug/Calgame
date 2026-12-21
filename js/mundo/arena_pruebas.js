@@ -478,6 +478,73 @@
       mkBox(bw * 0.42, 4.2, bd * 0.42, roofTrimMat, bx + (rng() - 0.5) * 3, bh + 1.8, bz + (rng() - 0.5) * 3, false);
     }
 
+    // 8. LABORATORIO DE ANIMACIONES Y FÍSICA (solo test=1): estaciones con letrero en el piso para probar cada animación del peleador
+    //    - ESCALERA: subir/bajar escalones · SALTOS: plataformas de 1.5, 3, 6 y 12 m (salto, caída, aterrizaje normal y duro)
+    //    - PISTA: 48 m con marcas cada 4 m para medir caminar, correr y dash · MURO DE REBOTE: pared para Wall-Combo y choques
+    //    - PLACAS: al pisarlas lanzan una prueba de física (ragdoll volando, ragdoll bajo, golpe aleatorio, guardia rota, aturdimiento).
+    //      La lógica de las placas vive en js/mundo/arena_pruebas_lab.js (lee window.CF_LAB_PADS).
+    const labMat = new THREE.MeshStandardMaterial({ color: 0x59616c, roughness: 0.78, metalness: 0.1 });
+    const labTop = new THREE.MeshStandardMaterial({ color: 0xc9ced6, roughness: 0.7, metalness: 0.05 });
+    const signTex = (txt, col = '#ffe14d', w = 512, h = 128) => {
+      const t = makeCanvasTex(w, h, g => {
+        g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(12,14,20,0.78)'; g.fillRect(0, 0, w, h);
+        g.strokeStyle = col; g.lineWidth = 6; g.strokeRect(5, 5, w - 10, h - 10);
+        g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle';
+        const lines = String(txt).split('\n'); let px = 52; g.font = 'bold ' + px + 'px system-ui,Arial';
+        for (const l of lines) { const mw = g.measureText(l).width; if (mw > w - 40) px = Math.min(px, Math.floor(px * (w - 40) / mw)); g.font = 'bold ' + px + 'px system-ui,Arial'; }   // el texto se achica hasta caber
+        g.font = 'bold ' + px + 'px system-ui,Arial'; lines.forEach((l, i) => g.fillText(l, w / 2, h / 2 + (i - (lines.length - 1) / 2) * (px + 6)));
+      }, 1, 1, true);
+      return t;
+    };
+    const floorSign = (txt, x, z, sw = 7, sh = 1.75, rotY = 0, col) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({ map: signTex(txt, col), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+      m.rotation.x = -Math.PI / 2; m.rotation.z = rotY; m.position.set(x, 0.035, z); scene.add(m); return m;
+    };
+    const solidBox = (w, h, d, mat, x, z, y0 = 0) => {
+      mkBox(w, h, d, mat, x, y0 + h * 0.5, z, true);
+      COL.push({ x, z, hx: w * 0.5, hz: d * 0.5, h: y0 + h });
+      CITY_PLAN.push({ x, z, w, d, h: y0 + h, color: '#9aa0a8' });
+    };
+    // 8a. escalera (15 peldaños de 0.3 m) y rampa de peldaños bajos
+    for (let i = 0; i < 12; i++) solidBox(2.6, 0.3 * (i + 1), 1.0, labMat, 14 + i * 1.0, 20, 0);
+    solidBox(4, 3.6, 4, labTop, 28, 20, 0);
+    floorSign('ESCALERA\n12 peldaños · 0.3 m', 20, 22.4, 7, 1.75);
+    // 8b. torres de salto
+    [[-14, 1.5], [-19, 3], [-24, 6], [-29, 12]].forEach(([x, h]) => {
+      solidBox(3.6, h, 3.6, labTop, x, 20, 0);
+      floorSign(h + ' m', x, 23.4, 3.6, 1.1, 0, '#7df9ff');
+    });
+    floorSign('SALTOS Y CAÍDAS\n1.5 · 3 · 6 · 12 m', -21.5, 16.6, 8.5, 1.75, 0, '#7df9ff');
+    // 8c. pista de velocidad: marcas cada 4 m en x∈[-24,24]
+    for (let i = 0; i <= 12; i++) {
+      const x = -24 + i * 4;
+      const mk = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 3.2), new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? 0xffe14d : 0xe8ecf2, polygonOffset: true, polygonOffsetFactor: -2 }));
+      mk.rotation.x = -Math.PI / 2; mk.position.set(x, 0.03, 10); scene.add(mk);
+      if (i % 3 === 0) floorSign(String((i * 4)) + ' m', x, 12.6, 2.2, .7, 0, '#ffe14d');
+    }
+    floorSign('PISTA · 48 m\ncaminar · correr · dash', 0, 7.2, 8.5, 1.75, 0, '#ffe14d');
+    // 8d. muro de rebote (choques, wall-combo) y zona de placas
+    solidBox(10, 4.2, 1.2, wallMat, 0, 29.4, 0);
+    floorSign('MURO DE REBOTE', 0, 27.4, 8, 1.4, 0, '#ff8a4d');
+    const padDefs = [
+      ['LANZAR\nragdoll volando', 'launch', -20, 0, '#ff4d6a'],
+      ['TROPEZAR\nragdoll bajo', 'trip', -15, 0, '#ff9f4d'],
+      ['GOLPE\nanimación de daño', 'hit', -10, 0, '#ffe14d'],
+      ['GUARDIA ROTA\naturdido', 'gbreak', 10, 0, '#c04dff'],
+      ['MAREO\nstun largo', 'stun', 15, 0, '#4dd2ff'],
+      ['CAÍDA K.O.\nen el piso', 'knock', 20, 0, '#7dff6a'],
+    ];
+    window.CF_LAB_PADS = [];
+    for (const [txt, kind, x, z, col] of padDefs) {
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 0.08, 28), new THREE.MeshBasicMaterial({ color: new THREE.Color(col) }));
+      disc.position.set(x, 0.05, z); scene.add(disc);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(1.3, 1.55, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+      ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.07, z); scene.add(ring);
+      floorSign(txt, x, z + 2.7, 3.4, 1.15, 0, col);
+      window.CF_LAB_PADS.push({ x, z, kind, r: 1.3 });
+    }
+    floorSign('PLACAS DE FÍSICA · pisa una para probar ragdoll, golpes y estados', -2.5, -3.4, 12, 1.2, 0, '#ffffff');
+
     // Referencia requerida por atmósfera y título para posicionamiento solar
     const sunDisc = new THREE.Mesh(
       new THREE.PlaneGeometry(16, 16),

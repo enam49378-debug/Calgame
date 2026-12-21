@@ -55,6 +55,39 @@ function mmBackground(W) {
   }
   if (worldBig() && CITY.mmExtra) CITY.mmExtra(g, (x, z, w, d) => g.fillRect(mmX(x - w / 2, W), mmZ(z - d / 2, W), w * k, d * k));
   if (!mmB) {
+  // Base verde o barrio urbano en el minimapa
+  if (CITY.urbanStreets) {
+    g.fillStyle = '#3f6e3a'; g.beginPath(); g.arc(mmX(0, W), mmZ(0, W), (CITY.bounds + 4) * k, 0, TAU); g.fill();
+    const rect = (x, z, w, d) => g.fillRect(mmX(x - w / 2, W), mmZ(z - d / 2, W), w * k, d * k);
+    // Veredas de adoquín
+    g.fillStyle = '#8b8177';
+    rect(0, 0, 66, 66);
+    // vereda y calle del bulevar circular (radio 88) y de las avenidas
+    g.strokeStyle = '#8b8177'; g.lineWidth = 21.2 * k;
+    g.beginPath(); g.arc(mmX(0, W), mmZ(0, W), 88 * k, 0, TAU); g.stroke();
+    g.fillStyle = '#8b8177';
+    for (const s of [-1, 1]) {
+      rect(0, s * 63, 21.2, 39);  rect(s * 63, 0, 39, 21.2);
+      rect(0, s * 105, 21.2, 25); rect(s * 105, 0, 25, 21.2);
+    }
+    rect(0, 0, 66, 66);
+    // Calles de asfalto de 4 carriles (14 m)
+    g.fillStyle = '#363a42';
+    rect(0, -40, 94, 14); rect(0, 40, 94, 14); rect(-40, 0, 14, 94); rect(40, 0, 14, 94);
+    rect(0, -82.5, 14, 71); rect(0, 82.5, 14, 71); rect(-82.5, 0, 71, 14); rect(82.5, 0, 71, 14);
+    g.strokeStyle = '#363a42'; g.lineWidth = 14 * k;
+    g.beginPath(); g.arc(mmX(0, W), mmZ(0, W), 88 * k, 0, TAU); g.stroke();
+    // Líneas amarillas centrales en el minimapa
+    g.strokeStyle = '#d4aa2c'; g.lineWidth = Math.max(1, 0.7 * k);
+    for (const c of [-40, 40]) {
+      g.beginPath(); g.moveTo(mmX(-33, W), mmZ(c, W)); g.lineTo(mmX(33, W), mmZ(c, W)); g.stroke();
+      g.beginPath(); g.moveTo(mmX(c, W), mmZ(-33, W)); g.lineTo(mmX(c, W), mmZ(33, W)); g.stroke();
+    }
+    // Plaza central 53x53 de losas grises
+    g.fillStyle = '#9aa0a8'; rect(0, 0, 53, 53);
+    g.strokeStyle = '#4a4f57'; g.lineWidth = Math.max(1, 1.2 * k);
+    g.strokeRect(mmX(-26.5, W), mmZ(-26.5, W), 53 * k, 53 * k);
+  } else {
   // Base verde de parques Battlegrounds, pasarelas y gran Plaza Central despejada
   g.fillStyle = '#3d7d44'; g.beginPath(); g.arc(mmX(0, W), mmZ(0, W), CITY.core * k, 0, TAU); g.fill();
   const rect = (x, z, w, d) => g.fillRect(mmX(x - w / 2, W), mmZ(z - d / 2, W), w * k, d * k);
@@ -71,6 +104,8 @@ function mmBackground(W) {
   // Emblema sutil del centro de la plaza
   g.strokeStyle = '#5caee0'; g.lineWidth = Math.max(1, k * 0.8);
   g.beginPath(); g.arc(mmX(0, W), mmZ(0, W), 4.6 * k, 0, TAU); g.stroke();
+  }
+  const rect = (x, z, w, d) => g.fillRect(mmX(x - w / 2, W), mmZ(z - d / 2, W), w * k, d * k);
   // Torre Aurora y muros/monolitos perimetrales
   for (const b of CITY.buildings) {
     const l = b.arenaWall ? 52 : clamp(58 + (b.h || 8) * 1.1, 60, 86);
@@ -88,7 +123,7 @@ function mmDraw() {
   if (!vis) return;
   if (G.player.abyss && window.CF_ABISMO && CF_ABISMO.mini && CF_ABISMO.mini(cv.getContext('2d'), cv.width, G.player, cam.yaw)) return;   // el abismo tiene su propio mapa
   const W = cv.width, g = cv.getContext('2d');
-  if (!MM.bg && CITY.buildings.length) MM.bg = mmBackground(MM.bgW);
+  if (!MM.bg && (CITY.buildings.length || CITY.urbanStreets)) MM.bg = mmBackground(MM.bgW);
   const p = G.player;
   const zoom = clamp(MM.zoom || 2.0, 1.0, 3.0);
   const viewHalf = MM.half / zoom;
