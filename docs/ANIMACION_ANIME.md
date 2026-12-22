@@ -202,6 +202,16 @@ Cuenta con el `LAG`: si la cabeza tiene que estar arriba en 0.38 s, su pose clav
 
 ---
 
+### 7.1 Animaciones base de Javi (quieto, caminar, correr)
+
+- Las hace `python tools/autor_javi_base.py` (22 clips en `personajes/javi/Animation/`; `--salida carpeta` para probar sin tocar el juego, `--revisar` para no escribir nada). Después: `python tools/actualizar_personajes.py` y subir `?v=` de `js/animations.js`.
+- Se arman desde el mundo: primero los pies clavados al piso, después la cadera, el pecho, los brazos y la lanza, cada parte un poco más tarde que la anterior.
+- **`paso`** en el clip = bloques que avanza por ciclo. El juego adelanta el ciclo con lo que el cuerpo recorre de verdad (`f.bbPaso` en `js/game.js`), así el pie apoyado no patina a ninguna velocidad. Un clip sin `paso` sigue con el ritmo fijo de antes.
+- **`sinLag`** en el clip = ya trae su propio desfase entre partes; el juego no le suma el retraso de `Animator.play` y lo mezcla girando por el camino corto (`mezclaGiros`).
+- `pasoReal` (en `js/game.js`) gira la cadera hacia donde va (diagonales y curvas) e inclina el pecho al arrancar, frenar y doblar.
+- Para mirar sin abrir el juego: `python tools/previa_clips.py hoja|video|medir ...`. Dentro del juego: `tools/trailer/grabar_base.js` (`BASE.grabar` y `BASE.medir`).
+- `tools/autor_javi_mov_bg.py` ya no escribe estos clips (sigue con aterrizajes, caída y guardar la lanza). Los `.bbmodel` conservan las versiones viejas.
+
 ## 8. Receta: animar algo nuevo en este estilo
 
 1. **Lee el código del juego** que reproduce el clip: duración, si es bucle, momentos de sonidos y efectos, cuándo aparece el arma.

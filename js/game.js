@@ -1933,7 +1933,7 @@ function javiBBTrack(name, key = 'javi') {
   const ck = key + ':' + name;
   if(!JAVI_BB_CACHE[ck]) {
     const track=clip.samples.map(row=>({t:row[0],p:Object.fromEntries(clip.channels.map((k,i)=>[k,row[i+1]]))}));
-    track.cinematic=true;track.esBase=/^(idle|walk|run|caminar|correr)/.test(name);track.contacts=clip.contacts||[];track.loopLen=clip.loop?clip.length:0;JAVI_BB_CACHE[ck]=track;
+    track.cinematic=true;track.esBase=/^(idle|walk|run|caminar|correr)/.test(name);track.contacts=clip.contacts||[];track.loopLen=clip.loop?clip.length:0;track.sinLag=!!clip.sinLag;JAVI_BB_CACHE[ck]=track;
   }
   return JAVI_BB_CACHE[ck];
 }
@@ -2048,18 +2048,47 @@ function javiBBSelection0(f, a, speed) {
   if (speed > 1.5) {
     // dirección del movimiento respecto a hacia dónde mira: adelante, atrás o de costado
     const rel = wrapA(Math.atan2(f.vel.x, f.vel.z) - f.yaw), ar = Math.abs(rel), run = (f.isPlayer && G.shiftLock) ? (!!f.sprinting && speed >= 5.2) : (speed >= 5.5), base = run ? 'correr' : 'caminar';
-    if (f.awak > 0 && ar <= .79 && D[base + '_despierto']) { const wn = base + '_despierto'; return { name: wn, time: (f.walk / TAU % 1) * D[wn].length }; }
+    const adel = D[base].paso ? 1.1 : .79, atras = D[base].paso ? 2.04 : 2.36;   // con `paso` las diagonales se hacen girando la cadera (pasoReal)
+    if (f.awak > 0 && ar <= adel && D[base + '_despierto']) { const wn = base + '_despierto'; return { name: wn, time: (f.walk / TAU % 1) * D[wn].length }; }
     let name = base;
-    if (ar > 2.36) name += '_atras'; else if (ar > .79) name += rel > 0 ? '_izq' : '_der'; else if (!armed) name += '_sin_arma';
+    const doblando = f.yawVel * rel > 0 && Math.abs(f.yawVel) > 4 && !(f.isPlayer && (G.shiftLock || (G.lockTarget && G.lockTarget.alive)));   // se está dando vuelta hacia donde corre: no es ir de costado
+    if (!(doblando && D[base].paso)) { if (ar > atras) name += '_atras'; else if (ar > adel) name += rel > 0 ? '_izq' : '_der'; }
+    if (!armed && D[name + '_sin_arma']) name += '_sin_arma';
     if (!D[name]) name = base;
     return D[name] ? { name, time: (f.walk / TAU % 1) * D[name].length } : null;
   }
+  const quieto = n => n && D[n] ? { name: n, time: (D[n].sinLag ? (f.bbState === 'state:' + n ? f.bbStateTime || 0 : 0) : G.time) % D[n].length } : null;   // los clips nuevos arrancan desde su primer cuadro al frenar
   if (armed) {
-    if (f.awak > 0 && D.idle_despierto) return { name: 'idle_despierto', time: G.time % 1.8 };
-    if (D.idle_combate && enemiesOf(f).some(g => dist2d(f, g) < 9)) return { name: 'idle_combate', time: G.time % D.idle_combate.length };
-    return mk(pick('idle'), G.time % D.idle.length);
+    if (f.awak > 0 && D.idle_despierto) return quieto('idle_despierto');
+    if (D.idle_combate && enemiesOf(f).some(g => dist2d(f, g) < (f.bbState === 'state:idle_combate' ? 10.5 : 9))) return quieto('idle_combate');
+    return quieto('idle');
   }
-  return mk(pick('idle_sin_arma', 'idle'), G.time % (D.idle ? D.idle.length : 2.4));   // sin la lanza en la mano: la misma idle (la lanza queda en la espalda)
+  return quieto(pick('idle_sin_arma', 'idle'));   // sin la lanza en la mano: la misma idle (la lanza queda en la espalda)
+}
+// Pasos sin patinar: los clips con `paso` (bloques por ciclo; los hace tools/autor_javi_base.py) avanzan con lo que el cuerpo recorre de verdad.
+// Además la cadera y las piernas giran hacia donde va (diagonales y curvas) y el pecho se inclina al arrancar, frenar y doblar; la cabeza no se mueve.
+const _paE = new THREE.Euler(), _paI = new THREE.Quaternion(), _paT = new THREE.Quaternion(), _paH = new THREE.Quaternion(), _paG = new THREE.Quaternion(), _paY = new THREE.Vector3(0, 1, 0), _paX = {};
+const pasoDir = n => n.includes('_atras') ? Math.PI : n.includes('_izq') ? Math.PI / 2 : n.includes('_der') ? -Math.PI / 2 : 0;
+function pasoReal(x, f, name) {
+  const g = clamp(wrapA((f.bbMov || 0) - pasoDir(name)), Math.min(0, -1.3 - x.iy), Math.max(0, 1.3 - x.iy)), lf = (f.leanF || 0) * .55, lr = (f.leanR || 0) * .6;
+  if (Math.abs(g) + Math.abs(lf) + Math.abs(lr) < .004) return;
+  const q = (Q, p) => Q.setFromEuler(_paE.set(x[p + 'x'] || 0, x[p + 'y'] || 0, x[p + 'z'] || 0)), put = (Q, p) => { _paE.setFromQuaternion(Q); x[p + 'x'] = _paE.x; x[p + 'y'] = _paE.y; x[p + 'z'] = _paE.z; };
+  q(_paI, 'i'); q(_paT, 't').premultiply(_paI); q(_paH, 'h').premultiply(_paT);   // pecho y cabeza vistos desde afuera
+  _paI.premultiply(_paG.setFromAxisAngle(_paY, g)); put(_paI, 'i');
+  const c = Math.cos(g), s = Math.sin(g), bx = x.bx || 0, bz = x.bz || 0; x.bx = bx * c + bz * s; x.bz = bz * c - bx * s;
+  _paT.premultiply(_paG.setFromEuler(_paE.set(lf, 0, -lr))).premultiply(_paG.setFromAxisAngle(_paY, g * .3));
+  _paH.premultiply(_paG.copy(_paT).invert()); put(_paH, 'h');
+  _paT.premultiply(_paI.invert()); put(_paT, 't');
+}
+// mezcla dos poses girando cada parte por el camino corto; el pecho y la cabeza se mezclan vistos desde afuera, así no se tuercen cuando la cadera gira mucho
+const _mzA = [0, 1, 2].map(() => new THREE.Quaternion()), _mzB = [0, 1, 2].map(() => new THREE.Quaternion());
+function mezclaGiros(x, de, w) {
+  const lee = (Q, o, p) => Q.setFromEuler(_paE.set(jv(o, p + 'x'), jv(o, p + 'y'), jv(o, p + 'z'))), put = (Q, p) => { _paE.setFromQuaternion(Q); x[p + 'x'] = _paE.x; x[p + 'y'] = _paE.y; x[p + 'z'] = _paE.z; };
+  for (const j of JOINTS) if (!JAVI_ANG_JOINTS.has(j)) { const a = jv(de, j); x[j] = a + (x[j] - a) * w; }
+  for (const p of ['al', 'ar', 'll', 'lr', 's']) put(lee(_mzA[0], de, p).slerp(lee(_mzB[0], x, p), w), p);
+  ['i', 't', 'h'].forEach((p, k) => { lee(_mzA[k], de, p); lee(_mzB[k], x, p); if (k) { _mzA[k].premultiply(_mzA[k - 1]); _mzB[k].premultiply(_mzB[k - 1]); } });
+  for (let k = 0; k < 3; k++) _mzA[k].slerp(_mzB[k], w);
+  ['h', 't', 'i'].forEach((p, n) => { const k = 2 - n; if (k) _mzA[k].premultiply(_paG.copy(_mzA[k - 1]).invert()); put(_mzA[k], p); });
 }
 // al ir de espaldas o de costado las piernas casi no se movían: se toma el paso de caminar/correr hacia delante (al revés si va de espaldas)
 function bbSample(clip, ch, t) {
@@ -2174,15 +2203,26 @@ function playJaviBB(f, selection, dt) {
   const layerDraw = selection.name === 'sacar_lanza' && (spMove > 1.5 || !f.onGround);
   const baseSel = layerDraw ? (javiBBSelection(f, null, spMove) || selection) : selection;
   // skins del juego con clips propios (Ali: idle, caminar, correr, dashes y M1); lo demás sigue con los del personaje
-  const skc = f.model && f.model.skinModelo && window.CF_SKM_COMPORT && CF_SKM_COMPORT[f.model.skinModelo], alt = skc && skc.clip ? skc.clip(baseSel.name, f.ch.id) : null;
+  const skc = f.model && f.model.skinModelo && window.CF_SKM_COMPORT && CF_SKM_COMPORT[f.model.skinModelo], alt = skc && skc.clip ? skc.clip(baseSel.name.replace(/(_izq|_der|_atras)_sin_arma$/, '$1'), f.ch.id) : null;
   const key = f.ch.id, clip = alt ? alt.clip : bbSet(key)[baseSel.name], track = alt ? alt.track : javiBBTrack(baseSel.name, key);if(!clip||!track)return false;
   const sk=(f.action && !layerDraw?f.action.name:'state')+':'+baseSel.name;
-  if(f.bbState!==sk) {f.bbPrevState=f.bbState;f.bbState=sk;f.bbStateTime=0;f.bbFrom={...f.anim.x};}
+  if(f.bbState!==sk) {
+    f.bbPasoA=clip.paso&&f.bbPasoC&&(f.bbStateTime||0)>.2?f.bbPasoC:null;   // de caminar a correr (o de costado): el clip anterior sigue dando pasos mientras se mezclan
+    f.bbPasoC=clip.paso?{track,clip,name:baseSel.name}:null;
+    f.bbDeBase=f.bbSinLag;   // sale de una base nueva (guardia, caminar, correr): un poco más de mezcla para que el primer golpe nazca de esa pose
+    f.bbPrevState=f.bbState;f.bbState=sk;f.bbStateTime=0;f.bbFrom={...f.anim.x};
+  }
   f.bbStateTime=(f.bbStateTime||0)+dt;
   let selT = baseSel.time;
   if (alt) { const jc = bbSet(key)[baseSel.name]; selT = /^idle/.test(baseSel.name) ? G.time : jc && jc.length ? baseSel.time / jc.length * clip.length : baseSel.time; }   // el clip propio puede durar otra cosa
   const time=clip.loop?selT%clip.length:Math.min(clip.length,selT);
   f.anim.bbR6=true;f.anim.play(track,time,dt,true);
+  if(clip.paso) {
+    const rel=wrapA(Math.atan2(f.vel.x,f.vel.z)-f.yaw);
+    f.bbMov=f.bbPaso?wrapA((f.bbMov||0)+wrapA(rel-(f.bbMov||0))*Math.min(1,dt*16)):rel;
+    pasoReal(f.anim.x,f,baseSel.name);
+  }
+  f.bbPaso=clip.paso||0;f.bbSinLag=!!clip.sinLag;
   if(clip.eyes){f.eyeAnim=bbsEyeSample(clip.eyes,time);f.eyeAnimT=G.time;}
   if(clip.partes){f.partesAnim={d:clip.partes,t:time,at:G.time,pt:performance.now()};}   // modelos pegados al cuerpo animados por la película (Nalgas de Sekza): los lee js/accesorios.js
   if(alt&&alt.clip.ojos)f.skmOjosAnim={v:alt.clip.ojos(time),at:performance.now()};   // la cara del clip propio de la skin
@@ -2198,19 +2238,48 @@ function playJaviBB(f, selection, dt) {
   const fromM1 = !!(f.bbPrevState && f.bbPrevState.startsWith('m1:'));
   const fromSkill = !!(f.bbPrevState && (f.bbPrevState.startsWith('lunge:') || f.bbPrevState.startsWith('sthrow:') || f.bbPrevState.startsWith('whirl:') || f.bbPrevState.startsWith('javiDive:') || f.bbPrevState.startsWith('rb')));
   const toIdle = !(f.action && !layerDraw) && baseSel.name.startsWith('idle');
-  const blendDur = (f.action && !layerDraw) ? (f.action.name === 'm1' || f.action.name === 'lunge' || f.action.name === 'sthrow' || f.action.name === 'whirl' || f.action.name === 'javiDive' ? .04 : .07)
-    : isDash ? .045
+  const blendDur = (f.action && !layerDraw) ? (f.action.name === 'm1' || f.action.name === 'lunge' || f.action.name === 'sthrow' || f.action.name === 'whirl' || f.action.name === 'javiDive' ? (f.bbDeBase ? .07 : .04) : .07)
+    : isDash ? .085
     : isJump ? .06
     : isLand ? .045
     : isFall ? (fromAir ? .14 : .12)
     : fromM1 ? (toIdle ? .46 : .28)
     : fromSkill ? (toIdle ? .34 : .20)
-    : (fromDash || fromLand) ? (toIdle ? .24 : .15)
+    : (fromDash || fromLand) ? (toIdle ? .24 : .18)
     : fromAir ? .18
+    : toIdle && clip.sinLag ? .34
     : .2;
   const u=clamp(f.bbStateTime/blendDur,0,1);
-  const w=((fromM1||fromSkill||fromDash||fromLand)&&toIdle)?((u*u*(3-2*u))*.35+(1-Math.pow(1-u,3))*.65):(u*u*(3-2*u));
-  if(w<1&&f.bbFrom)for(const j of JOINTS){const a=jv(f.bbFrom,j),b=f.anim.x[j];f.anim.x[j]=JAVI_ANG_JOINTS.has(j)?a+wrapA(b-a)*w:a+(b-a)*w;}
+  const w=isDash?(1-Math.pow(1-u,3)):((fromM1||fromSkill||fromDash||fromLand)&&toIdle)?((u*u*(3-2*u))*.35+(1-Math.pow(1-u,3))*.65):(u*u*(3-2*u));
+  let bbDe=f.bbFrom;
+  if(w<1&&f.bbPasoA&&clip.paso){sampleTrack(f.bbPasoA.track,time/clip.length*f.bbPasoA.clip.length,_paX,1);pasoReal(_paX,f,f.bbPasoA.name);bbDe=_paX;}
+  if(w<1&&bbDe&&clip.sinLag)mezclaGiros(f.anim.x,bbDe,w);
+  else if(w<1&&bbDe)for(const j of JOINTS){const a=jv(bbDe,j),b=f.anim.x[j];f.anim.x[j]=JAVI_ANG_JOINTS.has(j)?a+wrapA(b-a)*w:a+(b-a)*w;}
+  // Inclinación cinética y peralte corporal durante dashes curvos + doble impulso/giro acrobático del Back Dash
+  if (!(f.action && !layerDraw) && (f.dashT > 0 || (f.dashAnimT || 0) > 0.02)) {
+    const dRem = f.dashT > 0 ? 1 : clamp((f.dashAnimT || 0) / 0.16, 0, 1);
+    const turnBank = clamp((f.dashTurnVel || 0) * 0.024, -0.22, 0.22) * dRem;
+    f.anim.x.ix = (f.anim.x.ix || 0) + (f.leanF || 0) * 0.55 * dRem;
+    f.anim.x.iz = (f.anim.x.iz || 0) - (f.leanR || 0) * 0.58 * dRem + turnBank * 0.45;
+    f.anim.x.ty = (f.anim.x.ty || 0) + turnBank * 0.65;
+    if (f.dashKind === 'back' && f.dashT > 0) {
+      const bProg = clamp(1 - f.dashT / (f.dashDur || 0.44), 0, 1);
+      if (bProg < 0.46) {
+        const b1 = Math.sin((bProg / 0.46) * Math.PI);
+        f.anim.x.ix = (f.anim.x.ix || 0) - 0.30 * b1;
+        f.anim.x.by = (f.anim.x.by || 0) + 0.55 * b1;
+      } else {
+        const u2 = clamp((bProg - 0.46) / 0.50, 0, 1);
+        const b2 = Math.sin(u2 * Math.PI);
+        // Pequeño arco/giro acrobático atrás (inclinación tipo medio-tuck + giro diagonal limpio, sin mortal completo de cabeza)
+        f.anim.x.ix = (f.anim.x.ix || 0) - 0.86 * b2;
+        f.anim.x.iz = (f.anim.x.iz || 0) + 0.36 * b2;
+        f.anim.x.by = (f.anim.x.by || 0) + 1.45 * b2;
+        f.anim.x.llx = (f.anim.x.llx || 0) - 0.55 * b2;
+        f.anim.x.lrx = (f.anim.x.lrx || 0) - 0.38 * b2;
+      }
+    }
+  }
   // Capa de tren superior para guardar/sacar lanza sin frenar caminar, correr ni saltos
   if (layerDraw) {
     const oClip = bbSet(key).sacar_lanza, oLen = oClip ? oClip.length : .34;
@@ -2306,7 +2375,8 @@ class Animator {
   play(keys, t, dt, fluid) {
     if (!keys.esBase) this.m._pista = performance.now();   // (idle y caminar no cuentan) las skins del juego saben que suena una animación (no ponen su idle encima)
     const x = this.x, v = this.v; sampleTrack(keys, t, this.o, fluid ? 1 : TENS);
-    if (fluid) {
+    if (fluid && keys.sinLag) fluid = false;   // el clip ya trae su propio desfase entre partes
+    else if (fluid) {
       // Retraso por tiempo de pista: mismo gesto a 30, 60 o 144 Hz y al buscar.
       // En los contactos se alinea todo el cuerpo con el golpe y la lanza.
       let distance = Math.min(t - keys[0].t, Math.abs(keys[keys.length - 1].t - t));
@@ -2316,7 +2386,7 @@ class Animator {
     }
     for (const j of JOINTS) {
       const lag = DRAG[j];
-      const nv = fluid ? (lag ? this.follow[j] : this.o[j]) : lag && dt > 0 ? x[j] + (this.o[j] - x[j]) * (1 - Math.exp(-dt * lag)) : this.o[j];
+      const nv = keys.sinLag ? this.o[j] : fluid ? (lag ? this.follow[j] : this.o[j]) : lag && dt > 0 ? x[j] + (this.o[j] - x[j]) * (1 - Math.exp(-dt * lag)) : this.o[j];
       v[j] = dt > 0 ? (nv - x[j]) / dt * .5 : 0; x[j] = nv;
     }
     this.apply();
@@ -3195,7 +3265,7 @@ function applyHit(att, t, o) {   // si el golpe ocurre en OTRO mundo (abismo vs 
   if (!me || (!!att.abyss === !!me.abyss && !!t.abyss === !!me.abyss)) {
     const r = applyHit0(att, t, o);
     // golpes fuertes de Javi DESPERTADO (ulti): estrella de impacto manga (VFX estilo TSB)
-    if (r === true && att.ch && att.ch.id === 'javi' && (att.awak || 0) > 0 && (o.guardBreak || o.ragdoll || (o.kb || 0) >= 12 || (o.hitstop || 0) >= .07 || !t.alive)) { try { VFXTSB.mangaHit(chestOf(t), { scale: !t.alive ? 1.4 : 1 }); } catch (e) { console.warn('mangaHit', e); } }
+    if (r === true && !o.noStar && att.ch && att.ch.id === 'javi' && (att.awak || 0) > 0 && (o.guardBreak || o.ragdoll || (o.kb || 0) >= 12 || (o.hitstop || 0) >= .07 || !t.alive)) { try { VFXTSB.mangaHit(chestOf(t), { scale: !t.alive ? 1.4 : 1 }); } catch (e) { console.warn('mangaHit', e); } }
     return r;
   }
   const hs = G.hitstop, sh = G.shake, sl = G.slowT; FX_MUTE = true; let r; try { r = applyHit0(att, t, o); } finally { FX_MUTE = false; } G.hitstop = hs; G.shake = sh; G.slowT = sl; return r;
@@ -3538,7 +3608,7 @@ function kill(v, k) {
   addFeed(k, v);
   // a veces el bot que te noqueó se burla con un emote al azar (no en bots de sala/online ni dummies)
   if (v.isPlayer && k && k !== v && k.ai && !k.remote && !k.dummy && !k.roomBot && !G.mp && window.CF_EMOTES && Math.random() < .35) {
-    const lst = CF_EMOTES.list().filter(e => e.baile);
+    const lst = CF_EMOTES.list().filter(e => e.baile || e.duo);
     if (lst.length) { const em = lst[Math.random() * lst.length | 0]; later(.7 + Math.random() * .7, () => { try { if (k.alive && !(k.ragdoll > 0) && !k.action) CF_EMOTES.play(k, em.id, true); } catch (e) { } }); }
   }
   if (G.state === 'play') { if (k && k.isPlayer) G.winPK++; if (v.isPlayer) G.winPD++; }
@@ -3559,7 +3629,7 @@ function setMapNow(id) {
 function respawn(f) {
   f.reset(); f.iframes = 2;
   if (f.abyss && window.CF_ABISMO && CF_ABISMO.locked()) { CF_ABISMO.respawnIn(f); if (f.isPlayer) $('death').classList.add('hidden'); return; }
-  if (f.home) { f.pos.copy(f.home); f.onGround = true; f.iframes = .5; burst(chestOf(f), 20, f.ch.color, 6, .2, .6, -.2); return; }
+  if (f.home) { f.pos.copy(f.home); if (f.homeYaw != null) { f.yaw = f.homeYaw; f.prevYaw = f.yaw; } f.onGround = true; f.iframes = .5; burst(chestOf(f), 20, f.ch.color, 6, .2, .6, -.2); return; }
   let best = null, score = -Infinity;
   const SP = spawnsNow();
   for (const p of SP) {
@@ -5832,7 +5902,7 @@ const BINDS_DEF = {
   forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD',
   jump: 'Space', dash: 'KeyQ', block: 'KeyF',
   skill1: 'Digit1', skill2: 'Digit2', skill3: 'Digit3', skill4: 'Digit4',
-  ult: 'KeyG', shiftLock: 'ShiftLeft', lockOn: 'KeyV', board: 'Tab', guide: 'KeyK', emote: 'KeyB'
+  ult: 'KeyG', shiftLock: 'ShiftLeft', lockOn: 'KeyV', board: 'Tab', guide: 'KeyK', emote: 'KeyB', emoteJoin: 'KeyE'
 };
 const BINDS_LABELS = [
   ['forward', 'Mover adelante'], ['back', 'Mover atrás'],
@@ -5841,7 +5911,7 @@ const BINDS_LABELS = [
   ['skill1', 'Habilidad 1'], ['skill2', 'Habilidad 2'],
   ['skill3', 'Habilidad 3'], ['skill4', 'Habilidad 4'],
   ['ult', 'Despertar (Ulti)'], ['shiftLock', 'Shift Lock (Fijar cámara)'], ['lockOn', 'Fijar objetivo (Lock-On)'],
-  ['board', 'Tabla de jugadores (mantener)'], ['guide', 'Guía de combate'], ['emote', 'Emotes (mantener)']
+  ['board', 'Tabla de jugadores (mantener)'], ['guide', 'Guía de combate'], ['emote', 'Emotes (mantener)'], ['emoteJoin', 'Unirse a un emote']
 ];
 const BINDS = Object.assign({}, BINDS_DEF);
 try {
@@ -6041,7 +6111,6 @@ function aiCtl(f, dt) {
   return c;
 }
 // ===== Habilidades con secuencia de teclas y control: vive en js/combate/secuencias.js =====
-window.__TPG = () => G; window.__CAM = cam; window.__MV = () => MOVES; window.__CH = () => CHORE; window.__CINE = () => CFG_CINE; /*TMPM1*/
 const { PERFECT_BLOCK, applyCtl, blackFlashFx, clampArena, dashEnd, laserLeg, seqCancel, seqEnd, seqHud, seqStart, seqTick, tryWallCombo } = CF_COMBATE.crearSecuencias({ $, ARENA, CITY_PLAN, G, TAU, V3, addFx, aimYawFor, angLerp, animeDashBurst, animeDashSmoke, animeHitFlare, animeNeedles, animePierce, animeSlam, animeSlash, applyHit, arcSlash, bbSet, burst, cam, chestOf, clamp, comicPop, crackDecal, dist2d, doM1, emit, endAction, enemiesOf, fighterByNetId, fwd, ghost, glowMat, grabVictimRelease, grabVictimStart, groundAt, impactFrame, impactStar, javiSpeak, keys, later, lightColumn, mapNow, mountUpdate, netAct, netFighterId, ownsMissingSpear, popText, rand, ringAt, sebRemoteCtl, sekzaFlightControl, sfx, slashLine, sparkLines, sphereFlash, stabFx, startAction, startTwirl, useSkill, useUlt, worldBig, worldDamage, wrapA, yawTo });
 // ================= Física, tiempos y animación =================
 function splashFx(f) {
@@ -6572,8 +6641,8 @@ function physics(f, dt) {
         let fWeight = 0.5, gWeight = 0.5;
         if (f.ragdoll > 0 && g.ragdoll <= 0) { fWeight = 0.82; gWeight = 0.18; }
         else if (g.ragdoll > 0 && f.ragdoll <= 0) { fWeight = 0.18; gWeight = 0.82; }
-        else if (f.dashT > 0) { fWeight = 0.25; gWeight = 0.75; }
-        else if (g.dashT > 0) { fWeight = 0.75; gWeight = 0.25; }
+        else if (f.dashT > 0 && g.dashT <= 0) { fWeight = 0.92; gWeight = 0.08; }
+        else if (g.dashT > 0 && f.dashT <= 0) { fWeight = 0.08; gWeight = 0.92; }
         f.pos.x += nx * overlap * fWeight; f.pos.z += nz * overlap * fWeight;
         g.pos.x -= nx * overlap * gWeight; g.pos.z -= nz * overlap * gWeight;
         const rvx = f.vel.x - g.vel.x, rvz = f.vel.z - g.vel.z;
@@ -6936,7 +7005,7 @@ function victimLayer(f, dt) {
 function animate(f, dt) {
   const a = f.action, T = G.time, sp = Math.hypot(f.vel.x, f.vel.z);
   const walkMul = (f.ch && f.ch.id === 'javi') ? (f.sprinting ? 1.18 : 1.25) : 1.4;
-  f.walk += dt * sp * walkMul;
+  f.walk += dt * (f.bbPaso ? Math.min(3.2, sp / f.bbPaso) * TAU : sp * walkMul);   // con `paso` en el clip, el pie apoyado queda clavado al piso a cualquier velocidad
   let pose, k = 300, z = .72, spin = 0, keyed = null;
   if (f.gtCristalT > G.time) return;   // Cristalizado de elGatopro300: se queda congelado en la pose en la que lo atrapó
   if (f.rbPie > G.time) { pose = POSE.idle; k = 500; z = .8; }   // Corte Carmesí de Redbird: las piernas se quedan paradas un momento
@@ -6979,7 +7048,21 @@ function animate(f, dt) {
     pose = bh > .01 ? Object.assign({}, POSE.block, { tx: (POSE.block.tx || 0) - .2 * bh, by: (POSE.block.by || 0) - 1.2 * bh }) : POSE.block;
     k = 700; z = .6;
   }
-  else if (f.dashT > 0) { pose = POSE.dash; k = 800; z = .6; }
+  else if (f.dashT > 0) {
+    if (f.dashKind === 'back') {
+      const bProg = clamp(1 - f.dashT / (f.dashDur || 0.44), 0, 1);
+      if (bProg < 0.46) {
+        const b1 = Math.sin((bProg / 0.46) * Math.PI);
+        pose = Object.assign({}, POSE.dash, { ix: -0.34 * b1, tx: -0.14 * b1, by: 0.6 * b1, llx: -0.35 * b1, lrx: 0.25 * b1 });
+      } else {
+        const b2 = Math.sin(clamp((bProg - 0.46) / 0.50, 0, 1) * Math.PI);
+        pose = Object.assign({}, POSE.dash, { ix: -0.92 * b2, iz: 0.36 * b2, tx: -0.22 * b2, by: 1.5 * b2, alx: -1.1 * b2, arx: -0.9 * b2, llx: -0.75 * b2, lrx: -0.45 * b2 });
+      }
+      k = 900; z = .58;
+    } else {
+      pose = POSE.dash; k = 800; z = .6;
+    }
+  }
   else if (!f.onGround) { pose = f.vel.y > 2 ? POSE.jump : POSE.fall; k = 260; }
   else if (f.landT > 0) { pose = POSE.land; k = 800; z = .55; }
   else if (sp > 1.5) { pose = runPose(f, sp); if (f.spearOut) { pose.arx = -.45 + Math.sin(f.walk) * .2; pose.sx = .3; pose.arz = .1; } k = 320; z = .75; }
@@ -6994,8 +7077,8 @@ function animate(f, dt) {
     f.leanR = (f.leanR || 0) + (clamp((ax * R.x + az * R.z) * .01 + dashTiltR, -.34, .34) - (f.leanR || 0)) * Math.min(1, dt * (f.dashT > 0 ? 14 : 6));
     if (pose && !keyed && (f.onGround || f.dashT > 0) && f.ragdoll <= 0 && !a) pose = Object.assign({}, pose, { ix: (pose.ix || 0) + f.leanF, iz: (pose.iz || 0) - f.leanR * .88, tx: (pose.tx || 0) + f.leanF * .42 });
   }
-  // la cabeza mira al rival más cercano (vida extra sin tocar el cuerpo)
-  if (!keyed && pose && f.alive && f.ragdoll <= 0 && f.stun <= 0 && f.hurtT <= 0 && !(a && a.spin)) {
+  // la cabeza mira al rival más cercano (vida extra sin tocar el cuerpo; los dummies no siguen con la mirada)
+  if (!f.dummy && !keyed && pose && f.alive && f.ragdoll <= 0 && f.stun <= 0 && f.hurtT <= 0 && !(a && a.spin)) {
     const tg = f.isPlayer ? softLock(f, 12, -.2) : (f.ai && f.ai.target && f.ai.target.alive ? f.ai.target : null);
     if (tg && dist2d(f, tg) < 14) {
       const rel = clamp(wrapA(yawTo(f, tg) - f.yaw) - (f.anim.x.ty || 0), -.75, .75);
@@ -7016,7 +7099,16 @@ function animate(f, dt) {
     if (f.choreTrack && f.choreGripQuat) m.gripRot.quaternion.copy(f.choreGripQuat);
     else m.gripRot.rotation.set(f.anim.x.sx + f.twA, f.anim.x.sy || 0, f.anim.x.sz || 0);
   }
-  m.root.position.copy(f.pos); m.root.rotation.y = f.yaw + (a && a.spin ? a.t * a.spin : 0);
+  let backDashSpin = 0;
+  if (!a && f.dashT > 0 && f.dashKind === 'back') {
+    const bProg = clamp(1 - f.dashT / (f.dashDur || 0.44), 0, 1);
+    if (bProg >= 0.46) {
+      const uSpin = clamp((bProg - 0.46) / 0.48, 0, 1);
+      const sSpin = uSpin < 0.5 ? 2 * uSpin * uSpin : 1 - Math.pow(-2 * uSpin + 2, 2) / 2;
+      backDashSpin = sSpin * TAU;
+    }
+  }
+  m.root.position.copy(f.pos); m.root.rotation.y = f.yaw + (a && a.spin ? a.t * a.spin : 0) + backDashSpin;
   if (f.spear) updateSpearGlide(f, dt);
   // a.grips: [{arm:'armL', z:7, t0:.3}] = esa mano agarra el asta de la lanza (IK) mientras dure la acción; z = píxeles a lo largo del asta
   if (a && a.grips && f.spear && f.spearOut) { m.root.updateMatrixWorld(true); for (const g of a.grips) { const w = clamp((a.t - (g.t0 || 0)) / .15, 0, 1); if (w > 0) solveR6Contact(f, g.arm, f.spear.localToWorld(new V3(0, 0, g.z * PX)), w * w * (3 - 2 * w)); } }
@@ -7668,7 +7760,7 @@ function updateCamera(dt) {
     else if (wasGround && !p.onGround && p.vel.y > 4) cam.dropY = Math.min(0.16, (cam.dropY || 0) + 0.06);
     cam.wasGround = !!p.onGround;
     cam.dropY = (cam.dropY || 0) * Math.max(0, 1 - dt * 11);
-    const followRate = (p.dashT > 0) ? 15.0 : 22.0;
+    const followRate = (p.dashT > 0) ? (p.dashKind === 'side' ? 18.5 : 16.0) : 22.0;
     cam.focus.lerp(_camTarget.set(fx, fy + cam.dropY, fz), Math.min(1, dt * followRate));
   }
   if (G.lockTarget) {
@@ -7698,9 +7790,9 @@ function updateCamera(dt) {
   const sideSpd = p.vel.x * R.x + p.vel.z * R.z;
   // Cámara firme estilo Roblox Battlegrounds: sin balanceo al caminar, solo una leve inclinación al hacer dash lateral
   const wantRoll = (p.dashT > 0 && p.dashKind === 'side')
-    ? clamp(-sideSpd * 0.0008, -0.018, 0.018)
+    ? clamp(-sideSpd * 0.0011 - yawRate * 0.0035, -0.028, 0.028)
     : (p.dashT > 0 && p.dashKind === 'front')
-      ? clamp(-yawRate * 0.005, -0.014, 0.014)
+      ? clamp(-yawRate * 0.005, -0.016, 0.016)
       : 0;
   cam.dashRoll = (cam.dashRoll || 0) + (wantRoll - (cam.dashRoll || 0)) * Math.min(1, dt * 12);
   if (Math.abs(cam.dashRoll + CAMFX.roll) > 1e-4) camera.rotateZ(cam.dashRoll + CAMFX.roll);
@@ -7861,7 +7953,7 @@ async function startMatch() {
     const mkTestDummy = (name, kind, x, z) => {
       const d = new Fighter({ name, ch: DUMMY_CH, lvlVar: 0 });
       d.dummy = kind; d.home = new V3(x, groundAt(x, z), z); d.pos.copy(d.home);
-      d.yaw = d.prevYaw = Math.atan2(p.pos.x - x, p.pos.z - z); d.iframes = 0; d.ai.P = aiParams(4); d.flourT = 1e9;
+      d.yaw = d.prevYaw = d.homeYaw = Math.atan2(p.pos.x - x, p.pos.z - z); d.iframes = 0; d.ai.P = aiParams(4); d.flourT = 1e9;
       G.fighters.push(d);
     };
     mkTestDummy('Dummy Combos', 'idle', 0, -6);
@@ -9895,7 +9987,7 @@ function netSendPlay() {
 }
 function presenceOf(f, ch) {
   return {
-    v: 1, gv: GAME_VERSION, em: f.isPlayer && f.action && f.action.isEmote ? f.action.emote : undefined, emt: f.isPlayer && f.action && f.action.isEmote ? r2(f.action.t || 0) : undefined, emv: f.isPlayer && f.action && f.action.isEmote && f._emV ? f._emV : undefined, mp: MAPCUR.id, tr: CF_A.MAPAS && CF_A.MAPAS.inTunnel() ? 1 : 0, cos: f.isPlayer && window.CF_COS ? CF_COS.equippedIds() : undefined, sm: f.isPlayer && f.skinModelo ? f.skinModelo : undefined, ts: Math.round(performance.now()), st: 'play', nm: f.name, ch, uid: f.isPlayer && ACCT.user?.uid ? ACCT.user.uid : undefined, x: r2(f.pos.x), y: r2(f.pos.y), z: r2(f.pos.z), yw: r2(f.yaw), ry: r2(wrapA(f.model.root.rotation.y)),
+    v: 1, gv: GAME_VERSION, em: f.isPlayer && f.action && f.action.isEmote ? f.action.emote : undefined, emt: f.isPlayer && f.action && f.action.isEmote ? r2(f.action.t || 0) : undefined, emv: f.isPlayer && f.action && f.action.isEmote && f._emV ? f._emV : undefined, ...(f.isPlayer && window.CF_EMOTES ? CF_EMOTES.duoNet(f) : null), mp: MAPCUR.id, tr: CF_A.MAPAS && CF_A.MAPAS.inTunnel() ? 1 : 0, cos: f.isPlayer && window.CF_COS ? CF_COS.equippedIds() : undefined, sm: f.isPlayer && f.skinModelo ? f.skinModelo : undefined, ts: Math.round(performance.now()), st: 'play', nm: f.name, ch, uid: f.isPlayer && ACCT.user?.uid ? ACCT.user.uid : undefined, x: r2(f.pos.x), y: r2(f.pos.y), z: r2(f.pos.z), yw: r2(f.yaw), ry: r2(wrapA(f.model.root.rotation.y)),
     j: JOINTS.map(k => r2(f.anim.x[k])), hp: Math.max(0, Math.round(f.hp)), mh: f.maxHp, al: f.alive ? 1 : 0, aw: f.awak > 0 ? 1 : 0,
     dx: f.isPlayer && NET.destOut ? NET.destOut.filter(e => G.time - e.t < 2.5) : undefined, vc: characterVoicePresence(f), jf: spearReceiptList(f), sd: serializeLostSpear(f), sr: f.spearRecoveryUntil>G.time ? f.spearRecovery : null,
     wxSafe: f.iframes>0||!!f.cineLock||!!f.choreTrack?1:0, ab: f.abyss ? 1 : 0, og: f.onGround ? 1 : 0, b6: f.anim.bbR6 ? 1 : 0, fc: f._faceSt || undefined, ey: f._skmEye || undefined, skf: f._skmFid || undefined, ba: f.bocaA > .02 ? r2(f.bocaA) : undefined, rft:r2(f.rFlightT||0), sp: f.spearOut ? 1 : 0, sv: f.spearThrown ? 0 : 1, tw: r2(f.twA || 0), rg: f.ragdoll > 0 ? 1 : 0, bl: f.blocking ? 1 : 0, pg: f.isPlayer && NET.named ? (NET.named.isHost ? 1 : Math.round(+NET.named.ping || 0)) : undefined,
@@ -9912,6 +10004,7 @@ function sanePr(pr) {   // lo que manda otro jugador nunca se usa tal cual: núm
   pr.hp = c(pr.hp, 0, 600); pr.mh = c(pr.mh, 1, 600, 100); pr.k = c(pr.k, 0, 9999); pr.d = c(pr.d, 0, 9999);
   if (typeof pr.nm === 'string') pr.nm = pr.nm.replace(/[<>&\u0000-\u001f]/g, '').slice(0, 16);
   if (pr.uid != null && !validAccountId(pr.uid)) delete pr.uid;
+  for (const k of ['emp', 'emq']) if (pr[k] != null && (typeof pr[k] !== 'string' || pr[k].length > 80)) delete pr[k];   // emotes de dos personas (js/emotes.js)
   if (pr.jt != null) { const j = +pr.jt; pr.jt = Number.isFinite(j) && j > Date.now() - 864e5 && j < Date.now() + 120000 ? j : Date.now(); }
   return pr;
 }
@@ -10187,7 +10280,7 @@ function netTick(dt) {
     }
     if (window.CF_EMOTES) {   // sincronización fiable de emotes: inicia aunque una acción anterior estuviera terminando y detiene el emote al instante al cancelarlo
       if (Number.isInteger(pr.em) && px.alive) {
-        const playingSame = !!(px.action && px.action.isEmote && px.action.emote === pr.em);
+        const playingSame = !!(px.action && px.action.isEmote && px.action.emote === pr.em && CF_EMOTES.mismoRol(px, pr));
         if (!playingSame && px._emLoading !== pr.em && (!px.action || px.action.isEmote)) {
           if (px.action && px.action.isEmote) endAction(px);
           if (CF_EMOTES.play(px, pr.em, true, Number.isFinite(+pr.emt) ? +pr.emt : 0)) px._emLast = pr.em;

@@ -4,6 +4,7 @@
 Estructura esperada por cada emote en emotes/<nombre>/:
   emote.js        (obligatorio) registra el emote con CF_EMOTE.definir({...})
   animacion.json  (opcional) clip JSON exportado (R6 / BBS / ruta / ojos Jesuluto)
+  animacion_2.json (opcional) el clip de la persona 2 en los emotes de dos personas (emote_rapido.py --duo): sale como <clip>_2
   assets/         (opcional) imágenes u otros recursos propios del emote
 
 Uso:
@@ -151,6 +152,9 @@ def generar_todo() -> int:
                 m_clip = re.search(r"""["']clip["']\s*:\s*["']([^"']+)["']""", code)
             clip_name = m_clip.group(1) if m_clip else f"em_{sort_key[0]}"
             clips[clip_name] = clip_data
+            anim2 = d / "animacion_2.json"            # emotes de dos personas: el clip de quien se une
+            if anim2.is_file():
+                clips[f"{clip_name}_2"] = json.loads(anim2.read_text(encoding="utf-8"))
         audio_rel = _detect_audio_rel(d)
         registros.append((sort_key, d.name, code, audio_rel))
 

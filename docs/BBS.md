@@ -19,10 +19,26 @@ y se pasan al juego con scripts de `tools/`. Este documento explica todo el reco
 | Conversor | `tools/bbs_a_clip.py <pelicula.dat> <salida.json> [loop\|once] [replay=N] [desde=T] [ruta=F] [avance] [--sin-suelo]` | El corazón del sistema: lee la película con las mismas reglas que BBS y escribe un clip de 60 fps. |
 | Escenas | `tools/bbs_escena.py` | Película con dos réplicas y cámara → recorridos `BB_APOS`/`BB_VPOS` y cámara `BB_CAM` de una coreografía. |
 | Emotes | `tools/emote_rapido.py <Nombre>` (ver `emotes/LEEME.md`) | Un comando por emote: animación, ojos y la música que la película tiene en BBS (tramo exacto). |
+| Caída Libre por partes | `tools/bbs_puente/cine_partes.py crear \| traer \| quitar N \| estado` | La cinemática de Javi (30 s) en 5 películas de 5 a 8 s para animar solo las poses; el recorrido y la cámara los pone el código. Ver más abajo. |
 | Cinemática de Rocket | `tools/bake_rocket_ulti_bbs.py [salida.js]` | Hornea `js/graficos/rocket_ulti_bbs.js`: cámara, cuerpos, ojos, color, cuchillo y carteles. |
 | Cabezas | `tools/cabeza_bbs.py` | Pasa la cabeza completa de un `.bbmodel` (boca, dientes, pelo). |
 
 Después de importar: `python tools/actualizar_personajes.py` (o `actualizar_emotes.py`) y subir la `?v=` del archivo en `index.html`.
+
+## Caída Libre en partes (animar a mano, sin mover el transform)
+
+`CalFight/Javi/Ulti Caida Libre/Parte 1..5`. Cada película trae a **Javi** y **Victima** ya moviéndose por el escenario, la cámara del
+juego y dos actores **GUIA** apagados con la animación completa de ahora (para mirarla de referencia, se prenden).
+
+- Las pistas siguen el orden con el que anima el usuario (con nombre y color en BBS): `pose` = cabeza, `pose_overlay` = torso,
+  `pose_overlay0` = los dos brazos, `pose_overlay1` = las dos piernas, `pose_overlay2` = giro del cuerpo entero (`anchor`).
+- Se animan solo esas pistas de `Javi` y `Victima`. Lo que se cambie en x, y, z, yaw o en la cámara no pasa al juego.
+- Se pueden agregar, borrar o mover keyframes. Conviene dejar parecidos el primero y el último, para que pegue con la parte de al lado
+  (si no pega, `traer` lo une en 0.15 s).
+- Guardar en BBS y correr `python tools/bbs_puente/cine_partes.py traer` (o `traer 1`). Donde no se tocó nada queda la animación original.
+- `quitar 1` devuelve esa parte a como estaba. `crear 1 --forzar` rehace la película y **borra lo animado en ella**.
+- Lo importado queda en `blender/javi_caida_libre/partes_bbs/` y `tools/blender_cine.py exportar` lo vuelve a poner encima.
+- La altura en BBS es de mentira: el piso donde pelean está siempre a ras del suelo y cambia en los cortes de cámara.
 
 ## Qué respeta el conversor
 

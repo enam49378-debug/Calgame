@@ -125,6 +125,7 @@ function paintFacePreset(f, id) {
 }
 // situación del juego → nombre de estado (después el editor decide qué expresión usa cada estado)
 function faceState(f, dt) {
+  if (f.choreFace) return (f._faceSt = f.choreFace);   // cinemáticas: la expresión viene marcada en la animación
   if (f.remote && f.net && typeof f.net.fc === 'string' && f.net.fc) return (f._faceSt = f.net.fc);
   const a = f.action;
   let st = 'idle';
@@ -139,14 +140,18 @@ function faceState(f, dt) {
   else if (f.blocking) st = 'block';
   else if (f.victory) st = 'victory';
   else {
-    // mirada que se pasea: mira hacia el rival más cercano o, si no hay, hacia un lado, arriba o abajo
-    f.glanceT = (f.glanceT == null ? rand(2, 5) : f.glanceT) - dt;
-    if (f.glance) { f.glanceLeft -= dt; if (f.glanceLeft <= 0) f.glance = null; }
-    else if (f.glanceT <= 0) {
-      f.glanceT = rand(2.5, 6); f.glanceLeft = rand(.6, 1);
-      let tg = null, bd = 14;
-      if (f.pos && f.alive) for (const g of D.enemiesOf(f)) { const d = dist2d(f, g); if (d < bd) { bd = d; tg = g; } }
-      f.glance = tg ? (wrapA(yawTo(f, tg) - f.yaw) > 0 ? 'glanceR' : 'glanceL') : ['glanceL', 'glanceR', 'glanceU', 'glanceD'][Math.random() * 4 | 0];
+    // mirada que se pasea: mira hacia el rival más cercano o, si no hay, hacia un lado, arriba o abajo (los dummies no siguen con la mirada)
+    if (f.dummy) {
+      f.glance = null;
+    } else {
+      f.glanceT = (f.glanceT == null ? rand(2, 5) : f.glanceT) - dt;
+      if (f.glance) { f.glanceLeft -= dt; if (f.glanceLeft <= 0) f.glance = null; }
+      else if (f.glanceT <= 0) {
+        f.glanceT = rand(2.5, 6); f.glanceLeft = rand(.6, 1);
+        let tg = null, bd = 14;
+        if (f.pos && f.alive) for (const g of D.enemiesOf(f)) { const d = dist2d(f, g); if (d < bd) { bd = d; tg = g; } }
+        f.glance = tg ? (wrapA(yawTo(f, tg) - f.yaw) > 0 ? 'glanceR' : 'glanceL') : ['glanceL', 'glanceR', 'glanceU', 'glanceD'][Math.random() * 4 | 0];
+      }
     }
     if (f.blinkT < 0) st = 'blink';
     else if (f.glance) st = f.glance;

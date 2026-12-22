@@ -22,6 +22,10 @@ Uso:
   --vivo [F]      le da vida al baile (acento, retraso de cabeza/brazos, aplastar y estirar): tools/emote_vida.py.
                   F = fuerza (1 normal, .5 suave, 1.5 mucho, 0 la quita). Se recuerda al volver a convertir.
   --ruta          el emote mueve al personaje por el mundo siguiendo el transform de BBS (como Teto Birdbrain)
+  --duo           emote de DOS personas: la película tiene dos actores. El primero (o el que se llame «Persona 1») es quien pone el
+                  emote; el segundo sale en animacion_2.json y lo hace quien toca «Unirse». Su lugar (adelante, al lado y giro) se
+                  saca de la película. Se recuerda al volver a convertir.
+  --lider 2       con --duo: al revés, el emote lo pone el segundo actor de la película y el primero es quien se une y lo sigue.
 
 Hace todo: convierte la animación con los OJOS animados de la película (pupilas, párpados y cejas: los usan todos los
 ojos 3D del juego) (tools/bbs_a_clip.py), crea emotes/<slug>/ con emote.js, animacion.json y assets/musica.ogg,
@@ -96,6 +100,41 @@ def audio_de_pelicula(peli, desde, largo, dst):
     return ' + '.join(nota)
 
 
+def actores_de(peli):
+    """Actores prendidos de la película: [(índice, nombre, form)], con «Persona 1» antes que «Persona 2» si así se llaman."""
+    sys.path.insert(0, os.path.join(RAIZ, 'tools'))
+    from bbsparse import load
+    film = load(peli)[0]
+    L = [(i, str(r.get('label') or ''), r) for i, r in enumerate(film.get('replays') or []) if r.get('enabled', 1) and (r.get('properties') or {})]
+    n = lambda t: (re.search(r'(\d+)\s*$', t[1]) or [None, '99'])[1]
+    return sorted(L, key=lambda t: int(n(t)))
+
+
+def recorrido(salida):
+    """[[segundo, metros adelante], ...] que imprime bbs_a_clip.py (el clip no lleva ese avance: lo pone el juego)."""
+    m = re.search(r'RECORRIDO[^\[]*(\[\[.*\]\])', salida)
+    return json.loads(m.group(1)) if m else [[0.0, 0.0]]
+
+
+def lugar_persona2(r1, r2, ade1, ade2, tick):
+    """Dónde va la persona 2 mirando desde la 1, en metros del juego: (adelante, a la derecha, giro en radianes).
+    Suma la posición de cada actor en el mundo (x, z, yaw) y el avance de su transform. BBS dibuja el modelo a la escala de su
+    config.json (.9375 en los rigs de Minecraft) y el juego a 1: la distancia se divide por esa escala para que se vea igual."""
+    import math
+    import bbs_interp as BI
+    def pista(r, k):
+        kf = ((r.get('keyframes') or {}).get(k) or {}).get('keyframes') or []
+        return float(BI.muestrear_numero(kf, tick)) if kf else 0.0
+    def base(r, ade):
+        y = math.radians(pista(r, 'bodyYaw')); return pista(r, 'x') - math.sin(y) * ade, pista(r, 'z') + math.cos(y) * ade, y
+    esc = 1.0
+    try: esc = float(json.load(open(os.path.join(BBS_ASSETS, 'models', r1['form']['model'], 'config.json'), encoding='utf-8'))['scale'][0]) or 1.0
+    except Exception: pass
+    x1, z1, y1 = base(r1, ade1); x2, z2, y2 = base(r2, ade2); dx, dz = x2 - x1, z2 - z1
+    giro = -(y2 - y1); giro = math.atan2(math.sin(giro), math.cos(giro))      # el yaw de Minecraft gira al revés que el del juego
+    return round((-dx * math.sin(y1) + dz * math.cos(y1)) / esc, 3) + 0.0, round((-dx * math.cos(y1) - dz * math.sin(y1)) / esc, 3) + 0.0, round(giro, 4) + 0.0
+
+
 def main():
     try: sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except Exception: pass
@@ -126,7 +165,13 @@ def main():
     os.makedirs(carpeta, exist_ok=True)
 
     # 1) animación
+    actores = actores_de(peli)
+    es_duo = '--duo' in a or bool(re.search(r'["\']?\bduo["\']?\s*:\s*\{', previo))
+    if es_duo and len(actores) < 2: sys.exit('Con --duo la película tiene que tener dos actores prendidos y animados (tiene %d).' % len(actores))
+    m = re.search(r'"lider"\s*:\s*(\d+)', previo); lider = int(opcion(a, '--lider') or (m.group(1) if m else 1))   # qué actor de la película pone el emote (los demás se le unen)
+    if es_duo and lider == 2: actores[0], actores[1] = actores[1], actores[0]
     cmd = [PY, os.path.join(RAIZ, 'tools', 'bbs_a_clip.py'), peli, os.path.join(carpeta, 'animacion.json'), 'loop' if loop else 'once']
+    if es_duo: cmd.append('replay=%d' % actores[0][0])
     if opcion(a, '--desde'): cmd.append('desde=' + opcion(a, '--desde'))
     r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
     if not os.path.isfile(os.path.join(carpeta, 'animacion.json')):
@@ -141,6 +186,27 @@ def main():
     if vivo > 0: clip = emote_vida.aplicar(clip, vivo)              # vida sobre la conversión limpia de BBS
     json.dump(clip, open(os.path.join(carpeta, 'animacion.json'), 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
     avisos = [l for l in r.stdout.splitlines() if l.startswith('AVISO')]
+    if not es_duo and len(actores) > 1: avisos.append('AVISO: la película tiene %d actores y solo se usó el primero (para un emote de dos personas: --duo)' % len(actores))
+
+    # 1b) la segunda persona: otro clip con el mismo reloj, y su lugar respecto de la primera
+    duo = None
+    if es_duo:
+        f2 = os.path.join(carpeta, 'animacion_2.json')
+        r2 = subprocess.run([PY, os.path.join(RAIZ, 'tools', 'bbs_a_clip.py'), peli, f2, 'loop' if loop else 'once', 'replay=%d' % actores[1][0]]
+                            + (['desde=' + opcion(a, '--desde')] if opcion(a, '--desde') else []), capture_output=True, text=True, encoding='utf-8', errors='replace')
+        if not os.path.isfile(f2): sys.exit('Falló la conversión de la persona 2:\n' + r2.stdout[-800:] + r2.stderr[-800:])
+        clip2, salto2 = emote_vida.cerrar_bucle(json.load(open(f2, encoding='utf-8')))
+        if salto2 >= 1e-3: print('  bucle de la persona 2: se cerró suave en los últimos 0.15 s (%.2f)' % salto2)
+        if vivo > 0: clip2 = emote_vida.aplicar(clip2, vivo)
+        json.dump(clip2, open(f2, 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
+        rec1, rec2 = recorrido(r.stdout), recorrido(r2.stdout)
+        ade, lado, giro = lugar_persona2(actores[0][2], actores[1][2], rec1[0][1], rec2[0][1], float(opcion(a, '--desde') or 0))
+        duo = {'clip': 'em_%d_2' % eid, 'adelante': ade, 'lado': lado, 'giro': giro}
+        if lider == 2: duo['lider'] = 2
+        avisos += [l + ' (persona 2)' for l in r2.stdout.splitlines() if l.startswith('AVISO')]
+        if abs(clip2['length'] - clip['length']) > .02: avisos.append('AVISO: las dos animaciones no duran lo mismo (%.2f y %.2f s): se irán desfasando' % (clip['length'], clip2['length']))
+        if any(abs(p[1] - rec[0][1]) > .05 for rec in (rec1, rec2) for p in rec): avisos.append('AVISO: los actores avanzan por el mundo en la película: en el juego quedan caminando en el lugar')
+        print('  dúo: 1 = %s, 2 = %s · la persona 2 va %.2f m %s, %.2f m a la derecha, giro %.0f°' % (actores[0][1] or 'actor 1', actores[1][1] or 'actor 2', abs(ade), 'adelante' if ade >= 0 else 'detrás', lado, giro * 57.2958))
 
     # 2) música
     sonido = None
@@ -179,11 +245,14 @@ def main():
     mp = re.search(r'"pistas"\s*:\s*(\[.*?\])\s*[,}]', previo, re.S)
     pistas = json.loads(mp.group(1)) if mp else None      # varias canciones a elegir (se editan a mano en emote.js, ver emotes/LEEME.md)
     if pistas: datos['pistas'] = pistas
+    if duo: datos['duo'] = duo
     if opcion(a, '--ruta', 0, False): datos['useRoute'] = True; datos['freeCam'] = True
     js = '/* Emote: %s · carpeta: emotes/%s · id: %d · hecho con tools/emote_rapido.py */\n' % (nombre, slug(nombre), eid)
     if 'onTick' in previo or 'onStart' in previo:
         js = previo
+        if duo: js, n_ = re.subn(r'(["\']?\bduo["\']?\s*:\s*)\{[^{}]*\}', lambda m: m.group(1) + json.dumps(duo), js, count=1); avisos += [] if n_ else ['AVISO: agregá a mano en emote.js  duo: ' + json.dumps(duo)]
         for k, v in datos.items():
+            if k == 'duo': continue
             js = re.sub(r'(\b%s\s*:\s*)("[^"]*"|\'[^\']*\'|[\d.]+|true|false)' % k, lambda m: m.group(1) + json.dumps(v, ensure_ascii=False), js, count=1)
     elif datos.get('useRoute'):
         cuerpo = json.dumps(datos, ensure_ascii=False)[:-1]

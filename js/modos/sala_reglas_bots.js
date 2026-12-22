@@ -183,7 +183,7 @@ CF_MODOS.crearSalaReglasBots = function (dep) {
     const r = Math.hypot(pos.x, pos.z); if (r > ARENA - 2) pos.multiplyScalar((ARENA - 2) / r);
     pos.y = groundAt(pos.x, pos.z);
     const d = new Fighter({ name: DUMMY_NAMES[kind], ch: DUMMY_CH, lvlVar: 0 });
-    d.dummy = kind; d.home = pos.clone(); d.pos.copy(pos); d.yaw = Math.atan2(p.pos.x - pos.x, p.pos.z - pos.z); d.prevYaw = d.yaw; d.iframes = 0;
+    d.dummy = kind; d.home = pos.clone(); d.pos.copy(pos); d.yaw = Math.atan2(p.pos.x - pos.x, p.pos.z - pos.z); d.homeYaw = d.yaw; d.prevYaw = d.yaw; d.iframes = 0;
     d.ai.P = aiParams(4); d.flourT = 1e9;
     if (G.mp && NET.named && NET.named.pubAs) d.netId = NET.named.myId + '-d' + (++NET.dummySeq);
     G.fighters.push(d);
@@ -201,14 +201,18 @@ CF_MODOS.crearSalaReglasBots = function (dep) {
 
   function dummyCtl(f, dt) {
     const c = { mx: 0, mz: 0, jump: false, dash: false, m1: false, block: false, skill: -1, ult: false, up: false };
-    let t = null, bd = 1e9;
-    for (const g of enemiesOf(f)) { if (g.dummy) continue; const d = dist2d(f, g); if (d < bd) { bd = d; t = g; } }
-    f.ai.target = t && bd < 14 ? t : null;
-    if (f.dummy === 'block') c.block = true;
-    if (f.dummy === 'attack' && f.ai.target) {
-      const dx = t.pos.x - f.pos.x, dz = t.pos.z - f.pos.z;
-      if (bd > 2.2) { c.mx = dx / bd; c.mz = dz / bd; } else if (bd < 2.7) c.m1 = true;
+    if (f.dummy === 'attack') {
+      let t = null, bd = 1e9;
+      for (const g of enemiesOf(f)) { if (g.dummy) continue; const d = dist2d(f, g); if (d < bd) { bd = d; t = g; } }
+      f.ai.target = t && bd < 14 ? t : null;
+      if (f.ai.target) {
+        const dx = t.pos.x - f.pos.x, dz = t.pos.z - f.pos.z;
+        if (bd > 2.2) { c.mx = dx / bd; c.mz = dz / bd; } else if (bd < 2.7) c.m1 = true;
+      }
+    } else {
+      f.ai.target = null;
     }
+    if (f.dummy === 'block') c.block = true;
     if (f.dummy !== 'attack' && f.home) {
       const hx = f.home.x - f.pos.x, hz = f.home.z - f.pos.z, hd = Math.hypot(hx, hz);
       if (hd > .6 && f.ragdoll <= 0) { c.mx = hx / hd * .5; c.mz = hz / hd * .5; }

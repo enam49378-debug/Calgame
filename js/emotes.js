@@ -9,6 +9,7 @@
    - Los demás jugadores ven tu emote (se manda como una acción de red {k:'e', i}).
    - Hay dos tipos: emotes de poses hechas a mano (abajo) y emotes de animación (js/emote_list.js + js/emote_clips.js, generados con
      tools/bbmodel_a_emotes.py desde Emotes.bbmodel; los clips se cargan solo cuando hacen falta).
+   - Emotes de DOS personas (campo `duo`): quien lo pone es la persona 1; a los de cerca les sale el botón «Unirse» y pasan a ser la 2.
    Este archivo se ejecuta dentro de game.js (como habilidades.js), con sus funciones a mano. */
 (window.CF_HABILIDADES = window.CF_HABILIDADES || []).push(function (A) {
   with (A) {
@@ -52,6 +53,7 @@
       return entry;
     }
     const byId = id => EM.find(e => e.id === id);
+    const lanzado = e => !e.beta || !window.CF_BETA || CF_BETA.on;   // `beta: true` = solo se ofrece con la vista privada (si otro lo hace, se ve igual)
 
     // canciones originales (solo Owner/Calsito): se bajan una vez por sesión cuando el juego sabe tu rol
     function precargarPrivadas() {
@@ -75,7 +77,7 @@
       if (window.CF_EMOTE_CLIPS) { cb && cb(); return; }
       if (cb) clipsWait.push(cb);
       if (clipsState) return; clipsState = 1;
-      const s = document.createElement('script'); s.src = 'js/emote_clips.js?v=25';
+      const s = document.createElement('script'); s.src = 'js/emote_clips.js?v=27';
       s.onload = () => { clipsState = 2; while (clipsWait.length) { try { clipsWait.shift()(); } catch (e) { console.warn(e); } } };
       s.onerror = () => { clipsState = 0; clipsWait.length = 0; };
       document.head.appendChild(s);
@@ -172,7 +174,7 @@
     const saveLoot = () => wr('bsb_loot', loot);
     window.CF_LOOT = loot; window.CF_LOOT_SAVE = saveLoot;
     const isOwner = () => !!((SOC && SOC.owner) || /^(localhost|127\.|\[::1\])/.test(location.hostname));                          // el dueño tiene todo desbloqueado
-    const unlocked = e => !!e && (isOwner() || (e.boss ? extra.includes(e.id) : (e.k === 0 || loot.e.includes(e.id))));
+    const unlocked = e => !!e && lanzado(e) && (isOwner() || (e.boss ? extra.includes(e.id) : (e.k === 0 || loot.e.includes(e.id))));
     const defaultSlots = () => { const s = new Array(NSLOTS).fill(null); EM.filter(unlocked).slice(0, NSLOTS).forEach((e, i) => { s[i] = e.id; }); return s; };
     if (!Array.isArray(slots) || slots.length !== NSLOTS) slots = defaultSlots();
     slots = slots.map(v => (typeof v === 'number' && byId(v) ? v : null));
@@ -180,29 +182,33 @@
     const emoteKey = () => (BINDS && BINDS.emote) || 'KeyB';
 
     // ---------------------------------------------------------------- reproducir un emote
-    function play(f, id, fromNet, startT = 0) {
+    function play(f, id, fromNet, startT = 0, lider = null) {   // lider: en los emotes de dos, la persona 1 a la que se une `f`
       const e = byId(id); if (!e || !f || !f.alive || f.ragdoll > 0) return false;
-      if (!fromNet && !unlocked(e)) { popText(chestOf(f), e.boss ? 'Derrota al jefe ' + e.boss : 'Aún no lo tienes (premio al azar cada 50 kills)', '#ff8a80', 18); return false; }
+      const rol = !e.duo ? 0 : lider || (f.remote && f.net && f.net.emp) ? 2 : 1, clipId = rol === 2 ? e.duo.clip : e.clip;
+      if (!fromNet && !lider && !unlocked(e)) { popText(chestOf(f), e.boss ? 'Derrota al jefe ' + e.boss : 'Aún no lo tienes (premio al azar cada 50 kills)', '#ff8a80', 18); return false; }
       if (f.action && !f.action.isEmote) return false;            // no corta un ataque
       if (!fromNet && e.pistas && f.isPlayer && !f.remote && pistaGuardada(id) < 0) { elegirPista(e, () => play(f, id)); return false; }   // primera vez: elige la canción
-      if (e.clip && !getClip(e.clip)) {
+      if (clipId && !getClip(clipId)) {
         if (f._emLoading === id) return true;                     // ya se está descargando el paquete de clips para este emote
         f._emLoading = id;
         loadClips(() => {
           if (f._emLoading === id) f._emLoading = null;
           if (f._disposed || !f.alive || f.ragdoll > 0) return;
           if (fromNet && f.remote && (!f.net || f.net.em !== id)) return;   // el otro jugador ya canceló el emote mientras bajaban los clips
+          if (lider && !puedeUnirse(f, lider)) return;
           const tSync = fromNet && f.net && Number.isFinite(+f.net.emt) ? +f.net.emt : startT;
-          play(f, id, fromNet, tSync);
+          play(f, id, fromNet, tSync, lider);
         });
         return true;
       }
       f._emLoading = null;
-      const clipInit = e.clip ? getClip(e.clip) : null;
+      const clipInit = clipId ? getClip(clipId) : null;
       startAction(f, {
-        name: 'emote', emote: id, isEmote: true, noBB: true, dur: (e.loop && f.isPlayer && !f.remote) ? 1e9 : e.dur,   // en bucle: sigue hasta que te muevas
+        name: 'emote', emote: id, isEmote: true, noBB: true, dur: (e.loop && ((f.isPlayer && !f.remote) || rol === 2)) ? 1e9 : rol && f.ai ? e.len * 2 : e.dur,   // en bucle: sigue hasta que te muevas
         speedMul: 0, spin: e.spin || 0, eyes: false,
-        anim: e.seq || undefined, emoteClip: e.clip || undefined,
+        rol: rol || undefined, lider: lider || undefined, lockYaw: !!(rol || e.camina),   // el giro lo pone el emote (caminar / seguirLider), no la cámara
+        postPose: rol === 2 && f.remote ? a => { if (a.seg && a.seg.w > .5) { f.model.root.rotation.y = f.yaw; f.model.root.updateMatrixWorld(true); } } : undefined,
+        anim: e.seq || undefined, emoteClip: clipId || undefined, _hideSpear: e.sinArma || undefined,   // _hideSpear: lo mismo en la pantalla de los demás
         start: (a) => {
           f._jlEmote = null;
           if (f.anim) f.anim.suelo = true;   // nada del cuerpo se mete en el suelo (Animator.apply en game.js)
@@ -217,6 +223,7 @@
           if (emPriv && window.CF_PRIV_MUSIC && CF_PRIV_MUSIC.puede() && CF_PRIV_MUSIC.listo[emPriv]) emSnd = 'priv:' + emPriv;
           // cada luchador tiene su propia voz de música (la de los de lejos suena en silencio y se oye al acercarte): js/ui/musica_ambiente.js
           if (emSnd && typeof emoteMusic === 'function') emoteMusic(f, id, emSnd, !!e.loop, e.soundLoop || null);
+          if (e.sinArma && f.spear && f.spear.visible) { f.spear.visible = false; a.armaGuardada = true; }   // el arma estorba en la animación: vuelve al terminar
           if (e.onStart) e.onStart(f, a, clipInit);
         },
         tick: (a, t, dt) => {
@@ -226,16 +233,20 @@
           let move = false;
           if (f.isPlayer && !f.remote) {
             const c = playerCtl();
-            move = e.drive
+            move = e.drive || e.camina
               ? !!(c.jump || c.dash || c.m1 || c.block || c.skill >= 0 || c.ult)
               : !!(c.mx || c.mz || c.jump || c.dash || c.m1 || c.block || c.skill >= 0 || c.ult);
           }
-          if ((busy || move) && t > .15) { endAction(f); return; }
+          if (rol === 2 && !a.solto) { if (!move || t > 1.2) a.solto = true; else move = false; }   // llegó corriendo: la tecla que ya venía apretada no lo corta
+          if ((busy || move || (rol && f.swim)) && t > .15) { endAction(f); return; }
+          if (rol && !f.remote && !(rol === 2 ? seguirLider(f, a, e, dt) : atenderSegunda(f, a, e, dt))) { endAction(f); return; }
+          if (rol === 2 && f.remote) pegarSegunda(f, a, e, dt);
+          if (e.camina && rol !== 2) caminar(f, a, e, dt);
           if (e.onTick) e.onTick(f, a, t, dt, routeHelpers);
           // ojos de los emotes: prioridad 1 = clip BBS (c3.eyes), prioridad 2 = pista e.eyes dentro del emote.js, prioridad 3 = línea coreografiada en emote_ojos.js
-          const c3 = e.clip ? getClip(e.clip) : null;
+          const c3 = clipId ? getClip(clipId) : null;
           if (!(c3 && c3.eyes)) {
-            const len = c3 ? c3.length : (e.len || e.dur || 3), tt = c3 ? clipTime(c3, t) : t;
+            const len = c3 ? c3.length : (e.len || e.dur || 3), tt = c3 ? clipTime(c3, relojDe(f, a)) : t;
             if (e.eyes && typeof bbsEyeSample === 'function') {
               f.eyeAnim = bbsEyeSample(e.eyes, tt); f.eyeAnimT = G.time;
             } else if (window.CF_EMOTE_OJOS) {
@@ -276,6 +287,7 @@
           f._emLoading = null;
           f.bbPrevState = f.bbState; f.bbState = 'emote_end:' + id; f.bbStateTime = 0; f.bbFrom = f.anim ? Object.assign({}, f.anim.x) : null;
           if (typeof stopEmoteMusic === 'function') stopEmoteMusic(f);
+          if (a.armaGuardada && f.spear && !f.spearThrown && !f.spearLost) f.spear.visible = true;
           if (e.onEnd) e.onEnd(f, a);
           if (f.model && f.model.jlBirdFace) f.model.jlBirdFace.visible = false;
           if (f.anim) { f.anim.suelo = false; if (typeof emoteNormalizarGiros === 'function') emoteNormalizarGiros(f.anim.x); }
@@ -292,11 +304,104 @@
       if (!fromNet && f.isPlayer && G.mp && !G.viewer) netAct({ k: 'e', i: id });
       return true;
     }
+
+    // ---------------------------------------------------------------- emotes de DOS personas (e.duo, ej. Gojo y Geto)
+    // La persona 1 (a.rol = 1) pone el emote y lo hace aunque nadie se una; con `camina` además pasea libre. La persona 2 (a.rol = 2,
+    // a.lider = la 1) se coloca en su lugar (e.duo: adelante, lado, giro; adelante negativo = detrás) y la sigue a la fuerza. Su pose sale
+    // SIEMPRE del reloj de la persona 1, así en la pantalla de cada jugador los dos van al mismo paso aunque la red tenga retraso.
+    // Si la 1 termina, termina la 2; si se va la 2, la 1 sigue sola. Se corta con salto, dash, golpe, bloqueo o habilidad.
+    // Por la red (presencia): emp = a quién sigue la persona 2, emq = a quién aceptó la persona 1. El servidor los reenvía tal cual.
+    const DUO = { cerca: 5, bot: 7, lejos: 9 };
+    const enDuo = (f, rol) => !!(f && !f._disposed && f.alive && f.action && f.action.isEmote && f.action.rol === rol);
+    const idRed = f => !f ? undefined : f.remote ? f.peer : f.isPlayer ? NET.myPeer || undefined : undefined;
+    function liderDe(f) {
+      const a = f.action; if (!a || a.rol !== 2) return null;
+      if (f.remote) { const id = f.net && f.net.emp; a.lider = !id ? null : id === NET.myPeer ? G.player : NET.proxies.get(id) || null; }
+      const L = a.lider; return enDuo(L, 1) && L.action.emote === a.emote && G.fighters.includes(L) ? L : null;
+    }
+    const segundaDe = L => G.fighters.find(g => g !== L && enDuo(g, 2) && liderDe(g) === L) || null;
+    // tiempo del clip: la persona 2 copia el de la 1 (y si la 1 acaba de irse, se queda donde iba, sin salto). Al caminar el reloj va más rápido
+    function relojDe(f, a) {
+      if (a.rol !== 2) return a.reloj == null ? a.t : a.reloj;
+      const L = liderDe(f); if (L) a.reloj = relojDe(L, L.action);
+      return a.reloj == null ? a.t : a.reloj;
+    }
+    const gira = (y, a, m) => y + clamp(wrapA(a - y), -m, m);
+    // `camina: { vel, ritmo }`: con las teclas o la palanca se pasea a `vel` m/s hacia donde mira; quieto, la animación va a su ritmo original
+    function caminar(f, a, e, dt) {
+      const C = e.camina; let v = 0;
+      if (a.reloj == null) a.reloj = a.t;
+      if (f.isPlayer && !f.remote) {
+        const c = playerCtl(), va = !!(c.mx || c.mz);
+        if (va) { const y = Math.atan2(c.mx, c.mz); f.yaw = gira(f.yaw, y, 5.5 * dt); v = C.vel * Math.max(.2, Math.cos(wrapA(y - f.yaw))); }
+        a.vel = (a.vel || 0) + (v - (a.vel || 0)) * Math.min(1, dt * 9); if (!va && a.vel < .05) a.vel = 0;
+        const F = fwd(f.yaw); f.vel.x = F.x * a.vel; f.vel.z = F.z * a.vel;
+      } else if (f.remote) {   // la velocidad se saca de cuánto se movió, y el reloj se arrima al que manda su dueño
+        const P = a.pos0 || (a.pos0 = { x: f.pos.x, z: f.pos.z }); v = Math.hypot(f.pos.x - P.x, f.pos.z - P.z) / Math.max(dt, .001); P.x = f.pos.x; P.z = f.pos.z;
+        a.vel = (a.vel || 0) + (Math.min(v, C.vel) - (a.vel || 0)) * Math.min(1, dt * 9);
+        const n = f.net && +f.net.emt, l = e.len; if (l && Number.isFinite(n)) { const d = ((n - a.reloj) % l + l * 1.5) % l - l / 2; if (Math.abs(d) > .3) a.reloj += d * Math.min(1, dt * 2); }
+      }
+      a.reloj = Math.max(0, a.reloj + dt * ((C.ritmo || 1) - 1) * clamp((a.vel || 0) / C.vel, 0, 1) + dt);
+    }
+    function lugarDos(L, e) {
+      const d = e.duo, F = fwd(L.yaw), R = rightOf(L.yaw);
+      return { x: L.pos.x + F.x * d.adelante + R.x * d.lado, z: L.pos.z + F.z * d.adelante + R.z * d.lado, yaw: L.yaw + (d.giro || 0) };
+    }
+    function hayLugar(L, e) {   // el lugar de la persona 2 está libre y a la misma altura
+      const p = lugarDos(L, e), y = L.pos.y;
+      if (Math.abs(groundAt(p.x, p.z, y + .4) - y) > .6) return false;
+      return !colQuery(p.x, p.z, .5, []).some(c => !c.rubble && !(c.y0 && y + 1.85 < c.y0) && c.h > y + .62 && Math.abs(p.x - c.x) < c.hx + .4 && Math.abs(p.z - c.z) < c.hz + .4);
+    }
+    function puedeUnirse(f, L, radio = DUO.cerca) {
+      if (!f || f === L || !enDuo(L, 1) || L.onGround === false || L.otherMap || !!L.abyss !== !!f.abyss) return false;
+      if ((L.remote && L.net && L.net.emq) || segundaDe(L)) return false;                                   // ya hay persona 2
+      if (!f.alive || f.ragdoll > 0 || f.stun > 0 || f.frozen > 0 || f.hurtT > 0 || f.grabbed || f.cineLock || f.mount || f.swim) return false;
+      const a = f.action; if (a && !(a.isEmote && a.rol !== 2 && !(a.rol === 1 && segundaDe(f)))) return false;
+      return dist2d(f, L) <= radio && Math.abs(f.pos.y - L.pos.y) < 1.5;
+    }
+    // un paso de la persona 2 desde `p` {x, z}: va a remolque de la 1 y rodeándola hasta su lugar, sin atravesarla. Devuelve dónde queda y hacia dónde mira
+    function pasoSegunda(p, yaw, L, e, dt) {
+      const q = lugarDos(L, e), gx = q.x - L.pos.x, gz = q.z - L.pos.z, lx = L.pos.x + (L.remote ? 0 : L.vel.x * dt), lz = L.pos.z + (L.remote ? 0 : L.vel.z * dt);
+      const r0 = Math.hypot(p.x - lx, p.z - lz), r1 = Math.hypot(gx, gz), g0 = r0 > .05 ? Math.atan2(p.x - lx, p.z - lz) : Math.atan2(gx, gz);
+      const g = g0 + clamp(wrapA(Math.atan2(gx, gz) - g0) * (1 - Math.exp(-6 * dt)), -4.5 * dt, 4.5 * dt), r = r0 + clamp((r1 - r0) * (1 - Math.exp(-12 * dt)), -7 * dt, 7 * dt);
+      const x = lx + Math.sin(g) * r, z = lz + Math.cos(g) * r;
+      return { x, z, yaw: gira(yaw, e.camina && e.duo.adelante < 0 ? Math.atan2(lx - x, lz - z) + (e.duo.giro || 0) : q.yaw, 10 * dt) };   // al caminar mira a quien sigue
+    }
+    // persona 2 en su propio equipo. false = se corta (la 1 terminó, quedó lejos o aceptó a otra persona)
+    function seguirLider(f, a, e, dt) {
+      const L = liderDe(f); if (!L || L.otherMap || !!L.abyss !== !!f.abyss || dist2d(f, L) > DUO.lejos || Math.abs(f.pos.y - L.pos.y) > 6) return false;
+      if (L.remote && L.net && L.net.emq && L.net.emq !== NET.myPeer) { popText(chestOf(f), 'Ya se unió otra persona', '#ffd54f', 16); return false; }
+      if (!(dt > 0)) return true;
+      const q = pasoSegunda(f.pos, f.yaw, L, e, dt), vx = (q.x - f.pos.x) / dt, vz = (q.z - f.pos.z) / dt, k = Math.min(1, 10 / Math.max(.001, Math.hypot(vx, vz)));
+      f.vel.x = vx * k; f.vel.z = vz * k; f.yaw = q.yaw; return true;                                         // con velocidad y no de un salto: así respeta paredes y escalones
+    }
+    // persona 2 de otro equipo: se dibuja pegada a la 1 como en su propia pantalla, sin el retraso de la red (si las posiciones coinciden)
+    function pegarSegunda(f, a, e, dt) {
+      const L = liderDe(f), S = a.seg || (a.seg = { x: f.pos.x, z: f.pos.z, yaw: f.yaw, w: 0 });
+      if (L) { const q = pasoSegunda(S, S.yaw, L, e, dt); S.x = q.x; S.z = q.z; S.yaw = q.yaw; }
+      const d = Math.hypot(S.x - f.pos.x, S.z - f.pos.z); if (!L || d > 2.5) { S.x = f.pos.x; S.z = f.pos.z; S.yaw = f.yaw; }
+      S.w = clamp(S.w + (L && d < 1.6 ? dt : -dt) * 4, 0, 1); if (!S.w) return;
+      f.pos.x += (S.x - f.pos.x) * S.w; f.pos.z += (S.z - f.pos.z) * S.w; f.yaw = angLerp(f.yaw, S.yaw, S.w);
+    }
+    // persona 1 (en su propio equipo): acepta a la primera persona que llega. En JUGAR SOLO a veces se suma un bot que esté libre cerca
+    function atenderSegunda(f, a, e, dt) {
+      if (!(a.segunda && enDuo(a.segunda, 2) && liderDe(a.segunda) === f)) a.segunda = segundaDe(f);
+      if (a.segunda) { if (f.ai) a.dur = Math.max(a.dur, a.t + 2); return true; }                           // un bot no te deja plantado: sigue mientras estés
+      if (!f.isPlayer || G.mp || VB.on) return true;
+      a.botT = (a.botT == null ? .9 : a.botT) - dt; if (a.botT > 0) return true;
+      a.botT = .5;
+      const g = G.fighters.filter(q => q.ai && !q.dummy && !q.isBoss && !q.action && !((q._duoCD || 0) > G.time) && puedeUnirse(q, f, DUO.bot)).sort((x, y) => dist2d(x, f) - dist2d(y, f))[0];
+      if (g && Math.random() < .6 && hayLugar(f, e)) { g._duoCD = G.time + 25; play(g, e.id, true, 0, f); }
+      return true;
+    }
+    const duoNet = f => { const a = f.action; if (!a || !a.isEmote || !a.rol) return null; const n = a.rol === 2 ? { emp: idRed(a.lider) } : { emq: idRed(a.segunda) }; if (a.reloj != null) n.emt = Math.round(a.reloj * 100) / 100; return n; };
+    const mismoRol = (px, pr) => (px.action.rol === 2) === !!pr.emp;   // el mismo emote pero pasó de persona 1 a 2: hay que volver a empezarlo
+
     // lo llama animate() de game.js mientras dura un emote de animación: pone la pose del clip
     function playClip(f, a, dt) {
       const clip = getClip(a.emoteClip); if (!clip) return false;
       if (!a.from) a.from = Object.assign({}, f.anim.x);
-      const time = clipTime(clip, a.t);
+      const time = clipTime(clip, relojDe(f, a));
       f.anim.bbR6 = true;
       if (clip.exact) {
         sampleExactClip(clip, time, f.anim.x, f.anim.v);
@@ -320,7 +425,7 @@
 
     // ---------------------------------------------------------------- premios al azar cada 50 kills públicas
     function rollReward(titulo = '¡PREMIO POR KILLS!') {   // devuelve true si dio algo
-      const pool = EM.filter(e => !e.boss && e.k > 0 && !loot.e.includes(e.id)).map(e => ({ t: 'e', id: e.id })).concat(window.CF_COS && CF_COS.lockedPool ? CF_COS.lockedPool() : []);
+      const pool = EM.filter(e => !e.boss && lanzado(e) && e.k > 0 && !loot.e.includes(e.id)).map(e => ({ t: 'e', id: e.id })).concat(window.CF_COS && CF_COS.lockedPool ? CF_COS.lockedPool() : []);
       if (!pool.length) { if (titulo === '¡PREMIO POR KILLS!') addFeedText('50 kills públicas, pero ya tienes todo lo que se gana por kills', '#ffd54f'); return false; }
       const w = pool[Math.random() * pool.length | 0];
       if (w.t === 'e') { const e = byId(w.id); loot.e.push(e.id); saveLoot(); const free = slots.indexOf(null); if (free >= 0 && !slots.includes(e.id)) { slots[free] = e.id; saveSlots(); } window.CF_LAST_REWARD = 'el emote «' + e.n + '»'; showBanner(titulo, '#ffd54f', 'Emote «' + e.n + '»'); addFeedText((titulo === '¡PREMIO POR KILLS!' ? 'Premio por 50 kills públicas: ' : 'Premio por apoyar: ') + 'emote «' + e.n + '»', '#ffd54f'); }
@@ -376,7 +481,19 @@
 #emlist button.x{background:#3a2030;justify-content:center}
 @media(max-width:900px){#emlist{left:50%;top:auto;bottom:8px;transform:translateX(-50%);width:min(94vw,420px);max-height:44vh}}
 #emtouch{position:fixed;right:14px;bottom:210px;z-index:60;width:52px;height:52px;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:rgba(18,22,40,.7);font-size:26px;display:none;align-items:center;justify-content:center;padding:0;color:#fff}
-#emtouch.show{display:flex}`;
+#emtouch.show{display:flex}
+#emunir{position:fixed;left:50%;bottom:190px;z-index:62;transform:translate(-50%,14px) scale(.94);display:flex;align-items:center;gap:12px;padding:9px 20px 9px 12px;min-height:52px;border:2px solid #ffd54f;border-radius:12px;background:rgba(14,18,36,.9);color:#fff;font-family:var(--body,system-ui,sans-serif);text-align:left;cursor:pointer;opacity:0;visibility:hidden;pointer-events:none;box-shadow:0 8px 26px rgba(0,0,0,.45);transition:opacity .14s,transform .14s,visibility .14s;touch-action:manipulation}
+#emunir.on{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%,0)}
+#emunir.salir{border-color:rgba(255,255,255,.4);min-height:44px;padding:5px 16px 5px 10px}
+#emunir.salir b{font-size:15px}
+#emunir:hover{background:rgba(40,46,78,.95)}
+#emunir kbd{min-width:32px;height:32px;padding:0 6px;display:flex;align-items:center;justify-content:center;border-radius:7px;background:#ffd54f;color:#14151b;font:800 17px var(--body,system-ui,sans-serif)}
+#emunir kbd[hidden]{display:none}
+#emunir .tx{display:flex;flex-direction:column;line-height:1.15}
+#emunir b{font-size:18px;letter-spacing:.03em}
+#emunir small{font-size:12px;opacity:.8;max-width:210px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#emunir:disabled{border-color:rgba(255,255,255,.3);cursor:default}
+#emunir:disabled kbd{background:rgba(255,255,255,.35)}`;
     document.head.appendChild(css);
 
     const W = document.createElement('div'); W.id = 'emw'; W.setAttribute('aria-hidden', 'true');
@@ -483,7 +600,7 @@
       if (!open || i < 0) return;
       selSlot = i; tapMode = true; hintText();
       if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) { } }   // aparece el cursor para elegir
-      const cur = slots[i], sorted = EM.slice().sort((a, b) => (unlocked(b) ? 1 : 0) - (unlocked(a) ? 1 : 0) || (a.boss ? 1e8 : a.k) - (b.boss ? 1e8 : b.k) || a.id - b.id);
+      const cur = slots[i], sorted = EM.filter(lanzado).sort((a, b) => (unlocked(b) ? 1 : 0) - (unlocked(a) ? 1 : 0) || (a.boss ? 1e8 : a.k) - (b.boss ? 1e8 : b.k) || a.id - b.id);
       list.innerHTML = '<h4><span>Slot ' + (i + 1) + ': elegí un emote</span><span style="opacity:.7">' + kills + ' kills</span></h4><div class="gr"></div>';
       const gr = list.querySelector('.gr');
       const mk = (e) => {
@@ -560,6 +677,43 @@
     setInterval(() => { tb.classList.toggle('show', !!(touchActive && touchActive()) && G.state === 'play' && !G.paused && !G.over); }, 700);
     setTimeout(() => { if (G.state === 'play') loadClips(); }, 6000);              // ya jugando: se bajan los clips sin molestar
 
+    // ---- botón «Unirse» de los emotes de dos personas: solo lo ve quien está cerca de alguien que lo está haciendo solo
+    const ub = document.createElement('button'); ub.id = 'emunir'; ub.type = 'button';
+    ub.innerHTML = '<kbd></kbd><span class="tx"><b>Unirse</b><small></small></span>';
+    const ubK = ub.querySelector('kbd'), ubS = ub.querySelector('small'), ubB = ub.querySelector('b'); document.body.appendChild(ub);
+    const teclaUnir = () => (BINDS && BINDS.emoteJoin) || 'KeyE';
+    let unirA = null, salir = false;
+    function buscarUnir() {
+      const p = G.player;
+      if (!p || G.state !== 'play' || G.paused || G.over || G.viewer || G.panelOpen || G.cine || open || VB.on || roomInputBlocked()) return null;
+      let L = null, d = 1e9;
+      for (const g of G.fighters) if (g !== p && g.action && g.action.rol === 1 && puedeUnirse(p, g)) { const q = dist2d(p, g); if (q < d) { d = q; L = g; } }
+      return L;
+    }
+    function pintarUnir() {
+      const p = G.player; salir = !!(enDuo(p, 2) && liderDe(p) && G.state === 'play' && !G.paused && !G.panelOpen && !open);   // la persona 2 va a remolque: el mismo botón la suelta
+      const L = unirA = salir ? null : buscarUnir(), D = salir ? liderDe(p) : L;
+      if (D) {
+        const e = byId(D.action.emote), libre = salir || hayLugar(L, e), tx = !libre ? 'No hay lugar detrás' : salir ? 'Seguís a ' + D.name : e.n + ' · ' + D.name;
+        ubB.textContent = salir ? 'Salir' : 'Unirse'; ubS.textContent = tx; ub.disabled = !libre; ubK.textContent = bindKeyLabel(teclaUnir()); ubK.hidden = !!(touchActive && touchActive());
+        ub.setAttribute('aria-label', (salir ? 'Salir del emote. ' : 'Unirse al emote ') + tx);
+      }
+      ub.classList.toggle('on', !!D); ub.classList.toggle('salir', salir);
+    }
+    function botonUnir() { if (salir) { endAction(G.player); pintarUnir(); } else unirse(); }
+    function unirse(f = G.player, L = unirA) {
+      if (!L || !puedeUnirse(f, L)) { pintarUnir(); return false; }
+      const e = byId(L.action.emote); if (!e || !hayLugar(L, e)) { pintarUnir(); return false; }
+      const ok = play(f, e.id, false, 0, L); pintarUnir(); return ok;
+    }
+    ub.addEventListener('click', ev => { ev.stopPropagation(); ub.blur(); botonUnir(); });
+    addEventListener('keydown', ev => {
+      if (ev.code !== teclaUnir() || ev.repeat || !(unirA || salir) || ub.disabled) return;
+      const t = ev.target && ev.target.tagName; if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return;
+      ev.preventDefault(); ev.stopImmediatePropagation(); botonUnir();
+    }, true);
+    setInterval(pintarUnir, 120);
+
     // premios al derrotar al Kraken (se llama desde js/abismo.js): 1ª vez = Furia, 2ª = Tentáculos, 3ª = Rey del abismo
     function grantBoss() {
       const n = Math.max(0, rd('bsb_boss_kills', 0) | 0), id = [200, 201, 202][n % 3], got = [];
@@ -617,6 +771,6 @@
     }
     // solo bailes (para la pantalla de carga y para los bots): sin sentarse, auto, dormir, etc.
     const BAILES = new Set([1, 8, 11, 303]);
-    window.CF_EMOTES = { previewTo, grantBoss, play: (f, i, net) => play(f, i, !!net), playClip, onPublicKill, get kills() { return kills; }, list: () => EM.map(e => ({ id: e.id, n: e.n, k: e.k, boss: e.boss || null, baile: BAILES.has(e.id) })) };
+    window.CF_EMOTES = { previewTo, grantBoss, play: (f, i, net) => play(f, i, !!net), playClip, onPublicKill, get kills() { return kills; }, duoNet, mismoRol, unirse, puedeUnirse, list: () => EM.filter(lanzado).map(e => ({ id: e.id, n: e.n, k: e.k, boss: e.boss || null, baile: BAILES.has(e.id), duo: !!e.duo })) };
   }
 });

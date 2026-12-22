@@ -631,6 +631,8 @@ def main():
         anim_bbs = by_bbs[bbs_name]
         clip_json = m1_bg.compile_clip(anim_bbs, contacts_map.get(bbs_name, []), custom_gait=cg)
         for out_name in out_names:
+            if out_name.startswith(("idle", "caminar", "correr")):   # ahora los hace tools/autor_javi_base.py: no pisarlos
+                continue
             replace_r6.add(out_name)
             r6_anim_src.append((out_name, anim_bbs))
             out_f = MOV_ANIM_DIR / f"{out_name}.json"

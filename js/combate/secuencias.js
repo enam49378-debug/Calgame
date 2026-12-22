@@ -44,8 +44,8 @@ function laserLeg(a, b, col, w = .2, dur = .25) {
 function clampArena(v, m = 2) { if (v.z > 560) return v; if (worldBig() && !mapNow().circle) { const b = mapNow().b; v.x = clamp(v.x, b.x0 + m, b.x1 - m); v.z = Math.max(v.z, b.z0 + m); return v; } const d = Math.hypot(v.x, v.z), L = ARENA - m; if (d > L) { v.x *= L / d; v.z *= L / d; } return v; }
 
 // ---------- Técnicas de combate estilo Roblox Battlegrounds (TSB / btbn) ----------
-// - FRONT DASH (Q o W+Q): cooldown propio 4s, dura hasta 0.58s, CURVA siguiendo la cámara en tiempo real,
-//   deja rastro de rocas y al conectar se corta solo (DashM1Close si venías cerca, DashM1Far si venías lejos).
+// - FRONT DASH (Q o W+Q): cooldown propio 4s, CURVA siguiendo la cámara en tiempo real,
+//   deja rastro de rocas y lanza su golpe de daño AL FINAL del dash (no al chocar a mitad del recorrido).
 // - SIDE DASH (A/D+Q): cooldown propio 2s, ultrarrápido (0.22s), SIN end-lag para M1 (Side-Dash M1 instantáneo!).
 // - BACK DASH (S+Q): comparte cooldown 4s con Front Dash, retroceso largo con salto hacia atrás.
 // - EVASIVE / RAGDOLL CANCEL (A/D/S + Q en ragdoll): cooldown 30s, te levanta y te desplaza al instante.
@@ -294,50 +294,93 @@ function tryWallCombo(f, netData) {
   return true;
 }
 
-// FRONT DASH HIT estilo TSB: se frena en seco al tocar al enemigo y mete DashM1Close o DashM1Far!
-function dashFrontHit(f, dt) {
-  if (f.remote || f.dashHit) return;
-  const F = fwd(f.yaw);
-  for (const g of enemiesOf(f)) {
-    if (!g.alive || g.iframes > 0 || Math.abs(g.pos.y - f.pos.y) > 2.6) continue;
-    const isAirRag = g.ragdoll > 0 && !g.onGround && g.pos.y > groundAt(g.pos.x, g.pos.z) + 0.4;
-    if (g.ragdoll > 0 && !isAirRag) continue;
-    const dx = g.pos.x - f.pos.x, dz = g.pos.z - f.pos.z, d = Math.hypot(dx, dz);
-    if (d > 2.0 || (dx * F.x + dz * F.z) / (d || 1) < 0.2) continue;
-
-    f.dashHit = true;
-    const startDist = f.dashStartPos ? Math.hypot(g.pos.x - f.dashStartPos.x, g.pos.z - f.dashStartPos.z) : 5;
-    const isClose = startDist <= 8.5;
-    const shove = f.comboIdx >= 3 && G.time - (f.lastAtkT || -9) < 1.3;
-
-    // StopFrontDash: frenar al instante delante del enemigo (como TSB!)
-    f.dashT = 0; f.dashAnimT = 0; f.dashRecT = 0.06;
-    f.vel.x = F.x * 3.5; f.vel.z = F.z * 3.5;
-    if (f.m1cd > 0.14) f.m1cd = 0.14;
-
-    const hitOpt = shove
-      ? { dmg: 5, ragdoll: .9, kb: 12.5, up: 3, dir: F, color: f.ch.color, hitstop: .065, shake: .28 }
-      : isClose
-        ? { dmg: 4.5, stun: .58, kb: 7.5, up: 0, dir: F, color: f.ch.color, hitstop: .04, shake: .22 }
-        : { dmg: 4.0, stun: .58, kb: 2.0, up: 0, dir: F, color: f.ch.color, hitstop: .035, shake: .18 };
-
-    const r = applyHit(f, g, hitOpt);
-    if (r === true) {
-      f.lastM1Target = g; f.lastM1Time = G.time;
-      if (isAirRag) g.ragdoll = 0;  // rescate al vuelo estilo TSB sin hacer volar al atacante
-      const p = chestOf(g);
-      ringAt(p, f.ch.color, isClose ? 3.0 : 2.1, 0.28);
-      sparkLines(p, '#ffffff', 8, 2.2);
-      rockTrail(g, 1.1);
-      popText(p, shove ? 'SHOVE' : 'FRONT DASH', f.ch.color, 18);
-    } else if (r === 'blocked') {
-      // Castigo Battlegrounds: si bloquean tu Front Dash quedas vendido sin poder cubrirte (CantBlock)
-      f.dashRecT = 0.28;
-      f.cantBlockT = Math.max(f.cantBlockT || 0, 0.95);
-      f.vel.x = -F.x * 4; f.vel.z = -F.z * 4;
-    }
-    break;
+// GOLPE FINAL DEL FRONT DASH estilo Battlegrounds (TSB / JJS):
+// El dash hacia adelante NO hace daño al chocar a mitad del recorrido; recién al terminar el dash suelta el golpe final!
+function dashFrontFinisher(f) {
+  if (f.remote || !f.alive || f.stun > 0 || f.ragdoll > 0 || f.frozen > 0 || f.grabbed || f.action || f.mount) return;
+  if (f.isPlayer && (G.shiftLock || (G.lockTarget && G.lockTarget.alive))) {
+    f.yaw = angLerp(f.yaw, aimYawFor(f), 0.78);
   }
+  const unarmed = !!(ownsMissingSpear && ownsMissingSpear(f)) || !!(f.spear && !f.spearOut && !(f.ch && f.ch.chara && f.awak > 0));
+  const dSet = !unarmed && f.ch ? bbSet(f.ch.id) : null;
+  const m1Pre = unarmed ? '' : (f.m1Pre || (f.awak > 0 && f.ch && f.ch.chara && dSet && dSet.chara_combo_1 ? 'chara_' : ''));
+  const clipName = dSet && dSet[m1Pre + 'combo_1'] ? (m1Pre + 'combo_1') : undefined;
+  const isJaviSpear = !!(f.ch && f.ch.id === 'javi' && !unarmed);
+  const F0 = fwd(f.yaw);
+  f.vel.x = F0.x * 5.8;
+  f.vel.z = F0.z * 5.8;
+  f.m1cd = Math.max(f.m1cd || 0, 0.24);
+  sfx(isJaviSpear ? 'an_swing' : 'swing', f.pos, isJaviSpear ? 0.85 : 0.72);
+
+  startAction(f, {
+    name: 'dashStrike',
+    unarmed,
+    bbClip: clipName,
+    dur: 0.24,
+    aim: true,
+    speedMul: 0.22,
+    anim: [[0, 'jabR_w', 950], [0.045, 'jabR', 1350]],
+    steps: [{
+      at: 0.045,
+      fn: () => {
+        if (!f.alive) return;
+        const F = fwd(f.yaw);
+        const col = (f.ch && f.ch.id === 'jesuluto') ? '#00b4ff' : (f.ch ? f.ch.color : '#7df9ff');
+        if (isJaviSpear && stabFx) stabFx(f, col, { r: 0.68, len: 3.0, dur: 0.20, needles: 8 });
+        else if (animeSlash && f.ch && (f.ch.id === 'jesuluto' || f.ch.id === 'redbird' || f.ch.id === 'sekza')) animeSlash(f, col, { tilt: 0.22, dir: 1, r: 1.85, len: 2.5, dur: 0.17 });
+        else if (arcSlash) arcSlash(f, col, { tilt: 0.22, dir: 1 });
+
+        let best = null, bestScore = 1e9;
+        for (const g of enemiesOf(f)) {
+          if (!g.alive || g.iframes > 0 || Math.abs(g.pos.y - f.pos.y) > 2.6) continue;
+          const isAirRag = g.ragdoll > 0 && !g.onGround && g.pos.y > groundAt(g.pos.x, g.pos.z) + 0.4;
+          if (g.ragdoll > 0 && !isAirRag) continue;
+          const dx = g.pos.x - f.pos.x, dz = g.pos.z - f.pos.z, d = Math.hypot(dx, dz);
+          const dot = d > 1e-3 ? (dx * F.x + dz * F.z) / d : 1;
+          if (d > 2.45 || (d > 0.75 && dot < 0.12)) continue;
+          const sc = d - dot * 0.45;
+          if (sc < bestScore) { bestScore = sc; best = { g, isAirRag }; }
+        }
+
+        if (!best) {
+          f.dashRecT = 0.18;
+          f.cantBlockT = Math.max(f.cantBlockT || 0, 0.65);
+          f.vel.x *= 0.4; f.vel.z *= 0.4;
+          rockTrail(f, 0.9);
+          return;
+        }
+
+        const { g, isAirRag } = best;
+        const startDist = f.dashStartPos ? Math.hypot(g.pos.x - f.dashStartPos.x, g.pos.z - f.dashStartPos.z) : 5;
+        const isClose = startDist <= 8.5;
+        const shove = f.comboIdx >= 3 && G.time - (f.lastAtkT || -9) < 1.6;
+
+        const hitOpt = shove
+          ? { dmg: 5, ragdoll: .9, kb: 12.5, up: 3, dir: F, color: f.ch.color, hitstop: .065, shake: .28 }
+          : isClose
+            ? { dmg: 4.5, stun: .62, kb: 5.5, up: 0, dir: F, color: f.ch.color, hitstop: .04, shake: .22 }
+            : { dmg: 4.0, stun: .62, kb: 2.0, up: 0, dir: F, color: f.ch.color, hitstop: .035, shake: .18 };
+
+        const r = applyHit(f, g, hitOpt);
+        if (r === true) {
+          f.lastM1Target = g; f.lastM1Time = G.time;
+          if (isAirRag) g.ragdoll = 0;
+          f.dashRecT = 0;
+          f.m1cd = Math.min(f.m1cd, 0.09);
+          later(0.055, () => { if (f.action && f.action.name === 'dashStrike') f.action.soft = true; });
+          const p = chestOf(g);
+          ringAt(p, f.ch.color, isClose ? 3.0 : 2.1, 0.28);
+          sparkLines(p, '#ffffff', 8, 2.2);
+          rockTrail(g, 1.1);
+          popText(p, shove ? 'SHOVE' : 'FRONT DASH', f.ch.color, 18);
+        } else if (r === 'blocked') {
+          f.dashRecT = 0.26;
+          f.cantBlockT = Math.max(f.cantBlockT || 0, 0.95);
+          f.vel.x = -F.x * 4.2; f.vel.z = -F.z * 4.2;
+        }
+      }
+    }]
+  });
 }
 
 function findSideTarget(f) {
@@ -358,26 +401,28 @@ function findSideTarget(f) {
 
 function dashEnd(f) {
   const wasFront = f.dashKind === 'front';
-  const hit = !!f.dashHit;
+  const canceled = !!f.dashCanceled;
+  f.dashCanceled = false;
   f.dashHit = false;
   const C = f.dashCarry; f.dashCarry = null;
   if (C && C.g.alive && !C.g.remote && C.g.ragdoll <= 0) { C.g.vel.x *= .4; C.g.vel.z *= .4; }
-  // En TSB: fallar Front Dash (whiff) abre CantBlock + end-lag corto; Side Dash frena seco sin end-lag!
-  if (wasFront && !hit) {
-    f.dashRecT = 0.26;
-    f.cantBlockT = Math.max(f.cantBlockT || 0, 0.65);
-    f.vel.x *= 0.35; f.vel.z *= 0.35;
-    rockTrail(f, 0.9);
-  } else if (f.dashKind === 'side') {
-    f.dashRecT = 0;   // ¡Side-Dash M1 instantáneo!
-    f.sideDashEndT = G.time;
-    f.vel.x *= 0.45; f.vel.z *= 0.45;
+  // En Battlegrounds: el Front Dash lanza su golpe recién AL FINAL del recorrido; Side Dash frena sin end-lag!
+  if (wasFront && !canceled) {
+    f.dashTurnVel = 0;
+    dashFrontFinisher(f);
+  } else if (f.dashKind === 'side' || f.dashKind === 'back') {
+    f.dashRecT = 0;   // ¡Side-Dash M1 instantáneo y transición fluida al caminar/correr!
+    if (f.dashKind === 'side') f.sideDashEndT = G.time;
+    f.backDashStep2 = false;
+    f.dashTurnVel = 0;
   }
 }
 
 function dashKindOf(f, dx, dz) {
   if (!dx && !dz) return 'front';
-  let ref = f.yaw; if (f.isPlayer && G.shiftLock) ref = cam.yaw; else if (f.ai && f.ai.target && f.ai.target.alive) ref = yawTo(f, f.ai.target);
+  let ref = f.yaw;
+  if (f.isPlayer) ref = cam.yaw;
+  else if (f.ai && f.ai.target && f.ai.target.alive) ref = yawTo(f, f.ai.target);
   f._dashRef = ref;
   const rel = Math.abs(wrapA(Math.atan2(dx, dz) - ref));
   return rel < .79 ? 'front' : rel > 2.36 ? 'back' : 'side';
@@ -398,6 +443,7 @@ function tryRagdollCancel(f, c) {
 }
 
 function dashCancel(f, sv) {
+  f.dashCanceled = true;
   dashEnd(f);
   const k = f.dashKind || 'front', m = k === 'back' ? (f.onGround ? .6 : .9) : k === 'side' ? 1.3 : .5;
   f.dashT = 0; f.dashAnimT = 0; f.dashRecT = 0; f.vel.x = sv.x * m; f.vel.z = sv.z * m;
@@ -514,15 +560,44 @@ function applyCtl(f, c, dt) {
     f.vel.x += (c.mx * sp - f.vel.x) * k; f.vel.z += (c.mz * sp - f.vel.z) * k;
   }
 
-  // FRONT DASH CURVO EN TIEMPO REAL (con Shift Lock sigue la cámara; sin Shift Lock sigue el frente del personaje)
+  // FRONT DASH CURVO CON INTERPOLACIÓN NATURAL (aceleración progresiva, giro fluido con cámara/teclas y frenado suave)
   if (can && f.dashT > 0 && f.dashKind === 'front') {
-    const targetYaw = f.isPlayer ? (G.shiftLock ? cam.yaw : f.yaw) : (f.ai && f.ai.target && f.ai.target.alive ? yawTo(f, f.ai.target) : f.yaw);
-    f.yaw = angLerp(f.yaw, targetYaw, Math.min(1, 9.5 * dt));
+    const dur = f.dashDur || 0.48;
+    const prog = clamp(1 - f.dashT / dur, 0, 1);
+    const liveRef = f.isPlayer ? cam.yaw : (f.ai && f.ai.target && f.ai.target.alive ? yawTo(f, f.ai.target) : f.yaw);
+    const camDelta = wrapA(liveRef - (f.dashPrevRef != null ? f.dashPrevRef : liveRef));
+    f.dashPrevRef = liveRef;
+    let wantYaw = f.isPlayer ? (G.shiftLock ? cam.yaw : wrapA((f.dashTargetYaw != null ? f.dashTargetYaw : f.yaw) + camDelta)) : liveRef;
+    if (f.isPlayer && moving) {
+      const inOff = clamp(wrapA(Math.atan2(c.mx, c.mz) - wantYaw), -0.65, 0.65);
+      wantYaw = wrapA(wantYaw + inOff * (G.shiftLock ? 0.38 : 0.75));
+    }
+    f.dashTargetYaw = wantYaw;
+    const maxStep = 10.5 * dt;
+    const stepYaw = clamp(wrapA(wantYaw - f.yaw) * (1 - Math.exp(-16 * dt)), -maxStep, maxStep);
+    f.yaw = wrapA(f.yaw + stepYaw);
+    f.dashMoveYaw = f.yaw;
+    f.dashTurnVel = stepYaw / Math.max(dt, 1e-3);
     const F = fwd(f.yaw);
-    const prog = clamp(1 - f.dashT / (f.dashDur || 0.50), 0, 1);
-    const curSpd = 12.5 + 12.5 * Math.pow(1 - prog, 1.35);
-    f.vel.x = F.x * curSpd;
-    f.vel.z = F.z * curSpd;
+    // Curva de velocidad orgánica: arranque elástico (0..14%) -> pico veloz -> planeo suave
+    const rampIn = prog < 0.14 ? (1 - Math.pow(1 - prog / 0.14, 3)) : 1;
+    const baseStart = Math.max(10.5, f.dashStartAlong || 0);
+    const glide = 12.6 + 15.6 * Math.pow(1 - clamp((prog - 0.10) / 0.90, 0, 1), 1.32);
+    // Si avanzas directo al pecho de un rival durante el dash, amortigua frente a él sin empujarlo ni traspasarlo
+    // (si giras la cámara/teclas para rodearlo, dot baja y pasas por su costado sin freno hasta el golpe final)
+    let frontBrake = 1;
+    for (const g of enemiesOf(f)) {
+      if (!g.alive || Math.abs(g.pos.y - f.pos.y) > 2.4) continue;
+      const dx = g.pos.x - f.pos.x, dz = g.pos.z - f.pos.z, d = Math.hypot(dx, dz);
+      if (d > 0.05 && d < 1.55) {
+        const dot = (dx * F.x + dz * F.z) / d;
+        if (dot > 0.58) frontBrake = Math.min(frontBrake, clamp((d - 1.06) / 0.44, 0.04, 1));
+      }
+    }
+    const curSpd = (baseStart + (glide - baseStart) * rampIn) * frontBrake;
+    const carry = prog < 0.18 ? Math.pow(1 - prog / 0.18, 2) * 0.45 : 0;
+    f.vel.x = F.x * curSpd + (f.dashPerpVx || 0) * carry;
+    f.vel.z = F.z * curSpd + (f.dashPerpVz || 0) * carry;
     f.dashTrailT = (f.dashTrailT || 0) - dt;
     if (f.dashTrailT <= 0) {
       f.dashTrailT = 0.05;
@@ -531,24 +606,147 @@ function applyCtl(f, c, dt) {
     }
   }
 
-  // SIDE DASH LIMPIO ESTILO TSB (impulso lateral seco y predecible sin órbita forzada; control total con Shift Lock)
+  // SIDE DASH CURVO ESTILO BATTLEGROUNDS (permite semicírculo fluido a la espalda del rival con cámara y/o WASD + interpolación natural)
   if (can && f.dashT > 0 && f.dashKind === 'side') {
-    const prog = clamp(1 - f.dashT / (f.dashDur || 0.24), 0, 1);
-    const spd = 20.5 * (1 - 0.30 * prog);
-    const curLen = Math.hypot(f.vel.x, f.vel.z) || 1;
-    let dx = f.vel.x / curLen, dz = f.vel.z / curLen;
-    const st = f.sideTarget;
-    if (st && st.alive && !st.otherMap && (!f.isPlayer || !G.shiftLock)) {
-      const rx = st.pos.x - f.pos.x, rz = st.pos.z - f.pos.z, dist = Math.hypot(rx, rz);
-      if (dist > 1.2 && dist < 6.0) {
-        // Curva muy sutil hacia el objetivo si no usas Shift Lock, sin girar la cámara ni forzar órbita
-        dx += (rx / dist) * 0.16; dz += (rz / dist) * 0.16;
-        const ml = Math.hypot(dx, dz) || 1; dx /= ml; dz /= ml;
-        f.yaw = angLerp(f.yaw, Math.atan2(rx, rz), Math.min(1, 14 * dt));
+    const dur = f.dashDur || 0.34;
+    const prog = clamp(1 - f.dashT / dur, 0, 1);
+    const liveRef = f.isPlayer ? cam.yaw : (f.ai && f.ai.target && f.ai.target.alive ? yawTo(f, f.ai.target) : f.yaw);
+    const camDelta = wrapA(liveRef - (f.dashPrevRef != null ? f.dashPrevRef : liveRef));
+    f.dashPrevRef = liveRef;
+    f.dashTargetYaw = wrapA((f.dashTargetYaw != null ? f.dashTargetYaw : f.dashMoveYaw || f.yaw) + camDelta * 1.18);
+
+    // 1) Dirección viva con teclas / joystick (ej. rodar D -> W+D -> W -> W+A para trazar el semicírculo incluso sin girar 180° la cámara)
+    let inSteer = 0;
+    if (moving && prog > 0.04) {
+      const inYaw = Math.atan2(c.mx, c.mz);
+      const inDiff = wrapA(inYaw - f.dashTargetYaw);
+      if (Math.abs(inDiff) < 2.65) {
+        inSteer = inDiff;
+        f.dashTargetYaw = wrapA(f.dashTargetYaw + inDiff * Math.min(1, 18.0 * dt));
       }
     }
-    f.vel.x = dx * spd;
-    f.vel.z = dz * spd;
+
+    // 2) Espiral de arco semicircular hacia la espalda del rival cercano cuando giras hacia él (nunca fuerza órbita si esquivas recto sin girar)
+    const st = f.sideTarget;
+    if (st && st.alive && !st.otherMap) {
+      const rx = f.pos.x - st.pos.x, rz = f.pos.z - st.pos.z, dist = Math.hypot(rx, rz);
+      if (dist > 0.55 && dist < 6.2) {
+        const orbSign = f.sideOrbitSign || 1;
+        const ux = rx / dist, uz = rz / dist;
+        const tx = -uz * orbSign, tz = ux * orbSign;
+        const radPull = clamp((dist - 1.38) * 0.95, -0.38, 1.18);
+        const orbitYaw = Math.atan2(tx - ux * radPull, tz - uz * radPull);
+        if ((-camDelta * orbSign > 0.0008) || (-inSteer * orbSign > 0.05)) f.sideWrapActive = true;
+        const freeCamWrap = f.isPlayer && !G.shiftLock && !G.lockTarget && moving && (c.mx * (-ux) + c.mz * (-uz)) > 0.12;
+        const wrapOn = !!f.sideWrapActive || !f.isPlayer || !!(f.isPlayer && G.lockTarget === st) || freeCamWrap;
+        if (wrapOn) {
+          const assistRate = (!f.isPlayer || G.lockTarget === st || freeCamWrap) ? 18.5 : 15.5;
+          f.dashTargetYaw = angLerp(f.dashTargetYaw, orbitYaw, Math.min(1, assistRate * dt));
+        }
+      }
+    }
+
+    // 3) Filtro angular suave y ágil (C² sin quiebres octogonales de teclado, cierra semicírculo limpio de 180° en 0.34s)
+    const curMoveYaw = f.dashMoveYaw != null ? f.dashMoveYaw : f.dashTargetYaw;
+    const rawDiff = wrapA(f.dashTargetYaw - curMoveYaw);
+    const maxTurn = 21.5 * dt;
+    const smoothStep = clamp(rawDiff * (1 - Math.exp(-28 * dt)), -maxTurn, maxTurn);
+    f.dashMoveYaw = wrapA(curMoveYaw + smoothStep);
+    f.dashTurnVel = smoothStep / Math.max(dt, 1e-3);
+
+    // 4) Perfil de velocidad orgánico: aceleración suave (ease-in) -> arco veloz -> desaceleración fluida (ease-out) sin corte brusco
+    const peakSpd = 25.6;
+    const endSpd = moving ? Math.max(sp * 0.94, 7.6) : 4.6;
+    let spd;
+    if (prog < 0.14) {
+      const uIn = prog / 0.14;
+      const eIn = 1 - Math.pow(1 - uIn, 3);
+      const s0 = Math.max(9.0, f.dashStartAlong || 0);
+      spd = s0 + (peakSpd - s0) * eIn;
+    } else if (prog < 0.60) {
+      const uMid = (prog - 0.14) / 0.46;
+      spd = peakSpd - 2.2 * (uMid * uMid * (3 - 2 * uMid));
+    } else {
+      const uOut = (prog - 0.60) / 0.40;
+      const eOut = uOut * uOut * (3 - 2 * uOut);
+      spd = 23.4 + (endSpd - 23.4) * eOut;
+    }
+    const M = fwd(f.dashMoveYaw);
+    const carry = prog < 0.18 ? Math.pow(1 - prog / 0.18, 2) * 0.52 : 0;
+    f.vel.x = M.x * spd + (f.dashPerpVx || 0) * carry;
+    f.vel.z = M.z * spd + (f.dashPerpVz || 0) * carry;
+
+    // Mantener la mirada del personaje hacia la cámara / rival durante el arco para conectar el M1 por la espalda al instante
+    if (f.hasDirDashClip) {
+      const faceYaw = (f.isPlayer && G.lockTarget && G.lockTarget.alive) ? yawTo(f, G.lockTarget)
+        : (f.isPlayer && !G.shiftLock && st && st.alive && dist2d(f, st) < 6.4) ? yawTo(f, st)
+        : f.isPlayer ? cam.yaw
+        : (st && st.alive ? yawTo(f, st) : f.yaw);
+      f.yaw = angLerp(f.yaw, faceYaw, Math.min(1, 22 * dt));
+    } else {
+      f.yaw = angLerp(f.yaw, f.isPlayer && G.shiftLock ? cam.yaw : f.dashMoveYaw, Math.min(1, 20 * dt));
+    }
+
+    f.dashTrailT = (f.dashTrailT || 0) - dt;
+    if (f.dashTrailT <= 0) { f.dashTrailT = 0.055; animeDashSmoke(f); }
+  }
+
+  // BACK DASH EN 2 IMPULSOS ESTILO BATTLEGROUNDS (misma distancia total en 2 saltos atrás: 1er brinco + 2do impulso con giro inclinado atrás)
+  if (can && f.dashT > 0 && f.dashKind === 'back') {
+    const dur = f.dashDur || 0.44;
+    const prog = clamp(1 - f.dashT / dur, 0, 1);
+    const liveRef = f.isPlayer ? cam.yaw : (f.ai && f.ai.target && f.ai.target.alive ? yawTo(f, f.ai.target) : f.yaw);
+    const camDelta = wrapA(liveRef - (f.dashPrevRef != null ? f.dashPrevRef : liveRef));
+    f.dashPrevRef = liveRef;
+    let wantYaw = wrapA((f.dashTargetYaw != null ? f.dashTargetYaw : f.dashMoveYaw || (liveRef + Math.PI)) + camDelta);
+    if (moving && prog > 0.05) {
+      const inDiff = clamp(wrapA(Math.atan2(c.mx, c.mz) - wantYaw), -0.75, 0.75);
+      wantYaw = wrapA(wantYaw + inDiff * Math.min(1, 8 * dt));
+    }
+    f.dashTargetYaw = wantYaw;
+    const curMoveYaw = f.dashMoveYaw != null ? f.dashMoveYaw : wantYaw;
+    const stepYaw = clamp(wrapA(wantYaw - curMoveYaw) * (1 - Math.exp(-16 * dt)), -8.5 * dt, 8.5 * dt);
+    f.dashMoveYaw = wrapA(curMoveYaw + stepYaw);
+    f.dashTurnVel = stepYaw / Math.max(dt, 1e-3);
+
+    // Segundo impulso a mitad del recorrido (prog >= 0.46): toque rápido y segundo brinco con giro atrás
+    if (prog >= 0.46 && !f.backDashStep2) {
+      f.backDashStep2 = true;
+      f.vel.y = Math.max(f.vel.y, 4.6);
+      f.onGround = false;
+      sfx('dash_back', f.pos, 0.72);
+      animeDashSmoke(f);
+      rockTrail(f, 0.65);
+      ringAt(new V3(f.pos.x, f.pos.y + 0.14, f.pos.z), '#dce8f5', 1.5, 0.22);
+    }
+
+    // Perfil de velocidad de 2 impulsos calibrado para recorrer exactamente la misma distancia total (~5 m)
+    const endSpd = moving ? Math.max(sp * 0.85, 5.6) : 3.4;
+    let spd;
+    if (prog < 0.46) {
+      const u1 = prog / 0.46;
+      if (u1 < 0.20) {
+        const eIn = 1 - Math.pow(1 - u1 / 0.20, 3);
+        spd = 9.0 + (17.8 - 9.0) * eIn;
+      } else {
+        const uDec = (u1 - 0.20) / 0.80;
+        spd = 17.8 + (7.0 - 17.8) * Math.pow(uDec, 1.35);
+      }
+    } else {
+      const u2 = (prog - 0.46) / 0.54;
+      if (u2 < 0.18) {
+        const eIn2 = 1 - Math.pow(1 - u2 / 0.18, 3);
+        spd = 7.0 + (17.2 - 7.0) * eIn2;
+      } else {
+        const uDec2 = (u2 - 0.18) / 0.82;
+        spd = 17.2 + (endSpd - 17.2) * Math.pow(uDec2, 1.45);
+      }
+    }
+    const M = fwd(f.dashMoveYaw);
+    const carry = prog < 0.14 ? Math.pow(1 - prog / 0.14, 2) * 0.36 : 0;
+    f.vel.x = M.x * spd + (f.dashPerpVx || 0) * carry;
+    f.vel.z = M.z * spd + (f.dashPerpVz || 0) * carry;
+    if (f.hasDirDashClip) f.yaw = angLerp(f.yaw, liveRef, Math.min(1, 20 * dt));
     f.dashTrailT = (f.dashTrailT || 0) - dt;
     if (f.dashTrailT <= 0) { f.dashTrailT = 0.06; animeDashSmoke(f); }
   }
@@ -556,16 +754,22 @@ function applyCtl(f, c, dt) {
   // Shift Lock / Lock-On (como en Roblox): el personaje gira seco hacia la cámara o el objetivo fijado.
   // En emotes, sin Shift Lock ni Lock-On la cámara orbita libre sin forzar que el personaje mire al frente.
   const lockedAim = f.isPlayer && (G.shiftLock || !!(G.lockTarget && G.lockTarget.alive));
-  if (can && lockedAim && !(a && (a.lockYaw || a.noControl)) && !(f.dashT > 0 && f.dashKind === 'front')) {
+  if (can && lockedAim && !(a && (a.lockYaw || a.noControl)) && !(f.dashT > 0)) {
     const tgtYaw = (G.lockTarget && G.lockTarget.alive) ? yawTo(f, G.lockTarget)
       : (a && a.isEmote) ? cam.yaw
       : (a ? aimYawFor(f) : cam.yaw);
     f.yaw = angLerp(f.yaw, tgtYaw, Math.min(1, 28 * dt));
-  } else if (can && !(a && a.lockYaw) && !(f.dashT > 0 && f.dashKind === 'front')) {
-    const tgt = f.ai && f.ai.target && f.ai.target.alive ? f.ai.target : null;
-    if ((a && !a.isEmote) || f.blocking || (tgt && dist2d(f, tgt) < 6 && f.ai.flee <= 0)) {
-      if (!(a && a.noControl)) f.yaw = angLerp(f.yaw, aimYawFor(f), Math.min(1, (a && a.name === 'beam' ? 2.5 : 16) * dt));
-    } else if (moving) f.yaw = angLerp(f.yaw, Math.atan2(c.mx, c.mz), Math.min(1, 12 * dt));
+  } else if (can && !(a && a.lockYaw) && !(f.dashT > 0)) {
+    const passiveDummy = !!(f.dummy && f.dummy !== 'attack' && f.dummy !== 'vb' && f.dummy !== 'cap');
+    if (passiveDummy) {
+      if (moving) f.yaw = angLerp(f.yaw, Math.atan2(c.mx, c.mz), Math.min(1, 12 * dt));
+      else if (f.homeYaw != null) f.yaw = angLerp(f.yaw, f.homeYaw, Math.min(1, 10 * dt));
+    } else {
+      const tgt = f.ai && f.ai.target && f.ai.target.alive ? f.ai.target : null;
+      if ((a && !a.isEmote) || f.blocking || (tgt && dist2d(f, tgt) < 6 && f.ai.flee <= 0)) {
+        if (!(a && a.noControl)) f.yaw = angLerp(f.yaw, aimYawFor(f), Math.min(1, (a && a.name === 'beam' ? 2.5 : 16) * dt));
+      } else if (moving) f.yaw = angLerp(f.yaw, Math.atan2(c.mx, c.mz), Math.min(1, 12 * dt));
+    }
   }
 
   if (f.seq) { if (!can || (f.seq.lock && c.dash && !a)) seqCancel(f); else { seqTick(f, c, dt); if (f.seq && f.seq.slot === c.skill) c.skill = -1; } }
@@ -599,12 +803,22 @@ function applyCtl(f, c, dt) {
     if (ready) {
       if (dashFromM1 && f.action) endAction(f);
       animeDashSmoke(f);
-      const speed = rawKind === 'front' ? 25 : rawKind === 'side' ? 20.5 : 21;
-      const dur = rawKind === 'front' ? 0.50 : rawKind === 'side' ? 0.24 : 0.30;
-      f.vel.x = dx * speed; f.vel.z = dz * speed;
-      if (rawKind === 'back' && f.onGround) { f.vel.y = 3.2; f.onGround = false; }   // pequeño brinco hacia atrás estilo TSB
+      const dLen = Math.hypot(dx, dz) || 1;
+      dx /= dLen; dz /= dLen;
+      const prevVx = f.vel.x, prevVz = f.vel.z;
+      const startAlong = Math.max(0, prevVx * dx + prevVz * dz);
+      f.dashStartAlong = startAlong;
+      f.dashPerpVx = prevVx - dx * startAlong;
+      f.dashPerpVz = prevVz - dz * startAlong;
+      const initSpeed = rawKind === 'front' ? Math.max(12.5, startAlong) : rawKind === 'side' ? Math.max(11.0, startAlong) : Math.max(10.5, startAlong);
+      const dur = rawKind === 'front' ? 0.44 : rawKind === 'side' ? 0.34 : 0.44;
+      f.vel.x = dx * initSpeed + f.dashPerpVx * 0.5;
+      f.vel.z = dz * initSpeed + f.dashPerpVz * 0.5;
+      f.backDashStep2 = false;
+      if (rawKind === 'back' && f.onGround) { f.vel.y = 3.2; f.onGround = false; }   // 1er brinco del doble dash hacia atrás estilo Battlegrounds
       if (!f.onGround && rawKind !== 'back') { f.airDash = false; }
 
+      f.sideWrapActive = false;
       if (isSide) {
         const st = findSideTarget(f);
         f.sideTarget = st;
@@ -615,26 +829,34 @@ function applyCtl(f, c, dt) {
       } else f.sideTarget = null;
 
       const tgt = !f.isPlayer && f.ai && f.ai.target && f.ai.target.alive ? f.ai.target : null;
-      const locked = (f.isPlayer && G.shiftLock) || !!(tgt && dist2d(f, tgt) < 6 && f.ai.flee <= 0);
-      const refYaw = f.isPlayer && G.shiftLock ? cam.yaw : f.yaw, dYaw = Math.atan2(dx, dz), dRel = wrapA(dYaw - refYaw);
-      const dSet = bbSet(f.ch.id), dir = locked ? (Math.abs(dRel) > 2.36 ? 'back' : dRel > .79 ? 'left' : dRel < -.79 ? 'right' : 'front') : 'front';
+      const refYaw = f.isPlayer ? cam.yaw : (tgt ? yawTo(f, tgt) : f.yaw);
+      const dYaw = Math.atan2(dx, dz), dRel = wrapA(dYaw - refYaw);
+      f.dashMoveYaw = dYaw;
+      f.dashTargetYaw = dYaw;
+      f.dashPrevRef = refYaw;
+      f.dashLocalAng = dRel;
+      f.dashTurnVel = 0;
+
+      const useDirAnim = f.isPlayer || !!(tgt && dist2d(f, tgt) < 6 && f.ai.flee <= 0);
+      const dSet = bbSet(f.ch.id), dir = useDirAnim ? (Math.abs(dRel) > 2.36 ? 'back' : dRel > .79 ? 'left' : dRel < -.79 ? 'right' : 'front') : 'front';
       const dName = dir === 'back' ? 'esquive_atras' : dir === 'left' ? 'esquive_izq' : dir === 'right' ? 'esquive_der' : 'esquive';
-      const hasDirClip = !!(locked && dSet && dSet[dName]);
-      if (hasDirClip) { f.yaw = refYaw; f.dashDir = dir; }
+      const hasDirClip = !!(useDirAnim && dSet && dSet[dName]);
+      f.hasDirDashClip = hasDirClip;
+      if (hasDirClip) { f.yaw = (f.isPlayer && !G.shiftLock && f.sideTarget) ? yawTo(f, f.sideTarget) : refYaw; f.dashDir = dir; }
       else { f.yaw = dYaw; f.dashDir = 'front'; }
 
       const clipKey = hasDirClip ? dName : 'esquive';
       const dClip = dSet && (dSet[clipKey] || dSet.esquive);
-      f.dashAnimDur = rawKind === 'front' ? dur : isSide ? .34 : (dClip ? dClip.length : .42);
+      f.dashAnimDur = rawKind === 'front' ? dur : isSide ? .38 : rawKind === 'back' ? Math.max(dur + 0.02, dClip ? dClip.length : 0.46) : (dClip ? Math.max(.34, dClip.length) : .40);
       f.dashAnimT = f.dashAnimDur;
       f.dashT = dur; f.dashDur = dur; f.dashTrailT = 0.025;
       f.dashStartPos = f.pos.clone();
       if (isSide) f.sideDashCd = SIDE_DASH_CD;
       else f.dashCd = FRONT_DASH_CD;
-      f.iframes = Math.max(f.iframes, isSide ? .22 : .15);
-      f.blocking = false; f.dashKind = rawKind; f.dashHit = false; f.dashCarry = null;
-      f.jumpLockT = Math.max(f.jumpLockT || 0, rawKind === 'back' ? 0.55 : isSide ? 0.36 : 0.28);
-      const m1Cap = dashFromM1 && isSide ? 0.36 : 0.20;
+      f.iframes = Math.max(f.iframes, isSide ? .24 : .15);
+      f.blocking = false; f.dashKind = rawKind; f.dashHit = false; f.dashCanceled = false; f.dashCarry = null;
+      f.jumpLockT = Math.max(f.jumpLockT || 0, rawKind === 'back' ? 0.48 : isSide ? 0.34 : 0.28);
+      const m1Cap = dashFromM1 && isSide ? 0.32 : isSide ? 0.14 : 0.20;
       if (f.m1cd > m1Cap) f.m1cd = m1Cap;
       javiSpeak(f, 'ev_dash');
       sfx(rawKind === 'front' ? 'dash_front' : isSide ? 'dash_side' : 'dash_back', f.pos);
@@ -650,13 +872,20 @@ function applyCtl(f, c, dt) {
   }
 
   if (f.seq && f.seq.lock) return;
-  if (f.dashT > 0 && f.dashKind === 'front') dashFrontHit(f, dt);
 
-  // M1: ¡Side Dash permite M1 casi al instante al terminar (0 end-lag)!
+  // M1: ¡Side Dash permite encadenar M1 fluido desde la segunda mitad del arco (ideal al ganar la espalda)!
   if (c.m1 && !f.m1Held) f.m1BufT = .18; f.m1Held = !!c.m1;
-  const sideM1Ready = f.dashKind === 'side' && f.dashT <= 0.05;
+  const sideM1Ready = f.dashKind === 'side' && f.dashT <= (f.dashDur || 0.34) * 0.56;
   if ((c.m1 || f.m1BufT > 0) && !f.blocking && (f.dashT <= 0 || sideM1Ready) && f.dashRecT <= 0) {
-    if (sideM1Ready && f.dashT > 0) { f.dashT = 0; f.dashAnimT = 0; }
+    if (sideM1Ready && f.dashT > 0) {
+      f.dashT = 0; f.dashAnimT = 0; f.dashTurnVel = 0;
+      f.vel.x *= 0.55; f.vel.z *= 0.55;
+      if (f.isPlayer && (G.shiftLock || (G.lockTarget && G.lockTarget.alive))) {
+        f.yaw = (G.lockTarget && G.lockTarget.alive) ? yawTo(f, G.lockTarget) : cam.yaw;
+      } else if (f.sideTarget && f.sideTarget.alive && dist2d(f, f.sideTarget) < 5.0) {
+        f.yaw = yawTo(f, f.sideTarget);
+      }
+    }
     doM1(f, c.up);
     if (f.action && f.action.name === 'm1') f.m1BufT = 0;
   }
